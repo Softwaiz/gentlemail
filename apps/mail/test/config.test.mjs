@@ -19,6 +19,9 @@ const template = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url));
 const source = readFileSync(template, "utf8");
 const { rawConfig } = experimental_readRawConfig({ config: template });
 
+// A copy where Wrangler already wrote the database's ID has nothing left to add.
+const created = Boolean(rawConfig.d1_databases?.[0]?.database_id) && "its database already exists";
+
 describe("wrangler.jsonc", { skip: rawConfig.name !== "my-gentlemail" && "not the template" }, () => {
   let dir, copy;
   before(() => {
@@ -37,7 +40,7 @@ describe("wrangler.jsonc", { skip: rawConfig.name !== "my-gentlemail" && "not th
     assert.equal(patched({}), source);
   });
 
-  test("gains only the database's ID when Wrangler creates the database and the bucket", () => {
+  test("gains only the database's ID when Wrangler creates the database and the bucket", { skip: created }, () => {
     const [db] = rawConfig.d1_databases;
     const written = patched({ d1_databases: [{ ...db, database_id: "made-up-id" }], r2_buckets: rawConfig.r2_buckets });
     const before = source.split("\n");

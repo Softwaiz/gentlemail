@@ -44,7 +44,7 @@ const meta = {
     children: <Placeholder />,
   },
   argTypes: {
-    folder: { control: "select", options: ["inbox", "sent", "archive", "spam", "trash", "settings", "admin", "api", "security"] },
+    folder: { control: "select", options: ["inbox", "sent", "drafts", "archive", "spam", "trash", "settings", "admin", "api", "security"] },
     children: { control: false },
   },
 } satisfies Meta<typeof ShellView>;
@@ -56,6 +56,15 @@ export const Inbox: Story = {};
 
 /** Sent never gets a badge, even with unread mail in it. */
 export const SentSelected: Story = { args: { folder: "sent", unread: { inbox: 3, sent: 5 } } };
+/** Drafts sit under Sent, with how many this person has in the mailbox. */
+export const DraftsSelected: Story = {
+  args: { folder: "drafts", drafts: 2 },
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByRole("link", { name: /Drafts/ });
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(within(link).getByLabelText("2 drafts")).toBeVisible();
+  },
+};
 export const SettingsSelected: Story = { args: { folder: "settings" } };
 export const AdminSelected: Story = { args: { folder: "admin", mailboxId: undefined } };
 export const NoUnread: Story = { args: { unread: {} } };

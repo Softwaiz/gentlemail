@@ -9,6 +9,10 @@ import { Input } from "@/app/components/ui/input";
 import { cn } from "@/lib/utils";
 import { MailFrame } from "@/app/components/mail-frame";
 import { redirect } from "@/app/http";
+import { draftItem } from "@/app/pages/drafts";
+import { ThreadDraft } from "@/app/pages/drafts-views";
+import { threadDrafts } from "@/lib/drafts";
+import { ReplyLink, ThreadReply } from "@/app/components/thread-reply";
 import { missing } from "@/app/pages/errors";
 import { SPAM_RETENTION_DAYS, spamReasonText as spamReason } from "@/lib/spam";
 import {
@@ -98,7 +102,7 @@ export async function FolderPage(ri: RequestInfo) {
   }));
 
   return (
-    <Shell user={user} mailboxId={mailbox.id} folder={q ? undefined : folder} bleed>
+    <Shell user={user} mailboxId={mailbox.id} folder={q ? undefined : folder} bleed fab>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b px-4 py-4 md:px-6">
         <div className="min-w-0">
           <h1 className="text-xl leading-tight font-semibold tracking-[-0.02em]">{q ? t({ id: "mailbox.search_title", message: "Search" }) : label}</h1>
@@ -197,6 +201,7 @@ export async function ThreadPage(ri: RequestInfo) {
   const last = msgs[msgs.length - 1];
   const lastIncoming = [...msgs].reverse().find((m) => m.direction === "in") ?? last;
   const back = `/mb/${mailbox.id}/${folder}`;
+  const drafts = await threadDrafts(user, mailbox.id, params.threadId);
   const people = new Set(msgs.map((m) => m.from_addr.toLowerCase())).size;
 
   return (
@@ -231,23 +236,15 @@ export async function ThreadPage(ri: RequestInfo) {
           ))}
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Button asChild>
-            <a href={`/mb/${mailbox.id}/compose?reply=${lastIncoming.id}`}>
-              <Reply /> {t({ id: "thread.reply", message: "Reply" })}
-            </a>
-          </Button>
-          <Button variant="outline" asChild>
-            <a href={`/mb/${mailbox.id}/compose?reply=${lastIncoming.id}&all=1`}>
-              <ReplyAll /> {t({ id: "thread.reply_all", message: "Reply all" })}
-            </a>
-          </Button>
-          <Button variant="outline" asChild>
-            <a href={`/mb/${mailbox.id}/compose?forward=${last.id}`}>
-              <Forward /> {t({ id: "thread.forward", message: "Forward" })}
-            </a>
-          </Button>
-        </div>
+        {drafts.length > 0 && (
+          <div className="mt-3 flex flex-col gap-3">
+            {drafts.map((d) => (
+              <ThreadDraft key={d.id} mailboxId={mailbox.id} draft={draftItem(d)} />
+            ))}
+          </div>
+        )}
+
+        <ThreadReply mailboxId={mailbox.id} userId={user.id} replyTo={lastIncoming.id} forward={last.id} draftId={url.searchParams.get("draft")} />
       </div>
     </Shell>
   );
@@ -367,19 +364,19 @@ function MessageCard({
           {!isLast && (
             <>
               <Button variant="ghost" size="sm" className="text-muted-foreground" asChild>
-                <a href={`/mb/${mailboxId}/compose?reply=${m.id}`}>
+                <ReplyLink mailboxId={mailboxId} open={{ reply: m.id }}>
                   <Reply /> {t({ id: "thread.reply", message: "Reply" })}
-                </a>
+                </ReplyLink>
               </Button>
               <Button variant="ghost" size="sm" className="text-muted-foreground" asChild>
-                <a href={`/mb/${mailboxId}/compose?reply=${m.id}&all=1`}>
+                <ReplyLink mailboxId={mailboxId} open={{ reply: m.id, all: true }}>
                   <ReplyAll /> {t({ id: "thread.reply_all", message: "Reply all" })}
-                </a>
+                </ReplyLink>
               </Button>
               <Button variant="ghost" size="sm" className="text-muted-foreground" asChild>
-                <a href={`/mb/${mailboxId}/compose?forward=${m.id}`}>
+                <ReplyLink mailboxId={mailboxId} open={{ forward: m.id }}>
                   <Forward /> {t({ id: "thread.forward", message: "Forward" })}
-                </a>
+                </ReplyLink>
               </Button>
             </>
           )}

@@ -1,3 +1,4 @@
+import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { render, route } from "rwsdk/router";
 import { defineApp, requestInfo, type RequestInfo } from "rwsdk/worker";
@@ -14,6 +15,7 @@ import { Button } from "@/app/components/ui/button";
 import { AuthCard, LoginPage, LoginVerifyPage, SetupPage, loginAction, loginVerifyAction, logoutAction, setupAction } from "@/app/pages/auth";
 import { SecurityPage } from "@/app/pages/security";
 import { ComposePage, SettingsPage } from "@/app/pages/compose";
+import { DraftsPage } from "@/app/pages/drafts";
 import { attachmentHandler, bodyHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
@@ -127,6 +129,7 @@ const app = defineApp([
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),
+    route("/mb/:mailboxId/drafts", [requireUser, requireMailbox, DraftsPage]),
     route("/mb/:mailboxId/thread/:threadId", [requireUser, requireMailbox, requireThread, ThreadPage]),
     route("/mb/:mailboxId/:folder", [requireUser, requireMailbox, requireFolder, FolderPage]),
 
@@ -150,11 +153,13 @@ export default class MailWorker extends WorkerEntrypoint<Env> {
     }
   }
 
-  /** Cron (every minute): retry due webhook deliveries; once an hour, purge old spam and expired sign-in tokens, and once a day look for a new GentleMail. */
+  /** Cron (every minute): retry due webhook deliveries; once an hour, purge old spam, uploads no draft holds and expired sign-in tokens, and once a day look for a new GentleMail. */
   async scheduled(controller: ScheduledController) {
     await retryDueDeliveries();
+    await purgeDeletedDrafts(controller.scheduledTime);
     if (new Date(controller.scheduledTime).getUTCMinutes() === 0) {
       await purgeOldSpam();
+      await purgeOrphanDraftFiles(controller.scheduledTime);
       await purgeExpiredOAuth();
       await checkForUpdates();
     }

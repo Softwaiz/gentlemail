@@ -1,10 +1,11 @@
-import { Archive, Inbox, OctagonAlert, PenLine, Send, Settings, Shield, Trash2, Webhook } from "lucide-react";
+import { Archive, FileText, Inbox, OctagonAlert, PenLine, Send, Settings, Shield, Trash2, Webhook } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { UpdateNews } from "@/lib/updates";
 import { FOLDERS, type Folder, type SwitcherGroup, folderName } from "@/lib/db";
 import { plural, t } from "@lingui/core/macro";
 import { cn } from "@/lib/utils";
 import { LogoMark, Wordmark, hasLogo } from "./brand";
+import { ComposeDock, ComposeFab, NewMessageLink } from "./compose-dock";
 import { MailboxSwitcher } from "./mailbox-switcher";
 import { SidebarNav } from "./mobile-nav";
 import { Toaster } from "./ui/sonner";
@@ -18,13 +19,15 @@ import { UserMenu } from "./user-menu";
 
 export type ShellViewProps = {
   /** Who is signed in, and the language saved on the account. Admins also see Admin, API & webhooks and the version. */
-  user: Pick<User, "name" | "email" | "role" | "language">;
+  user: Pick<User, "name" | "email" | "role" | "language"> & { id?: string };
   /** The mailboxes this person can open, by domain, with their inbox unread counts. */
   groups: SwitcherGroup[];
   /** The mailbox open now, if any: its folders show. */
   mailboxId?: string;
   /** Unread messages per folder of the open mailbox. */
   unread?: Partial<Record<Folder, number>>;
+  /** This person's drafts in the open mailbox. */
+  drafts?: number;
   /** The selected sidebar item: a folder, "settings", "admin", "api" or "security". */
   folder?: string;
   flash?: { msg?: string | null; err?: string | null };
@@ -32,6 +35,8 @@ export type ShellViewProps = {
   update?: UpdateNews | null;
   /** Let the page use the whole content area, edge to edge (mail lists). */
   bleed?: boolean;
+  /** On a phone, New message floats at the bottom right (mail lists). Elsewhere it's in the menu. */
+  fab?: boolean;
   children: React.ReactNode;
 };
 
@@ -50,6 +55,7 @@ function NavItem({
   children,
   count,
   strong,
+  countLabel,
   i,
 }: {
   href: string;
@@ -59,6 +65,8 @@ function NavItem({
   count?: number;
   /** Inbox count stands out; other folders get a quiet number. */
   strong?: boolean;
+  /** What the count is, for screen readers (default: unread messages). */
+  countLabel?: string;
   /** Its place in the phone menu's staggered entrance. */
   i?: number;
 }) {
@@ -83,7 +91,7 @@ function NavItem({
             "rounded-sm px-1.5 text-[11px] leading-[18px] font-bold tabular-nums",
             strong ? "bg-lime text-lime-ink" : "bg-sidebar-accent text-sidebar-foreground/80 group-hover:bg-sidebar",
           )}
-          aria-label={t({ id: "shell.unread_count", message: plural(count, { one: "# unread", other: "# unread" }) })}
+          aria-label={countLabel ?? t({ id: "shell.unread_count", message: plural(count, { one: "# unread", other: "# unread" }) })}
         >
           {count}
         </span>
@@ -92,7 +100,7 @@ function NavItem({
   );
 }
 
-export function ShellView({ user, groups, mailboxId, unread = {}, folder, flash, update, bleed, children }: ShellViewProps) {
+export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, folder, flash, update, bleed, fab, children }: ShellViewProps) {
   const all = groups.flatMap((g) => g.mailboxes);
   const current = all.find((m) => m.id === mailboxId) ?? null;
   // Sent mail is never "unread" for you, so it gets no badge.
@@ -116,17 +124,6 @@ export function ShellView({ user, groups, mailboxId, unread = {}, folder, flash,
               )}
             </a>
           }
-          action={
-            current && (
-              <a
-                href={`/mb/${current.id}/compose`}
-                aria-label={t({ id: "shell.new_message", message: "New message" })}
-                className="grid size-9 place-items-center rounded-md bg-lime text-lime-ink md:hidden"
-              >
-                <PenLine className="size-4" />
-              </a>
-            )
-          }
         >
           {all.length > 0 && (
             <div className="nav-item mb-3" style={{ "--i": 1 } as React.CSSProperties}>
@@ -139,15 +136,15 @@ export function ShellView({ user, groups, mailboxId, unread = {}, folder, flash,
           )}
           {current && (
             <>
-              <a
-                href={`/mb/${current.id}/compose`}
+              <NewMessageLink
+                mailboxId={current.id}
                 style={{ "--i": 2 } as React.CSSProperties}
-                className="nav-item mb-3 flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-lime font-semibold text-lime-ink transition hover:bg-[#f0ff5b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet max-md:h-12"
+                className="nav-item mb-3 flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-lime font-semibold text-lime-ink transition hover:bg-[#f0ff5b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet active:scale-[0.98] max-md:h-12"
               >
                 <PenLine className="size-4" /> {t({ id: "shell.new_message", message: "New message" })}
-              </a>
+              </NewMessageLink>
               <nav aria-label={t({ id: "shell.folders", message: "Folders" })} className="flex flex-col gap-0.5">
-                {FOLDERS.map((f, n) => (
+                {FOLDERS.map((f, n) => [
                   <NavItem
                     key={f.id}
                     href={`/mb/${current.id}/${f.id}`}
@@ -158,8 +155,22 @@ export function ShellView({ user, groups, mailboxId, unread = {}, folder, flash,
                     i={3 + n}
                   >
                     {folderName(f.id)}
-                  </NavItem>
-                ))}
+                  </NavItem>,
+                  // Drafts come after Sent: they're the writer's own, not a folder of mail.
+                  f.id === "sent" && (
+                    <NavItem
+                      key="drafts"
+                      href={`/mb/${current.id}/drafts`}
+                      active={folder === "drafts"}
+                      icon={FileText}
+                      count={drafts}
+                      countLabel={t({ id: "shell.drafts_count", message: plural(drafts, { one: "# draft", other: "# drafts" }) })}
+                      i={3 + n}
+                    >
+                      {t({ id: "folder.drafts", message: "Drafts" })}
+                    </NavItem>
+                  ),
+                ])}
                 <NavItem href={`/mb/${current.id}/settings`} active={folder === "settings"} icon={Settings} i={3 + FOLDERS.length}>
                   {t({ id: "shell.mailbox_settings", message: "Mailbox settings" })}
                 </NavItem>
@@ -199,7 +210,7 @@ export function ShellView({ user, groups, mailboxId, unread = {}, folder, flash,
         </SidebarNav>
       </aside>
 
-      <main className={cn("flex min-w-0 flex-col", !bleed && "px-4 pt-6 pb-20 md:px-8 md:pt-7")}>
+      <main className={cn("flex min-w-0 flex-col", !bleed && "px-4 pt-6 pb-20 md:px-8 md:pt-7", fab && current && "max-md:pb-24")}>
         {(flash?.msg || flash?.err) && (
           <div className={cn(bleed && "px-4 pt-4 md:px-6")}>
             {flash?.msg && (
@@ -220,7 +231,11 @@ export function ShellView({ user, groups, mailboxId, unread = {}, folder, flash,
         )}
         {children}
       </main>
-      <Toaster position="bottom-right" />
+      {/* Messages being written stay here, docked at the bottom right, from page to page. */}
+      {user.id && <ComposeDock userId={user.id} />}
+      {fab && current && <ComposeFab mailboxId={current.id} />}
+      {/* At the top: the bottom of the screen is where messages are written. */}
+      <Toaster position="top-center" />
     </div>
   );
 }

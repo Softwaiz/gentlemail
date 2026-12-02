@@ -53,4 +53,33 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+/**
+ * The app's tooltip around one control, with its own provider: for an icon button anywhere,
+ * instead of the browser's `title`, so every hint looks the same as on the inbox rows.
+ */
+function Hint({
+  label,
+  keys,
+  side,
+  children,
+}: {
+  label: React.ReactNode
+  /** A keyboard shortcut, shown after the label. */
+  keys?: string
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>["side"]
+  children: React.ReactElement
+}) {
+  return (
+    <TooltipProvider delayDuration={400}>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent side={side}>
+          {label}
+          {keys && <span className="ml-2 opacity-60">{keys}</span>}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Hint }

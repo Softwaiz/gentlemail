@@ -38,6 +38,8 @@ export type SendInput = {
   html?: string;
   /** Quote the original below the new text (default true). */
   quote?: boolean;
+  /** Run in the same step that stores the sent copy (deleting the draft it was written in). */
+  alsoRun?: D1PreparedStatement[];
 };
 
 const toApi = (a: Addr): string | EmailAddress => (a.name ? { email: a.address, name: a.name } : a.address);
@@ -305,7 +307,7 @@ export async function sendMail(input: SendInput): Promise<string> {
       ),
     );
   }
-  await env.DB.batch(stmts);
+  await env.DB.batch([...stmts, ...(input.alsoRun ?? [])]);
   waitUntil(emitMessageEvent("message.sent", id).catch((e) => console.error("webhook emit failed", e)));
   return id;
 }

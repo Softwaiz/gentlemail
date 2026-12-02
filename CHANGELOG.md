@@ -11,7 +11,12 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 ## Unreleased
 
 ### Added
+- Notifications on phones and computers, even when the webmail is closed. Turn them on from **Notifications** in the menu under your name, once on each device: Chrome, Edge, Firefox, Opera and Safari, on Android, Windows, Mac and Linux, and on an iPhone or iPad from the webmail added to the Home Screen. Each mailbox has its own choice (every new message, only important ones, or nothing), where important means a sender or domain on your list, a word of your list in the subject, or a reply in a conversation the mailbox wrote in. Quiet hours hold back everything but important mail, a conversation can be muted (**Mute**, above it), and the preview can be turned off so nothing shows on a locked screen. Notifications are sent by your Worker with Web Push, encrypted for each device: no third-party service, nothing for an admin to set up. Spam never notifies. See [Notifications](https://gentlemail.dev/docs/guides/notifications/). ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
+- The webmail can be installed as an app on a phone or computer. The number of unread messages shows in the browser tab and on the app's icon, and a mail list shows new mail as it comes, without reloading. ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
 - The README has an **Install with Appflare** button next to **Deploy to Cloudflare**, for people who run [Appflare](https://appflare.dev): it installs a packaged release with no repository of your own, and you update it from Appflare. ([#56](https://github.com/Softwaiz/gentlemail/pull/56))
+
+### Upgrading
+- Migration `0013_notifications.sql` (devices and notification settings). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying. Until then, mail is received as usual, but notifications can't be turned on. ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
 
 ## 0.9.0 (2026-12-02)
 

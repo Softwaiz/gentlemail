@@ -34,6 +34,8 @@ import {
 } from "@/app/api";
 import { DevelopersPage, WebhookPage } from "@/app/pages/developers";
 import { mcpHandler } from "@/app/mcp";
+import { manifestHandler } from "@/app/manifest";
+import { NotificationsPage } from "@/app/pages/notifications";
 import {
   AuthorizePage,
   authorizationServerMetadata,
@@ -75,6 +77,8 @@ const app = defineApp([
 
   // Raw (non-HTML-document) endpoints
   route("/logout", { post: logoutAction }),
+  // The web app manifest (install on a phone or computer; notifications on an iPhone need it).
+  route("/manifest.webmanifest", { get: manifestHandler }),
   route("/attachments/:id", [requireUser, attachmentHandler]),
   route("/raw/:id", [requireUser, rawHandler]),
   route("/signature-logo/:mailboxId", [requireUser, signatureLogoHandler]),
@@ -103,6 +107,7 @@ const app = defineApp([
     route("/oauth/authorize", { get: AuthorizePage, post: authorizeAction }),
     // Open even when two-step is required and not set up yet: it's where it gets set up.
     route("/account/security", [requireSignedIn, SecurityPage]),
+    route("/account/notifications", [requireUser, NotificationsPage]),
     route("/", [requireUser, home]),
     route("/no-mailbox", [
       requireUser,

@@ -4,9 +4,10 @@ import type { UpdateNews } from "@/lib/updates";
 import { FOLDERS, type Folder, type SwitcherGroup, folderName } from "@/lib/db";
 import { plural, t } from "@lingui/core/macro";
 import { cn } from "@/lib/utils";
-import { LogoMark, Wordmark, hasLogo } from "./brand";
+import { LogoMark, Wordmark, appName, hasLogo } from "./brand";
 import { ComposeDock, ComposeFab, NewMessageLink } from "./compose-dock";
 import { MailboxSwitcher } from "./mailbox-switcher";
+import { PushSync } from "./push";
 import { SidebarNav } from "./mobile-nav";
 import { Toaster } from "./ui/sonner";
 import { UpdateNotice } from "./update-notice";
@@ -28,7 +29,7 @@ export type ShellViewProps = {
   unread?: Partial<Record<Folder, number>>;
   /** This person's drafts in the open mailbox. */
   drafts?: number;
-  /** The selected sidebar item: a folder, "settings", "admin", "api" or "security". */
+  /** The selected sidebar item: a folder, "settings", "admin", "api", "security" or "notifications". */
   folder?: string;
   flash?: { msg?: string | null; err?: string | null };
   /** A newer GentleMail, for admins. */
@@ -234,6 +235,8 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
       {/* Messages being written stay here, docked at the bottom right, from page to page. */}
       {user.id && <ComposeDock userId={user.id} />}
       {fab && current && <ComposeFab mailboxId={current.id} />}
+      {/* The unread count in the tab and on the app icon; new mail refreshes the list. */}
+      <PushSync unread={all.reduce((n, m) => n + (m.unread || 0), 0)} appName={appName()} />
       {/* At the top: the bottom of the screen is where messages are written. */}
       <Toaster position="top-center" />
     </div>

@@ -8,6 +8,8 @@ import { Field, Section } from "@/app/components/section";
 import { SignatureFields } from "@/app/components/signature-fields";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { Input } from "@/app/components/ui/input";
+import { Button } from "@/app/components/ui/button";
+import { Bell } from "lucide-react";
 import { missing } from "@/app/pages/errors";
 import { redirect } from "@/app/http";
 import type { SenderRule } from "@/lib/spam";
@@ -80,7 +82,13 @@ export async function SettingsPage(ri: RequestInfo) {
 
   return (
     <Shell user={user} mailboxId={mailbox.id} folder="settings">
-      <PageHeader title={t({ id: "settings.title", message: "Mailbox settings" })} sub={mailbox.address} />
+      <PageHeader title={t({ id: "settings.title", message: "Mailbox settings" })} sub={mailbox.address}>
+        <Button variant="outline" size="sm" asChild>
+          <a href={`/account/notifications?mailbox=${mailbox.id}`}>
+            <Bell /> {t({ id: "settings.notifications", message: "Notifications" })}
+          </a>
+        </Button>
+      </PageHeader>
       <div className="grid gap-6 xl:grid-cols-2">
         <Section title={t({ id: "settings.name_signature", message: "Name and signature" })}>
           <ActionForm action={saveMailboxSettings} submitLabel={t({ id: "common.save", message: "Save" })}>

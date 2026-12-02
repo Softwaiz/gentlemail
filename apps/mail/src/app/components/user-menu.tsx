@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Languages, LogOut, Monitor, Moon, Shield, Sun } from "lucide-react";
+import { Bell, KeyRound, Languages, LogOut, Monitor, Moon, Shield, Sun } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -83,6 +83,11 @@ export function UserMenu({ name, email, isAdmin, language }: { name: string; ema
         <DropdownMenuItem asChild>
           <a href="/account/security">
             <KeyRound /> {t({ id: "menu.security", message: "Security" })}
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href="/account/notifications">
+            <Bell /> {t({ id: "menu.notifications", message: "Notifications" })}
           </a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

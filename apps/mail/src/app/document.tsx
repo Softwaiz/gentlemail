@@ -13,6 +13,8 @@ export const Document: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <meta name="robots" content="noindex, nofollow" />
       <title>{env.APP_NAME || "Mail"}</title>
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+      <link rel="manifest" href="/manifest.webmanifest" />
+      <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       <link rel="stylesheet" href={styles} />
       <link rel="modulepreload" href="/src/client.tsx" />
     </head>

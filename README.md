@@ -11,6 +11,7 @@ One deployment serves any number of domains, mailboxes and people for the $5/mon
 
 - **Inbox and outbox**: a real webmail for people (conversations, search, attachments, spam folder, blocking) and a REST API for code.
 - **Many domains, one deployment**: add domains and mailboxes in Admin, and choose which people can open which mailboxes.
+- **Notifications**: new mail on your phone and computer (Web Push, no third-party service), with rules per mailbox, quiet hours and muted conversations.
 - **Webhooks**: signed `message.received` and `message.sent` events with retries, to automate invoices, support alerts and more.
 - **AI assistants (MCP)**: connect Claude, ChatGPT or Cursor by signing in; they search, read and answer mail in the mailboxes you tick, and ask before sending.
 - **Your infrastructure**: mail is stored in your own D1 database and R2 bucket, and sent with Cloudflare Email Service.

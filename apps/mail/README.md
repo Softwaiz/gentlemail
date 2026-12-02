@@ -262,7 +262,7 @@ apps/mail/
 ├── package.json             scripts (see below) and the descriptions the Deploy button shows
 ├── .dev.vars.example        secrets the app expects (SETUP_TOKEN)
 ├── migrations/              D1 schema as numbered SQL files, applied in order
-├── public/                  static files (favicon)
+├── public/                  static files: favicon, app icons, sw.js (the service worker that shows notifications)
 ├── types/                   ambient TypeScript types
 ├── .storybook/              Storybook: its own Vite config, toolbar, and the fakes stories use (see Storybook)
 ├── scripts/                 compare-pages.mjs (see Storybook)
@@ -283,11 +283,13 @@ apps/mail/
     └── lib/
         ├── db.ts            row types and shared queries (mailbox access, attachments…)
         ├── auth.ts          PBKDF2 passwords, D1 sessions
-        ├── inbound.ts       receive: parse → spam rules → D1/R2 → webhooks
+        ├── inbound.ts       receive: parse → spam rules → D1/R2 → webhooks and notifications
         ├── outbound.ts      send via the EMAIL binding → saved in Sent
         ├── threads.ts       conversation grouping
         ├── spam.ts          spam rules, sender lists, 30-day purge
         ├── apikeys.ts       API keys and their access checks
+        ├── notifications.ts who is notified about new mail (rules, quiet hours, muted conversations), devices
+        ├── webpush.ts       Web Push sent by the Worker itself: VAPID keys and message encryption (RFC 8291/8292)
         └── webhooks.ts      webhook signing, delivery, retries
 ```
 

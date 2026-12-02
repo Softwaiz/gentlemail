@@ -1,10 +1,11 @@
 "use client";
 
-import { Archive, Inbox, Mail, OctagonAlert, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { Archive, Bell, BellOff, Inbox, Mail, OctagonAlert, ShieldCheck, Star, Trash2 } from "lucide-react";
 import { useEffect, useTransition } from "react";
 import { navigate } from "rwsdk/client";
 import { toast } from "sonner";
 import { type MailAction, markThreadRead, updateMessages } from "@/app/actions/mail";
+import { muteThread } from "@/app/actions/notifications";
 import { Button } from "@/app/components/ui/button";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
@@ -39,8 +40,32 @@ export function MarkThreadRead({ mailboxId, threadId, folder }: { mailboxId: str
   return null;
 }
 
-/** Actions above a conversation. Moving it away returns to the folder. */
-export function ThreadToolbar({ mailboxId, threadId, folder }: { mailboxId: string; threadId: string; folder: string }) {
+/**
+ * Mutes or unmutes notifications for this conversation, for the person signed in only. The action's
+ * re-render brings the new state back.
+ */
+export function MuteButton({ mailboxId, threadId, muted, className }: { mailboxId: string; threadId: string; muted: boolean; className?: string }) {
+  const [pending, start] = useTransition();
+  const toggle = () =>
+    start(async () => {
+      try {
+        const r = await muteThread({ mailboxId, threadId, muted: !muted });
+        if (r && !r.ok) return void toast.error(r.error);
+        if (r?.message) toast.success(r.message);
+      } catch {
+        toast.error(t({ id: "common.failed_connection", message: "That didn't work. Check your connection and try again." }));
+      }
+    });
+  return (
+    <Button variant="ghost" size="sm" className={className} disabled={pending} aria-pressed={muted} onClick={toggle}>
+      {muted ? <BellOff /> : <Bell />}
+      {muted ? t({ id: "action.unmute", message: "Unmute" }) : t({ id: "action.mute", message: "Mute" })}
+    </Button>
+  );
+}
+
+/** Actions above a conversation. Moving it away returns to the folder. `muted` shows the Mute button (not in Sent, Spam or Trash). */
+export function ThreadToolbar({ mailboxId, threadId, folder, muted }: { mailboxId: string; threadId: string; folder: string; muted?: boolean }) {
   const { run, pending } = useMailAction(mailboxId);
   const back = `/mb/${mailboxId}/${folder}`;
   const act = (action: MailAction, leave = true) => run({ ids: [threadId], scope: "thread", folder, action }, leave ? back : undefined);
@@ -63,6 +88,9 @@ export function ThreadToolbar({ mailboxId, threadId, folder }: { mailboxId: stri
         <Button variant="ghost" size="sm" className={btn} onClick={() => act("archive")}>
           <Archive /> {t({ id: "action.archive", message: "Archive" })}
         </Button>
+      )}
+      {muted !== undefined && (folder === "inbox" || folder === "archive") && (
+        <MuteButton mailboxId={mailboxId} threadId={threadId} muted={muted} className={btn} />
       )}
       <Button variant="ghost" size="sm" className={btn} onClick={() => act("unread")}>
         <Mail /> {t({ id: "action.mark_unread", message: "Mark unread" })}

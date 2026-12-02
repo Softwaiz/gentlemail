@@ -9,13 +9,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #. placeholder {0}: bcc.map(formatAddr).join(", ")
-#: src/app/pages/mailbox.tsx:293
+#: src/app/pages/mailbox.tsx:295
 msgid "thread.bcc"
 msgstr ", bcc {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: cc.map(formatAddr).join(", ")
-#: src/app/pages/mailbox.tsx:292
+#: src/app/pages/mailbox.tsx:294
 msgid "thread.cc"
 msgstr ", cc {0}"
 
@@ -32,9 +32,15 @@ msgstr "(no recipient)"
 #. js-lingui-explicit-id
 #: src/app/components/drafts-list.tsx:187
 #: src/app/components/message-list.tsx:154
-#: src/app/pages/mailbox.tsx:214
+#: src/app/pages/mailbox.tsx:216
+#: src/lib/notifications.ts:230
 msgid "common.no_subject"
 msgstr "(no subject)"
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:239
+msgid "notify.this_one"
+msgstr "(this device)"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:301
@@ -49,13 +55,13 @@ msgstr "{0, plural, one {# attempt} other {# attempts}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox.tsx:119
+#: src/app/pages/mailbox.tsx:120
 msgid "mailbox.count_unread"
 msgstr "{0, plural, one {# conversation, {unreadHere} unread} other {# conversations, {unreadHere} unread}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox.tsx:120
+#: src/app/pages/mailbox.tsx:121
 msgid "mailbox.count"
 msgstr "{0, plural, one {# conversation} other {# conversations}}"
 
@@ -89,7 +95,7 @@ msgstr "{0, plural, one {# message} other {# messages}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: msgs.length
-#: src/app/pages/mailbox.tsx:217
+#: src/app/pages/mailbox.tsx:219
 msgid "thread.messages"
 msgstr "{0, plural, one {# message} other {# messages}}"
 
@@ -108,13 +114,13 @@ msgstr "{0, plural, one {# user} other {# users}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox.tsx:116
+#: src/app/pages/mailbox.tsx:117
 msgid "mailbox.count_more_unread"
 msgstr "{0, plural, one {#+ conversation, {unreadHere} unread} other {#+ conversations, {unreadHere} unread}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox.tsx:117
+#: src/app/pages/mailbox.tsx:118
 msgid "mailbox.count_more"
 msgstr "{0, plural, one {#+ conversation} other {#+ conversations}}"
 
@@ -200,7 +206,7 @@ msgid "dock.made_room"
 msgstr "{closed, plural, one {An older message closed to make room. It's kept in Drafts.} other {# older messages closed to make room. They're kept in Drafts.}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:94
+#: src/app/components/shell-view.tsx:95
 msgid "shell.unread_count"
 msgstr "{count, plural, one {# unread} other {# unread}}"
 
@@ -210,12 +216,12 @@ msgid "domains.active_label"
 msgstr "{d} active"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:167
+#: src/app/components/shell-view.tsx:168
 msgid "shell.drafts_count"
 msgstr "{drafts, plural, one {# draft} other {# drafts}}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:141
+#: src/app/pages/mailbox.tsx:142
 msgid "mailbox.empty"
 msgstr "{label} is empty"
 
@@ -245,7 +251,7 @@ msgid "admin.domain_exists"
 msgstr "{name} is already added."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:218
+#: src/app/pages/mailbox.tsx:220
 msgid "thread.people"
 msgstr "{people, plural, one {# person} other {# people}}"
 
@@ -295,6 +301,11 @@ msgstr "A message can carry at most 32 files, images inside it included."
 #: src/app/components/access-summary.tsx:27
 msgid "access.removed_domain"
 msgstr "a removed domain"
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:123
+msgid "notify.replies_hint"
+msgstr "A reply in a conversation this mailbox wrote in."
 
 #. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:176
@@ -421,6 +432,12 @@ msgid "developers.add_webhook"
 msgstr "Add webhook"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: d.createdAt
+#: src/app/components/push.tsx:246
+msgid "notify.device_added"
+msgstr "Added {0}"
+
+#. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:101
 msgid "signature.hint"
 msgstr "Added below new messages, replies and forwards, logo included. You can leave it out of any single message."
@@ -455,7 +472,7 @@ msgid "domains.admin"
 msgstr "Admin"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:189
+#: src/app/components/shell-view.tsx:190
 msgid "shell.admin"
 msgstr "Admin"
 
@@ -557,7 +574,7 @@ msgid "developers.api_webhooks"
 msgstr "API & webhooks"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:192
+#: src/app/components/shell-view.tsx:193
 msgid "shell.api"
 msgstr "API & webhooks"
 
@@ -579,7 +596,7 @@ msgstr "Archive"
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:93
 #: src/app/components/message-list.tsx:164
-#: src/app/components/thread-actions.tsx:64
+#: src/app/components/thread-actions.tsx:89
 msgid "action.archive"
 msgstr "Archive"
 
@@ -589,7 +606,7 @@ msgid "done.archive"
 msgstr "Archived."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:111
+#: src/worker.tsx:116
 msgid "nomailbox.body"
 msgstr "Ask an admin to give you access to a mailbox, then sign in again."
 
@@ -643,7 +660,7 @@ msgid "updates.steps"
 msgstr "Before you update"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:69
+#: src/app/pages/compose.tsx:71
 msgid "settings.blocked"
 msgstr "Blocked senders"
 
@@ -803,7 +820,7 @@ msgid "drafts.continue"
 msgstr "Continue writing"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:147
+#: src/app/pages/mailbox.tsx:148
 msgid "mailbox.empty_hint"
 msgstr "Conversations you move here show up in this list."
 
@@ -885,7 +902,7 @@ msgstr "Delete forever"
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:103
 #: src/app/components/message-list.tsx:174
-#: src/app/components/thread-actions.tsx:77
+#: src/app/components/thread-actions.tsx:105
 msgid "action.delete_forever"
 msgstr "Delete forever"
 
@@ -929,6 +946,16 @@ msgstr "Delivered."
 #: src/app/pages/admin.tsx:404
 msgid "admin.details"
 msgstr "Details"
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:86
+msgid "notify.device_removed"
+msgstr "Device removed. It won't get notifications any more."
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:55
+msgid "notify.devices_title"
+msgstr "Devices"
 
 #. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:46
@@ -1011,7 +1038,7 @@ msgid "keys.done"
 msgstr "Done"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:352
+#: src/app/pages/mailbox.tsx:354
 msgid "thread.download"
 msgstr "Download"
 
@@ -1032,7 +1059,7 @@ msgid "drafts.label"
 msgstr "Draft"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:170
+#: src/app/components/shell-view.tsx:171
 #: src/app/pages/drafts-views.tsx:23
 msgid "folder.drafts"
 msgstr "Drafts"
@@ -1110,6 +1137,11 @@ msgid "admin.every_message_attachment_deleted"
 msgstr "Every message and attachment in it is deleted. Mail sent to the address afterwards is rejected."
 
 #. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:46
+msgid "notify.mode_all"
+msgstr "Every new message"
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:397
 msgid "developers.status_failed"
 msgstr "failed"
@@ -1131,7 +1163,7 @@ msgid "spam.flagged"
 msgstr "Flagged as spam before it reached us."
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:146
+#: src/app/components/shell-view.tsx:147
 msgid "shell.folders"
 msgstr "Folders"
 
@@ -1148,13 +1180,13 @@ msgstr "Formatting"
 #. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:295
 #: src/app/components/thread-reply.tsx:147
-#: src/app/pages/compose.tsx:43
+#: src/app/pages/compose.tsx:45
 msgid "composer.title_forward"
 msgstr "Forward"
 
 #. js-lingui-explicit-id
 #: src/app/components/thread-reply.tsx:200
-#: src/app/pages/mailbox.tsx:378
+#: src/app/pages/mailbox.tsx:380
 msgid "thread.forward"
 msgstr "Forward"
 
@@ -1168,6 +1200,11 @@ msgstr "Forward"
 #: src/app/components/composer.tsx:124
 msgid "composer.quote_forward"
 msgstr "Forwarded message from {0}, added below your text"
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:85
+msgid "notify.quiet_from"
+msgstr "From"
 
 #. js-lingui-explicit-id
 #: src/app/components/composer.tsx:70
@@ -1214,6 +1251,16 @@ msgstr "GentleMail checks for new versions."
 #: src/app/actions/updates.ts:24
 msgid "updates.off_done"
 msgstr "GentleMail no longer checks for new versions."
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:203
+msgid "notify.here_off"
+msgstr "Get told about new mail, even when the webmail is closed."
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:127
+msgid "notify.quiet_invalid"
+msgstr "Give a start and an end time for quiet hours."
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:221
@@ -1303,8 +1350,18 @@ msgid "mfa.save_codes_body"
 msgstr "If you lose your phone, each of these codes lets you sign in once. Keep them somewhere safe, like your password manager. This is the only time they're shown."
 
 #. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:108
+msgid "notify.senders"
+msgstr "Important senders"
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:114
+msgid "notify.keywords"
+msgstr "Important words in the subject"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: spamReason(m.spam_reason)
-#: src/app/pages/mailbox.tsx:308
+#: src/app/pages/mailbox.tsx:310
 msgid "thread.in_spam"
 msgstr "In spam: {0}"
 
@@ -1385,9 +1442,15 @@ msgid "admin.key_revoked_programs_using"
 msgstr "Key revoked. Programs using it are refused from now on."
 
 #. js-lingui-explicit-id
-#: src/app/components/user-menu.tsx:108
+#: src/app/components/user-menu.tsx:113
 msgid "menu.language"
 msgstr "Language"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: d.lastSentAt
+#: src/app/components/push.tsx:245
+msgid "notify.device_last"
+msgstr "Last notified {0}"
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:230
@@ -1447,8 +1510,8 @@ msgid "setup.no_token_local"
 msgstr "Locally, put <0>SETUP_TOKEN=…</0> in <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
-#: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:114
+#: src/app/components/user-menu.tsx:127
+#: src/worker.tsx:119
 msgid "menu.logout"
 msgstr "Log out"
 
@@ -1517,12 +1580,12 @@ msgid "admin.mailbox_saved"
 msgstr "Mailbox saved."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:83
+#: src/app/pages/compose.tsx:85
 msgid "settings.title"
 msgstr "Mailbox settings"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:175
+#: src/app/components/shell-view.tsx:176
 msgid "shell.mailbox_settings"
 msgstr "Mailbox settings"
 
@@ -1566,7 +1629,7 @@ msgstr "Mark read"
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:99
 #: src/app/components/message-list.tsx:170
-#: src/app/components/thread-actions.tsx:68
+#: src/app/components/thread-actions.tsx:96
 msgid "action.mark_unread"
 msgstr "Mark unread"
 
@@ -1637,7 +1700,7 @@ msgstr "Mixed MX records: {0}"
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:94
 #: src/app/components/message-list.tsx:165
-#: src/app/components/thread-actions.tsx:58
+#: src/app/components/thread-actions.tsx:83
 msgid "action.to_inbox"
 msgstr "Move to inbox"
 
@@ -1655,6 +1718,16 @@ msgstr "Moved to trash."
 #: src/app/pages/developers.tsx:52
 msgid "developers.must_https_we_post"
 msgstr "Must be https. We POST each event here."
+
+#. js-lingui-explicit-id
+#: src/app/components/thread-actions.tsx:62
+msgid "action.mute"
+msgstr "Mute"
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:173
+msgid "notify.muted"
+msgstr "Muted. You won't be notified about this conversation."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: hosts.join(", ")
@@ -1680,7 +1753,7 @@ msgid "keys.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:85
+#: src/app/pages/compose.tsx:93
 msgid "settings.name_signature"
 msgstr "Name and signature"
 
@@ -1724,9 +1797,14 @@ msgstr "New key"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/pages/mailbox.tsx:146
+#: src/app/pages/mailbox.tsx:147
 msgid "mailbox.empty_inbox_hint"
 msgstr "New mail to {0} shows up here."
+
+#. js-lingui-explicit-id
+#: src/lib/notifications.ts:232
+msgid "notify.test_body"
+msgstr "New mail will show here on this device."
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:165
@@ -1736,15 +1814,20 @@ msgstr "New mailbox"
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:296
-#: src/app/pages/compose.tsx:44
+#: src/app/pages/compose.tsx:46
 msgid "composer.title_new"
 msgstr "New message"
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:542
-#: src/app/components/shell-view.tsx:144
+#: src/app/components/shell-view.tsx:145
 msgid "shell.new_message"
 msgstr "New message"
+
+#. js-lingui-explicit-id
+#: src/lib/notifications.ts:229
+msgid "notify.new_in"
+msgstr "New message in {mailbox}"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:105
@@ -1780,7 +1863,7 @@ msgid "developers.new_webhook"
 msgstr "New webhook"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:159
+#: src/app/pages/mailbox.tsx:160
 msgid "mailbox.newer"
 msgstr "Newer"
 
@@ -1798,6 +1881,11 @@ msgstr "No access to your app? Type one of your recovery codes (like <0>abcde-23
 #: src/app/components/connections.tsx:105
 msgid "connections.none"
 msgstr "No assistant connected yet."
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:230
+msgid "notify.no_devices"
+msgstr "No device yet. Turn notifications on from each phone or computer you use."
 
 #. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:107
@@ -1825,7 +1913,7 @@ msgid "switcher.none"
 msgstr "No mailbox matches."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:110
+#: src/worker.tsx:115
 msgid "nomailbox.title"
 msgstr "No mailbox yet"
 
@@ -1836,7 +1924,7 @@ msgid "admin.no_mailboxes_yet"
 msgstr "No mailboxes yet."
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:180
+#: src/app/components/shell-view.tsx:181
 msgid "shell.no_mailboxes"
 msgstr "No mailboxes yet."
 
@@ -1881,18 +1969,18 @@ msgid "developers.no_webhooks_yet_add"
 msgstr "No webhooks yet. Add one to start a workflow when mail arrives."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:93
-#: src/app/pages/mailbox.tsx:291
+#: src/app/pages/mailbox.tsx:94
+#: src/app/pages/mailbox.tsx:293
 msgid "list.nobody"
 msgstr "nobody"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:71
+#: src/app/pages/compose.tsx:73
 msgid "settings.blocked_none"
 msgstr "Nobody blocked."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:77
+#: src/app/pages/compose.tsx:79
 msgid "settings.trusted_none"
 msgstr "Nobody trusted yet."
 
@@ -1925,7 +2013,7 @@ msgstr "Not saved, trying again"
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:95
 #: src/app/components/message-list.tsx:166
-#: src/app/components/thread-actions.tsx:52
+#: src/app/components/thread-actions.tsx:77
 msgid "action.not_spam"
 msgstr "Not spam"
 
@@ -1935,7 +2023,12 @@ msgid "done.not_spam"
 msgstr "Not spam. Mail from this sender stays in the inbox."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:141
+#: src/app/pages/notifications-views.tsx:48
+msgid "notify.mode_none"
+msgstr "Nothing"
+
+#. js-lingui-explicit-id
+#: src/app/pages/mailbox.tsx:142
 msgid "mailbox.nothing_found"
 msgstr "Nothing found"
 
@@ -1948,6 +2041,71 @@ msgstr "Nothing sent yet. Use “Send test event” to try your receiver."
 #: src/app/components/drafts-list.tsx:267
 msgid "drafts.nothing_written"
 msgstr "Nothing written yet."
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:136
+msgid "notify.prefs_saved"
+msgstr "Notification settings saved."
+
+#. js-lingui-explicit-id
+#: src/app/pages/compose.tsx:88
+msgid "settings.notifications"
+msgstr "Notifications"
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:52
+msgid "notify.title"
+msgstr "Notifications"
+
+#. js-lingui-explicit-id
+#: src/app/components/user-menu.tsx:90
+msgid "menu.notifications"
+msgstr "Notifications"
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:75
+msgid "notify.device_resumed"
+msgstr "Notifications are back on for this device."
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:197
+msgid "notify.denied"
+msgstr "Notifications are blocked for this site. Allow them in the browser's site settings, then come back here."
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:171
+msgid "notify.off_here"
+msgstr "Notifications are off for this device."
+
+#. js-lingui-explicit-id
+#: src/lib/notifications.ts:231
+msgid "notify.test_title"
+msgstr "Notifications are on"
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:157
+msgid "notify.on_here"
+msgstr "Notifications are on for this device."
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:202
+msgid "notify.here_on"
+msgstr "Notifications are on."
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:76
+msgid "notify.device_paused"
+msgstr "Notifications are paused on this device."
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:249
+msgid "notify.device_switch"
+msgstr "Notifications on this device"
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:104
+msgid "notify.mode"
+msgstr "Notify me about"
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:447
@@ -1975,12 +2133,17 @@ msgid "updates.check_off"
 msgstr "Off: GentleMail doesn't contact gentlemail.dev, and admins aren't told about new versions, security fixes included."
 
 #. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:73
+msgid "notify.preview_hint"
+msgstr "Off: notifications only say which mailbox has new mail, so nothing shows on a locked screen."
+
+#. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:121
 msgid "domains.state_ok"
 msgstr "OK"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:164
+#: src/app/pages/mailbox.tsx:165
 msgid "mailbox.older"
 msgstr "Older"
 
@@ -2001,6 +2164,16 @@ msgid "mfa.on"
 msgstr "On"
 
 #. js-lingui-explicit-id
+#: src/app/components/push.tsx:192
+msgid "notify.install_first"
+msgstr "On an iPhone or iPad, add this webmail to your Home Screen first (Share, then Add to Home Screen), then open it from there."
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:65
+msgid "notify.prefs_title"
+msgstr "On every device"
+
+#. js-lingui-explicit-id
 #: src/app/components/mfa-panel.tsx:85
 msgid "mfa.on_since"
 msgstr "On since {enabledAt}"
@@ -2016,6 +2189,16 @@ msgid "admin.require_on"
 msgstr "On: people without it must set it up before they can open their mail."
 
 #. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:115
+msgid "notify.keywords_hint"
+msgstr "One per line, such as invoice or urgent. Upper and lower case don't matter."
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:109
+msgid "notify.senders_hint"
+msgstr "One per line: an address (jane@example.com) or a whole domain (@example.com)."
+
+#. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:53
 msgid "errors.admin_restricted_body"
 msgstr "Only admins can open this page."
@@ -2024,6 +2207,16 @@ msgstr "Only admins can open this page."
 #: src/app/pages/admin.tsx:116
 msgid "admin.only_applies_members_admins"
 msgstr "Only applies to members. Admins open every mailbox."
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:47
+msgid "notify.mode_important"
+msgstr "Only important messages"
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:82
+msgid "notify.quiet_hint"
+msgstr "Only important messages notify during these hours, in your time zone."
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:278
@@ -2058,7 +2251,7 @@ msgid "updates.guide"
 msgstr "Open the guide"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:317
+#: src/app/pages/mailbox.tsx:319
 msgid "thread.open_with_images"
 msgstr "Open with images"
 
@@ -2098,7 +2291,7 @@ msgid "keys.organize"
 msgstr "Organize"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:387
+#: src/app/pages/mailbox.tsx:389
 msgid "thread.original"
 msgstr "Original .eml"
 
@@ -2159,6 +2352,11 @@ msgid "admin.pick_least_one_event"
 msgstr "Pick at least one event."
 
 #. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:148
+msgid "notify.mode_invalid"
+msgstr "Pick what to be notified about."
+
+#. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:125
 msgid "signature.logo_hint"
 msgstr "PNG, JPEG or GIF, up to 200 KB"
@@ -2202,6 +2400,16 @@ msgstr "queued"
 #: src/app/pages/developers.tsx:346
 msgid "developers.quick_reference"
 msgstr "Quick reference"
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:81
+msgid "notify.quiet"
+msgstr "Quiet hours"
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:128
+msgid "notify.quiet_same"
+msgstr "Quiet hours need to start and end at different times."
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:448
@@ -2264,7 +2472,7 @@ msgid "admin.recipients_see_next_address"
 msgstr "Recipients see it next to the address."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:88
+#: src/app/pages/compose.tsx:96
 msgid "settings.sender_name_hint"
 msgstr "Recipients see this next to the address."
 
@@ -2279,7 +2487,7 @@ msgid "mfa.file_title"
 msgstr "Recovery codes for {email} on {host}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:315
+#: src/app/pages/mailbox.tsx:317
 msgid "thread.images_blocked"
 msgstr "Remote images are blocked to protect your privacy."
 
@@ -2289,7 +2497,7 @@ msgid "admin.remove"
 msgstr "Remove"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:109
+#: src/app/pages/compose.tsx:117
 msgid "common.remove"
 msgstr "Remove"
 
@@ -2314,6 +2522,11 @@ msgstr "Remove {d}"
 #: src/app/pages/domains.tsx:246
 msgid "domains.remove_title"
 msgstr "Remove {d}?"
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:256
+msgid "notify.remove_device"
+msgstr "Remove device"
 
 #. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:230
@@ -2355,15 +2568,20 @@ msgid "signature.logo_replace"
 msgstr "Replace logo"
 
 #. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:122
+msgid "notify.replies"
+msgstr "Replies are important"
+
+#. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:293
 #: src/app/components/thread-reply.tsx:147
-#: src/app/pages/compose.tsx:41
+#: src/app/pages/compose.tsx:43
 msgid "composer.title_reply"
 msgstr "Reply"
 
 #. js-lingui-explicit-id
 #: src/app/components/thread-reply.tsx:190
-#: src/app/pages/mailbox.tsx:368
+#: src/app/pages/mailbox.tsx:370
 msgid "thread.reply"
 msgstr "Reply"
 
@@ -2374,7 +2592,7 @@ msgstr "Reply"
 
 #. js-lingui-explicit-id
 #: src/app/components/thread-reply.tsx:195
-#: src/app/pages/mailbox.tsx:373
+#: src/app/pages/mailbox.tsx:375
 msgid "thread.reply_all"
 msgstr "Reply all"
 
@@ -2408,7 +2626,7 @@ msgstr "Reset two-step verification for {0}?"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/pages/mailbox.tsx:111
+#: src/app/pages/mailbox.tsx:112
 msgid "mailbox.search_results"
 msgstr "Results for “{q}” in {0}"
 
@@ -2450,7 +2668,7 @@ msgid "domains.run_once_from_apps"
 msgstr "Run once, from apps/mail, logged in to the Cloudflare account that owns the zone."
 
 #. js-lingui-explicit-id
-#: src/app/components/user-menu.tsx:117
+#: src/app/components/user-menu.tsx:122
 msgid "menu.language_browser"
 msgstr "Same as browser"
 
@@ -2461,7 +2679,9 @@ msgstr "Same as device"
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:738
-#: src/app/pages/compose.tsx:86
+#: src/app/pages/compose.tsx:94
+#: src/app/pages/notifications-views.tsx:68
+#: src/app/pages/notifications-views.tsx:102
 msgid "common.save"
 msgstr "Save"
 
@@ -2501,6 +2721,11 @@ msgid "drafts.saved"
 msgstr "Saved"
 
 #. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:156
+msgid "notify.rule_saved"
+msgstr "Saved for {address}."
+
+#. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:110
 #: src/app/components/action-form.tsx:170
 #: src/app/components/key-dialog.tsx:339
@@ -2518,17 +2743,17 @@ msgid "developers.sdk_guide"
 msgstr "SDK guide"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:108
+#: src/app/pages/mailbox.tsx:109
 msgid "mailbox.search_title"
 msgstr "Search"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:125
+#: src/app/pages/mailbox.tsx:126
 msgid "mailbox.search_label"
 msgstr "Search mail"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:125
+#: src/app/pages/mailbox.tsx:126
 msgid "mailbox.search_placeholder"
 msgstr "Search this mailbox"
 
@@ -2595,6 +2820,11 @@ msgid "keys.send"
 msgstr "Send"
 
 #. js-lingui-explicit-id
+#: src/app/components/push.tsx:211
+msgid "notify.send_test"
+msgstr "Send a test"
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:87
 msgid "developers.send_email"
 msgstr "Send an email"
@@ -2612,7 +2842,7 @@ msgid "admin.sender_name"
 msgstr "Sender name"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:88
+#: src/app/pages/compose.tsx:96
 msgid "settings.sender_name"
 msgstr "Sender name"
 
@@ -2704,6 +2934,11 @@ msgid "developers.show_secret"
 msgstr "Show secret"
 
 #. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:72
+msgid "notify.preview"
+msgstr "Show sender and subject"
+
+#. js-lingui-explicit-id
 #: src/app/components/password-input.tsx:51
 msgid "password.show_token"
 msgstr "Show setup token"
@@ -2784,12 +3019,12 @@ msgstr "Spam"
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:101
 #: src/app/components/message-list.tsx:172
-#: src/app/components/thread-actions.tsx:72
+#: src/app/components/thread-actions.tsx:100
 msgid "action.spam"
 msgstr "Spam"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:131
+#: src/app/pages/mailbox.tsx:132
 msgid "mailbox.spam_note"
 msgstr "Spam is deleted automatically after {SPAM_RETENTION_DAYS} days. Marking a conversation “Not spam” keeps that sender in your inbox from now on."
 
@@ -2800,12 +3035,12 @@ msgstr "SPF doesn't include Cloudflare: {spf}"
 
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:137
-#: src/app/components/thread-actions.tsx:98
+#: src/app/components/thread-actions.tsx:126
 msgid "action.star"
 msgstr "Star"
 
 #. js-lingui-explicit-id
-#: src/app/components/thread-actions.tsx:98
+#: src/app/components/thread-actions.tsx:126
 msgid "action.starred"
 msgstr "Starred"
 
@@ -2875,6 +3110,11 @@ msgid "admin.test_event_failed_see"
 msgstr "Test event failed. See the delivery log."
 
 #. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:101
+msgid "notify.test_sent"
+msgstr "Test sent. It should show in a few seconds."
+
+#. js-lingui-explicit-id
 #: src/app/actions/security.ts:47
 msgid "mfa.setup_mismatch"
 msgstr "That code didn't match. Check the time on your phone is set automatically, then try the newest code."
@@ -2890,10 +3130,22 @@ msgid "mfa.mismatch"
 msgstr "That code didn't match. Use the newest code from your app."
 
 #. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:169
+msgid "errors.thread_missing"
+msgstr "That conversation doesn't exist any more."
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:71
+msgid "notify.device_missing"
+msgstr "That device isn't set up any more."
+
+#. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:260
 #: src/app/components/drafts-list.tsx:18
 #: src/app/components/message-list.tsx:67
-#: src/app/components/thread-actions.tsx:22
+#: src/app/components/push.tsx:145
+#: src/app/components/thread-actions.tsx:23
+#: src/app/components/thread-actions.tsx:56
 #: src/app/components/thread-reply.tsx:113
 #: src/app/components/user-menu.tsx:35
 #: src/app/components/user-menu.tsx:37
@@ -2961,6 +3213,11 @@ msgid "developers.last_30_attempts_newest"
 msgstr "The last 30 attempts, newest first."
 
 #. js-lingui-explicit-id
+#: src/app/components/push.tsx:243
+msgid "notify.device_error"
+msgstr "The last notification couldn't be delivered."
+
+#. js-lingui-explicit-id
 #: src/app/actions/signature-errors.ts:9
 #: src/app/components/signature-fields.tsx:72
 msgid "errors.logo_size"
@@ -2980,6 +3237,11 @@ msgstr "The message and its attachments exceed the 25 MB limit."
 #: src/app/actions/admin.ts:195
 msgid "admin.new_password_needs_least"
 msgstr "The new password needs at least 10 characters."
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:100
+msgid "notify.test_failed"
+msgstr "The notification couldn't be sent. Try turning notifications off and on again on that device."
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:440
@@ -3012,17 +3274,17 @@ msgid "admin.url_must_start_https"
 msgstr "The URL must start with https://."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:76
+#: src/app/pages/compose.tsx:78
 msgid "settings.trusted_body"
 msgstr "Their mail always reaches the inbox. Added when you mark a conversation as not spam."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:70
+#: src/app/pages/compose.tsx:72
 msgid "settings.blocked_body"
 msgstr "Their mail goes straight to spam. Added when you mark a conversation as spam."
 
 #. js-lingui-explicit-id
-#: src/app/components/user-menu.tsx:89
+#: src/app/components/user-menu.tsx:94
 msgid "menu.theme"
 msgstr "Theme"
 
@@ -3052,6 +3314,11 @@ msgid "connections.already"
 msgstr "This assistant is already disconnected."
 
 #. js-lingui-explicit-id
+#: src/app/components/push.tsx:190
+msgid "notify.unsupported"
+msgstr "This browser can't show notifications. Try Chrome, Edge, Firefox or Safari."
+
+#. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:33
 msgid "errors.message_body"
 msgstr "This conversation isn't in this mailbox. It may have been deleted for good, or the link is wrong."
@@ -3060,6 +3327,11 @@ msgstr "This conversation isn't in this mailbox. It may have been deleted for go
 #: src/app/actions/admin.ts:326
 msgid "admin.delivery_no_longer_exists"
 msgstr "This delivery no longer exists."
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:185
+msgid "notify.this_device"
+msgstr "This device"
 
 #. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:38
@@ -3172,19 +3444,24 @@ msgid "mfa.key_hint"
 msgstr "Time-based, 6 digits. On a phone, you can also <0>open it in your app</0>."
 
 #. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:88
+msgid "notify.quiet_to"
+msgstr "To"
+
+#. js-lingui-explicit-id
 #: src/app/components/composer.tsx:76
 msgid "composer.to"
 msgstr "To"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: to.map(formatAddr).join(", ") || t({ id: "list.nobody", message: "nobody" })
-#: src/app/pages/mailbox.tsx:291
+#: src/app/pages/mailbox.tsx:293
 msgid "thread.to"
 msgstr "to {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: parseAddrs(m.to_json).map((a) => a.name || a.address).join(", ") || t({ id: "list.nobody", message: "nobody" })
-#: src/app/pages/mailbox.tsx:93
+#: src/app/pages/mailbox.tsx:94
 msgid "list.to"
 msgstr "To {0}"
 
@@ -3201,24 +3478,39 @@ msgstr "Trash"
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:105
 #: src/app/components/message-list.tsx:176
-#: src/app/components/thread-actions.tsx:81
+#: src/app/components/thread-actions.tsx:109
 msgid "action.trash"
 msgstr "Trash"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:75
+#: src/app/pages/compose.tsx:77
 msgid "settings.trusted"
 msgstr "Trusted senders"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:144
+#: src/app/pages/mailbox.tsx:145
 msgid "mailbox.nothing_found_hint"
 msgstr "Try a name, an address or a word from the subject."
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:98
+msgid "notify.test_none"
+msgstr "Turn notifications on for a device first."
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:56
+msgid "notify.devices_body"
+msgstr "Turn notifications on from each phone or computer you use. Pause one here without losing it."
 
 #. js-lingui-explicit-id
 #: src/app/components/mfa-panel.tsx:113
 #: src/app/components/mfa-panel.tsx:124
 msgid "mfa.turn_off"
+msgstr "Turn off"
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:214
+msgid "notify.turn_off"
 msgstr "Turn off"
 
 #. js-lingui-explicit-id
@@ -3230,6 +3522,11 @@ msgstr "Turn off two-step verification?"
 #: src/app/components/mfa-panel.tsx:185
 msgid "mfa.turn_on"
 msgstr "Turn on"
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:219
+msgid "notify.turn_on"
+msgstr "Turn on notifications"
 
 #. js-lingui-explicit-id
 #: src/app/actions/security.ts:59
@@ -3330,6 +3627,16 @@ msgid "errors.unknown_language"
 msgstr "Unknown language."
 
 #. js-lingui-explicit-id
+#: src/app/components/thread-actions.tsx:62
+msgid "action.unmute"
+msgstr "Unmute"
+
+#. js-lingui-explicit-id
+#: src/app/actions/notifications.ts:174
+msgid "notify.unmuted"
+msgstr "Unmuted. You'll be notified about this conversation again."
+
+#. js-lingui-explicit-id
 #: src/app/components/compose-form.tsx:587
 msgid "composer.files_limit"
 msgstr "Up to 25 MB in total"
@@ -3386,7 +3693,7 @@ msgid "verify.submit"
 msgstr "Verify"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:348
+#: src/app/pages/mailbox.tsx:350
 msgid "thread.view"
 msgstr "View"
 
@@ -3432,6 +3739,11 @@ msgid "updates.changes"
 msgstr "What changed"
 
 #. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:66
+msgid "notify.prefs_body"
+msgstr "What notifications show, and when they stay quiet."
+
+#. js-lingui-explicit-id
 #: src/app/pages/drafts-views.tsx:35
 msgid "drafts.empty_hint"
 msgstr "What you write is saved here as you write it, until you send it. Only you see your drafts."
@@ -3440,6 +3752,11 @@ msgstr "What you write is saved here as you write it, until you send it. Only yo
 #: src/app/components/compose-form.tsx:612
 msgid "drafts.discard_body"
 msgstr "What you wrote and the files you added are deleted. This can't be undone."
+
+#. js-lingui-explicit-id
+#: src/app/pages/notifications-views.tsx:100
+msgid "notify.mailbox_body"
+msgstr "What you're told about in this mailbox. Spam never notifies."
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:415
@@ -3503,6 +3820,8 @@ msgstr "You can't remove yourself."
 #: src/app/actions/mail.ts:142
 #: src/app/actions/mail.ts:229
 #: src/app/actions/mail.ts:246
+#: src/app/actions/notifications.ts:146
+#: src/app/actions/notifications.ts:166
 msgid "errors.no_mailbox_access"
 msgstr "You don't have access to this mailbox."
 
@@ -3563,6 +3882,11 @@ msgstr "Your admin requires two-step verification."
 #: src/app/components/mfa-panel.tsx:102
 msgid "mfa.new_codes_body"
 msgstr "Your current recovery codes stop working, and you get 10 new ones."
+
+#. js-lingui-explicit-id
+#: src/app/components/push.tsx:228
+msgid "notify.your_devices"
+msgstr "Your devices"
 
 #. js-lingui-explicit-id
 #: src/app/components/key-dialog.tsx:183

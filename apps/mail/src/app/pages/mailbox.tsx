@@ -4,6 +4,7 @@ import { ChevronLeft, Download, Forward, OctagonAlert, Paperclip, Reply, ReplyAl
 import { Shell } from "@/app/components/shell";
 import { type ListItem, MessageList } from "@/app/components/message-list";
 import { MarkThreadRead, StarButton, ThreadToolbar } from "@/app/components/thread-actions";
+import { isThreadMuted } from "@/lib/notifications";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -202,6 +203,7 @@ export async function ThreadPage(ri: RequestInfo) {
   const lastIncoming = [...msgs].reverse().find((m) => m.direction === "in") ?? last;
   const back = `/mb/${mailbox.id}/${folder}`;
   const drafts = await threadDrafts(user, mailbox.id, params.threadId);
+  const muted = await isThreadMuted(user.id, mailbox.id, params.threadId);
   const people = new Set(msgs.map((m) => m.from_addr.toLowerCase())).size;
 
   return (
@@ -220,7 +222,7 @@ export async function ThreadPage(ri: RequestInfo) {
 
         {hasUnread && <MarkThreadRead mailboxId={mailbox.id} threadId={params.threadId} folder={folder} />}
         <div className="my-5 border-y py-1.5">
-          <ThreadToolbar mailboxId={mailbox.id} threadId={params.threadId} folder={folder} />
+          <ThreadToolbar mailboxId={mailbox.id} threadId={params.threadId} folder={folder} muted={muted} />
         </div>
 
         <div className="flex flex-col gap-3">

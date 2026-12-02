@@ -74,6 +74,10 @@ The lockfile is the workspace's `pnpm-lock.yaml`, so pnpm is the tool for this r
 
 Missing something your product needs, like a mailboxes API, forwarding, or delivery to Telegram? Fork it and add it: mail comes in through `apps/mail/src/lib/inbound.ts` and goes out through `apps/mail/src/lib/outbound.ts`. Issues, discussions and pull requests are welcome.
 
+## Contributing
+
+Bug fixes are welcome as pull requests; a new feature starts as a [Feature proposal](https://github.com/Softwaiz/gentlemail/issues/new?template=feature_proposal.yml), agreed before it's built. Every change comes with tests, and access is always tested. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and what a pull request needs; security problems go to [SECURITY.md](SECURITY.md), never a public issue. Questions: [Discord](https://discord.gg/ZBbky2Nb6) or [Discussions](https://github.com/Softwaiz/gentlemail/discussions).
+
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/chart?repos=softwaiz/gentlemail&type=date&legend=top-left)](https://www.star-history.com/?repos=softwaiz%2Fgentlemail&type=date&legend=top-left)

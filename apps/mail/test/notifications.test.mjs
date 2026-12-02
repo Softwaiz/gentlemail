@@ -130,10 +130,12 @@ async function deliver(to, { from = "anna@example.com", name = "Anna", subject =
 }
 
 /** The pushes sent to `endpoint`, waiting for the Worker's background work to finish. */
-async function pushesTo(endpoint, expect = 1) {
-  for (let i = 0; i < 40 && pushes.filter((p) => p.url === endpoint).length < expect; i++) await new Promise((r) => setTimeout(r, 50));
+async function pushesTo(endpoint, expect = 1, match = () => true) {
+  const mine = () => pushes.filter((p) => p.url === endpoint && match(p));
+  // Up to 5 s: the whole suite runs at once, so the Worker's background work can be slow.
+  for (let i = 0; i < 100 && mine().length < expect; i++) await new Promise((r) => setTimeout(r, 50));
   await new Promise((r) => setTimeout(r, 150)); // anything extra arrives too
-  return pushes.filter((p) => p.url === endpoint);
+  return mine();
 }
 
 const B1 = browser("device-u1");
@@ -211,7 +213,7 @@ describe("new mail", () => {
     const m = decrypt(B1, p1.body);
     assert.equal(m.title, "Anna");
     assert.match(m.body, /^Lunch\nAre you free on Friday\?/);
-    assert.match(m.url, /^http:\/\/gentlemail\.test\/mb\/mb1\/thread\/.+/);
+    assert.match(m.url, /^\/mb\/mb1\/thread\/.+/, "a path, opened on the webmail's own origin");
     assert.match(m.tag, /^thread-/);
     assert.equal(m.badge, 1);
 
@@ -287,8 +289,10 @@ describe("rules", () => {
   });
 
   test("the rule is only for that person", async () => {
-    await deliver("hello@alpha.test", { from: "nobody@example.com" });
-    assert.equal((await pushesTo(B3.endpoint)).length, 1, "the admin keeps the default");
+    await deliver("hello@alpha.test", { from: "nobody@example.com", subject: "Only for u1" });
+    // Counted by subject: a push still on its way from an earlier test doesn't count.
+    const got = await pushesTo(B3.endpoint, 1, (p) => decrypt(B3, p.body).body.startsWith("Only for u1"));
+    assert.equal(got.length, 1, "the admin keeps the default");
     await rule({ mode: "all" });
   });
 

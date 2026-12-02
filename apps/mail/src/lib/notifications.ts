@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { msg } from "@lingui/core/macro";
 import type { MessageRow } from "./db";
 import { createI18n, isLocale } from "./i18n";
-import { publicUrl } from "./webhooks";
 import { type PushSubscriptionKeys, sendPush, savedVapidKeys } from "./webpush";
 import { now } from "./util";
 
@@ -314,7 +313,6 @@ export async function notifyNewMessage(messageId: string) {
     .bind(msgRow.thread_id, msgRow.mailbox_id)
     .first());
   const at = now();
-  const base = publicUrl();
 
   await Promise.all(
     people.map(async (p) => {
@@ -337,7 +335,9 @@ export async function notifyNewMessage(messageId: string) {
         devices,
         {
           ...text,
-          url: `${base}/mb/${msgRow.mailbox_id}/thread/${msgRow.thread_id}`,
+          // A path, not a full address: the service worker opens it on the webmail's own origin,
+          // whatever PUBLIC_URL says (a wrong one would make the tap do nothing).
+          url: `/mb/${msgRow.mailbox_id}/thread/${msgRow.thread_id}`,
           tag: `thread-${msgRow.thread_id}`,
           badge: await unreadFor(p),
           important: verdict.important,

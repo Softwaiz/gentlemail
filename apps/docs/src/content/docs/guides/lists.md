@@ -58,4 +58,4 @@ Removing a field keeps the values people already have, in case you add it back.
 
 ## Deleting a list
 
-At the bottom of a list's page, in red: type its name to confirm. The list and who is on it are removed. People who aren't on any other list are removed too.
+At the bottom of a list's page, in red: type its name to confirm. The list and who is on it are removed. People who aren't on any other list are removed too. No `subscriber.unsubscribed` webhook is sent for them, and [API keys](/docs/api/lists/) lose their access to the list: a key that had only this one can't reach any list until you give it another.

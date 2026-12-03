@@ -327,3 +327,76 @@ describe("the Lists permission in Admin", () => {
     assert.equal((await call(k.data.key, "GET", "/api/v1/mailboxes")).status, 200, "its mail access is kept");
   });
 });
+
+describe("fixes from review", () => {
+  test("a person's values for other lists never show on this one", async () => {
+    await db.prepare("INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('l2', 'ticket', 'Ticket', 'text', 0)").run();
+    await put({ email: "shared@x.test", fields: { ticket: "VIP-7" } }, "allLists", "l2");
+    // A key for l1 only adds the same person: it sees their l1 fields, not l2's ticket.
+    const a = await put({ email: "shared@x.test", fields: { company: "Acme" } }, "writeL1");
+    assert.equal(a.status, 201);
+    assert.deepEqual(a.data.subscriber.fields, { company: "Acme" });
+    for (const r of [await call("readL1", "GET", "/api/v1/lists/l1/subscribers/shared@x.test"), await call("readL1", "GET", "/api/v1/lists/l1/subscribers?q=shared")]) {
+      assert.equal(r.status, 200);
+      assert.doesNotMatch(JSON.stringify(r.data), /VIP-7/);
+    }
+    const hook = (await deliveries("shared@x.test")).at(-1);
+    assert.deepEqual(hook.data.fields, { company: "Acme" }, "webhooks too");
+    // Still kept for l2.
+    assert.deepEqual(JSON.parse((await row("shared@x.test", "l2")).fields), { ticket: "VIP-7", company: "Acme" });
+  });
+
+  test("only a key for all lists changes an address", async () => {
+    await put({ email: "moving@x.test" });
+    const r = await call("writeL1", "PATCH", "/api/v1/lists/l1/subscribers/moving@x.test", { email: "moved@x.test" });
+    assert.equal(r.status, 403);
+    assert.equal(r.data.error.code, "all_lists_required");
+    assert.ok(await row("moving@x.test"));
+    assert.equal((await call("writeL1", "PATCH", "/api/v1/lists/l1/subscribers/moving@x.test", { email: "Moving@X.test", first_name: "Mo" })).status, 200, "the same address is fine");
+    assert.equal((await call("allLists", "PATCH", "/api/v1/lists/l1/subscribers/moving@x.test", { email: "moved@x.test" })).status, 200);
+    assert.ok(await row("moved@x.test"));
+  });
+
+  test("a field value is a string, a number or null", async () => {
+    for (const v of [true, { a: 1 }, ["x"]]) {
+      const r = await put({ email: "typed@x.test", fields: { company: v } });
+      assert.equal(r.status, 422, JSON.stringify(v));
+      assert.equal(r.data.error.code, "invalid_field");
+    }
+    assert.equal(await row("typed@x.test"), null);
+  });
+
+  test("a bulk call never writes someone erased, and the same bad address twice is just invalid", async () => {
+    await put({ email: "gone-too@x.test", first_name: "Gone" });
+    const { id } = await row("gone-too@x.test");
+    await db.batch([
+      db.prepare("DELETE FROM list_members WHERE subscriber_id = ?").bind(id),
+      db.prepare("DELETE FROM subscribers WHERE id = ?").bind(id),
+      db.prepare("INSERT INTO erased_subscribers (email_hash, erased_at) VALUES (?, ?)").bind(sha256("erased:gone-too@x.test"), Date.now()),
+    ]);
+    const r = await put({ subscribers: [{ email: "gone-too@x.test", first_name: "Back" }, { email: "not-an-address" }, { email: "not-an-address" }, { email: "fine@x.test" }] });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.deepEqual(r.data.data.map((x) => x.result), ["erased", "invalid_email", "invalid_email", "added"]);
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'gone-too@x.test'").first("n"), 0);
+  });
+
+  test("100 people in one call, some known, take a handful of statements and all land", async () => {
+    await put({ email: "known-0@x.test", first_name: "Known", fields: { company: "Old" } });
+    const people = Array.from({ length: 100 }, (_, i) => (i % 2 ? { email: `bulk-${i}@x.test`, first_name: `P${i}` } : { email: `known-${i}@x.test`, fields: { seats: i } }));
+    const r = await put({ subscribers: people });
+    assert.equal(r.status, 200, JSON.stringify(r.data).slice(0, 300));
+    assert.equal(r.data.data.length, 100);
+    assert.ok(r.data.data.every((x) => x.subscriber?.id));
+    const k = await row("known-0@x.test");
+    assert.equal(k.first_name, "Known", "what isn't given is kept");
+    assert.deepEqual(JSON.parse(k.fields), { company: "Old", seats: 0 });
+    assert.equal((await row("bulk-99@x.test")).first_name, "P99");
+  });
+
+  test("two calls adding the same new address at once make one person", async () => {
+    const [a, b] = await Promise.all([put({ email: "race@x.test", first_name: "Ra" }), put({ email: "race@x.test", last_name: "Ce" })]);
+    // Both succeed (each may say "added": they looked before either wrote).
+    assert.ok([200, 201].includes(a.status) && [200, 201].includes(b.status), `${a.status} ${b.status}`);
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'race@x.test'").first("n"), 1);
+  });
+});

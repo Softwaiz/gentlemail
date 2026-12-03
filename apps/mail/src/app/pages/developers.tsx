@@ -29,6 +29,7 @@ import { type Mailbox } from "@/lib/db";
 import { formatDate } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { type DeliveryRow, EVENTS, type WebhookRow, publicUrl } from "@/lib/webhooks";
+import { i18n } from "@/lib/i18n";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 
@@ -63,7 +64,7 @@ function HookFields({ mailboxes, hook }: { mailboxes: { id: string; address: str
         {EVENTS.map((e) => (
           <label key={e.id} className="flex items-center gap-2.5 text-sm">
             <Checkbox name="events" value={e.id} defaultChecked={events.has(e.id)} />
-            {e.label} <code className="font-mono text-xs text-muted-foreground">{e.id}</code>
+            {i18n._(e.label)} <code className="font-mono text-xs text-muted-foreground">{e.id}</code>
           </label>
         ))}
       </fieldset>

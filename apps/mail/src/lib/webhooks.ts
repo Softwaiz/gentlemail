@@ -1,16 +1,17 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { env } from "cloudflare:workers";
 import { type AttachmentRow, type MessageRow, listAttachments, parseAddrs } from "./db";
 import { chunks, newId, now } from "./util";
 
 export type WebhookEvent = "message.received" | "message.sent" | "subscriber.subscribed" | "subscriber.unsubscribed";
-export const EVENTS: { id: WebhookEvent; label: string }[] = [
-  { id: "message.received", label: "Message received" },
-  { id: "message.sent", label: "Message sent" },
-  { id: "subscriber.subscribed", label: "Someone joined a list" },
-  { id: "subscriber.unsubscribed", label: "Someone left a list" },
+/** The events a webhook can be sent. `label` is shown in the app: read it with i18n._(). */
+export const EVENTS: { id: WebhookEvent; label: MessageDescriptor }[] = [
+  { id: "message.received", label: msg({ id: "webhooks.event_received", message: "Message received" }) },
+  { id: "message.sent", label: msg({ id: "webhooks.event_sent", message: "Message sent" }) },
+  { id: "subscriber.subscribed", label: msg({ id: "webhooks.event_subscribed", message: "Someone joined a list" }) },
+  { id: "subscriber.unsubscribed", label: msg({ id: "webhooks.event_unsubscribed", message: "Someone left a list" }) },
 ];
-/** Events about mail, which a webhook's mailbox narrows; the others (lists) reach it whatever its mailbox. */
-export const isMessageEvent = (e: string) => e.startsWith("message.");
 
 export type WebhookRow = {
   id: string;

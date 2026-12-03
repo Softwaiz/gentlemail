@@ -14,7 +14,11 @@ In **Admin → API & webhooks**, a key's access has a **Lists** part, apart from
 | **Read** | see lists and their counts, list subscribers, read one |
 | **Write** | add and update people, and unsubscribe them |
 
-The two are separate from mail: a key that only adds signups can't read or send mail, and a mail key can't touch lists. A list the key has no line for answers `404`, as if it didn't exist.
+The two are separate from mail: a key that only adds signups can't read or send mail, and a mail key can't touch lists. A list the key has no line for answers `404`, as if it didn't exist; one it may read but not write answers `403 write_required` to a write (and `403 read_required` the other way round). A key that may read no list at all answers `403` on every read endpoint, and one that may write none on every write.
+
+A person can be on several lists, and their name and language are the same on all of them. Their fields aren't: a subscriber in an answer (or a [webhook](/docs/webhooks/)) has only the fields of the list it's about. A key for some lists only can't change someone's address, since they may be on lists it can't see: that needs **Write** on **All lists**.
+
+Deleting a list removes its lines from every key. A key whose only lines were for that list is left with no Lists access, and answers `403` until you give it another list.
 
 ## Add or update people
 
@@ -38,7 +42,7 @@ curl -X PUT https://mail.example.com/api/v1/lists/LIST_ID/subscribers \
 | `email` | Required. Compared without regard to case. |
 | `first_name`, `last_name` | Text, or `null` to clear. |
 | `language` | `en`, `fr`, or `null`. Decides which version of a campaign they get. |
-| `fields` | The list's own fields, by their variable name (`company` for `{{company}}`). Numbers and dates (`YYYY-MM-DD`) are checked; an empty string removes a value. A field the list doesn't have is refused: add it on the list's page first. |
+| `fields` | The list's own fields, by their variable name (`company` for `{{company}}`). A value is a string, a number or `null`. Numbers (`12`, `3.5`) and dates (`YYYY-MM-DD`, a day that exists) are checked; an empty string or `null` removes a value. A field the list doesn't have is refused: add it on the list's page first. |
 
 Anything left out is kept as it is. A call that adds someone says they agreed to receive the list (for example by ticking a box in your sign-up): they're subscribed at once, with no confirmation email.
 
@@ -75,7 +79,7 @@ Someone who asked to be [erased](/docs/guides/lists/#erasing) gets `409 erased`,
 
 ### Up to 100 at once
 
-Send `{ "subscribers": [ … ] }` with up to 100 people. The answer is `200` with one entry per person, in order: `{ "email", "result", "subscriber" }`, where `result` can also be `erased` or `invalid_email` (and `subscriber` is then `null`). If one of them has a mistake in its fields or language, the whole call is refused with `422` and nobody is saved; the message names it (`subscribers[3]: …`). The same address twice is refused too.
+Send `{ "subscribers": [ … ] }` with up to 100 people. The answer is `200` with one entry per person, in order: `{ "email", "result", "subscriber" }`, where `result` can also be `erased` or `invalid_email` (and `subscriber` is then `null`). If one of them has a mistake in its fields or language, the whole call is refused with `422` and nobody is saved; the message names it (`subscribers[3]: …`). The same valid address twice is refused too (`422 duplicate_email`); an address that isn't valid just gets `invalid_email` each time.
 
 ## Unsubscribe someone
 
@@ -85,7 +89,7 @@ They're kept, not deleted, so a later call can't add them back.
 
 ## Change someone's details
 
-`PATCH /api/v1/lists/:id/subscribers/:subscriber`, with **Write**, takes the same fields as adding, all optional, and `email` to change their address (`409 email_taken` if another subscriber has it). It never changes whether they're subscribed.
+`PATCH /api/v1/lists/:id/subscribers/:subscriber`, with **Write**, takes the same fields as adding, all optional, and `email` to change their address (`409 email_taken` if another subscriber has it, `403 all_lists_required` if the key isn't for all lists). It never changes whether they're subscribed.
 
 ## Read
 

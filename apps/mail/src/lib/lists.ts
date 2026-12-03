@@ -379,15 +379,19 @@ export async function deleteList(listId: string) {
 
 const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
 
-/** The JSON shape of a subscriber on a list, shared by the API and webhooks. */
-export function subscriberJson(m: MemberRow, list: { id: string; name: string }) {
+/**
+ * The JSON shape of a subscriber on a list, shared by the API and webhooks. `fields` holds only this list's own
+ * fields: values kept for other lists aren't shown to whoever reads this one.
+ */
+export function subscriberJson(m: MemberRow, list: { id: string; name: string }, fieldKeys: string[]) {
+  const all = parseFields(m.fields);
   return {
     id: m.id,
     email: m.email,
     first_name: m.first_name || null,
     last_name: m.last_name || null,
     language: m.language,
-    fields: parseFields(m.fields),
+    fields: Object.fromEntries(fieldKeys.filter((k) => Object.hasOwn(all, k)).map((k) => [k, all[k]])),
     list: { id: list.id, name: list.name },
     status: m.status,
     source: m.source,
@@ -429,6 +433,7 @@ export async function emitMemberEvents(event: "subscriber.subscribed" | "subscri
   if (!ids.length) return;
   const list = await getList(listId);
   if (!list) return;
-  const rows = await membersById(listId, ids);
-  await emitEvents(rows.map((m) => ({ event, data: subscriberJson(m, list) })));
+  const [rows, fields] = await Promise.all([membersById(listId, ids), fieldsOf(listId)]);
+  const keys = fields.map((f) => f.key);
+  await emitEvents(rows.map((m) => ({ event, data: subscriberJson(m, list, keys) })));
 }

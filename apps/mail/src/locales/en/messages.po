@@ -868,7 +868,7 @@ msgid "mfa.checking"
 msgstr "Checking…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:168
+#: src/app/components/list-csv.tsx:191
 msgid "csv.file_limit"
 msgstr "Choose a CSV file no larger than 5 MiB."
 
@@ -946,7 +946,7 @@ msgid "lists.field_name_example"
 msgstr "Company"
 
 #. js-lingui-explicit-id
-#: src/app/actions/list-csv.ts:59
+#: src/app/actions/list-csv.ts:63
 msgid "csv.consent_needed"
 msgstr "Confirm these people agreed to receive this list before importing."
 
@@ -1009,7 +1009,7 @@ msgid "keys.copy_key"
 msgstr "Copy your key"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:136
+#: src/app/components/list-csv.tsx:131
 msgid "csv.parse_error"
 msgstr "Could not read this CSV. Use UTF-8, the correct separator, matching columns and closed quotes; maximum 100 columns, 10,000 rows and 5 MiB."
 
@@ -3017,6 +3017,21 @@ msgid "csv.row"
 msgstr "Row"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:124
+msgid "csv.columns_row"
+msgstr "Row {row} doesn't have as many cells as the header row. Check the separator, and quotes around cells that contain it."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:127
+msgid "csv.quotes_row"
+msgstr "Row {row} has a quote that isn't closed, or one in the middle of a cell. Put quotes around the whole cell, and double the quotes inside it."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:129
+msgid "csv.version_row"
+msgstr "Row {row}: leave the _gentlemail_csv column as escaped-v1, or empty on rows you added."
+
+#. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:92
 msgid "csv.details"
 msgstr "Row details (first 100)"
@@ -3074,7 +3089,7 @@ msgid "admin.save_details"
 msgstr "Save details"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:169
+#: src/app/components/list-csv.tsx:192
 msgid "csv.encoding"
 msgstr "Save the CSV as UTF-8, then upload it again."
 
@@ -3779,6 +3794,21 @@ msgstr "This assistant is already disconnected."
 #: src/app/pages/errors.tsx:33
 msgid "errors.message_body"
 msgstr "This conversation isn't in this mailbox. It may have been deleted for good, or the link is wrong."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:125
+msgid "csv.columns"
+msgstr "This CSV has more than 100 columns."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:121
+msgid "csv.empty"
+msgstr "This CSV has no rows under its header row."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:119
+msgid "csv.too_big"
+msgstr "This CSV is too big: at most 10,000 rows and 5 MiB. Split it into several files."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:332

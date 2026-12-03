@@ -62,7 +62,7 @@ At the bottom of a list's page, in red: type its name to confirm. The list and w
 
 ## Importing a CSV
 
-Open a list, then **Import CSV**. Upload a UTF-8 file (with a header row), choose comma or semicolon as its separator, and map its columns to email, first name, last name, language (`en` or `fr`, including forms such as `EN`, `Fr` and `en-US`) and the list's existing fields. Ignore any other columns. Each destination can be mapped once; email is required. Files may have up to 10,000 people, 100 columns and 5 MiB. Quoted cells may contain separators, line breaks and escaped quotes.
+Open a list, then **Import CSV**. Upload a UTF-8 file (with a header row), choose comma or semicolon as its separator, and map its columns to email, first name, last name, language (`en` or `fr`, including forms such as `EN`, `Fr` and `en-US`) and the list's existing fields. Ignore any other columns. Each destination can be mapped once; email is required. Files may have up to 10,000 people, 100 columns and 5 MiB. Quoted cells may contain separators, line breaks and escaped quotes. If the file can't be read, the message says which row to fix.
 
 **Preview import** checks the rows without saving anything. It shows new subscriptions, details to update, people staying off the list and skipped rows with reasons. If an address appears more than once, the last valid row wins. Download the row results to inspect every row; the screen shows the first 100.
 
@@ -78,4 +78,4 @@ The import runs in batches, with progress and actual results. If a batch fails, 
 
 **Export all subscribers as CSV** downloads the entire list, including subscribed, pending, unsubscribed and bounced people. It includes names, language, declared custom fields, status, source and membership dates. Search and status filters do not limit the export. Only people with access to lists can download it.
 
-Text that spreadsheet programs might treat as a formula is escaped in CSV downloads. GentleMail recognizes its own exports and reverses that escaping on re-import, including original leading apostrophes. Keep the export’s format/version column if you edit it before importing. Ordinary CSV uploads retain their apostrophes unchanged. Imported status columns are ignored: importing an export cannot restore someone who unsubscribed.
+Text that spreadsheet programs might treat as a formula is escaped in CSV downloads. GentleMail recognizes its own exports and reverses that escaping on re-import, including original leading apostrophes. Keep the export’s `_gentlemail_csv` column if you edit it before importing; on rows you add, leave that cell empty and they're read as typed. Ordinary CSV uploads retain their apostrophes unchanged. Imported status columns are ignored: importing an export cannot restore someone who unsubscribed.

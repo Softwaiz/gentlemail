@@ -55,7 +55,14 @@ async function process(listId: string, rows: CsvRow[], mapping: CsvMapping, prev
 }
 
 export const previewCsv = serverQuery([campaignsOnly, async (listId: string, rows: CsvRow[], mapping: CsvMapping) => process(listId, rows, mapping, true)], { method: 'POST' });
-export const importCsv = serverAction([campaignsOnly, async (listId: string, rows: CsvRow[], mapping: CsvMapping, consent: boolean) => {
+/*
+ * One batch of an import. A write made many times in a row, so a serverQuery (POST, same access check): an action
+ * would draw the whole list page again after each of up to 100 batches. importDone() draws it once at the end.
+ */
+export const importCsv = serverQuery([campaignsOnly, async (listId: string, rows: CsvRow[], mapping: CsvMapping, consent: boolean) => {
   if (consent !== true) return fail(t({ id: 'csv.consent_needed', message: 'Confirm these people agreed to receive this list before importing.' }));
   return process(listId, rows, mapping, false);
-}]);
+}], { method: 'POST' });
+
+/** Called once an import ends: as an action, it draws the list page again with its new counts and people. */
+export const importDone = serverAction([campaignsOnly, async (): Promise<ActionResult> => ok()]);

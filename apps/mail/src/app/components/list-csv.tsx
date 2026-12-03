@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from 'react';
-import { previewCsv, importCsv } from '@/app/actions/list-csv';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { previewCsv, importCsv, importDone } from '@/app/actions/list-csv';
 import { type ListField } from '@/lib/lists';
-import { CSV_MAX_BYTES, CSV_BATCH, csvRecord, parseCsv, deduplicateRows, type ParsedCsv, type CsvMapping, type CsvResult, type CsvRow } from '@/lib/list-csv';
+import { CSV_MAX_BYTES, CSV_BATCH, CsvParseError, csvRecord, parseCsv, deduplicateRows, type ParsedCsv, type CsvMapping, type CsvResult, type CsvRow } from '@/lib/list-csv';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Field, Section } from './section';
@@ -111,9 +111,32 @@ function batches(rows: CsvRow[]) {
 }
 const initial = (): CsvState => ({ mapping: [], results: [], phase: 'mapping', busy: false, consent: false, completed: 0, total: 0, error: null });
 
+/** What's wrong with a file that can't be read, and where, so it can be fixed. */
+function parseProblem(e: unknown) {
+  const row = e instanceof CsvParseError ? e.row : undefined;
+  switch (e instanceof CsvParseError ? e.kind : null) {
+    case 'limit':
+      return t({ id: 'csv.too_big', message: 'This CSV is too big: at most 10,000 rows and 5 MiB. Split it into several files.' });
+    case 'empty':
+      return t({ id: 'csv.empty', message: 'This CSV has no rows under its header row.' });
+    case 'columns':
+      return row
+        ? t({ id: 'csv.columns_row', message: `Row ${row} doesn't have as many cells as the header row. Check the separator, and quotes around cells that contain it.` })
+        : t({ id: 'csv.columns', message: 'This CSV has more than 100 columns.' });
+    case 'syntax':
+      return t({ id: 'csv.quotes_row', message: `Row ${row} has a quote that isn't closed, or one in the middle of a cell. Put quotes around the whole cell, and double the quotes inside it.` });
+    case 'version':
+      return t({ id: 'csv.version_row', message: `Row ${row}: leave the _gentlemail_csv column as escaped-v1, or empty on rows you added.` });
+    default:
+      return t({ id: 'csv.parse_error', message: 'Could not read this CSV. Use UTF-8, the correct separator, matching columns and closed quotes; maximum 100 columns, 10,000 rows and 5 MiB.' });
+  }
+}
+
 export function CsvImport({ listId, fields }: { listId: string; fields: ListField[] }) {
   const [state, setState] = useState<CsvState>(initial);
   const [availableFields, setAvailableFields] = useState(fields);
+  // A field added on the page after it loaded can be mapped too.
+  useEffect(() => setAvailableFields(fields), [fields]);
   const [delimiter, setDelimiter] = useState<',' | ';'>(',');
   const [pending, start] = useTransition();
   const text = useRef('');
@@ -132,8 +155,8 @@ export function CsvImport({ listId, fields }: { listId: string; fields: ListFiel
         used.add(key); return availableFields.some((f) => f.key === key) ? `field:${key}` : key;
       });
       setState({ ...initial(), parsed, mapping });
-    } catch {
-      setState({ ...initial(), error: t({ id: 'csv.parse_error', message: 'Could not read this CSV. Use UTF-8, the correct separator, matching columns and closed quotes; maximum 100 columns, 10,000 rows and 5 MiB.' }) });
+    } catch (e) {
+      setState({ ...initial(), error: parseProblem(e) });
     }
   };
   const work = (fn: () => Promise<void>) => {
@@ -196,6 +219,7 @@ export function CsvImport({ listId, fields }: { listId: string; fields: ListFiel
         setState((s) => ({ ...s, completed, results: [...actual.current].sort((a, b) => a.row - b.row) }));
       }
       setState((s) => ({ ...s, phase: 'done' }));
+      await importDone().catch(() => undefined); // the page's counts and people; the import itself is done
     })}
     onReviewMapping={() => {
       accepted.current = []; next.current = 0; actual.current = [];

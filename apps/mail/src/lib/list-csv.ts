@@ -10,17 +10,28 @@ export type CsvMapping = string[];
 export type CsvResult = { row: number; email: string; outcome: 'added' | 'updated' | 'left' | 'erased' | 'invalid_email' | 'invalid_field' | 'invalid_language' | 'duplicate'; field?: string };
 export type ParsedCsv = { headers: string[]; rows: CsvRow[] };
 
+/** Why a file can't be read, and on which row (counted as in a spreadsheet, the header being row 1) when it's one. */
+export class CsvParseError extends Error {
+  readonly kind: 'limit' | 'columns' | 'syntax' | 'empty' | 'version';
+  readonly row?: number;
+  constructor(kind: CsvParseError['kind'], row?: number) {
+    super(kind);
+    this.kind = kind;
+    this.row = row;
+  }
+}
+
 export function parseCsv(text: string, delimiter: ',' | ';'): ParsedCsv {
-  if (new TextEncoder().encode(text).length > CSV_MAX_BYTES) throw new Error('limit');
+  if (new TextEncoder().encode(text).length > CSV_MAX_BYTES) throw new CsvParseError('limit');
   text = text.replace(/^\uFEFF/, '');
   const records: CsvRow[] = [];
   let cells: string[] = [], value = '', quoted = false, closed = false, row = 1, line = 1;
-  const cell = () => { cells.push(value); value = ''; closed = false; if (cells.length > 101) throw new Error('columns'); };
+  const cell = () => { cells.push(value); value = ''; closed = false; if (cells.length > 101) throw new CsvParseError('columns', row); };
   const record = () => {
     cell();
     if (cells.some((v) => v.trim())) records.push({ row, values: cells });
     cells = []; row = line + 1;
-    if (records.length > CSV_MAX_ROWS + 1) throw new Error('limit');
+    if (records.length > CSV_MAX_ROWS + 1) throw new CsvParseError('limit');
   };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -29,24 +40,31 @@ export function parseCsv(text: string, delimiter: ',' | ';'): ParsedCsv {
       else { value += c; if (c === '\n') line++; }
     } else if (c === delimiter) cell();
     else if (c === '\r' || c === '\n') { record(); if (c === '\r' && text[i + 1] === '\n') i++; line++; row = line; }
-    else if (c === '"' && !value && !closed) quoted = true;
-    else { if (closed || c === '"') throw new Error('syntax'); value += c; }
+    // A quoted cell may follow spaces after the separator ("a@x.test, \"Doe, J\""): they're dropped.
+    else if (c === '"' && !value.trim() && !closed) { value = ''; quoted = true; }
+    else if (closed && (c === ' ' || c === '\t')) continue; // spaces after a closing quote
+    else { if (closed || c === '"') throw new CsvParseError('syntax', row); value += c; }
   }
-  if (quoted) throw new Error('syntax');
+  if (quoted) throw new CsvParseError('syntax', row);
   if (value || cells.length || closed) record();
   const header = records.shift();
-  if (!header || !records.length) throw new Error('empty');
-  if (records.some((r) => r.values.length !== header.values.length)) throw new Error('columns');
+  if (!header || !records.length) throw new CsvParseError('empty');
+  const uneven = records.find((r) => r.values.length !== header.values.length);
+  if (uneven) throw new CsvParseError('columns', uneven.row);
   const marker = header.values.indexOf(CSV_EXPORT_MARKER);
   if (marker >= 0) {
-    if (header.values.lastIndexOf(CSV_EXPORT_MARKER) !== marker || records.some((r) => r.values[marker] !== CSV_EXPORT_VERSION)) throw new Error('version');
+    if (header.values.lastIndexOf(CSV_EXPORT_MARKER) !== marker) throw new CsvParseError('version', header.row);
+    // A row from GentleMail's export has the version; one added in a spreadsheet has the cell empty and is read as typed.
+    const odd = records.find((r) => r.values[marker].trim() && r.values[marker] !== CSV_EXPORT_VERSION);
+    if (odd) throw new CsvParseError('version', odd.row);
     header.values.splice(marker, 1);
     for (const record of records) {
+      const escaped = record.values[marker] === CSV_EXPORT_VERSION;
       record.values.splice(marker, 1);
-      record.values = record.values.map((v) => v.startsWith("'") ? v.slice(1) : v);
+      if (escaped) record.values = record.values.map((v) => v.startsWith("'") ? v.slice(1) : v);
     }
   }
-  if (header.values.length > 100) throw new Error('columns');
+  if (header.values.length > 100) throw new CsvParseError('columns');
   return { headers: header.values, rows: records };
 }
 

@@ -169,3 +169,15 @@ test('a removed custom field returns current mapping choices before a batch can 
   assert.equal(await get('removed-field@example.test'),null);
   assert.equal((await imports(row('removed-field@example.test','value'),['email',''])).ok,true);
 });
+
+test('rows added to an export in a spreadsheet import as typed; errors name the row', () => {
+  const exported = `email,first_name,${CSV_EXPORT_MARKER}\na@test.test,'=1,${CSV_EXPORT_VERSION}\nb@test.test,'Brien,\n`;
+  const csv = parseCsv(exported, ',');
+  assert.deepEqual(csv.rows.map((r) => r.values), [['a@test.test', '=1'], ['b@test.test', "'Brien"]]);
+  const kind = (text) => { try { parseCsv(text, ','); } catch (e) { return [e.kind, e.row]; } };
+  assert.deepEqual(kind(`email,${CSV_EXPORT_MARKER}\na@test.test,other\n`), ['version', 2]);
+  assert.deepEqual(kind('email,name\na@test.test,x\nb@test.test\n'), ['columns', 3]);
+  assert.deepEqual(kind('email,name\na@test.test,5" screen\n'), ['syntax', 2]);
+  // A quoted cell after a space is fine.
+  assert.deepEqual(parseCsv('email, name\na@test.test, "Doe, J" \n', ',').rows[0].values, ['a@test.test', 'Doe, J']);
+});

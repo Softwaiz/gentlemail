@@ -867,7 +867,7 @@ msgid "mfa.checking"
 msgstr "Vérification…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:168
+#: src/app/components/list-csv.tsx:191
 msgid "csv.file_limit"
 msgstr "Choisissez un fichier CSV de 5 Mio maximum."
 
@@ -945,7 +945,7 @@ msgid "lists.field_name_example"
 msgstr "Entreprise"
 
 #. js-lingui-explicit-id
-#: src/app/actions/list-csv.ts:59
+#: src/app/actions/list-csv.ts:63
 msgid "csv.consent_needed"
 msgstr "Confirmez que ces personnes ont accepté de recevoir cette liste avant de les importer."
 
@@ -1008,7 +1008,7 @@ msgid "keys.copy_key"
 msgstr "Copiez votre clé"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:136
+#: src/app/components/list-csv.tsx:131
 msgid "csv.parse_error"
 msgstr "Impossible de lire ce CSV. Utilisez UTF-8, le bon séparateur, des colonnes correspondantes et des guillemets fermés ; maximum 100 colonnes, 10 000 lignes et 5 Mio."
 
@@ -3016,6 +3016,21 @@ msgid "csv.row"
 msgstr "Ligne"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:124
+msgid "csv.columns_row"
+msgstr "La ligne {row} n'a pas autant de cellules que la ligne d'en-tête. Vérifiez le séparateur et les guillemets autour des cellules qui le contiennent."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:127
+msgid "csv.quotes_row"
+msgstr "La ligne {row} contient un guillemet non fermé, ou au milieu d'une cellule. Mettez la cellule entière entre guillemets et doublez les guillemets qu'elle contient."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:129
+msgid "csv.version_row"
+msgstr "Ligne {row} : laissez la colonne _gentlemail_csv à escaped-v1, ou vide sur les lignes que vous avez ajoutées."
+
+#. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:92
 msgid "csv.details"
 msgstr "Détail des lignes (les 100 premières)"
@@ -3073,7 +3088,7 @@ msgid "admin.save_details"
 msgstr "Enregistrer"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:169
+#: src/app/components/list-csv.tsx:192
 msgid "csv.encoding"
 msgstr "Enregistrez le CSV en UTF-8, puis importez-le à nouveau."
 
@@ -3778,6 +3793,21 @@ msgstr "Cet assistant est déjà déconnecté."
 #: src/app/pages/errors.tsx:33
 msgid "errors.message_body"
 msgstr "Cette conversation n'est pas dans cette boîte mail. Elle a peut-être été supprimée définitivement, ou le lien est erroné."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:125
+msgid "csv.columns"
+msgstr "Ce CSV a plus de 100 colonnes."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:121
+msgid "csv.empty"
+msgstr "Ce CSV n'a aucune ligne sous sa ligne d'en-tête."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:119
+msgid "csv.too_big"
+msgstr "Ce CSV est trop volumineux : 10 000 lignes et 5 Mio au maximum. Répartissez-le en plusieurs fichiers."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:332

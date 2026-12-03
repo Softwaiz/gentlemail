@@ -1,0 +1,134 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
+import { type ListViewProps, type MemberItem, ListView, ListsView } from "./lists-views";
+
+const languages = [
+  { value: "en", label: "English" },
+  { value: "fr", label: "Français" },
+];
+
+const members: MemberItem[] = [
+  { id: "s1", email: "anna@example.test", firstName: "Anna", lastName: "Diallo", language: "fr", fields: { company: "Acme", seats: 12 }, status: "subscribed", source: "api", date: "Dec 2" },
+  { id: "s2", email: "bob@example.test", firstName: "", lastName: "", language: null, fields: {}, status: "pending", source: "page", date: "Dec 1" },
+  { id: "s3", email: "carol@example.test", firstName: "Carol", lastName: "", language: "en", fields: {}, status: "unsubscribed", source: "manual", date: "Nov 28" },
+  { id: "s4", email: "dan@bounce.test", firstName: "Dan", lastName: "Okafor", language: null, fields: {}, status: "bounced", source: "import", date: "Nov 20" },
+];
+
+const list: ListViewProps = {
+  list: { id: "l1", name: "Product updates", description: "What's new in GentleMail, once a month.", confirm: true },
+  counts: { subscribed: 1, pending: 1, unsubscribed: 1, bounced: 1 },
+  fields: [
+    { key: "company", label: "Company", type: "text", position: 0 },
+    { key: "seats", label: "Seats", type: "number", position: 1 },
+  ],
+  members,
+  total: 4,
+  page: 1,
+  pageSize: 50,
+  q: "",
+  status: null,
+  languages,
+};
+
+const meta = {
+  title: "Pages/Lists",
+  component: ListsView,
+  args: {
+    lists: [
+      { id: "l1", name: "Product updates", description: "What's new in GentleMail, once a month.", counts: { subscribed: 1240, pending: 18, unsubscribed: 31, bounced: 4 } },
+      { id: "l2", name: "Events", description: "", counts: { subscribed: 86, pending: 0, unsubscribed: 0, bounced: 0 } },
+    ],
+  },
+} satisfies Meta<typeof ListsView>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Each list as a card: how many are subscribed, and the waiting and the leavers when there are any. */
+export const AllLists: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("link", { name: /Product updates/ })).toHaveAttribute("href", "/lists/l1");
+    await expect(canvas.getByText("1,240")).toBeVisible();
+    await expect(canvas.getByText("18 waiting")).toBeVisible();
+    await expect(canvas.queryByText("0 waiting")).toBeNull();
+  },
+};
+
+/** No list yet: one button to create the first, which asks for a name, a description and the confirmation choice. */
+export const NoLists: Story = {
+  args: { lists: [] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(canvas.getByText("No lists yet")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "New list" }));
+    await expect(await page.findByRole("checkbox", { name: /confirm by email/ })).toBeChecked();
+  },
+};
+
+/** One list: counts by status, its subscribers with their status, the fields, and deleting at the bottom in red. */
+export const OneList: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: list,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Anna Diallo")).toBeVisible();
+    await expect(canvas.getAllByText("Waiting for confirmation").length).toBeGreaterThan(0);
+    await expect(canvas.getByText("{{company}}")).toBeVisible();
+    // Unsubscribe only for people still on it: two of the four.
+    await expect(canvas.getAllByRole("button", { name: "Unsubscribe" })).toHaveLength(2);
+    await expect(canvas.getAllByRole("button", { name: "Erase" })).toHaveLength(4);
+  },
+};
+
+/** Adding someone asks them to confirm consent; the list's fields are in the form, typed. */
+export const AddSubscriber: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: list,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Add subscriber" }));
+    await expect(await page.findByRole("checkbox", { name: /agreed to receive this list/ })).not.toBeChecked();
+    await expect(page.getByLabelText("Seats")).toHaveAttribute("type", "number");
+  },
+};
+
+/** Erasing asks for the address to be typed before the red button works. */
+export const Erase: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: list,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getAllByRole("button", { name: "Erase" })[0]);
+    const confirm = await page.findByRole("button", { name: "Erase" });
+    await expect(confirm).toBeDisabled();
+    await userEvent.type(page.getByLabelText(/Type anna@example.test to confirm/), "anna@example.test");
+    await expect(confirm).toBeEnabled();
+  },
+};
+
+/** Filtered to one status, on page 2 of 3: the filter is marked and both page links keep it. */
+export const FilteredAndPaged: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: { ...list, status: "subscribed", q: "acme", total: 120, page: 2, members: members.slice(0, 1) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("link", { name: /^Subscribed/ })).toHaveAttribute("aria-current", "page");
+    await expect(canvas.getByRole("link", { name: "Previous" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed");
+    await expect(canvas.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3");
+    await expect(canvas.getByText(/Page 2 of 3/)).toBeVisible();
+  },
+};
+
+/** A new list: nobody yet, no search or filters, and a hint on how people arrive. */
+export const EmptyList: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: { ...list, counts: { subscribed: 0, pending: 0, unsubscribed: 0, bounced: 0 }, members: [], total: 0, fields: [] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Nobody yet/)).toBeVisible();
+    await expect(canvas.queryByRole("search")).toBeNull();
+    await expect(canvas.getByText(/Every subscriber has \{\{email\}\}/)).toBeVisible();
+  },
+};

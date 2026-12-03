@@ -1,4 +1,4 @@
-import { Archive, FileText, Inbox, OctagonAlert, PenLine, Send, Settings, Shield, Trash2, Webhook } from "lucide-react";
+import { Archive, FileText, Inbox, Newspaper, OctagonAlert, PenLine, Send, Settings, Shield, Trash2, Webhook } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { UpdateNews } from "@/lib/updates";
 import { FOLDERS, type Folder, type SwitcherGroup, folderName } from "@/lib/db";
@@ -19,7 +19,7 @@ import { UserMenu } from "./user-menu";
 
 export type ShellViewProps = {
   /** Who is signed in, and the language saved on the account. Admins also see Admin, API & webhooks and the version. */
-  user: Pick<User, "name" | "email" | "role" | "language"> & { id?: string };
+  user: Pick<User, "name" | "email" | "role" | "language"> & { id?: string; campaigns?: boolean };
   /** The mailboxes this person can open, by domain, with their inbox unread counts. */
   groups: SwitcherGroup[];
   /** The mailbox open now, if any: its folders show. */
@@ -28,7 +28,7 @@ export type ShellViewProps = {
   unread?: Partial<Record<Folder, number>>;
   /** This person's drafts in the open mailbox. */
   drafts?: number;
-  /** The selected sidebar item: a folder, "settings", "admin", "api" or "security". */
+  /** The selected sidebar item: a folder, "settings", "lists", "admin", "api" or "security". */
   folder?: string;
   flash?: { msg?: string | null; err?: string | null };
   /** A newer GentleMail, for admins. */
@@ -183,6 +183,11 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
             className="nav-item mt-auto flex flex-col gap-1 border-t border-sidebar-border pt-3"
             style={{ "--i": 4 + FOLDERS.length } as React.CSSProperties}
           >
+            {(user.campaigns || user.role === "admin") && (
+              <NavItem href="/lists" active={folder === "lists"} icon={Newspaper}>
+                {t({ id: "shell.lists", message: "Lists" })}
+              </NavItem>
+            )}
             {user.role === "admin" && (
               <>
                 <NavItem href="/admin" active={folder === "admin"} icon={Shield}>

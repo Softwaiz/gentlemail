@@ -1,0 +1,254 @@
+/*
+ * Lists and subscribers: who may see and manage them, and the rule that someone who left a list is never put back
+ * on it by the operator. Each case calls the server functions as the webmail does, and reads the database.
+ */
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
+import { BASE, q, sha256, startWorker } from "./harness.mjs";
+
+let mf, db, request;
+const ADMIN = "session-lists-admin";
+const CAMPAIGNER = "session-lists-campaigner"; // a member with the Campaigns right
+const MEMBER = "session-lists-member"; // a member without it
+
+before(async () => {
+  const t = Date.now();
+  ({ mf, db, request } = await startWorker(
+    [
+      `INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('ua', 'admin@alpha.test', 'Ada', 'x', 'admin', ${t});`,
+      `INSERT INTO users (id, email, name, password_hash, role, can_campaign, created_at) VALUES ('uc', 'camp@alpha.test', 'Cam', 'x', 'member', 1, ${t});`,
+      `INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('um', 'member@alpha.test', 'Mel', 'x', 'member', ${t});`,
+      ...[
+        [ADMIN, "ua"],
+        [CAMPAIGNER, "uc"],
+        [MEMBER, "um"],
+      ].map(([s, u]) => `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (${q(sha256(s))}, '${u}', ${t + 3600e3}, ${t});`),
+      `INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('l1', 'Product updates', '', 1, ${t}, ${t});`,
+      `INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('l2', 'Events', '', 0, ${t}, ${t});`,
+      `INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('l1', 'company', 'Company', 'text', 0);`,
+      `INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('l1', 'seats', 'Seats', 'number', 1);`,
+    ].join("\n"),
+  ));
+});
+after(() => mf?.dispose());
+
+/** Calls a server function in actions/lists.ts. Returns its result, or { status } when the guard refused. */
+async function call(name, args, session = CAMPAIGNER, path = "/lists") {
+  const multipart = new Response(await encodeReply(args));
+  const res = await request(`${path}?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/lists.ts#${name}`)}`, {
+    method: "POST",
+    headers: {
+      ...(session && { Cookie: `kb_session=${session}` }),
+      Origin: BASE,
+      "Content-Type": multipart.headers.get("content-type"),
+      "x-rsc-data-only": "true",
+    },
+    body: await multipart.arrayBuffer(),
+  });
+  if (res.status !== 200) return { status: res.status };
+  const payload = await createFromReadableStream(res.body, { serverConsumerManifest: { moduleMap: {}, serverModuleMap: {}, moduleLoading: null } });
+  return payload.actionResult;
+}
+
+const form = (fields) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.append(k, v);
+  return f;
+};
+const add = (fields, session) => call("addSubscriberAction", [form({ list_id: "l1", consent: "on", ...fields })], session);
+const member = (email, list = "l1") =>
+  db
+    .prepare("SELECT s.*, lm.status, lm.source, lm.left_via FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id WHERE s.email = ? AND lm.list_id = ?")
+    .bind(email, list)
+    .first();
+const count = async (sql, ...binds) => (await db.prepare(sql).bind(...binds).first()).n;
+
+describe("who may manage lists", () => {
+  test("a member without the Campaigns right gets nothing, and nothing changes", async () => {
+    const before = await count("SELECT COUNT(*) AS n FROM lists");
+    for (const [name, args] of [
+      ["createListAction", [form({ name: "Sneaky" })]],
+      ["addSubscriberAction", [form({ list_id: "l1", consent: "on", email: "x@example.com" })]],
+      ["deleteListAction", ["l1", "Product updates"]],
+      ["addFieldAction", [form({ list_id: "l1", label: "Plan" })]],
+    ]) {
+      assert.equal((await call(name, args, MEMBER)).status, 403, name);
+    }
+    assert.equal(await count("SELECT COUNT(*) AS n FROM lists"), before);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'x@example.com'"), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM list_fields WHERE key = 'plan'"), 0);
+  });
+
+  test("a signed-out visitor gets nothing", async () => {
+    // Sent to sign in; the function never runs.
+    assert.equal((await call("createListAction", [form({ name: "Sneaky" })], null)).status, 303);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM lists WHERE name = 'Sneaky'"), 0);
+  });
+
+  test("the pages are restricted the same way", async () => {
+    const page = (path, session) => request(path, { headers: session ? { Cookie: `kb_session=${session}` } : {} });
+    assert.equal((await page("/lists", MEMBER)).status, 403);
+    assert.equal((await page("/lists/l1", MEMBER)).status, 403);
+    // A list that doesn't exist answers the same as one that does: nothing is learned.
+    assert.equal((await page("/lists/nope", MEMBER)).status, 403);
+    assert.equal((await page("/lists", null)).status, 303);
+    assert.equal((await page("/lists", CAMPAIGNER)).status, 200);
+    assert.equal((await page("/lists", ADMIN)).status, 200);
+    assert.equal((await page("/lists/nope", CAMPAIGNER)).status, 404);
+    const html = await (await page("/lists/l1", CAMPAIGNER)).text();
+    assert.match(html, /Product updates/);
+  });
+
+  test("an admin gives or takes the right from a member", async () => {
+    const f = form({ id: "um", name: "Mel", email: "member@alpha.test", role: "member", can_campaign: "on" });
+    const r = await (async () => {
+      const multipart = new Response(await encodeReply([f]));
+      return request(`/admin?__rsc&__rsc_action_id=${encodeURIComponent("/src/app/actions/admin.ts#updateUserAction")}`, {
+        method: "POST",
+        headers: { Cookie: `kb_session=${ADMIN}`, Origin: BASE, "Content-Type": multipart.headers.get("content-type"), "x-rsc-data-only": "true" },
+        body: await multipart.arrayBuffer(),
+      });
+    })();
+    assert.equal(r.status, 200);
+    assert.equal((await db.prepare("SELECT can_campaign FROM users WHERE id = 'um'").first()).can_campaign, 1);
+    assert.equal((await request("/lists", { headers: { Cookie: `kb_session=${MEMBER}` } })).status, 200);
+    await db.prepare("UPDATE users SET can_campaign = 0 WHERE id = 'um'").run();
+    assert.equal((await request("/lists", { headers: { Cookie: `kb_session=${MEMBER}` } })).status, 403);
+  });
+});
+
+describe("lists", () => {
+  test("creating one opens it; its settings save", async () => {
+    const r = await call("createListAction", [form({ name: "  Monthly   news ", description: "Once a month", confirm: "on" })]);
+    assert.equal(r.ok, true);
+    const row = await db.prepare("SELECT * FROM lists WHERE name = 'Monthly news'").first();
+    assert.ok(row);
+    assert.equal(r.redirect, `/lists/${row.id}`);
+    assert.equal(row.confirm, 1);
+    assert.equal((await call("updateListAction", [form({ id: row.id, name: "Monthly news", description: "" })])).ok, true);
+    assert.equal((await db.prepare("SELECT confirm FROM lists WHERE id = ?").bind(row.id).first()).confirm, 0, "confirmation turned off");
+    assert.equal((await call("createListAction", [form({ name: "  " })])).ok, false);
+  });
+
+  test("fields: the variable comes from the name; reserved and duplicate names are refused", async () => {
+    assert.equal((await call("addFieldAction", [form({ list_id: "l2", label: "Company size", type: "number" })])).ok, true);
+    assert.deepEqual(await db.prepare("SELECT key, type FROM list_fields WHERE list_id = 'l2'").first(), { key: "company_size", type: "number" });
+    assert.equal((await call("addFieldAction", [form({ list_id: "l2", label: "Size", key: "company_size" })])).ok, false);
+    assert.equal((await call("addFieldAction", [form({ list_id: "l2", label: "Mail", key: "email" })])).ok, false);
+    assert.equal((await call("addFieldAction", [form({ list_id: "l2", label: "Bad", key: "Bad Key" })])).ok, false);
+    assert.equal((await call("removeFieldAction", ["l2", "company_size"])).ok, true);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM list_fields WHERE list_id = 'l2'"), 0);
+  });
+
+  test("deleting needs the name typed, and removes people on no other list", async () => {
+    await call("createListAction", [form({ name: "Temporary" })]);
+    const { id } = await db.prepare("SELECT id FROM lists WHERE name = 'Temporary'").first();
+    await call("addSubscriberAction", [form({ list_id: id, consent: "on", email: "only-here@example.com" })]);
+    await call("addSubscriberAction", [form({ list_id: id, consent: "on", email: "both@example.com" })]);
+    await call("addSubscriberAction", [form({ list_id: "l2", consent: "on", email: "both@example.com" })]);
+    assert.equal((await call("deleteListAction", [id, "wrong"])).ok, false);
+    assert.equal((await call("deleteListAction", [id, "temporary"])).ok, true);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM lists WHERE id = ?", id), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'only-here@example.com'"), 0);
+    assert.ok(await member("both@example.com", "l2"), "still on the other list");
+  });
+});
+
+describe("subscribers", () => {
+  test("added by hand only with consent ticked, subscribed at once, with their fields as their type", async () => {
+    assert.equal((await call("addSubscriberAction", [form({ list_id: "l1", email: "anna@example.com" })])).ok, false, "no consent");
+    assert.equal(await member("anna@example.com"), null);
+    const r = await add({ email: " Anna@Example.com ", first_name: "Anna", last_name: "Diallo", language: "fr", field_company: "Acme", field_seats: "12" });
+    assert.equal(r.ok, true);
+    const m = await member("anna@example.com");
+    assert.equal(m.status, "subscribed");
+    assert.equal(m.source, "manual");
+    assert.equal(m.first_name, "Anna");
+    assert.equal(m.language, "fr");
+    assert.deepEqual(JSON.parse(m.fields), { company: "Acme", seats: 12 });
+  });
+
+  test("a field that isn't its type is refused, and an unknown one ignored", async () => {
+    assert.equal((await add({ email: "bad@example.com", field_seats: "twelve" })).ok, false);
+    assert.equal(await member("bad@example.com"), null);
+    await add({ email: "extra@example.com", field_secret: "x" });
+    assert.deepEqual(JSON.parse((await member("extra@example.com")).fields), {});
+  });
+
+  test("adding someone already there updates them", async () => {
+    await add({ email: "bob@example.com", first_name: "Bob" });
+    const r = await add({ email: "bob@example.com", first_name: "Robert" });
+    assert.equal(r.ok, true);
+    assert.equal((await member("bob@example.com")).first_name, "Robert");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE s.email = 'bob@example.com'"), 1);
+  });
+
+  test("someone who unsubscribed is never put back by the operator", async () => {
+    await add({ email: "carol@example.com" });
+    const { id } = await member("carol@example.com");
+    assert.equal((await call("unsubscribeAction", ["l1", id])).ok, true);
+    let m = await member("carol@example.com");
+    assert.equal(m.status, "unsubscribed");
+    assert.equal(m.left_via, "manual");
+    // Added again by hand: details update, status doesn't.
+    const r = await add({ email: "carol@example.com", first_name: "Carol" });
+    assert.equal(r.ok, true);
+    m = await member("carol@example.com");
+    assert.equal(m.status, "unsubscribed");
+    assert.equal(m.first_name, "Carol");
+    // Editing them doesn't either, and they can't be unsubscribed twice.
+    await call("updateSubscriberAction", [form({ list_id: "l1", subscriber_id: id, email: "carol@example.com", first_name: "C" })]);
+    assert.equal((await member("carol@example.com")).status, "unsubscribed");
+    assert.equal((await call("unsubscribeAction", ["l1", id])).ok, false);
+    // Another list is another choice.
+    await call("addSubscriberAction", [form({ list_id: "l2", consent: "on", email: "carol@example.com" })]);
+    assert.equal((await member("carol@example.com", "l2")).status, "subscribed");
+  });
+
+  test("a pending subscriber the operator vouches for becomes subscribed", async () => {
+    await add({ email: "dan@example.com" });
+    const { id } = await member("dan@example.com");
+    await db.prepare("UPDATE list_members SET status = 'pending', joined_at = NULL WHERE subscriber_id = ?").bind(id).run();
+    await add({ email: "dan@example.com" });
+    assert.equal((await member("dan@example.com")).status, "subscribed");
+  });
+
+  test("editing: the address can change unless someone else has it", async () => {
+    await add({ email: "eve@example.com" });
+    const { id } = await member("eve@example.com");
+    assert.equal((await call("updateSubscriberAction", [form({ list_id: "l1", subscriber_id: id, email: "bob@example.com" })])).ok, false);
+    assert.equal((await call("updateSubscriberAction", [form({ list_id: "l1", subscriber_id: id, email: "eve2@example.com", language: "none" })])).ok, true);
+    assert.ok(await member("eve2@example.com"));
+    // Only someone on this list can be edited from it.
+    assert.equal((await call("updateSubscriberAction", [form({ list_id: "l2", subscriber_id: id, email: "eve3@example.com" })])).ok, false);
+    assert.ok(await member("eve2@example.com"));
+  });
+
+  test("erasing needs the address typed, removes them everywhere, and they can't be added again", async () => {
+    await add({ email: "frank@example.com", first_name: "Frank" });
+    await call("addSubscriberAction", [form({ list_id: "l2", consent: "on", email: "frank@example.com" })]);
+    const { id } = await member("frank@example.com");
+    assert.equal((await call("eraseSubscriberAction", ["l1", id, "nope@example.com"])).ok, false);
+    assert.equal((await call("eraseSubscriberAction", ["l1", id, "FRANK@example.com"])).ok, true);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'frank@example.com'"), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM list_members WHERE subscriber_id = ?", id), 0);
+    const again = await add({ email: "Frank@example.com" });
+    assert.equal(again.ok, false);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'frank@example.com'"), 0);
+    // Nothing readable is kept: the hash isn't the address.
+    const { email_hash } = await db.prepare("SELECT email_hash FROM erased_subscribers").first();
+    assert.ok(!email_hash.includes("frank"));
+  });
+
+  test("the list page searches and filters", async () => {
+    const page = (qs) => request(`/lists/l1${qs}`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } }).then((r) => r.text());
+    assert.match(await page("?q=anna"), /anna@example\.com/);
+    assert.doesNotMatch(await page("?q=anna"), /bob@example\.com/);
+    const left = await page("?status=unsubscribed");
+    assert.match(left, /carol@example\.com/);
+    assert.doesNotMatch(left, /anna@example\.com/);
+    // % and _ are searched as typed.
+    assert.doesNotMatch(await page("?q=%25"), /anna@example\.com/);
+  });
+});

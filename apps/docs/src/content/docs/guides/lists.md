@@ -1,0 +1,57 @@
+---
+title: Lists
+description: Lists people subscribe to, such as a newsletter or product updates, and who is on them. Who can manage them, adding people, unsubscribing and erasing.
+---
+
+A list is something people subscribe to: a monthly newsletter, product updates, an event's announcements. Each list shows how many people are on it and who they are. Campaigns, the emails you send to one or more lists, come in a later version.
+
+Lists belong to the whole GentleMail, not to a mailbox.
+
+## Who can open them
+
+**Lists** is in the sidebar for admins, and for people an admin gave the **Lists and campaigns** right: in **Admin**, edit the person and tick it. They see every list and its subscribers' details, so give it only to the people who run your newsletters. Everyone else gets "Access restricted".
+
+## Creating a list
+
+**Lists → New list**, with:
+
+- **Name**: people see it on the subscribe page and in the footer of every campaign.
+- **Description**: what subscribers get, and how often.
+- **Ask people who subscribe on the page to confirm by email**: on by default. Someone who subscribes on the list's public page is **Waiting for confirmation** until they click the link in an email, which keeps typos and bots off the list. Turn it off for a list your product fills, whose people already agreed in it. People you add yourself (or through the API) are never asked.
+
+**Settings** on a list's page changes these later.
+
+## Subscribers
+
+A list's page shows how many people are **Subscribed**, **Waiting for confirmation**, **Unsubscribed** and **Bounced**, then the people themselves, newest first, 50 at a time. Search by email or name, or show one status.
+
+Each person has an email, a first and last name, a **language** and the list's **fields**. Their language decides which version of a campaign they get: a campaign written in French and English sends the French one to people whose language is French, and its default version to people with no language or another one.
+
+### Adding someone
+
+**Add subscriber**, then tick **This person agreed to receive this list**. Only add people who did, for example by signing up in your product: mailing people who never agreed gets your domain filtered as spam, and is against the rules of every sending service. Added this way, they're subscribed at once, with no confirmation email.
+
+Adding someone who is already on the list updates their details.
+
+### Unsubscribing
+
+**Unsubscribe** takes someone off the list. They stay in it, marked **Unsubscribed** with the date, so they're never added back by mistake:
+
+- Adding them again by hand (or through the API, or an import) updates their details but **doesn't subscribe them again**.
+- Only they can come back, by subscribing again themselves.
+
+Leaving one list doesn't take them off the others.
+
+### Erasing
+
+For someone who asked you to delete their data: **Erase**, then type their address. They're removed from every list, with everything known about them. Only a fingerprint of the address is kept (a one-way hash, not the address), so an import or the API can't add them again. They can still subscribe again themselves.
+
+## Fields
+
+Every subscriber has `{{email}}`, `{{first_name}}` and `{{last_name}}`. **Fields** adds what else you keep about them on a list, such as a company or a plan. Each field has a name, a variable (made from the name: `Company size` becomes `{{company_size}}`) and a type: text, number or date. Campaigns will use them as variables.
+
+Removing a field keeps the values people already have, in case you add it back.
+
+## Deleting a list
+
+At the bottom of a list's page, in red: type its name to confirm. The list and who is on it are removed. People who aren't on any other list are removed too.

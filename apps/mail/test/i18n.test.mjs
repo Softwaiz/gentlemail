@@ -82,7 +82,9 @@ test("the English catalog has exactly the keys and words in the code", async () 
 test("every English key is translated into French, with the same placeholders", () => {
   const en = catalog("en");
   const fr = catalog("fr");
-  const placeholders = (s) => [...new Set([...s.matchAll(/\{(\w+)[,}]|<\/?(\d+)>/g)].map((m) => m[1] ?? `<${m[2]}>`))].sort();
+  // A plural's branches ("one {subscriber}") are words, not placeholders.
+  const placeholders = (s) =>
+    [...new Set([...s.matchAll(/(?<!\b(?:zero|one|two|few|many|other|=\d+)\s)\{(\w+)[,}]|<\/?(\d+)>/g)].map((m) => m[1] ?? `<${m[2]}>`))].sort();
   const problems = [];
   for (const [key, text] of en) {
     const french = fr.get(key);

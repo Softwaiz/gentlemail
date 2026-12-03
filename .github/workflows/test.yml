@@ -1,5 +1,7 @@
-# Runs the webmail's tests on every pull request and on dev and main: the built Worker in Miniflare
-# (workerd, the Workers runtime) with in-memory D1 and R2. No Cloudflare account needed.
+# Checks every pull request, and every push to dev and main. A pull request is merged only with all of it green.
+# - mail: types, then the built Worker's tests in Miniflare (workerd, the Workers runtime) with in-memory D1 and R2.
+#   That includes the access tests (API keys, MCP, sign-in) and the translation check. No Cloudflare account needed.
+# - docs: the documentation site builds (it reads CHANGELOG.md).
 name: Test
 
 on:
@@ -9,6 +11,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   mail:
@@ -21,7 +27,25 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - name: Types
+        run: npx tsc --noEmit
+        working-directory: apps/mail
+      - name: Build and test
+        run: pnpm test
         working-directory: apps/mail
         env:
           WRANGLER_SEND_METRICS: "false"
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the docs
+        run: pnpm run build
+        working-directory: apps/docs

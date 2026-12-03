@@ -206,6 +206,9 @@ export async function emitEvents(events: { event: WebhookEvent; data: unknown }[
       ]);
     }
   }
+  // The first few are tried right away: they're due a little later, so the cron, if it runs meanwhile, doesn't send
+  // them too. A failed try sets its own next attempt.
+  for (const [d] of deliveries.slice(0, TRY_AT_ONCE)) d.next_attempt_at = d.created_at + 5 * 60_000;
   for (const part of chunks(deliveries, 50))
     await env.DB.batch(
       part.map(([d]) =>

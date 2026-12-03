@@ -76,7 +76,7 @@ export async function fieldsOf(listId: string): Promise<ListField[]> {
 }
 
 /** A page of a list's subscribers, newest first, optionally searched (email or name) and filtered by status. */
-export async function listMembers(listId: string, opts: { q?: string; status?: MemberStatus | null; page?: number; limit?: number }) {
+export async function listMembers(listId: string, opts: { q?: string; status?: MemberStatus | null; page?: number; limit?: number; clamp?: boolean }) {
   const where = ["lm.list_id = ?"];
   const binds: (string | number)[] = [listId];
   if (opts.status) {
@@ -92,8 +92,10 @@ export async function listMembers(listId: string, opts: { q?: string; status?: M
   const size = Math.min(100, Math.max(1, Math.floor(opts.limit ?? PAGE_SIZE)));
   const from = `FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE ${where.join(" AND ")}`;
   const total = (await env.DB.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...binds).first<{ n: number }>())?.n ?? 0;
-  // A page past the end (the last people on it just left, or an old link) shows the last page, not "nobody".
-  const page = Math.min(Math.max(1, Math.floor(opts.page ?? 1)), Math.max(1, Math.ceil(total / size)));
+  // On screen, a page past the end (the last people on it just left, or an old link) shows the last page. The API
+  // (clamp: false) answers an empty page, which is how a client paging through knows it's done.
+  const asked = Math.max(1, Math.floor(opts.page ?? 1));
+  const page = opts.clamp === false ? asked : Math.min(asked, Math.max(1, Math.ceil(total / size)));
   const [{ results }] = await Promise.all([
     env.DB.prepare(
       `SELECT ${MEMBER_COLUMNS} ${from} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?`,
@@ -386,11 +388,15 @@ export async function unsubscribe(listId: string, subscriberId: string, via: "li
   return r.meta.changes > 0;
 }
 
-/** Erases a person at their request: from every list, with their details. Only a hash of the address is kept. */
+/**
+ * Erases a person at their request: from every list, with their details. Only a hash of the address is kept.
+ * Webhook deliveries about them go too, sent or not, so nothing about them is kept or sent afterwards.
+ */
 export async function eraseSubscriber(subscriberId: string) {
   const row = await env.DB.prepare("SELECT email FROM subscribers WHERE id = ?").bind(subscriberId).first<{ email: string }>();
   if (!row) return false;
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM webhook_deliveries WHERE event LIKE 'subscriber.%' AND json_extract(payload, '$.data.id') = ?").bind(subscriberId),
     env.DB.prepare("INSERT OR IGNORE INTO erased_subscribers (email_hash, erased_at) VALUES (?, ?)").bind(await erasedHash(row.email), now()),
     env.DB.prepare("DELETE FROM subscribers WHERE id = ?").bind(subscriberId),
   ]);

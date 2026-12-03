@@ -400,3 +400,57 @@ describe("fixes from review", () => {
     assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'race@x.test'").first("n"), 1);
   });
 });
+
+describe("fixes from the second review", () => {
+  async function listsAction(name, args) {
+    const multipart = new Response(await encodeReply(args));
+    const res = await request(`/lists?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/lists.ts#${name}`)}`, {
+      method: "POST",
+      headers: { Cookie: `kb_session=${ADMIN}`, Origin: BASE, "Content-Type": multipart.headers.get("content-type"), "x-rsc-data-only": "true" },
+      body: await multipart.arrayBuffer(),
+    });
+    return (await createFromReadableStream(res.body, { serverConsumerManifest: { moduleMap: {}, serverModuleMap: {}, moduleLoading: null } })).actionResult;
+  }
+
+  test("a page past the end is empty, so a client paging through stops", async () => {
+    const first = await call("readL1", "GET", "/api/v1/lists/l1/subscribers?limit=100");
+    const r = await call("readL1", "GET", `/api/v1/lists/l1/subscribers?limit=100&page=${Math.ceil(first.data.total / 100) + 1}`);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.data.data, []);
+    assert.equal(r.data.has_more, false);
+  });
+
+  test("erasing someone removes the webhook deliveries about them", async () => {
+    const a = await put({ email: "forget-me@x.test", first_name: "Fay" });
+    assert.ok((await deliveries("forget-me@x.test")).length > 0);
+    const r = await listsAction("eraseSubscriberAction", ["l1", a.data.subscriber.id, "forget-me@x.test"]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual(await deliveries("forget-me@x.test"), []);
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM webhook_deliveries WHERE payload LIKE '%forget-me%'").first("n"), 0);
+  });
+
+  test("a key for one list adding someone known elsewhere gets back only what it sent", async () => {
+    await put({ email: "private@x.test", first_name: "Jane", last_name: "Doe", language: "fr" }, "allLists", "l2");
+    const r = await put({ email: "private@x.test", last_name: "D." }, "writeL1");
+    assert.equal(r.status, 201);
+    assert.equal(r.data.result, "added");
+    assert.equal(r.data.subscriber.first_name, null);
+    assert.equal(r.data.subscriber.last_name, "D.");
+    assert.equal(r.data.subscriber.language, null);
+    assert.doesNotMatch(JSON.stringify(r.data), /Jane/);
+  });
+
+  test("events tried at once aren't due for the cron straight away", async () => {
+    const before = Date.now();
+    await put({ email: "once@x.test" });
+    const d = await db.prepare("SELECT status, next_attempt_at FROM webhook_deliveries WHERE payload LIKE '%once@x.test%'").first();
+    assert.ok(d.status === "delivered" || d.next_attempt_at > before + 60_000, JSON.stringify(d));
+  });
+
+  test("two calls adding the same new address at once: only one says added", async () => {
+    const [a, b] = await Promise.all([put({ email: "dbl@x.test" }), put({ email: "dbl@x.test" })]);
+    assert.deepEqual([a.data.result, b.data.result].sort(), ["added", "updated"]);
+    const subscribed = (await deliveries("dbl@x.test")).filter((d) => d.event === "subscriber.subscribed");
+    assert.equal(subscribed.length, 1);
+  });
+});

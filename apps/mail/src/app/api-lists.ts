@@ -166,7 +166,7 @@ export const subscribersHandler = withListKey("read", async ({ params, request }
   const limit = Number(q.get("limit") ?? 50);
   if (!Number.isInteger(page) || page < 1) return apiError(422, "invalid_page", "page must be 1 or more.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return apiError(422, "invalid_limit", "limit must be from 1 to 100.");
-  const { rows, total } = await listMembers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit });
+  const { rows, total } = await listMembers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit, clamp: false });
   const keys = (await fieldsOf(list.id)).map((f) => f.key);
   return apiJson({ data: rows.map((m) => subscriberJson(m, list, keys)), total, page, limit, has_more: page * limit < total });
 });
@@ -202,11 +202,24 @@ export const putSubscribersHandler = withListKey("write", async ({ params, reque
   if (added.length) waitUntil(emitMemberEvents("subscriber.subscribed", list.id, added).catch((e) => console.error("list webhook failed", e)));
   const rows = new Map((await membersById(list.id, saved.flatMap((r) => (r.id ? [r.id] : [])))).map((m) => [m.id, m]));
   const keys = fields.map((f) => f.key);
-  const results = saved.map((r, i) => ({
-    email: normalizeEmail(inputs[i].email),
-    result: RESULT[r.outcome],
-    subscriber: r.id && rows.has(r.id) ? subscriberJson(rows.get(r.id)!, list, keys) : null,
-  }));
+  // Someone just added may already be known from lists this key can't see. Unless it may read every list, the
+  // answer shows only what this call gave about them, not the name or language those lists hold.
+  const seesAll = canList(auth, "", "read");
+  const asGiven = (json: ReturnType<typeof subscriberJson>, input: SubscriberInput) => ({
+    ...json,
+    first_name: input.firstName || null,
+    last_name: input.lastName || null,
+    language: input.language ?? null,
+    fields: Object.fromEntries(Object.entries(json.fields).filter(([k]) => Object.hasOwn(input.fields ?? {}, k))),
+  });
+  const results = saved.map((r, i) => {
+    const json = r.id && rows.has(r.id) ? subscriberJson(rows.get(r.id)!, list, keys) : null;
+    return {
+      email: normalizeEmail(inputs[i].email),
+      result: RESULT[r.outcome],
+      subscriber: json && r.outcome === "added" && !seesAll ? asGiven(json, inputs[i]) : json,
+    };
+  });
 
   if (many) return apiJson({ data: results });
   const [one] = results;

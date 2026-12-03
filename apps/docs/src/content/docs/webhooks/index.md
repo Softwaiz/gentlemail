@@ -62,7 +62,7 @@ X-GentleMail-Signature: v1=5f2c…
 
 ## Subscriber events
 
-`subscriber.subscribed` is sent when someone is added to a list, by hand or [through the API](/docs/api/lists/), or when someone waiting for confirmation is subscribed. It isn't sent when someone already there is only updated, nor for someone who had left and stays off the list. `subscriber.unsubscribed` is sent when someone leaves a list, with how in `left_via` (`manual`, `api`, and later `link` and `header`).
+`subscriber.subscribed` is sent when someone is added to a list, by hand or [through the API](/docs/api/lists/), or when someone waiting for confirmation is subscribed. It isn't sent when someone already there is only updated, nor for someone who had left and stays off the list. `subscriber.unsubscribed` is sent when someone leaves a list, with how in `left_via` (`manual`, `api`, and later `link` and `header`). Neither is sent when someone is [erased](/docs/guides/lists/#erasing) or a list is deleted: nothing about them is kept to send.
 
 `data` is the subscriber on that list, as the [API](/docs/api/lists/) returns it:
 
@@ -89,7 +89,7 @@ X-GentleMail-Signature: v1=5f2c…
 }
 ```
 
-When many people are added in one call, a few events are sent at once and the rest within a minute.
+When many people are added in one call, a few events are sent at once and the rest within a few minutes.
 
 ## Delivery rules
 

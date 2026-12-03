@@ -252,3 +252,97 @@ describe("subscribers", () => {
     assert.doesNotMatch(await page("?q=%25"), /anna@example\.com/);
   });
 });
+
+describe("fixes from review", () => {
+  test("adding someone known from another list keeps what the form leaves blank", async () => {
+    await add({ email: "kept@example.com", first_name: "Kim", last_name: "Lee", language: "fr", field_company: "Acme", field_seats: "4" });
+    // Only the address, on another list: the name, language and l1's fields stay.
+    assert.equal((await call("addSubscriberAction", [form({ list_id: "l2", consent: "on", email: "kept@example.com", first_name: "", last_name: "", language: "none" })])).ok, true);
+    const m = await member("kept@example.com", "l2");
+    assert.equal(m.first_name, "Kim");
+    assert.equal(m.last_name, "Lee");
+    assert.equal(m.language, "fr");
+    assert.deepEqual(JSON.parse(m.fields), { company: "Acme", seats: 4 });
+    // On the same list, a blank field keeps its value; a typed one changes it.
+    await add({ email: "kept@example.com", field_company: "", field_seats: "5" });
+    assert.deepEqual(JSON.parse((await member("kept@example.com")).fields), { company: "Acme", seats: 5 });
+  });
+
+  test("two adds of the same new address at once: one person, no error", async () => {
+    const [a, b] = await Promise.all([add({ email: "twice@example.com", first_name: "Tia" }), add({ email: "twice@example.com" })]);
+    assert.equal(a.ok, true, JSON.stringify(a));
+    assert.equal(b.ok, true, JSON.stringify(b));
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'twice@example.com'"), 1);
+    assert.equal((await member("twice@example.com")).first_name, "Tia");
+  });
+
+  test("numbers are plain decimals and dates are days that exist", async () => {
+    await call("addFieldAction", [form({ list_id: "l1", label: "Renewal", type: "date" })]);
+    for (const [seats, ok] of [["3,5", true], ["-2", true], ["1,234.5", false], ["1,234,5", false], ["0x10", false], ["1e3", false]])
+      assert.equal((await add({ email: `n${ok}@example.com`, field_seats: seats })).ok, ok, seats);
+    assert.equal(JSON.parse((await member("ntrue@example.com")).fields).seats, -2);
+    for (const [day, ok] of [["2028-02-29", true], ["2026-02-29", false], ["2026-02-31", false], ["2026-13-01", false]])
+      assert.equal((await add({ email: `d@example.com`, field_renewal: day })).ok, ok, day);
+  });
+
+  test("a field can't be named after what every JavaScript object has", async () => {
+    // "constructor" is the one such name a variable can take (the others have capitals or underscores in front).
+    assert.equal((await call("addFieldAction", [form({ list_id: "l2", label: "Constructor" })])).ok, false);
+    assert.equal((await call("addFieldAction", [form({ list_id: "l2", label: "Value of" })])).ok, true, "value_of is fine");
+  });
+
+  test("a field added after one was removed goes last", async () => {
+    await call("createListAction", [form({ name: "Ordered" })]);
+    const { id } = await db.prepare("SELECT id FROM lists WHERE name = 'Ordered'").first();
+    for (const label of ["A", "B", "C"]) await call("addFieldAction", [form({ list_id: id, label })]);
+    await call("removeFieldAction", [id, "a"]);
+    await call("addFieldAction", [form({ list_id: id, label: "Aa" })]);
+    const keys = (await db.prepare("SELECT key FROM list_fields WHERE list_id = ? ORDER BY position, key").bind(id).all()).results.map((r) => r.key);
+    assert.deepEqual(keys, ["b", "c", "aa"]);
+  });
+
+  test("a page past the end shows the last page", async () => {
+    const res = await request("/lists/l1?page=99", { headers: { Cookie: `kb_session=${CAMPAIGNER}` } });
+    const html = await res.text();
+    assert.doesNotMatch(html, /Nobody matches/);
+    assert.match(html, /kept@example\.com/);
+  });
+});
+
+describe("fixes from the second review", () => {
+  test("saving on one list keeps a value another list gave the same variable with another type", async () => {
+    await call("addFieldAction", [form({ list_id: "l2", label: "Tier", type: "text" })]);
+    await call("createListAction", [form({ name: "Typed" })]);
+    const { id } = await db.prepare("SELECT id FROM lists WHERE name = 'Typed'").first();
+    await call("addFieldAction", [form({ list_id: id, label: "Tier", type: "number" })]);
+    await call("addSubscriberAction", [form({ list_id: "l2", consent: "on", email: "tier@example.com", field_tier: "pro" })]);
+    await call("addSubscriberAction", [form({ list_id: id, consent: "on", email: "tier@example.com" })]);
+    const s = await member("tier@example.com", id);
+    // The edit form shows "pro" as text, and saving it unchanged keeps it.
+    const r = await call("updateSubscriberAction", [form({ list_id: id, subscriber_id: s.id, email: "tier@example.com", first_name: "Tia", last_name: "", language: "none", field_tier: "pro" })]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const after = await member("tier@example.com", "l2");
+    assert.equal(after.first_name, "Tia");
+    assert.deepEqual(JSON.parse(after.fields), { tier: "pro" });
+  });
+
+  test("a field name with no Latin letters asks for a variable", async () => {
+    const r = await call("addFieldAction", [form({ list_id: "l2", label: "Компания" })]);
+    assert.equal(r.ok, false);
+    assert.match(r.error ?? JSON.stringify(r), /variable/i);
+    assert.equal((await call("addFieldAction", [form({ list_id: "l2", label: "Компания", key: "company_ru" })])).ok, true);
+  });
+
+  test("numbers longer than 15 digits are refused", async () => {
+    assert.equal((await add({ email: "long@example.com", field_seats: "12345678901234567890" })).ok, false);
+    assert.equal((await add({ email: "long@example.com", field_seats: "123456789012345" })).ok, true);
+  });
+
+  test("an address change to one taken meanwhile says it's taken", async () => {
+    await add({ email: "first@example.com" });
+    await add({ email: "second@example.com" });
+    const s = await member("second@example.com");
+    const r = await call("updateSubscriberAction", [form({ list_id: "l1", subscriber_id: s.id, email: "first@example.com", first_name: "", last_name: "", language: "none" })]);
+    assert.equal(r.ok, false);
+  });
+});

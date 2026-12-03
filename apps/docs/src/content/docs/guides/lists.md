@@ -70,7 +70,7 @@ Confirm that these people agreed to receive this list before importing. They are
 
 The import runs in batches, with progress and actual results. If a batch fails, retry the remaining rows while keeping the page open. Closing or refreshing the page loses local progress; uploading the file again updates existing memberships without subscribing people twice. Status and erasure are checked again during import, so results can differ from the preview. New subscriptions emit `subscriber.subscribed` webhooks; updating someone already subscribed doesn't emit another subscription event.
 
-![CSV import preview on a computer, before consent is confirmed.](/docs/screenshots/lists-csv-desktop.png)
+![CSV import preview on a computer, before importing subscribers.](/docs/screenshots/lists-csv-desktop.png)
 
 ![The same import preview on a phone.](/docs/screenshots/lists-csv-phone.png)
 

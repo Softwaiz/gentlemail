@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Softwaiz/gentlemail/security/advisories/new
+    about: Privately, never in a public issue. See SECURITY.md.
+  - name: Ask a question
+    url: https://github.com/Softwaiz/gentlemail/discussions
+    about: Help with deploying, using or building on GentleMail.
+  - name: Chat on Discord
+    url: https://discord.gg/ZBbky2Nb6
+    about: The GentleMail community.
+  - name: Documentation
+    url: https://gentlemail.dev/docs/
+    about: Deploying, updating, the API, webhooks and MCP.

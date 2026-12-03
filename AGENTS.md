@@ -1,6 +1,6 @@
 # Working on GentleMail
 
-Instructions for anyone changing this repository, human or AI coding agent. The app lives in `apps/mail`; its [README](apps/mail/README.md) has the stack, layout, scripts and database commands. The documentation site lives in `apps/docs`.
+Instructions for anyone changing this repository, human or AI coding agent. Contributors start with [CONTRIBUTING.md](CONTRIBUTING.md): how to propose a feature, set up, and what a pull request needs. The app lives in `apps/mail`; its [README](apps/mail/README.md) has the stack, layout, scripts and database commands. The documentation site lives in `apps/docs`.
 
 ## Every change goes in the changelog
 [CHANGELOG.md](CHANGELOG.md) is the record of what was done and when. A pull request isn't finished until it updates it.
@@ -45,6 +45,12 @@ A release promotes what is in `dev` into `main`. [`release.yml`](.github/workflo
 - **A new or changed screen or component comes with its stories** ([Storybook](apps/mail/README.md#storybook), `npm run storybook`): written or updated in the same pull request. Made-up data only, with fixed dates; checks on state, not on animation.
 - **Pages load, views draw.** A page in `src/app/pages/` reads the database and the request, then renders a view (`<page>-views.tsx`) that only draws its props, so stories can show it. Splitting a page moves its markup unchanged, and `npm run compare-pages` must show every page identical to `dev`.
 - **No secrets, account IDs or deployment-specific domains in this repository.** `apps/mail/wrangler.jsonc` stays a template, and `.dev.vars` is never committed.
+
+## Tests
+- **A change in behaviour comes with tests** that fail without it and pass with it, in `apps/mail/test/` (the built Worker in Miniflare, see `test/harness.mjs`). Add cases to the file for the area, or a new `test/<area>.test.mjs`.
+- **Access is always tested.** Anything read or written per person or per mailbox has cases where someone without access (another member, another mailbox, a signed-out visitor, an API key without the grant) gets nothing, and the database is unchanged.
+- API keys and `/api/v1`: `test/api-access.test.mjs`. MCP and `/oauth/*`: `test/mcp.test.mjs`. Sign-in, sessions, two-step verification and `/setup`: `test/auth.test.mjs`.
+- CI ([test.yml](.github/workflows/test.yml)) runs the types, `npm test` and the docs build on every push to a pull request, and an automatic review ([review.yml](.github/workflows/review.yml)) comments on the diff. Merge only with CI green.
 
 ## Before opening a pull request
 Open it against `dev` (see Branches) and fill in the [template](.github/pull_request_template.md): what and why, what you'll see (screenshots for anything on screen), how it was tested, and its checklist. Title it `Area: what changes` (`Composer: formatted messages`). Release work has fixed titles: `Version x.y.z` (the version pull request into `dev`), `Release x.y.z` (the promotion into `main`), `Fix: …` (a hotfix into `main`) and `Sync main into dev after x.y.z`.

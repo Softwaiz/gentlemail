@@ -31,7 +31,7 @@ Each person has an email, a first and last name, a **language** and the list's *
 
 **Add subscriber**, then tick **This person agreed to receive this list**. Only add people who did, for example by signing up in your product: mailing people who never agreed gets your domain filtered as spam, and is against the rules of every sending service. Added this way, they're subscribed at once, with no confirmation email.
 
-Adding someone who is already on the list updates their details.
+Adding someone who is already on the list updates their details. What you leave empty keeps what's known about them: their name, language and fields are shared by every list they're on.
 
 ### Unsubscribing
 
@@ -44,11 +44,11 @@ Leaving one list doesn't take them off the others.
 
 ### Erasing
 
-For someone who asked you to delete their data: **Erase**, then type their address. They're removed from every list, with everything known about them. Only a fingerprint of the address is kept (a one-way hash, not the address), so an import or the API can't add them again. They can still subscribe again themselves.
+For someone who asked you to delete their data: **Erase**, then type their address. They're removed from every list, with everything known about them. Only a fingerprint of the address is kept (a hash), so an import or the API can't add them again. The address can't be read back from it, but someone with a copy of your database who already knows an address could check whether it was erased. They can still subscribe again themselves.
 
 ## Fields
 
-Every subscriber has `{{email}}`, `{{first_name}}` and `{{last_name}}`. **Fields** adds what else you keep about them on a list, such as a company or a plan. Each field has a name, a variable (made from the name: `Company size` becomes `{{company_size}}`) and a type: text, number or date. Campaigns will use them as variables.
+Every subscriber has `{{email}}`, `{{first_name}}` and `{{last_name}}`. **Fields** adds what else you keep about them on a list, such as a company or a plan. Each field has a name, a variable (made from the name: `Company size` becomes `{{company_size}}`) and a type: text, number or date. A number is written plainly, with a point or a comma before its decimals (`12`, `3.5` or `3,5`), never with a thousands separator; a date is a day that exists, such as `2026-12-31`. Campaigns will use them as variables.
 
 Removing a field keeps the values people already have, in case you add it back.
 

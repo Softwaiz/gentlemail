@@ -76,6 +76,8 @@ const num = (n: number) => n.toLocaleString(dateLocale());
 /** How a variable is written in a campaign: {{company}}. Kept out of messages, where braces mean something. */
 const variable = (key: string) => `{{${key}}}`;
 
+/** Anyone in the list, whatever their status: what a search or a filter counts. */
+const peopleCount = (n: number) => t({ id: "lists.count_people", message: plural(n, { one: "# person", other: "# people" }) });
 const subscribedCount = (n: number) => t({ id: "lists.count_subscribed", message: plural(n, { one: "# subscriber", other: "# subscribers" }) });
 
 function StatusPill({ status }: { status: MemberStatus }) {
@@ -539,7 +541,7 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
           {pages > 1 && (
             <nav aria-label={t({ id: "lists.pages", message: "Pages" })} className="mt-4 flex items-center justify-between gap-3 text-sm">
               <span className="text-muted-foreground">
-                {t({ id: "lists.page_of", message: `Page ${page} of ${pages}` })} · {subscribedCount(total)}
+                {t({ id: "lists.page_of", message: `Page ${page} of ${pages}` })} · {peopleCount(total)}
               </span>
               <span className="flex gap-2">
                 {page > 1 && (

@@ -88,10 +88,11 @@ export async function listMembers(listId: string, opts: { q?: string; status?: M
     where.push("(s.email LIKE ? ESCAPE '\\' OR s.first_name LIKE ? ESCAPE '\\' OR s.last_name LIKE ? ESCAPE '\\' OR (s.first_name || ' ' || s.last_name) LIKE ? ESCAPE '\\')");
     binds.push(like, like, like, like);
   }
-  const page = Math.max(1, Math.floor(opts.page ?? 1));
   const from = `FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE ${where.join(" AND ")}`;
-  const [total, { results }] = await Promise.all([
-    env.DB.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...binds).first<{ n: number }>(),
+  const total = (await env.DB.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...binds).first<{ n: number }>())?.n ?? 0;
+  // A page past the end (the last people on it just left, or an old link) shows the last page, not "nobody".
+  const page = Math.min(Math.max(1, Math.floor(opts.page ?? 1)), Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  const [{ results }] = await Promise.all([
     env.DB.prepare(
       `SELECT s.id, s.email, s.first_name, s.last_name, s.language, s.fields, lm.status, lm.source, lm.joined_at, lm.left_at, lm.left_via, lm.created_at
        ${from} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?`,
@@ -99,7 +100,7 @@ export async function listMembers(listId: string, opts: { q?: string; status?: M
       .bind(...binds, PAGE_SIZE, (page - 1) * PAGE_SIZE)
       .all<MemberRow>(),
   ]);
-  return { rows: results, total: total?.n ?? 0, page };
+  return { rows: results, total, page };
 }
 
 /* ---------- Checking what's typed ---------- */
@@ -110,7 +111,17 @@ export const normalizeEmail = (s: string) => s.trim().toLowerCase();
 
 /** A field's key is its variable name in campaigns: lowercase letters, digits and _, starting with a letter. */
 const KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
-const RESERVED = new Set(["email", "first_name", "last_name", "language", "name", "id", "unsubscribe_url"]);
+const RESERVED = new Set([
+  "email",
+  "first_name",
+  "last_name",
+  "language",
+  "name",
+  "id",
+  "unsubscribe_url",
+  // Names every JavaScript object already has: kept out so a field can never read them by mistake.
+  ...Object.getOwnPropertyNames(Object.prototype),
+]);
 export type FieldKeyProblem = "format" | "reserved" | null;
 export function fieldKeyProblem(key: string): FieldKeyProblem {
   if (!KEY_RE.test(key)) return "format";
@@ -134,18 +145,21 @@ export const keyFromLabel = (label: string) =>
 export function readFieldValues(fields: ListField[], input: Record<string, unknown>): { values: Record<string, string | number | null>; invalid: ListField | null } {
   const values: Record<string, string | number | null> = {};
   for (const f of fields) {
-    if (!(f.key in input)) continue;
+    if (!Object.hasOwn(input, f.key)) continue;
     const raw = cleanText(input[f.key]);
     if (!raw) {
       values[f.key] = null;
       continue;
     }
     if (f.type === "number") {
-      const n = Number(raw.replace(",", "."));
-      if (!Number.isFinite(n)) return { values, invalid: f };
-      values[f.key] = n;
+      // A plain decimal, with "." or "," as its decimal mark: "12", "-3.5", "3,5". Never thousands separators
+      // ("1,234" would be 1.234), hex or exponents.
+      if (!/^-?\d+([.,]\d+)?$/.test(raw)) return { values, invalid: f };
+      values[f.key] = Number(raw.replace(",", "."));
     } else if (f.type === "date") {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(raw))) return { values, invalid: f };
+      // A day that exists: 2026-02-31 doesn't, though Date.parse would roll it over into March.
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00Z`) : null;
+      if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== raw) return { values, invalid: f };
       values[f.key] = raw;
     } else values[f.key] = raw;
   }
@@ -204,48 +218,54 @@ const erasedHash = (email: string) => sha256(`erased:${normalizeEmail(email)}`);
 export async function saveSubscriber(listId: string, input: SubscriberInput, source: Exclude<MemberSource, "page">): Promise<{ outcome: SaveOutcome; id?: string }> {
   const email = normalizeEmail(input.email);
   if (!isEmail(email)) return { outcome: "invalid_email" };
-  if (await env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(email)).first()) return { outcome: "erased" };
+  const [gone, before] = await env.DB.batch<any>([
+    env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(email)),
+    env.DB.prepare("SELECT lm.status FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE s.email = ? AND lm.list_id = ?").bind(email, listId),
+  ]);
+  if (gone.results.length) return { outcome: "erased" };
+  const member = before.results[0] as { status: MemberStatus } | undefined;
 
   const t = now();
-  const existing = await env.DB.prepare("SELECT id, first_name, last_name, language, fields FROM subscribers WHERE email = ?")
-    .bind(email)
-    .first<{ id: string; first_name: string; last_name: string; language: string | null; fields: string }>();
-  const id = existing?.id ?? newId();
-  const first = input.firstName === undefined ? (existing?.first_name ?? "") : cleanText(input.firstName);
-  const last = input.lastName === undefined ? (existing?.last_name ?? "") : cleanText(input.lastName);
-  const language = input.language === undefined ? (existing?.language ?? null) : isLocale(input.language) ? input.language : null;
-  const fields = mergeFields(existing?.fields ?? "{}", input.fields ?? {});
-
-  const member = existing
-    ? await env.DB.prepare("SELECT status FROM list_members WHERE list_id = ? AND subscriber_id = ?").bind(listId, id).first<{ status: MemberStatus }>()
-    : null;
-
-  await env.DB.batch([
-    existing
-      ? env.DB.prepare("UPDATE subscribers SET first_name = ?, last_name = ?, language = ?, fields = ?, updated_at = ? WHERE id = ?").bind(first, last, language, fields, t, id)
-      : env.DB.prepare("INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
-          id,
-          email,
-          first,
-          last,
-          language,
-          fields,
-          t,
-          t,
-        ),
-    // A new member, or a pending one the operator vouches for, is subscribed. Anyone who left stays as they are.
-    env.DB.prepare(
-      `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES (?, ?, 'subscribed', ?, ?, ?, ?)
-       ON CONFLICT (list_id, subscriber_id) DO UPDATE SET
-         status = CASE WHEN status = 'pending' THEN 'subscribed' ELSE status END,
-         joined_at = CASE WHEN status = 'pending' THEN excluded.joined_at ELSE joined_at END,
-         updated_at = excluded.updated_at`,
-    ).bind(listId, id, source, t, t, t),
-  ]);
+  const [, , found] = await env.DB.batch<{ id: string }>([...subscriberUpsert(email, input, t), memberInsert(listId, email, source, t), idOf(email)]);
+  const id = found.results[0]?.id;
   if (!member) return { outcome: "added", id };
   if (member.status === "unsubscribed" || member.status === "bounced") return { outcome: "left", id };
   return { outcome: member.status === "pending" ? "added" : "updated", id };
 }
+
+/**
+ * Creates the person, or updates them if the address is already known: only what `input` gives changes (a
+ * field set to null is removed, json_patch's merge rules). It's keyed on the address, so two requests adding the
+ * same new address at once both land on one row.
+ */
+function subscriberUpsert(email: string, input: SubscriberInput, t: number) {
+  const given: [string, unknown][] = [];
+  if (input.firstName !== undefined) given.push(["first_name", cleanText(input.firstName)]);
+  if (input.lastName !== undefined) given.push(["last_name", cleanText(input.lastName)]);
+  if (input.language !== undefined) given.push(["language", isLocale(input.language) ? input.language : null]);
+  const patch = JSON.stringify(input.fields ?? {});
+  const value = (col: string, fallback: unknown) => given.find(([c]) => c === col)?.[1] ?? fallback;
+  return [
+    env.DB.prepare(
+      `INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, json_patch('{}', ?), ?, ?)
+       ON CONFLICT (email) DO UPDATE SET ${[...given.map(([c]) => `${c} = excluded.${c}`), "fields = json_patch(fields, ?)", "updated_at = excluded.updated_at"].join(", ")}`,
+    ).bind(newId(), email, value("first_name", ""), value("last_name", ""), value("language", null), patch, t, t, patch),
+  ];
+}
+
+/** A new member, or a pending one the operator vouches for, is subscribed. Anyone who left stays as they are. */
+const memberInsert = (listId: string, email: string, source: MemberSource, t: number) =>
+  env.DB.prepare(
+    `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at)
+     SELECT ?, id, 'subscribed', ?, ?, ?, ? FROM subscribers WHERE email = ?
+     ON CONFLICT (list_id, subscriber_id) DO UPDATE SET
+       status = CASE WHEN status = 'pending' THEN 'subscribed' ELSE status END,
+       joined_at = CASE WHEN status = 'pending' THEN excluded.joined_at ELSE joined_at END,
+       updated_at = excluded.updated_at`,
+  ).bind(listId, source, t, t, t, email);
+
+const idOf = (email: string) => env.DB.prepare("SELECT id FROM subscribers WHERE email = ?").bind(email);
 
 /** Changes a subscriber's details as seen from one list. The address can change if nobody else has it. */
 export async function updateSubscriber(listId: string, subscriberId: string, input: SubscriberInput): Promise<"saved" | "missing" | "invalid_email" | "taken" | "erased"> {

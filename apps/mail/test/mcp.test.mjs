@@ -57,7 +57,7 @@ function seedSql() {
 }
 
 let mf, request, db;
-before(async () => ({ mf, request, db } = await startWorker(seedSql())));
+before(async () => ({ mf, request, db } = await startWorker(seedSql(), { outbound: () => new Response("ok") })));
 after(() => mf?.dispose());
 
 /* ---------- OAuth helpers ---------- */
@@ -1054,7 +1054,7 @@ describe("lists for assistants", () => {
     const c = await connect("uMember", { read: ["mailbox:mA1"], list_read: ["all"], list_write: ["all"] });
     assert.deepEqual(await listsOf(c.access_token), []);
     assert.ok(!(await toolNames(c.access_token)).includes("list_lists"));
-    assert.equal(await hiddenTool(c.access_token, "add_subscriber", { list_id: "l1", email: "x@x.test" }).then((m) => /lists_write/.test(m)), true);
+    assert.equal(await hiddenTool(c.access_token, "add_subscriber", { list_id: "l1", email: "x@x.test" }).then((m) => /Lists: Write/.test(m)), true);
     // Only lists ticked, and none allowed: nothing to give.
     const { body: client } = await register();
     const res = await request("/oauth/authorize", {
@@ -1085,6 +1085,80 @@ describe("lists for assistants", () => {
     assert.equal(found.total, 1);
     assert.equal(found.subscribers[0].name, "Ana");
     assert.match(await hiddenTool(c.access_token, "search_messages"), /read/);
+  });
+
+  test("add_subscriber accepts only the displayed person's fields, never a hidden batch", async () => {
+    const c = await connect("uCamp", { list_write: ["list:l1"] });
+    await db.prepare("INSERT INTO webhooks (id,name,url,secret,events,active,created_at) VALUES ('single-person-review','Review','https://hooks.test/review','secret','subscriber.subscribed',1,?)").bind(Date.now()).run();
+    const added = await tool(c.access_token, "add_subscriber", {
+      list_id: "l1", email: "only-this-person@x.test", first_name: "Only this person",
+      subscribers: [{ email: "hidden-batch@x.test" }], confirm: true,
+    });
+    assert.equal(added.result, "added");
+    assert.equal(added.subscriber.email, "only-this-person@x.test");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const deliveries = (await db.prepare("SELECT payload FROM webhook_deliveries WHERE webhook_id='single-person-review'").all()).results;
+    assert.equal(deliveries.length, 1);
+    assert.ok(deliveries[0].payload.includes('only-this-person@x.test'));
+    assert.ok(!deliveries[0].payload.includes('hidden-batch@x.test'));
+    await db.prepare("DELETE FROM webhooks WHERE id='single-person-review'").run();
+    assert.equal(await db.prepare("SELECT id FROM subscribers WHERE email = 'hidden-batch@x.test'").first(), null);
+    const noEmail = await tool(c.access_token, "add_subscriber", { list_id: "l1", subscribers: [{ email: "another-hidden@x.test" }] });
+    assert.ok(noEmail.error);
+    assert.equal(await db.prepare("SELECT id FROM subscribers WHERE email = 'another-hidden@x.test'").first(), null);
+  });
+
+  test("startup names only first tools that the connection can actually call", async () => {
+    for (const [grants, mail, lists] of [
+      [{ list_read: ["all"] }, false, true],
+      [{ list_write: ["list:l1"] }, false, false],
+      [{ read: ["mailbox:mA1"], list_read: ["all"] }, true, true],
+    ]) {
+      const c = await connect("uAdmin", grants);
+      const instructions = (await rpc(c.access_token, "initialize")).body.result.instructions;
+      assert.equal(instructions.includes("list_mailboxes"), mail);
+      assert.equal(instructions.includes("list_lists"), lists);
+    }
+  });
+
+  test("a list deleted between consent and code exchange leaves no usable phantom grant", async () => {
+    const at = Date.now();
+    await db.prepare("INSERT INTO lists (id, name, created_at, updated_at) VALUES ('deleted-during-oauth', 'Temporary', ?, ?)").bind(at, at).run();
+    const { body: client } = await register();
+    const { verifier, challenge } = pkce();
+    const code = await allow(client, "uCamp", { list_read: ["list:deleted-during-oauth"] }, challenge);
+    await db.prepare("DELETE FROM lists WHERE id = 'deleted-during-oauth'").run();
+    const exchanged = await token({ grant_type: "authorization_code", code, code_verifier: verifier, client_id: client.client_id, redirect_uri: "http://127.0.0.1:6666/callback" });
+    assert.equal(exchanged.status, 200);
+    assert.deepEqual(await listsOf(exchanged.body.access_token), []);
+    assert.equal((await rpc(exchanged.body.access_token, "tools/list")).status, 401);
+    assert.equal((await token({ grant_type: "refresh_token", refresh_token: exchanged.body.refresh_token, client_id: client.client_id })).status, 400);
+    // Old stored grants are filtered on reads and refresh as well, without requiring deletion.
+    const live = await connect("uCamp", { list_read: ["list:l1"] });
+    const { key_id } = await db.prepare("SELECT key_id FROM oauth_tokens WHERE id = ?").bind(sha256(live.access_token)).first();
+    await db.prepare("UPDATE api_key_list_grants SET list_id = 'already-deleted' WHERE key_id = ?").bind(key_id).run();
+    assert.equal((await rpc(live.access_token, "tools/list")).status, 401);
+    assert.equal((await token({ grant_type: "refresh_token", refresh_token: live.refresh_token, client_id: live.client.client_id })).status, 400);
+  });
+
+  test("Security and Admin show effective list access after the owner's right changes", async () => {
+    await connect("uCamp", { list_read: ["all"] });
+    const page = async (path, user) => (await request(path, { headers: { Cookie: cookie(user) } })).text();
+    assert.match(await page("/account/security", "uCamp"), /All lists/);
+    const adminBefore = await page("/admin/api", "uAdmin");
+    assert.match(adminBefore, /All lists/);
+    await db.prepare("UPDATE users SET can_campaign = 0 WHERE id = 'uCamp'").run();
+    try {
+      const security = await page("/account/security", "uCamp");
+      assert.doesNotMatch(security, /All lists/);
+      assert.match(security, /No access/);
+      // Scope to the revoked owner's connection row; other users still have valid lists.
+      const admin = await page("/admin/api", "uAdmin");
+      const row = [...admin.matchAll(/<tr\b[^]*?<\/tr>/g)].map((m) => m[0]).find((html) => html.includes("camp@alpha.test"));
+      assert.ok(row);
+      assert.match(row, /No access/);
+      assert.doesNotMatch(row, /All lists|Product updates/);
+    } finally { await db.prepare("UPDATE users SET can_campaign = 1 WHERE id = 'uCamp'").run(); }
   });
 
   test("taking the right away cuts an assistant's lists, and one with nothing else must sign in again", async () => {

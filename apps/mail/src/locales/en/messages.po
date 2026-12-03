@@ -368,7 +368,7 @@ msgid "signature.line_hint"
 msgstr "A thin line between your message and the signature."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:231
+#: src/app/pages/oauth.tsx:230
 msgid "oauth.dest_site"
 msgstr "A website."
 
@@ -634,7 +634,7 @@ msgid "access.all_of"
 msgstr "All of {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:309
+#: src/app/pages/oauth-views.tsx:53
 msgid "oauth.allow"
 msgstr "Allow"
 
@@ -649,16 +649,14 @@ msgid "lists.already_there"
 msgstr "Already on the list. Their details were updated."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:230
+#: src/app/pages/oauth.tsx:229
 msgid "oauth.dest_local"
 msgstr "An app on this computer, not a website."
 
 #. js-lingui-explicit-id
-#. placeholder {0}: req.client.name
-#. placeholder {1}: user.email
-#: src/app/pages/oauth.tsx:275
+#: src/app/pages/oauth-views.tsx:19
 msgid "oauth.intro"
-msgstr "An app that calls itself <0>“{0}”</0> wants to use mail as <1>{1}</1>. Choose what it may read, organize and send. You can disconnect it at any time under Security."
+msgstr "An app that calls itself <0>“{clientName}”</0> wants to use mail as <1>{userEmail}</1>. Choose what it may read, organize and send. You can disconnect it at any time under Security."
 
 #. js-lingui-explicit-id
 #: src/app/actions/lists.ts:167
@@ -748,7 +746,7 @@ msgstr "Attachments are limited to 25 MB in total."
 
 #. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:107
-#: src/app/pages/oauth.tsx:251
+#: src/app/pages/oauth.tsx:250
 msgid "oauth.back"
 msgstr "Back to your mail"
 
@@ -793,7 +791,7 @@ msgid "lists.language_hint"
 msgstr "Campaigns written in this language reach them in it; otherwise they get the default version."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:249
+#: src/app/pages/oauth.tsx:248
 msgid "oauth.cant_connect"
 msgstr "Can't connect this app"
 
@@ -808,7 +806,7 @@ msgstr "Can't scan it? Choose “Enter a setup key” in the app and type:"
 #: src/app/components/compose-dock.tsx:202
 #: src/app/components/compose-form.tsx:616
 #: src/app/components/mfa-panel.tsx:188
-#: src/app/pages/oauth.tsx:312
+#: src/app/pages/oauth-views.tsx:56
 msgid "common.cancel"
 msgstr "Cancel"
 
@@ -943,7 +941,7 @@ msgid "csv.consent_needed"
 msgstr "Confirm these people agreed to receive this list before importing."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:273
+#: src/app/pages/oauth-views.tsx:17
 msgid "oauth.title"
 msgstr "Connect an assistant"
 
@@ -1619,7 +1617,7 @@ msgid "mfa.saved"
 msgstr "I've saved them"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:283
+#: src/app/pages/oauth-views.tsx:27
 msgid "oauth.given_to"
 msgstr "If you allow it, access is given to"
 
@@ -2384,7 +2382,7 @@ msgstr "None yet. Create one from Admin, then Mailboxes."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: u.protocol
-#: src/app/pages/oauth.tsx:235
+#: src/app/pages/oauth.tsx:234
 msgid "oauth.dest_app"
 msgstr "Not a website: an app installed on this device, which opens links starting with {0}"
 
@@ -3577,22 +3575,22 @@ msgid "flash.recovery_last"
 msgstr "That was your last recovery code. Make new ones now."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:175
+#: src/app/pages/oauth.tsx:174
 msgid "oauth.bad_redirect"
 msgstr "The app asked to send you back to an address it didn't register. Nothing was shared."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:288
+#: src/app/pages/oauth-views.tsx:32
 msgid "oauth.check_site"
 msgstr "The app picks its own name, so check this address instead: for Claude it is the website claude.ai. If you didn't just start connecting an assistant yourself, choose Cancel."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:292
+#: src/app/pages/oauth-views.tsx:36
 msgid "oauth.check"
 msgstr "The app picks its own name, so check this address instead. If you didn't just start connecting an assistant yourself, choose Cancel."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:182
+#: src/app/pages/oauth.tsx:181
 msgid "oauth.broken"
 msgstr "The app's sign-in request is broken ({detail}). Nothing was shared. Tell the app's makers, or try another app."
 
@@ -3728,7 +3726,7 @@ msgid "lists.confirm_hint"
 msgstr "They're subscribed once they click the link, which keeps typos and bots off the list. Turn it off for a list your product fills, whose people already agreed. People you add yourself or through the API are never asked."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:167
+#: src/app/pages/oauth.tsx:166
 msgid "oauth.not_registered"
 msgstr "This app isn't registered on this server, or its registration expired. Remove the server in the app and add it again."
 
@@ -4310,7 +4308,7 @@ msgid "admin.role_own"
 msgstr "You can't change your own role."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:305
+#: src/app/pages/oauth-views.tsx:49
 msgid "oauth.nothing"
 msgstr "You can't open any mailbox yet, so there is nothing to share. Ask an admin."
 

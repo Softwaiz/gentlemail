@@ -14,6 +14,7 @@ import {
   fieldsOf,
   getList,
   keyFromLabel,
+  parseFields,
   readFieldValues,
   saveSubscriber,
   unsubscribe,
@@ -29,20 +30,33 @@ import { t } from "@lingui/core/macro";
 
 const listGone = () => fail(t({ id: "lists.list_gone", message: "This list no longer exists." }));
 
-/** The subscriber form: email, names, language and the list's fields (field_<key>). */
-async function readSubscriber(listId: string, form: FormData) {
+/**
+ * The person in an Add or Edit form. `keepBlank` (Add): what's left empty keeps what's known, since the person may
+ * already be on other lists with their name, language and fields. Edit shows the current values, so empty clears.
+ */
+async function readSubscriber(listId: string, form: FormData, keepBlank = false, current: Record<string, unknown> = {}) {
   const fields = await fieldsOf(listId);
   const input: Record<string, unknown> = {};
-  for (const f of fields) if (form.has(`field_${f.key}`)) input[f.key] = form.get(`field_${f.key}`);
+  for (const f of fields) {
+    const v = form.get(`field_${f.key}`);
+    if (v === null || (keepBlank && !String(v).trim())) continue;
+    // Left as it was: not rewritten, so a value of another type (another list's field with the same variable) stays.
+    if (Object.hasOwn(current, f.key) && String(current[f.key]) === String(v).trim()) continue;
+    input[f.key] = v;
+  }
   const { values, invalid } = readFieldValues(fields, input);
+  const given = (name: string) => {
+    const v = text(form, name);
+    return keepBlank && !v ? undefined : v;
+  };
   const language = text(form, "language");
   return {
     invalid,
     subscriber: {
       email: text(form, "email"),
-      firstName: text(form, "first_name"),
-      lastName: text(form, "last_name"),
-      language: language && language !== "none" ? language : null,
+      firstName: given("first_name"),
+      lastName: given("last_name"),
+      language: language && language !== "none" ? language : keepBlank ? undefined : null,
       fields: values,
     },
   };
@@ -101,13 +115,17 @@ export const addFieldAction = serverAction([
     const label = cleanName(text(form, "label")).slice(0, 60);
     if (!label) return fail(t({ id: "lists.field_label", message: "Name the field, such as Company." }));
     const key = text(form, "key") || keyFromLabel(label);
+    // A name with no Latin letters ("Компания") makes no variable by itself.
+    if (!key) return fail(t({ id: "lists.field_key_needed", message: "Type a variable for this field, such as company: its name has no letters a variable can use." }));
     const problem = fieldKeyProblem(key);
     if (problem === "reserved") return fail(t({ id: "lists.field_reserved", message: `${key} is already a variable every subscriber has. Choose another name.` }));
     if (problem) return fail(t({ id: "lists.field_key_format", message: "The variable name uses lowercase letters, digits and _, and starts with a letter." }));
     const type = (FIELD_TYPES as string[]).includes(text(form, "type")) ? (text(form, "type") as FieldType) : "text";
-    const position = (await fieldsOf(listId)).length;
-    const r = await env.DB.prepare("INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position) VALUES (?, ?, ?, ?, ?)")
-      .bind(listId, key, label, type, position)
+    // After the last one, even when an earlier field was removed (a count could repeat a position still in use).
+    const r = await env.DB.prepare(
+      "INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position) SELECT ?, ?, ?, ?, COALESCE(MAX(position), -1) + 1 FROM list_fields WHERE list_id = ?",
+    )
+      .bind(listId, key, label, type, listId)
       .run();
     if (!r.meta.changes) return fail(t({ id: "lists.field_exists", message: `This list already has a field called ${key}.` }));
     return ok(t({ id: "lists.field_added", message: "Field added." }));
@@ -132,7 +150,7 @@ export const addSubscriberAction = serverAction([
     const listId = text(form, "list_id");
     if (!(await getList(listId))) return listGone();
     if (!form.get("consent")) return fail(t({ id: "lists.consent_needed", message: "Only add people who agreed to receive this list. Tick the box to confirm they did." }));
-    const { subscriber, invalid } = await readSubscriber(listId, form);
+    const { subscriber, invalid } = await readSubscriber(listId, form, true);
     if (invalid) return fieldInvalid(invalid.label);
     const { outcome, id } = await saveSubscriber(listId, subscriber, "manual");
     if (outcome === "added" && id) waitUntil(emitMemberEvents("subscriber.subscribed", listId, [id]).catch((e) => console.error("list webhook failed", e)));
@@ -156,7 +174,8 @@ export const updateSubscriberAction = serverAction([
   async (form: FormData): Promise<ActionResult> => {
     const listId = text(form, "list_id");
     const subscriberId = text(form, "subscriber_id");
-    const { subscriber, invalid } = await readSubscriber(listId, form);
+    const row = await env.DB.prepare("SELECT fields FROM subscribers WHERE id = ?").bind(subscriberId).first<{ fields: string }>();
+    const { subscriber, invalid } = await readSubscriber(listId, form, false, parseFields(row?.fields ?? "{}"));
     if (invalid) return fieldInvalid(invalid.label);
     switch (await updateSubscriber(listId, subscriberId, subscriber)) {
       case "missing":

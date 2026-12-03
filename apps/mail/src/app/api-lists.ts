@@ -14,6 +14,7 @@ import {
   listMembers,
   memberOf,
   membersById,
+  normalizeEmail,
   parseFields,
   readFieldValues,
   saveSubscribers,
@@ -21,6 +22,7 @@ import {
   unsubscribe,
   updateSubscriber,
 } from "@/lib/lists";
+import { isEmail } from "@/lib/util";
 
 /*
  * Lists through the public API, with API keys that hold the Lists permission (read and/or write, on every list
@@ -87,6 +89,8 @@ const pathParam = (v: string) => {
   }
 };
 
+const fieldKeys = async (listId: string) => (await fieldsOf(listId)).map((f) => f.key);
+
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /**
@@ -121,6 +125,9 @@ function readPerson(
     if (!isObject(b.fields)) return { code: "invalid_fields", message: '"fields" must be an object of the list\'s fields, such as {"company": "Acme"}.' };
     const unknown = Object.keys(b.fields).filter((k) => !fields.some((f) => f.key === k));
     if (unknown.length) return { code: "unknown_field", message: `This list has no field ${unknown.map((k) => `"${k}"`).join(", ")}. Add it on the list's page first.` };
+    // A value is a string, a number or null; anything else (true, an object, a list) would be saved as its text.
+    const odd = Object.entries(b.fields).find(([, v]) => v !== null && typeof v !== "string" && typeof v !== "number");
+    if (odd) return { code: "invalid_field", message: `"${odd[0]}" must be a string, a number or null.` };
     const { values, invalid } = readFieldValues(fields, b.fields);
     if (invalid) return { code: "invalid_field", message: `"${invalid.key}" must be ${invalid.type === "number" ? "a number" : invalid.type === "date" ? "a date, YYYY-MM-DD" : "text"}.` };
     input.fields = values;
@@ -165,8 +172,9 @@ export async function readSubscribers(auth: ListAuth, listId: string, q: URLSear
   const limit = Number(q.get("limit") ?? 50);
   if (!Number.isInteger(page) || page < 1) return apiError(422, "invalid_page", "page must be 1 or more.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return apiError(422, "invalid_limit", "limit must be from 1 to 100.");
-  const { rows, total } = await listMembers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit });
-  return apiJson({ data: rows.map((m) => subscriberJson(m, list)), total, page, limit, has_more: page * limit < total });
+  const { rows, total } = await listMembers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit, clamp: false });
+  const keys = (await fieldsOf(list.id)).map((f) => f.key);
+  return apiJson({ data: rows.map((m) => subscriberJson(m, list, keys)), total, page, limit, has_more: page * limit < total });
 }
 
 /* ---------- PUT /api/v1/lists/:id/subscribers ---------- */
@@ -190,8 +198,9 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
     const read = readPerson(p, fields);
     const where = many ? `subscribers[${i}]: ` : "";
     if ("code" in read) return apiError(422, read.code, where + read.message);
-    const email = read.input.email!.trim().toLowerCase();
-    if (seen.has(email)) return apiError(422, "duplicate_email", `${where}${email} is in this call twice.`);
+    const email = normalizeEmail(read.input.email!);
+    // An address that isn't valid gets its own invalid_email result below, however often it's there.
+    if (isEmail(email) && seen.has(email)) return apiError(422, "duplicate_email", `${where}${email} is in this call twice.`);
     seen.add(email);
     inputs.push(read.input as SubscriberInput);
   }
@@ -200,11 +209,25 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
   const added = saved.filter((r) => r.outcome === "added").map((r) => r.id!);
   if (added.length) waitUntil(emitMemberEvents("subscriber.subscribed", list.id, added).catch((e) => console.error("list webhook failed", e)));
   const rows = new Map((await membersById(list.id, saved.flatMap((r) => (r.id ? [r.id] : [])))).map((m) => [m.id, m]));
-  const results = saved.map((r, i) => ({
-    email: inputs[i].email.trim().toLowerCase(),
-    result: RESULT[r.outcome],
-    subscriber: r.id && rows.has(r.id) ? subscriberJson(rows.get(r.id)!, list) : null,
-  }));
+  const keys = fields.map((f) => f.key);
+  // Someone just added may already be known from lists this key can't see. Unless it may read every list, the
+  // answer shows only what this call gave about them, not the name or language those lists hold.
+  const seesAll = canList(auth, "", "read");
+  const asGiven = (json: ReturnType<typeof subscriberJson>, input: SubscriberInput) => ({
+    ...json,
+    first_name: input.firstName || null,
+    last_name: input.lastName || null,
+    language: input.language ?? null,
+    fields: Object.fromEntries(Object.entries(json.fields).filter(([k]) => Object.hasOwn(input.fields ?? {}, k))),
+  });
+  const results = saved.map((r, i) => {
+    const json = r.id && rows.has(r.id) ? subscriberJson(rows.get(r.id)!, list, keys) : null;
+    return {
+      email: normalizeEmail(inputs[i].email),
+      result: RESULT[r.outcome],
+      subscriber: json && r.outcome === "added" && !seesAll ? asGiven(json, inputs[i]) : json,
+    };
+  });
 
   if (many) return apiJson({ data: results });
   const [one] = results;
@@ -220,7 +243,7 @@ export const subscriberHandler = withListKey("read", async ({ params }, auth) =>
   if (list instanceof Response) return list;
   const m = await memberOf(list.id, pathParam(params.subscriber));
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
-  return apiJson(subscriberJson(m, list));
+  return apiJson(subscriberJson(m, list, await fieldKeys(list.id)));
 });
 
 export const patchSubscriberHandler = withListKey("write", async ({ params, request }, auth) => {
@@ -230,6 +253,9 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   const read = readPerson(await readJson(request), await fieldsOf(list.id), true);
   if ("code" in read) return apiError(read.code === "invalid_subscriber" ? 400 : 422, read.code === "invalid_subscriber" ? "invalid_json" : read.code, read.message);
+  // An address is the person's on every list: only a key for all lists may change it.
+  if (read.input.email !== undefined && normalizeEmail(read.input.email) !== m.email && !canList(auth, "", "write"))
+    return apiError(403, "all_lists_required", 'Changing an address needs "write" on all lists: the person may be on lists this key can\'t see.');
   // What isn't given stays as it is.
   const current = parseFields(m.fields);
   const result = await updateSubscriber(list.id, m.id, {
@@ -243,7 +269,7 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
   if (result === "taken") return apiError(409, "email_taken", "Another subscriber already has this address.");
   if (result === "erased") return apiError(409, "erased", "That address belongs to someone who asked to be erased.");
   if (result === "missing") return apiError(404, "not_found", "This person isn't on this list.");
-  return apiJson(subscriberJson((await memberOf(list.id, m.id))!, list));
+  return apiJson(subscriberJson((await memberOf(list.id, m.id))!, list, await fieldKeys(list.id)));
 });
 
 export const deleteSubscriberHandler = withListKey("write", async ({ params }, auth) => {
@@ -254,5 +280,5 @@ export const deleteSubscriberHandler = withListKey("write", async ({ params }, a
   if (await unsubscribe(list.id, m.id, "api"))
     waitUntil(emitMemberEvents("subscriber.unsubscribed", list.id, [m.id]).catch((e) => console.error("list webhook failed", e)));
   // Unsubscribing twice is fine: the answer is the same.
-  return apiJson(subscriberJson((await memberOf(list.id, m.id))!, list));
+  return apiJson(subscriberJson((await memberOf(list.id, m.id))!, list, await fieldKeys(list.id)));
 });

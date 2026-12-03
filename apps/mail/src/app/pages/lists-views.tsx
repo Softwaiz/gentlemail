@@ -76,6 +76,8 @@ const num = (n: number) => n.toLocaleString(dateLocale());
 /** How a variable is written in a campaign: {{company}}. Kept out of messages, where braces mean something. */
 const variable = (key: string) => `{{${key}}}`;
 
+/** Anyone in the list, whatever their status: what a search or a filter counts. */
+const peopleCount = (n: number) => t({ id: "lists.count_people", message: plural(n, { one: "# person", other: "# people" }) });
 const subscribedCount = (n: number) => t({ id: "lists.count_subscribed", message: plural(n, { one: "# subscriber", other: "# subscribers" }) });
 
 function StatusPill({ status }: { status: MemberStatus }) {
@@ -253,16 +255,23 @@ function subscriberFields(listId: string, fields: ListField[], languages: Langua
       </Field>
       {fields.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map((f) => (
-            <Field key={f.key} label={f.label}>
-              <Input
-                name={`field_${f.key}`}
-                type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
-                step={f.type === "number" ? "any" : undefined}
-                defaultValue={m?.fields[f.key] === undefined ? undefined : String(m.fields[f.key])}
-              />
-            </Field>
-          ))}
+          {fields.map((f) => {
+            const value = m?.fields[f.key];
+            // A value saved under another type (another list's field with the same variable, or this one before
+            // its type changed) shows as text: a number or date input would show it empty, and saving would erase it.
+            const fits = value === undefined || (f.type === "number" ? typeof value === "number" : f.type === "date" ? /^\d{4}-\d{2}-\d{2}$/.test(String(value)) : true);
+            const type = fits ? f.type : "text";
+            return (
+              <Field key={f.key} label={f.label}>
+                <Input
+                  name={`field_${f.key}`}
+                  type={type === "date" ? "date" : type === "number" ? "number" : "text"}
+                  step={type === "number" ? "any" : undefined}
+                  defaultValue={value === undefined ? undefined : String(value)}
+                />
+              </Field>
+            );
+          })}
         </div>
       )}
     </>
@@ -539,7 +548,7 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
           {pages > 1 && (
             <nav aria-label={t({ id: "lists.pages", message: "Pages" })} className="mt-4 flex items-center justify-between gap-3 text-sm">
               <span className="text-muted-foreground">
-                {t({ id: "lists.page_of", message: `Page ${page} of ${pages}` })} · {subscribedCount(total)}
+                {t({ id: "lists.page_of", message: `Page ${page} of ${pages}` })} · {peopleCount(total)}
               </span>
               <span className="flex gap-2">
                 {page > 1 && (

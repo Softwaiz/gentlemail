@@ -59,3 +59,23 @@ Removing a field keeps the values people already have, in case you add it back.
 ## Deleting a list
 
 At the bottom of a list's page, in red: type its name to confirm. The list and who is on it are removed. People who aren't on any other list are removed too.
+
+## Importing a CSV
+
+Open a list, then **Import CSV**. Upload a UTF-8 file (with a header row), choose comma or semicolon as its separator, and map its columns to email, first name, last name, language (`en` or `fr`) and the list's existing fields. Ignore any other columns. Each destination can be mapped once; email is required. Files may have up to 10,000 people, 100 columns and 5 MiB. Quoted cells may contain separators, line breaks and escaped quotes.
+
+**Preview import** checks the rows without saving anything. It shows new subscriptions, details to update, people staying off the list and skipped rows with reasons. If an address appears more than once, the last valid row wins. Download the row results to inspect every row; the screen shows the first 100.
+
+Confirm that these people agreed to receive this list before importing. They are subscribed immediately, without a confirmation email. People who unsubscribed or bounced keep that status, while their details update. Erased addresses are skipped. Unmapped fields stay unchanged; a mapped empty cell clears that value. Subscriber details are shared across lists, so updating a name or language changes it everywhere.
+
+The import runs in batches, with progress and actual results. If a batch fails, retry the remaining rows while keeping the page open. Closing or refreshing the page loses local progress; uploading the file again updates existing memberships without subscribing people twice. Status and erasure are checked again during import, so results can differ from the preview. New subscriptions emit `subscriber.subscribed` webhooks; updating someone already subscribed doesn't emit another subscription event.
+
+![CSV import preview on a computer, before consent is confirmed.](/docs/screenshots/lists-csv-desktop.png)
+
+![The same import preview on a phone.](/docs/screenshots/lists-csv-phone.png)
+
+## Exporting a CSV
+
+**Export all subscribers as CSV** downloads the entire list, including subscribed, pending, unsubscribed and bounced people. It includes names, language, declared custom fields, status, source and membership dates. Search and status filters do not limit the export. Only people with access to lists can download it.
+
+Text that spreadsheet programs might treat as a formula is prefixed with an apostrophe in CSV downloads. Imported status columns are ignored: importing an export cannot restore someone who unsubscribed.

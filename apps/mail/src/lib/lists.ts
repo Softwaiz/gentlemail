@@ -212,11 +212,13 @@ type Known = { id: string; first_name: string; last_name: string; language: stri
 /**
  * saveSubscriber() for many people at once (up to a few hundred): three reads and one batch, however many. One
  * outcome per input, in order. The same address twice counts once, with the later details on top.
+ * preview=true runs the same reads and classification without writing (CSV review); callers still check access.
  */
 export async function saveSubscribers(
   listId: string,
   inputs: SubscriberInput[],
   source: Exclude<MemberSource, "page">,
+  preview = false,
 ): Promise<{ outcome: SaveOutcome; id?: string }[]> {
   const emails = inputs.map((i) => normalizeEmail(i.email));
   const valid = [...new Set(emails.filter(isEmail))];
@@ -258,6 +260,8 @@ export async function saveSubscribers(
     const outcome: SaveOutcome = !before?.status || before.status === "pending" ? "added" : before.status === "subscribed" ? "updated" : "left";
     out.push({ outcome, id: after.id });
   });
+
+  if (preview) return out;
 
   // Every address found or added above was in the inputs: one write each, with its final details.
   for (const [email, k] of known) {

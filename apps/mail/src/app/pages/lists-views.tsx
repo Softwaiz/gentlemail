@@ -1,3 +1,4 @@
+import { CsvImport } from "@/app/components/list-csv";
 import { Plus, Search, Trash2, Users } from "lucide-react";
 import {
   addFieldAction,
@@ -397,6 +398,13 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
           </ConfirmBox>
         </FormDialog>
       </PageHeader>
+      <div className="mb-6 grid gap-3">
+        <a className="justify-self-start text-sm underline underline-offset-4" href={`/lists/${list.id}/export.csv`}>{t({ id: "csv.export", message: "Export all subscribers as CSV" })}</a>
+        <details className="rounded-lg border p-4">
+          <summary className="cursor-pointer text-sm font-medium">{t({ id: "csv.import", message: "Import CSV" })}</summary>
+          <div className="mt-4"><CsvImport listId={list.id} fields={fields} /></div>
+        </details>
+      </div>
 
       <div className="flex flex-col gap-6">
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">

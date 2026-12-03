@@ -255,16 +255,23 @@ function subscriberFields(listId: string, fields: ListField[], languages: Langua
       </Field>
       {fields.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map((f) => (
-            <Field key={f.key} label={f.label}>
-              <Input
-                name={`field_${f.key}`}
-                type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
-                step={f.type === "number" ? "any" : undefined}
-                defaultValue={m?.fields[f.key] === undefined ? undefined : String(m.fields[f.key])}
-              />
-            </Field>
-          ))}
+          {fields.map((f) => {
+            const value = m?.fields[f.key];
+            // A value saved under another type (another list's field with the same variable, or this one before
+            // its type changed) shows as text: a number or date input would show it empty, and saving would erase it.
+            const fits = value === undefined || (f.type === "number" ? typeof value === "number" : f.type === "date" ? /^\d{4}-\d{2}-\d{2}$/.test(String(value)) : true);
+            const type = fits ? f.type : "text";
+            return (
+              <Field key={f.key} label={f.label}>
+                <Input
+                  name={`field_${f.key}`}
+                  type={type === "date" ? "date" : type === "number" ? "number" : "text"}
+                  step={type === "number" ? "any" : undefined}
+                  defaultValue={value === undefined ? undefined : String(value)}
+                />
+              </Field>
+            );
+          })}
         </div>
       )}
     </>

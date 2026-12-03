@@ -308,3 +308,41 @@ describe("fixes from review", () => {
     assert.match(html, /kept@example\.com/);
   });
 });
+
+describe("fixes from the second review", () => {
+  test("saving on one list keeps a value another list gave the same variable with another type", async () => {
+    await call("addFieldAction", [form({ list_id: "l2", label: "Tier", type: "text" })]);
+    await call("createListAction", [form({ name: "Typed" })]);
+    const { id } = await db.prepare("SELECT id FROM lists WHERE name = 'Typed'").first();
+    await call("addFieldAction", [form({ list_id: id, label: "Tier", type: "number" })]);
+    await call("addSubscriberAction", [form({ list_id: "l2", consent: "on", email: "tier@example.com", field_tier: "pro" })]);
+    await call("addSubscriberAction", [form({ list_id: id, consent: "on", email: "tier@example.com" })]);
+    const s = await member("tier@example.com", id);
+    // The edit form shows "pro" as text, and saving it unchanged keeps it.
+    const r = await call("updateSubscriberAction", [form({ list_id: id, subscriber_id: s.id, email: "tier@example.com", first_name: "Tia", last_name: "", language: "none", field_tier: "pro" })]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const after = await member("tier@example.com", "l2");
+    assert.equal(after.first_name, "Tia");
+    assert.deepEqual(JSON.parse(after.fields), { tier: "pro" });
+  });
+
+  test("a field name with no Latin letters asks for a variable", async () => {
+    const r = await call("addFieldAction", [form({ list_id: "l2", label: "Компания" })]);
+    assert.equal(r.ok, false);
+    assert.match(r.error ?? JSON.stringify(r), /variable/i);
+    assert.equal((await call("addFieldAction", [form({ list_id: "l2", label: "Компания", key: "company_ru" })])).ok, true);
+  });
+
+  test("numbers longer than 15 digits are refused", async () => {
+    assert.equal((await add({ email: "long@example.com", field_seats: "12345678901234567890" })).ok, false);
+    assert.equal((await add({ email: "long@example.com", field_seats: "123456789012345" })).ok, true);
+  });
+
+  test("an address change to one taken meanwhile says it's taken", async () => {
+    await add({ email: "first@example.com" });
+    await add({ email: "second@example.com" });
+    const s = await member("second@example.com");
+    const r = await call("updateSubscriberAction", [form({ list_id: "l1", subscriber_id: s.id, email: "first@example.com", first_name: "", last_name: "", language: "none" })]);
+    assert.equal(r.ok, false);
+  });
+});

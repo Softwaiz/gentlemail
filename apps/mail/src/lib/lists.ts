@@ -155,7 +155,8 @@ export function readFieldValues(fields: ListField[], input: Record<string, unkno
     if (f.type === "number") {
       // A plain decimal, with "." or "," as its decimal mark: "12", "-3.5", "3,5". Never thousands separators
       // ("1,234" would be 1.234), hex or exponents.
-      if (!/^-?\d+([.,]\d+)?$/.test(raw)) return { values, invalid: f };
+      // At most 15 digits, what a number keeps exactly: longer IDs or phone numbers belong in a text field.
+      if (!/^-?\d+([.,]\d+)?$/.test(raw) || raw.replace(/\D/g, "").length > 15) return { values, invalid: f };
       values[f.key] = Number(raw.replace(",", "."));
     } else if (f.type === "date") {
       // A day that exists: 2026-02-31 doesn't, though Date.parse would roll it over into March.
@@ -240,32 +241,21 @@ export async function saveSubscribers(
   const valid = [...new Set(emails.filter(isEmail))];
   const hashOf = new Map(await Promise.all(valid.map(async (e) => [e, await erasedHash(e)] as const)));
 
-  // What is known now: who asked to be erased, and each person's status on this list.
+  // Who asked to be erased: they're not written (and the write checks again, in case it happened since).
   const erased = new Set<string>();
-  const status = new Map<string, MemberStatus>();
   for (const part of chunks(valid)) {
-    const marks = part.map(() => "?").join(", ");
-    const [{ results: gone }, { results: rows }] = await env.DB.batch<any>([
-      env.DB.prepare(`SELECT email_hash FROM erased_subscribers WHERE email_hash IN (${marks})`).bind(...part.map((e) => hashOf.get(e))),
-      env.DB.prepare(
-        `SELECT s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email IN (${marks})`,
-      ).bind(listId, ...part),
-    ]);
-    for (const g of gone as { email_hash: string }[]) erased.add(g.email_hash);
-    for (const r of rows as { email: string; status: MemberStatus }[]) status.set(r.email, r.status);
+    const { results } = await env.DB.prepare(`SELECT email_hash FROM erased_subscribers WHERE email_hash IN (${part.map(() => "?").join(", ")})`)
+      .bind(...part.map((e) => hashOf.get(e)))
+      .all<{ email_hash: string }>();
+    for (const g of results) erased.add(g.email_hash);
   }
 
-  // Each input's outcome, against what the inputs before it did; and per address, everything given, later on top.
-  const out: { outcome: SaveOutcome; email?: string }[] = [];
+  // Per address, everything given, later on top. Outcomes come from the write itself (below), so two calls adding
+  // the same person at once don't both say "added".
   const given = new Map<string, Given>();
   inputs.forEach((input, i) => {
     const email = emails[i];
-    if (!isEmail(email)) return out.push({ outcome: "invalid_email" });
-    if (erased.has(hashOf.get(email)!)) return out.push({ outcome: "erased" });
-    const before = status.get(email);
-    out.push({ outcome: !before || before === "pending" ? "added" : before === "subscribed" ? "updated" : "left", email });
-    // A new member, or a pending one the operator vouches for, is subscribed. Anyone who left stays as they are.
-    status.set(email, !before || before === "pending" ? "subscribed" : before);
+    if (!isEmail(email) || erased.has(hashOf.get(email)!)) return;
     const g = given.get(email) ?? { fields: {} };
     if (input.firstName !== undefined) g.first_name = cleanText(input.firstName);
     if (input.lastName !== undefined) g.last_name = cleanText(input.lastName);
@@ -273,11 +263,11 @@ export async function saveSubscribers(
     Object.assign(g.fields, input.fields ?? {});
     given.set(email, g);
   });
-  if (!given.size) return out;
 
   const t = now();
   const statements: D1PreparedStatement[] = [];
-  // Upserts, grouped by which details were given (each group updates only those), 12 people a statement.
+  // Upserts, grouped by which details were given (each group updates only those), 11 people a statement. A row
+  // is skipped if the address was erased since the check above.
   const groups = new Map<string, [string, Given][]>();
   for (const entry of given) {
     const cols = (["first_name", "last_name", "language"] as const).filter((c) => c in entry[1]).join(",");
@@ -285,34 +275,64 @@ export async function saveSubscribers(
   }
   for (const [cols, people] of groups) {
     const set = [...(cols ? cols.split(",") : []).map((c) => `${c} = excluded.${c}`), "fields = json_patch(fields, excluded.fields)", "updated_at = excluded.updated_at"];
-    for (const part of chunks(people, 12))
+    for (const part of chunks(people, 11))
       statements.push(
         env.DB.prepare(
           `INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at)
-           VALUES ${part.map(() => "(?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}
+           SELECT column1, column2, column3, column4, column5, column6, column7, column8
+           FROM (VALUES ${part.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")})
+           WHERE column9 NOT IN (SELECT email_hash FROM erased_subscribers)
            ON CONFLICT (email) DO UPDATE SET ${set.join(", ")}`,
-        ).bind(...part.flatMap(([email, g]) => [newId(), email, g.first_name ?? "", g.last_name ?? "", g.language ?? null, JSON.stringify(g.fields), t, t])),
+        ).bind(
+          ...part.flatMap(([email, g]) => [newId(), email, g.first_name ?? "", g.last_name ?? "", g.language ?? null, JSON.stringify(g.fields), t, t, hashOf.get(email)]),
+        ),
       );
   }
+  const joined: number[] = []; // statements whose rows are people who just joined
+  const finals: number[] = []; // statements reading each person's id and status after the write
   for (const part of chunks([...given.keys()])) {
     const marks = part.map(() => "?").join(", ");
     statements.push(
       // The patch went in as it was given: a new person keeps no "removed" (null) values.
       env.DB.prepare(`UPDATE subscribers SET fields = json_patch('{}', fields) WHERE email IN (${marks}) AND fields LIKE '%null%'`).bind(...part),
+    );
+    joined.push(statements.length);
+    statements.push(
       env.DB.prepare(
         `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at)
          SELECT ?, id, 'subscribed', ?, ?, ?, ? FROM subscribers WHERE email IN (${marks})
-         ON CONFLICT (list_id, subscriber_id) DO UPDATE SET
-           status = CASE WHEN status = 'pending' THEN 'subscribed' ELSE status END,
-           joined_at = CASE WHEN status = 'pending' THEN excluded.joined_at ELSE joined_at END,
-           updated_at = excluded.updated_at`,
+         ON CONFLICT (list_id, subscriber_id) DO NOTHING RETURNING subscriber_id`,
       ).bind(listId, source, t, t, t, ...part),
-      env.DB.prepare(`SELECT id, email FROM subscribers WHERE email IN (${marks})`).bind(...part),
+    );
+    // A pending member the operator vouches for is subscribed. Anyone who left stays as they are.
+    joined.push(statements.length);
+    statements.push(
+      env.DB.prepare(
+        `UPDATE list_members SET status = 'subscribed', joined_at = ?, updated_at = ?
+         WHERE list_id = ? AND status = 'pending' AND subscriber_id IN (SELECT id FROM subscribers WHERE email IN (${marks})) RETURNING subscriber_id`,
+      ).bind(t, t, listId, ...part),
+    );
+    finals.push(statements.length);
+    statements.push(
+      env.DB.prepare(
+        `SELECT s.id, s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email IN (${marks})`,
+      ).bind(listId, ...part),
     );
   }
-  const results = await env.DB.batch<{ id: string; email: string }>(statements);
-  const ids = new Map(results.flatMap((r) => (r.results ?? []).filter((x) => x?.email && x?.id).map((x) => [x.email, x.id] as const)));
-  return out.map(({ outcome, email }) => ({ outcome, ...(email && ids.has(email) ? { id: ids.get(email) } : {}) }));
+  const results = statements.length ? await env.DB.batch<any>(statements) : [];
+  const justJoined = new Set(joined.flatMap((i) => (results[i].results as { subscriber_id: string }[]).map((r) => r.subscriber_id)));
+  const after = new Map(finals.flatMap((i) => (results[i].results as { id: string; email: string; status: MemberStatus }[]).map((r) => [r.email, r] as const)));
+
+  const seen = new Set<string>();
+  return emails.map((email) => {
+    if (!isEmail(email)) return { outcome: "invalid_email" as const };
+    const row = after.get(email);
+    if (!row) return { outcome: "erased" as const }; // erased before, or while this call ran
+    const first = !seen.has(email);
+    seen.add(email);
+    const outcome: SaveOutcome = first && justJoined.has(row.id) ? "added" : row.status === "subscribed" ? "updated" : "left";
+    return { outcome, id: row.id };
+  });
 }
 
 
@@ -330,17 +350,28 @@ export async function updateSubscriber(listId: string, subscriberId: string, inp
     if (await env.DB.prepare("SELECT 1 FROM subscribers WHERE email = ? AND id != ?").bind(email, subscriberId).first()) return "taken";
     if (await env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(email)).first()) return "erased";
   }
-  await env.DB.prepare("UPDATE subscribers SET email = ?, first_name = ?, last_name = ?, language = ?, fields = ?, updated_at = ? WHERE id = ?")
-    .bind(
-      email,
-      cleanText(input.firstName),
-      cleanText(input.lastName),
-      isLocale(input.language) ? input.language : null,
-      mergeFields(row.fields, input.fields ?? {}),
-      now(),
-      subscriberId,
+  try {
+    // Checked again as it's written: the address may have been erased since.
+    const r = await env.DB.prepare(
+      "UPDATE subscribers SET email = ?, first_name = ?, last_name = ?, language = ?, fields = ?, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM erased_subscribers WHERE email_hash = ?)",
     )
-    .run();
+      .bind(
+        email,
+        cleanText(input.firstName),
+        cleanText(input.lastName),
+        isLocale(input.language) ? input.language : null,
+        mergeFields(row.fields, input.fields ?? {}),
+        now(),
+        subscriberId,
+        await erasedHash(email),
+      )
+      .run();
+    if (!r.meta.changes) return (await env.DB.prepare("SELECT 1 FROM subscribers WHERE id = ?").bind(subscriberId).first()) ? "erased" : "missing";
+  } catch (e) {
+    // Someone else was given the address since the check above.
+    if (String(e).includes("UNIQUE")) return "taken";
+    throw e;
+  }
   return "saved";
 }
 

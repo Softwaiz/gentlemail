@@ -154,7 +154,8 @@ export function readFieldValues(fields: ListField[], input: Record<string, unkno
     if (f.type === "number") {
       // A plain decimal, with "." or "," as its decimal mark: "12", "-3.5", "3,5". Never thousands separators
       // ("1,234" would be 1.234), hex or exponents.
-      if (!/^-?\d+([.,]\d+)?$/.test(raw)) return { values, invalid: f };
+      // At most 15 digits, what a number keeps exactly: longer IDs or phone numbers belong in a text field.
+      if (!/^-?\d+([.,]\d+)?$/.test(raw) || raw.replace(/\D/g, "").length > 15) return { values, invalid: f };
       values[f.key] = Number(raw.replace(",", "."));
     } else if (f.type === "date") {
       // A day that exists: 2026-02-31 doesn't, though Date.parse would roll it over into March.
@@ -218,16 +219,19 @@ const erasedHash = (email: string) => sha256(`erased:${normalizeEmail(email)}`);
 export async function saveSubscriber(listId: string, input: SubscriberInput, source: Exclude<MemberSource, "page">): Promise<{ outcome: SaveOutcome; id?: string }> {
   const email = normalizeEmail(input.email);
   if (!isEmail(email)) return { outcome: "invalid_email" };
+  const hash = await erasedHash(email);
   const [gone, before] = await env.DB.batch<any>([
-    env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(email)),
+    env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(hash),
     env.DB.prepare("SELECT lm.status FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE s.email = ? AND lm.list_id = ?").bind(email, listId),
   ]);
   if (gone.results.length) return { outcome: "erased" };
   const member = before.results[0] as { status: MemberStatus } | undefined;
 
   const t = now();
-  const [, , found] = await env.DB.batch<{ id: string }>([...subscriberUpsert(email, input, t), memberInsert(listId, email, source, t), idOf(email)]);
+  const [, , found] = await env.DB.batch<{ id: string }>([...subscriberUpsert(email, hash, input, t), memberInsert(listId, email, source, t), idOf(email)]);
   const id = found.results[0]?.id;
+  // Erased between the check above and the write: the write found nothing to do.
+  if (!id) return { outcome: "erased" };
   if (!member) return { outcome: "added", id };
   if (member.status === "unsubscribed" || member.status === "bounced") return { outcome: "left", id };
   return { outcome: member.status === "pending" ? "added" : "updated", id };
@@ -238,7 +242,7 @@ export async function saveSubscriber(listId: string, input: SubscriberInput, sou
  * field set to null is removed, json_patch's merge rules). It's keyed on the address, so two requests adding the
  * same new address at once both land on one row.
  */
-function subscriberUpsert(email: string, input: SubscriberInput, t: number) {
+function subscriberUpsert(email: string, hash: string, input: SubscriberInput, t: number) {
   const given: [string, unknown][] = [];
   if (input.firstName !== undefined) given.push(["first_name", cleanText(input.firstName)]);
   if (input.lastName !== undefined) given.push(["last_name", cleanText(input.lastName)]);
@@ -248,9 +252,9 @@ function subscriberUpsert(email: string, input: SubscriberInput, t: number) {
   return [
     env.DB.prepare(
       `INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, json_patch('{}', ?), ?, ?)
+       SELECT ?, ?, ?, ?, ?, json_patch('{}', ?), ?, ? WHERE NOT EXISTS (SELECT 1 FROM erased_subscribers WHERE email_hash = ?)
        ON CONFLICT (email) DO UPDATE SET ${[...given.map(([c]) => `${c} = excluded.${c}`), "fields = json_patch(fields, ?)", "updated_at = excluded.updated_at"].join(", ")}`,
-    ).bind(newId(), email, value("first_name", ""), value("last_name", ""), value("language", null), patch, t, t, patch),
+    ).bind(newId(), email, value("first_name", ""), value("last_name", ""), value("language", null), patch, t, t, hash, patch),
   ];
 }
 
@@ -281,17 +285,28 @@ export async function updateSubscriber(listId: string, subscriberId: string, inp
     if (await env.DB.prepare("SELECT 1 FROM subscribers WHERE email = ? AND id != ?").bind(email, subscriberId).first()) return "taken";
     if (await env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(email)).first()) return "erased";
   }
-  await env.DB.prepare("UPDATE subscribers SET email = ?, first_name = ?, last_name = ?, language = ?, fields = ?, updated_at = ? WHERE id = ?")
-    .bind(
-      email,
-      cleanText(input.firstName),
-      cleanText(input.lastName),
-      isLocale(input.language) ? input.language : null,
-      mergeFields(row.fields, input.fields ?? {}),
-      now(),
-      subscriberId,
+  try {
+    // Checked again as it's written: the address may have been erased since.
+    const r = await env.DB.prepare(
+      "UPDATE subscribers SET email = ?, first_name = ?, last_name = ?, language = ?, fields = ?, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM erased_subscribers WHERE email_hash = ?)",
     )
-    .run();
+      .bind(
+        email,
+        cleanText(input.firstName),
+        cleanText(input.lastName),
+        isLocale(input.language) ? input.language : null,
+        mergeFields(row.fields, input.fields ?? {}),
+        now(),
+        subscriberId,
+        await erasedHash(email),
+      )
+      .run();
+    if (!r.meta.changes) return (await env.DB.prepare("SELECT 1 FROM subscribers WHERE id = ?").bind(subscriberId).first()) ? "erased" : "missing";
+  } catch (e) {
+    // Someone else was given the address since the check above.
+    if (String(e).includes("UNIQUE")) return "taken";
+    throw e;
+  }
   return "saved";
 }
 

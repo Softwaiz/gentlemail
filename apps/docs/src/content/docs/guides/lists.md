@@ -48,9 +48,9 @@ For someone who asked you to delete their data: **Erase**, then type their addre
 
 ## Fields
 
-Every subscriber has `{{email}}`, `{{first_name}}` and `{{last_name}}`. **Fields** adds what else you keep about them on a list, such as a company or a plan. Each field has a name, a variable (made from the name: `Company size` becomes `{{company_size}}`) and a type: text, number or date. A number is written plainly, with a point or a comma before its decimals (`12`, `3.5` or `3,5`), never with a thousands separator; a date is a day that exists, such as `2026-12-31`. Campaigns will use them as variables.
+Every subscriber has `{{email}}`, `{{first_name}}` and `{{last_name}}`. **Fields** adds what else you keep about them on a list, such as a company or a plan. Each field has a name, a variable (made from the name: `Company size` becomes `{{company_size}}`) and a type: text, number or date. A number is written plainly, with a point or a comma before its decimals (`12`, `3.5` or `3,5`), never with a thousands separator, and with at most 15 digits (keep longer IDs and phone numbers in a text field); a date is a day that exists, such as `2026-12-31`. Campaigns will use them as variables.
 
-Removing a field keeps the values people already have, in case you add it back.
+Removing a field keeps the values people already have, in case you add it back. A field's values belong to the person, not the list: two lists with the same variable share its value. If they gave it different types, a value of the other type shows as text and stays as it is unless you change it.
 
 ## Deleting a list
 

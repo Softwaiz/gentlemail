@@ -13,6 +13,7 @@ import {
   fieldsOf,
   getList,
   keyFromLabel,
+  parseFields,
   readFieldValues,
   saveSubscriber,
   unsubscribe,
@@ -28,17 +29,19 @@ import { t } from "@lingui/core/macro";
 
 const listGone = () => fail(t({ id: "lists.list_gone", message: "This list no longer exists." }));
 
-/** The subscriber form: email, names, language and the list's fields (field_<key>). */
 /**
  * The person in an Add or Edit form. `keepBlank` (Add): what's left empty keeps what's known, since the person may
  * already be on other lists with their name, language and fields. Edit shows the current values, so empty clears.
  */
-async function readSubscriber(listId: string, form: FormData, keepBlank = false) {
+async function readSubscriber(listId: string, form: FormData, keepBlank = false, current: Record<string, unknown> = {}) {
   const fields = await fieldsOf(listId);
   const input: Record<string, unknown> = {};
   for (const f of fields) {
     const v = form.get(`field_${f.key}`);
-    if (v !== null && !(keepBlank && !String(v).trim())) input[f.key] = v;
+    if (v === null || (keepBlank && !String(v).trim())) continue;
+    // Left as it was: not rewritten, so a value of another type (another list's field with the same variable) stays.
+    if (Object.hasOwn(current, f.key) && String(current[f.key]) === String(v).trim()) continue;
+    input[f.key] = v;
   }
   const { values, invalid } = readFieldValues(fields, input);
   const given = (name: string) => {
@@ -111,6 +114,8 @@ export const addFieldAction = serverAction([
     const label = cleanName(text(form, "label")).slice(0, 60);
     if (!label) return fail(t({ id: "lists.field_label", message: "Name the field, such as Company." }));
     const key = text(form, "key") || keyFromLabel(label);
+    // A name with no Latin letters ("Компания") makes no variable by itself.
+    if (!key) return fail(t({ id: "lists.field_key_needed", message: "Type a variable for this field, such as company: its name has no letters a variable can use." }));
     const problem = fieldKeyProblem(key);
     if (problem === "reserved") return fail(t({ id: "lists.field_reserved", message: `${key} is already a variable every subscriber has. Choose another name.` }));
     if (problem) return fail(t({ id: "lists.field_key_format", message: "The variable name uses lowercase letters, digits and _, and starts with a letter." }));
@@ -167,7 +172,8 @@ export const updateSubscriberAction = serverAction([
   async (form: FormData): Promise<ActionResult> => {
     const listId = text(form, "list_id");
     const subscriberId = text(form, "subscriber_id");
-    const { subscriber, invalid } = await readSubscriber(listId, form);
+    const row = await env.DB.prepare("SELECT fields FROM subscribers WHERE id = ?").bind(subscriberId).first<{ fields: string }>();
+    const { subscriber, invalid } = await readSubscriber(listId, form, false, parseFields(row?.fields ?? "{}"));
     if (invalid) return fieldInvalid(invalid.label);
     switch (await updateSubscriber(listId, subscriberId, subscriber)) {
       case "missing":

@@ -1,3 +1,12 @@
+import {
+  deleteSubscriberHandler,
+  listHandler as listApiHandler,
+  listsHandler,
+  patchSubscriberHandler,
+  putSubscribersHandler,
+  subscriberHandler,
+  subscribersHandler,
+} from "@/app/api-lists";
 import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { render, route } from "rwsdk/router";
@@ -86,6 +95,10 @@ const app = defineApp([
   route("/api/v1/messages", { get: listHandler }),
   route("/api/v1/messages/:id", { get: messageHandler, post: messageActionHandler }),
   route("/api/v1/attachments/:id", { get: attachmentApiHandler }),
+  route("/api/v1/lists", { get: listsHandler }),
+  route("/api/v1/lists/:id", { get: listApiHandler }),
+  route("/api/v1/lists/:id/subscribers", { get: subscribersHandler, put: putSubscribersHandler }),
+  route("/api/v1/lists/:id/subscribers/:subscriber", { get: subscriberHandler, patch: patchSubscriberHandler, delete: deleteSubscriberHandler }),
   route("/api/*", apiNotFound),
   // MCP for AI assistants (src/app/mcp.ts), and OAuth so they connect by signing in (src/app/pages/oauth.tsx).
   // These answer browser-based assistants too (CORS); they read tokens, never cookies.

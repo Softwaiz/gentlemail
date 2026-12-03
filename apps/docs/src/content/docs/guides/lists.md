@@ -37,7 +37,7 @@ Adding someone who is already on the list updates their details.
 
 **Unsubscribe** takes someone off the list. They stay in it, marked **Unsubscribed** with the date, so they're never added back by mistake:
 
-- Adding them again by hand (or through the API, or an import) updates their details but **doesn't subscribe them again**.
+- Adding them again by hand (or [through the API](/docs/api/lists/), or an import) updates their details but **doesn't subscribe them again**.
 - Only they can come back, by subscribing again themselves.
 
 Leaving one list doesn't take them off the others.
@@ -45,6 +45,10 @@ Leaving one list doesn't take them off the others.
 ### Erasing
 
 For someone who asked you to delete their data: **Erase**, then type their address. They're removed from every list, with everything known about them. Only a fingerprint of the address is kept (a one-way hash, not the address), so an import or the API can't add them again. They can still subscribe again themselves.
+
+## From your product
+
+An API key with the **Lists** permission adds the people who sign up to your product, keeps their details up to date and unsubscribes them, and [webhooks](/docs/webhooks/) tell your product when someone joins or leaves. See [Lists and subscribers](/docs/api/lists/).
 
 ## Fields
 

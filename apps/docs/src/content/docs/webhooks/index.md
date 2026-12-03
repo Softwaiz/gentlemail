@@ -3,15 +3,15 @@ title: Webhooks
 description: Get a signed GentleMail event the moment mail arrives or is sent, with retries and a delivery log.
 ---
 
-A webhook sends a signed JSON event to your URL when mail arrives (`message.received`) or is sent (`message.sent`).
+A webhook sends a signed JSON event to your URL when mail arrives (`message.received`) or is sent (`message.sent`), and when someone joins or leaves a [list](/docs/guides/lists/) (`subscriber.subscribed`, `subscriber.unsubscribed`).
 
 ## Add one
 
 In **Admin → API & webhooks → New webhook**, enter:
 
 - the **URL** that receives events (https);
-- the **mailbox** to listen to, or all of them;
-- the **events**: `message.received`, `message.sent` or both.
+- the **mailbox** to listen to, or all of them. It narrows message events only: subscriber events are sent whatever the mailbox;
+- the **events**: any of `message.received`, `message.sent`, `subscriber.subscribed` and `subscriber.unsubscribed`.
 
 You get a signing secret starting with `whsec_`. [Check the signature](/docs/webhooks/verify/) on every delivery.
 
@@ -59,6 +59,37 @@ X-GentleMail-Signature: v1=5f2c…
   }
 }
 ```
+
+## Subscriber events
+
+`subscriber.subscribed` is sent when someone is added to a list, by hand or [through the API](/docs/api/lists/), or when someone waiting for confirmation is subscribed. It isn't sent when someone already there is only updated, nor for someone who had left and stays off the list. `subscriber.unsubscribed` is sent when someone leaves a list, with how in `left_via` (`manual`, `api`, and later `link` and `header`).
+
+`data` is the subscriber on that list, as the [API](/docs/api/lists/) returns it:
+
+```json
+{
+  "id": "8a0d…",
+  "event": "subscriber.unsubscribed",
+  "created_at": "2026-12-03T10:20:00.000Z",
+  "data": {
+    "id": "…",
+    "email": "ana@example.com",
+    "first_name": "Ana",
+    "last_name": "Diallo",
+    "language": "fr",
+    "fields": { "company": "Acme" },
+    "list": { "id": "…", "name": "Product updates" },
+    "status": "unsubscribed",
+    "source": "api",
+    "joined_at": "2026-12-01T08:00:00.000Z",
+    "left_at": "2026-12-03T10:20:00.000Z",
+    "left_via": "api",
+    "created_at": "2026-12-01T08:00:00.000Z"
+  }
+}
+```
+
+When many people are added in one call, a few events are sent at once and the rest within a minute.
 
 ## Delivery rules
 

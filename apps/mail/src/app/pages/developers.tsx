@@ -22,9 +22,9 @@ import { Input } from "@/app/components/ui/input";
 import { Switch } from "@/app/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { missing } from "@/app/pages/errors";
-import { AccessSummary, grantValue, targetNames } from "@/app/components/access-summary";
+import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/access-summary";
 import { Connections } from "@/app/components/connections";
-import { type ApiKeyRow, type Grant, listActiveGrants, listConnections } from "@/lib/apikeys";
+import { type ApiKeyRow, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import { type Mailbox } from "@/lib/db";
 import { formatDate } from "@/lib/util";
 import { cn } from "@/lib/utils";
@@ -52,7 +52,10 @@ function HookFields({ mailboxes, hook }: { mailboxes: { id: string; address: str
       <Field label={t({ id: "developers.url", message: "URL" })} hint={t({ id: "developers.must_https_we_post", message: "Must be https. We POST each event here." })}>
         <Input name="url" type="url" placeholder={t({ id: "developers.https_agents_example_com", message: "https://agents.example.com/hooks/mail" })} defaultValue={hook?.url} required />
       </Field>
-      <Field label={t({ id: "developers.mailbox", message: "Mailbox" })}>
+      <Field
+        label={t({ id: "developers.mailbox", message: "Mailbox" })}
+        hint={t({ id: "developers.mailbox_hint_lists", message: "For message events. Subscriber events are sent whatever the mailbox." })}
+      >
         <FormSelect name="mailbox_id" options={mailboxOptions(mailboxes)} defaultValue={hook?.mailbox_id ?? "all"} aria-label={t({ id: "developers.mailbox", message: "Mailbox" })} />
       </Field>
       <fieldset className="grid gap-2">
@@ -191,7 +194,17 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
   const { results: keys } = await env.DB.prepare(
     "SELECT * FROM api_keys WHERE user_id IS NULL ORDER BY revoked_at IS NOT NULL, created_at DESC",
   ).all<ApiKeyRow>();
-  const [grants, connections, connectionGrants] = await Promise.all([listActiveGrants(), listConnections(), listActiveGrants("connections")]);
+  const [grants, connections, connectionGrants, listGrants, { results: lists }] = await Promise.all([
+    listActiveGrants(),
+    listConnections(),
+    listActiveGrants("connections"),
+    listActiveListGrants(),
+    env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
+  ]);
+  const listNames = new Map(lists.map((l) => [l.id, l.name]));
+  const listGrantsByKey = new Map<string, ListGrant[]>();
+  for (const g of listGrants) listGrantsByKey.set(g.key_id, [...(listGrantsByKey.get(g.key_id) ?? []), g]);
+  const listGrantsOf = (id: string) => listGrantsByKey.get(id) ?? [];
   const grantsByKey = new Map<string, Grant[]>();
   for (const g of grants) {
     const list = grantsByKey.get(g.key_id);
@@ -219,7 +232,7 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
         <Section
           title={t({ id: "developers.api_keys", message: "API keys" })}
           description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
-          action={<NewKeyDialog targets={targets} />}
+          action={<NewKeyDialog targets={targets} lists={lists} />}
         >
           {/* Phones and tablets: each key is a small card (name, key and buttons; access; last use). */}
           <Table className={cardTable}>
@@ -242,7 +255,7 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
                     <div className="font-mono text-xs text-muted-foreground">{k.prefix}…</div>
                   </TableCell>
                   <TableCell className="whitespace-normal max-lg:col-span-2 max-lg:row-start-2">
-                    {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} />}
+                    {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} listGrants={listGrantsOf(k.id)} lists={listNames} />}
                   </TableCell>
                   <TableCell className="text-muted-foreground lg:min-w-28 lg:whitespace-normal max-lg:col-span-2 max-lg:row-start-3 max-lg:text-xs">
                     {k.last_used_at ? (
@@ -262,7 +275,14 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
                       <span className="text-xs text-muted-foreground">{t({ id: "developers.revoked", message: "Revoked" })}</span>
                     ) : (
                       <div className="flex justify-end gap-1">
-                        <EditKeyAccessDialog keyId={k.id} name={k.name} targets={targets} initial={grantValue(grantsOf(k.id))} />
+                        <EditKeyAccessDialog
+                          keyId={k.id}
+                          name={k.name}
+                          targets={targets}
+                          initial={grantValue(grantsOf(k.id))}
+                          lists={lists}
+                          listInitial={listGrantValue(listGrantsOf(k.id))}
+                        />
                         <ConfirmAction
                           trigger={
                             <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">

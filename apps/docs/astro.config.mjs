@@ -39,7 +39,7 @@ export default defineConfig({
         { label: "Using GentleMail", items: ["guides/drafts", "guides/signatures", "guides/lists", "guides/two-step", "guides/spam", "guides/languages", "mcp"] },
         {
           label: "API",
-          items: ["api", "sdk", { label: "SDK changelog", link: "/sdk/changelog/" }, "api/keys", "api/send", "api/read", "api/errors"],
+          items: ["api", "sdk", { label: "SDK changelog", link: "/sdk/changelog/" }, "api/keys", "api/send", "api/read", "api/lists", "api/errors"],
         },
         { label: "Webhooks", items: ["webhooks", "webhooks/verify", "webhooks/recipes"] },
         { label: "Changelog", link: "/changelog/" },

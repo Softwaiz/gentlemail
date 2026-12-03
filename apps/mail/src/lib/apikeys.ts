@@ -111,11 +111,17 @@ export const listGrantStatements = (keyId: string, grants: ListGrant[]) => [
   ),
 ];
 
+/** A grant names all lists, including future ones, or a list that still exists. */
+const liveListGrantSql = (alias: string) => `(${alias}.list_id = '' OR EXISTS (SELECT 1 FROM lists l WHERE l.id = ${alias}.list_id))`;
+
 /** The Lists grants of every live API key, or of every live assistant connection, or of one person's (one query). */
 export async function listActiveListGrants(kind: "keys" | "connections" = "keys", userId?: string): Promise<(ListGrant & { key_id: string })[]> {
   const { results } = await env.DB.prepare(
     `SELECT g.* FROM api_key_list_grants g JOIN api_keys k ON k.id = g.key_id
-     WHERE k.revoked_at IS NULL AND k.user_id IS ${kind === "keys" ? "NULL" : "NOT NULL"} ${userId ? "AND k.user_id = ?" : ""}`,
+     WHERE k.revoked_at IS NULL AND k.user_id IS ${kind === "keys" ? "NULL" : "NOT NULL"}
+       AND ${liveListGrantSql("g")}
+       ${kind === "connections" ? "AND EXISTS (SELECT 1 FROM users u WHERE u.id = k.user_id AND (u.role = 'admin' OR u.can_campaign = 1))" : ""}
+       ${userId ? "AND k.user_id = ?" : ""}`,
   )
     .bind(...(userId ? [userId] : []))
     .all<ListGrant & { key_id: string }>();
@@ -256,7 +262,7 @@ export function coveredMailboxes(auth: Pick<ApiAuth, "limit" | "key">): { sql: s
 export const CONNECTION_REACHES_SQL = `(CASE WHEN (SELECT role FROM users WHERE id = k.user_id) = 'admin'
   THEN EXISTS (SELECT 1 FROM api_key_grants g WHERE g.key_id = k.id AND ${GRANT_ALLOWS_SQL})
   ELSE EXISTS (SELECT 1 FROM ${coveredSql("k.id", "k.user_id")} WHERE ${GRANT_ALLOWS_SQL}) END
-  OR (EXISTS (SELECT 1 FROM api_key_list_grants lg WHERE lg.key_id = k.id AND (lg.can_read = 1 OR lg.can_write = 1))
+  OR (EXISTS (SELECT 1 FROM api_key_list_grants lg WHERE lg.key_id = k.id AND ${liveListGrantSql("lg")} AND (lg.can_read = 1 OR lg.can_write = 1))
     AND EXISTS (SELECT 1 FROM users u WHERE u.id = k.user_id AND (u.role = 'admin' OR u.can_campaign = 1))))`;
 
 /**
@@ -310,7 +316,7 @@ export async function authenticate(request: Request, scope: Scope | null, opts: 
      LEFT JOIN domains d ON g.target_type = 'domain' AND d.id = g.target_id
      WHERE g.key_id = ?`,
   ).bind(key.id);
-  const listQuery = env.DB.prepare("SELECT list_id, can_read, can_write FROM api_key_list_grants WHERE key_id = ?").bind(key.id);
+  const listQuery = env.DB.prepare(`SELECT g.list_id, g.can_read, g.can_write FROM api_key_list_grants g WHERE g.key_id = ? AND ${liveListGrantSql("g")}`).bind(key.id);
   const [grantRows, listRows, memberRows, reachRows] = await env.DB.batch(
     limited
       ? [
@@ -370,7 +376,7 @@ export async function authenticateLists(request: Request, perm: ListPerm): Promi
     .bind(await sha256(token))
     .first<ApiKeyRow>();
   if (!key) return apiError(401, "unauthorized", "Unknown or revoked API key.");
-  const { results: grants } = await env.DB.prepare("SELECT list_id, can_read, can_write FROM api_key_list_grants WHERE key_id = ?")
+  const { results: grants } = await env.DB.prepare(`SELECT g.list_id, g.can_read, g.can_write FROM api_key_list_grants g WHERE g.key_id = ? AND ${liveListGrantSql("g")}`)
     .bind(key.id)
     .all<ListGrant>();
   if (!grants.some((g) => (perm === "read" ? g.can_read : g.can_write)))

@@ -131,3 +131,5 @@ The consent screen lets people with the **Lists and campaigns** right share list
 ![Assistant consent with separate list permissions on a computer.](/docs/screenshots/assistant-lists-desktop.png)
 
 ![Assistant consent with list permissions on a phone.](/docs/screenshots/assistant-lists-phone.png)
+
+The assistant starts with the discovery tools its permissions allow: `list_mailboxes` for mail and `list_lists` for Lists Read. Lists Write alone can add one person per `add_subscriber` call, with the list id supplied by the person. Extra batch arguments cannot add other people. Connected-assistant summaries show current list access; removing the person’s Lists and campaigns right hides it there as well as disabling it.

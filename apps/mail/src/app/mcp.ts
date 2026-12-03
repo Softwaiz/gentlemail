@@ -390,7 +390,8 @@ const TOOLS: Tool[] = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     needs: ["lists_write"],
     run: async (auth, a) => {
-      const { list_id, ...body } = a;
+      const { list_id, email, first_name, last_name, language, fields } = a;
+      const body = { email, first_name, last_name, language, fields };
       return fromApi(await putSubscribers(listAuth(auth), nonEmpty(list_id) ?? "", body), (b) => ({ result: b.result, subscriber: person(b.subscriber) }));
     },
   },
@@ -418,14 +419,17 @@ async function handleMessage(auth: ApiAuth, m: RpcMessage) {
   switch (m.method) {
     case "initialize": {
       const asked = str(params.protocolVersion);
+      const firstTools = [has(auth, "mail") && "list_mailboxes to see what this connection may read, organize and send",
+        has(auth, "lists_read") && "list_lists to see the mailing lists it may read"].filter(Boolean);
+      const start = firstTools.length ? `Start with ${firstTools.join(", and ")}. `
+        : "This connection can add subscribers to authorized lists. Ask the person for the list id. ";
       return rpcResult(m.id, {
         protocolVersion: asked && PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "gentlemail", title: appName(), version: pkg.version },
         instructions:
-          `Email from ${appName()}. Start with list_mailboxes to see what this connection may read, organize and send` +
-          `${auth.lists.length ? ", and list_lists for the mailing lists it may use" : ""}. ` +
-          `${UNTRUSTED} Before send_email or reply, show the person what will be sent and to whom, and wait for their yes.`,
+          `Email from ${appName()}. ${start}${UNTRUSTED} ` +
+          "Before send_email, reply or add_subscriber, show the person what will be sent or who will be added, and wait for their yes.",
       });
     }
     case "ping":
@@ -445,7 +449,7 @@ async function handleMessage(auth: ApiAuth, m: RpcMessage) {
       if (!tool) return rpcError(m.id, -32602, `Unknown tool: ${String(params.name)}`);
       // Only the tools it was shown: each tool's own checks then apply on top.
       if (!toolsFor(auth).includes(tool))
-        return rpcError(m.id, -32602, `This connection can't use ${tool.name}: it needs the ${tool.needs.join(" and ")} permission.`);
+        return rpcError(m.id, -32602, `This connection can't use ${tool.name}: it needs the ${tool.needs.map((need) => need === "lists_read" ? "Lists: Read" : need === "lists_write" ? "Lists: Write" : need === "mail" ? "mailbox access" : need).join(" and ")} permission.`);
       const args = (params.arguments && typeof params.arguments === "object" ? params.arguments : {}) as Json;
       try {
         return rpcResult(m.id, await tool.run(auth, args));

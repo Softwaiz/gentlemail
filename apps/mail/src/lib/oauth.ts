@@ -270,7 +270,9 @@ export async function exchangeCode(client: OAuthClient, form: FormData): Promise
     ),
     env.DB.prepare(`DELETE FROM api_key_list_grants WHERE key_id = ${keyOf} AND ${codeLive}`).bind(...of, codeId),
     ...listGrants.map((g) =>
-      env.DB.prepare(`INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) SELECT ${keyOf}, ?, ?, ? WHERE ${codeLive}`).bind(
+      env.DB.prepare(`INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write)
+        SELECT ${keyOf}, ?3, ?4, ?5 WHERE ${codeLive.replace("?", "?6")}
+          AND (?3 = '' OR EXISTS (SELECT 1 FROM lists WHERE id = ?3))`).bind(
         ...of,
         g.list_id,
         g.can_read,

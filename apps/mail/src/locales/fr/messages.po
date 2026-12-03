@@ -362,7 +362,7 @@ msgid "signature.line_hint"
 msgstr "Une fine ligne entre votre message et la signature."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:231
+#: src/app/pages/oauth.tsx:230
 msgid "oauth.dest_site"
 msgstr "Un site web."
 
@@ -628,7 +628,7 @@ msgid "access.all_of"
 msgstr "Tout {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:309
+#: src/app/pages/oauth-views.tsx:53
 msgid "oauth.allow"
 msgstr "Autoriser"
 
@@ -643,16 +643,14 @@ msgid "lists.already_there"
 msgstr "Déjà sur la liste. Ses informations ont été mises à jour."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:230
+#: src/app/pages/oauth.tsx:229
 msgid "oauth.dest_local"
 msgstr "Une application sur cet ordinateur, pas un site web."
 
 #. js-lingui-explicit-id
-#. placeholder {0}: req.client.name
-#. placeholder {1}: user.email
-#: src/app/pages/oauth.tsx:275
+#: src/app/pages/oauth-views.tsx:19
 msgid "oauth.intro"
-msgstr "Une application qui se présente comme <0>« {0} »</0> veut utiliser le courrier en tant que <1>{1}</1>. Choisissez ce qu'elle peut lire, organiser et envoyer. Vous pouvez la déconnecter à tout moment dans Sécurité."
+msgstr "Une application qui se présente comme <0>« {clientName} »</0> veut utiliser le courrier en tant que <1>{userEmail}</1>. Choisissez ce qu'elle peut lire, organiser et envoyer. Vous pouvez la déconnecter à tout moment dans Sécurité."
 
 #. js-lingui-explicit-id
 #: src/app/actions/lists.ts:167
@@ -742,7 +740,7 @@ msgstr "Les pièces jointes sont limitées à 25 Mo au total."
 
 #. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:107
-#: src/app/pages/oauth.tsx:251
+#: src/app/pages/oauth.tsx:250
 msgid "oauth.back"
 msgstr "Retour à votre courrier"
 
@@ -787,7 +785,7 @@ msgid "lists.language_hint"
 msgstr "Les campagnes écrites dans cette langue leur arrivent dans celle-ci ; sinon, ils reçoivent la version par défaut."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:249
+#: src/app/pages/oauth.tsx:248
 msgid "oauth.cant_connect"
 msgstr "Impossible de connecter cette application"
 
@@ -802,7 +800,7 @@ msgstr "Impossible de le scanner ? Choisissez « Saisir une clé de configurat
 #: src/app/components/compose-dock.tsx:202
 #: src/app/components/compose-form.tsx:616
 #: src/app/components/mfa-panel.tsx:188
-#: src/app/pages/oauth.tsx:312
+#: src/app/pages/oauth-views.tsx:56
 msgid "common.cancel"
 msgstr "Annuler"
 
@@ -906,7 +904,7 @@ msgid "lists.field_name_example"
 msgstr "Entreprise"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:273
+#: src/app/pages/oauth-views.tsx:17
 msgid "oauth.title"
 msgstr "Connecter un assistant"
 
@@ -1559,7 +1557,7 @@ msgid "mfa.saved"
 msgstr "Je les ai enregistrés"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:283
+#: src/app/pages/oauth-views.tsx:27
 msgid "oauth.given_to"
 msgstr "Si vous l'autorisez, l'accès est donné à"
 
@@ -2286,7 +2284,7 @@ msgstr "Aucune pour l'instant. Créez-en une depuis Administration, puis Boîtes
 
 #. js-lingui-explicit-id
 #. placeholder {0}: u.protocol
-#: src/app/pages/oauth.tsx:235
+#: src/app/pages/oauth.tsx:234
 msgid "oauth.dest_app"
 msgstr "Pas un site web : une application installée sur cet appareil, qui ouvre les liens commençant par {0}"
 
@@ -3413,22 +3411,22 @@ msgid "flash.recovery_last"
 msgstr "C'était votre dernier code de secours. Créez-en de nouveaux maintenant."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:175
+#: src/app/pages/oauth.tsx:174
 msgid "oauth.bad_redirect"
 msgstr "L'application a demandé à vous renvoyer vers une adresse qu'elle n'a pas déclarée. Rien n'a été partagé."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:288
+#: src/app/pages/oauth-views.tsx:32
 msgid "oauth.check_site"
 msgstr "L'application choisit son propre nom, vérifiez donc plutôt cette adresse : pour Claude, c'est le site claude.ai. Si vous n'êtes pas vous-même en train de connecter un assistant, choisissez Annuler."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:292
+#: src/app/pages/oauth-views.tsx:36
 msgid "oauth.check"
 msgstr "L'application choisit son propre nom, vérifiez donc plutôt cette adresse. Si vous n'êtes pas vous-même en train de connecter un assistant, choisissez Annuler."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:182
+#: src/app/pages/oauth.tsx:181
 msgid "oauth.broken"
 msgstr "La demande de connexion de l'application est incorrecte ({detail}). Rien n'a été partagé. Prévenez ses créateurs, ou essayez une autre application."
 
@@ -3559,7 +3557,7 @@ msgid "lists.confirm_hint"
 msgstr "La personne est abonnée une fois le lien cliqué, ce qui écarte les fautes de frappe et les robots. Désactivez-le pour une liste que votre produit remplit, dont les personnes ont déjà accepté. Les personnes que vous ajoutez vous-même ou via l'API n'ont jamais à confirmer."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:167
+#: src/app/pages/oauth.tsx:166
 msgid "oauth.not_registered"
 msgstr "Cette application n'est pas enregistrée sur ce serveur, ou son enregistrement a expiré. Retirez le serveur dans l'application et ajoutez-le de nouveau."
 
@@ -4120,7 +4118,7 @@ msgid "admin.role_own"
 msgstr "Vous ne pouvez pas changer votre propre rôle."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:305
+#: src/app/pages/oauth-views.tsx:49
 msgid "oauth.nothing"
 msgstr "Vous ne pouvez encore ouvrir aucune boîte mail, il n'y a donc rien à partager. Demandez à un administrateur."
 

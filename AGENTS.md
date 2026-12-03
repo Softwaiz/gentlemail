@@ -45,6 +45,7 @@ A release promotes what is in `dev` into `main`. [`release.yml`](.github/workflo
 - **A new or changed screen or component comes with its stories** ([Storybook](apps/mail/README.md#storybook), `npm run storybook`): written or updated in the same pull request. Made-up data only, with fixed dates; checks on state, not on animation.
 - **Pages load, views draw.** A page in `src/app/pages/` reads the database and the request, then renders a view (`<page>-views.tsx`) that only draws its props, so stories can show it. Splitting a page moves its markup unchanged, and `npm run compare-pages` must show every page identical to `dev`.
 - **No secrets, account IDs or deployment-specific domains in this repository.** `apps/mail/wrangler.jsonc` stays a template, and `.dev.vars` is never committed.
+- **`apps/mail/wrangler.jsonc` merges with people's settings**, so a release is one `git pull`. Keep it in the layout Wrangler writes (`npm run config:format` after editing; a test checks it). Don't touch the lines people change (those marked ◆, and the names of the database and bucket) or the lines next to them without a reason; a new variable goes at the top of `vars`, not the end.
 
 ## Tests
 - **A change in behaviour comes with tests** that fail without it and pass with it, in `apps/mail/test/` (the built Worker in Miniflare, see `test/harness.mjs`). Add cases to the file for the area, or a new `test/<area>.test.mjs`.

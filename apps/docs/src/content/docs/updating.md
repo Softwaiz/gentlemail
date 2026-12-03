@@ -47,6 +47,21 @@ Later updates merge normally: `git pull --no-rebase -X subtree=apps/mail upstrea
 
 To stop needing this, move to a clone: follow [Deploy](/docs/deploy/#a-clone-in-your-own-repository-recommended) with your own `wrangler.jsonc` in `apps/mail` (same Worker name, same database and bucket), skip its step 3, and connect the new repository to your Worker in place of the old one.
 
+### A conflict in wrangler.jsonc
+
+If `wrangler.jsonc` conflicts, keep your own file and put it in the layout of ours. On a clone or fork, from `apps/mail`:
+
+```sh
+git checkout --ours wrangler.jsonc
+pnpm install && npm run config:format
+git diff upstream/main -- wrangler.jsonc    # what differs from ours
+git add wrangler.jsonc && git commit --no-edit && git push
+```
+
+That comparison should show only your own settings. If an entry of ours is missing from your file, copy it before you commit. In a repository made by the Deploy button, run the same commands from its root with `npm install`; compare with [our file](https://github.com/Softwaiz/gentlemail/blob/main/apps/mail/wrangler.jsonc) instead.
+
+Expect this once, in the first release after 0.8.1, if you edited the file before: that release changed its layout (spaces, line breaks), not its settings.
+
 ## Deploy it, migrations first
 
 Some releases add a database migration (a numbered file in `migrations/`). **The new code needs it**: deploy the code without it and pages fail until it's applied.

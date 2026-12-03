@@ -13,6 +13,12 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 ### Added
 - The README has an **Install with Appflare** button next to **Deploy to Cloudflare**, for people who run [Appflare](https://appflare.dev): it installs a packaged release with no repository of your own, and you update it from Appflare. ([#56](https://github.com/Softwaiz/gentlemail/pull/56))
 
+### Fixed
+- Letting Wrangler write the new database's ID into `wrangler.jsonc` no longer makes a later `git pull` conflict on the whole file. Wrangler lays out the file again when it adds something; the file now comes in that layout, so only the ID changes. No setting changed. ([#49](https://github.com/Softwaiz/gentlemail/pull/49))
+
+### Upgrading
+- If you edited `wrangler.jsonc`, pulling this release can conflict there, once. Keep your file and put it in the new layout: see [Updating](https://gentlemail.dev/docs/updating/#a-conflict-in-wranglerjsonc). ([#49](https://github.com/Softwaiz/gentlemail/pull/49))
+
 ## 0.9.0 (2026-12-02)
 
 ### Added

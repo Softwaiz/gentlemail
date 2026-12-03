@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { appName } from "@/app/components/brand";
-import { AccessEditor, type AccessTargets } from "@/app/components/key-dialog";
+import { AccessEditor, type AccessTargets, ListAccessEditor } from "@/app/components/key-dialog";
 import { Button } from "@/app/components/ui/button";
 import { flashText, json, redirect, requireUser, withFlash } from "@/app/http";
 import { AuthCard } from "@/app/pages/auth";
-import { grantsFromForm } from "@/lib/apikeys";
+import { grantsFromForm, listGrantsFromForm } from "@/lib/apikeys";
 import type { User } from "@/lib/auth";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import {
@@ -213,7 +213,11 @@ async function targetsFor(user: User) {
     ...domains.map((d) => `domain:${d.id}`),
     ...mailboxes.map((m) => `mailbox:${m.id}`),
   ]);
-  return { targets, allowed, allowAll: user.role === "admin" };
+  // Lists, to someone who may manage them (an admin, or the Lists and campaigns right).
+  const lists = user.campaigns
+    ? (await env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>()).results
+    : null;
+  return { targets, allowed, allowAll: user.role === "admin", lists };
 }
 
 /**
@@ -256,9 +260,10 @@ export async function AuthorizePage(ri: RequestInfo) {
   if (csp) ri.response.headers.set("Content-Security-Policy", csp.replace("form-action 'self'", `form-action 'self' ${source}`));
 
   const user = ri.ctx.user!;
-  const { targets, allowAll } = await targetsFor(user);
-  // An admin may give all mailboxes or a domain even before any mailbox exists.
-  const shareable = allowAll || targets.domains.length > 0 || targets.mailboxes.length > 0;
+  const { targets, allowAll, lists } = await targetsFor(user);
+  // An admin may give all mailboxes or a domain even before any mailbox exists; someone who manages lists, all lists.
+  const shareableMail = allowAll || targets.domains.length > 0 || targets.mailboxes.length > 0;
+  const shareable = shareableMail || !!lists;
   const err = flashText(url.searchParams.get("err"), ["nothing_ticked"]);
   const strong = "font-medium text-foreground";
 
@@ -294,9 +299,9 @@ export async function AuthorizePage(ri: RequestInfo) {
         {[...req.params].map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
-        {shareable ? (
-          <AccessEditor targets={targets} initial={{}} allowAll={allowAll} />
-        ) : (
+        {shareableMail && <AccessEditor targets={targets} initial={{}} allowAll={allowAll} />}
+        {lists && <ListAccessEditor lists={lists} initial={{}} />}
+        {!shareable && (
           <p className="text-sm text-muted-foreground">{t({ id: "oauth.nothing", message: "You can't open any mailbox yet, so there is nothing to share. Ask an admin." })}</p>
         )}
         <div className="grid grid-cols-2 gap-2">
@@ -327,10 +332,13 @@ export async function authorizeAction(ri: RequestInfo) {
     return redirect(redirectWith(req.redirectUri, origin, req.state, { error: "access_denied", error_description: "The request was declined." }));
 
   const user = ri.ctx.user!;
-  const grants = await grantsFromForm(form, (await targetsFor(user)).allowed);
-  if (!grants.some((g) => g.can_read || g.can_organize || g.can_send))
+  const { allowed, lists } = await targetsFor(user);
+  const grants = await grantsFromForm(form, allowed);
+  // Lists only from someone who may manage them: anything else posted is ignored.
+  const listGrants = lists ? (await listGrantsFromForm(form)).filter((g) => g.can_read || g.can_write) : [];
+  if (!grants.some((g) => g.can_read || g.can_organize || g.can_send) && !listGrants.length)
     return redirect(withFlash(`/oauth/authorize?${req.params}`, "err", "nothing_ticked"));
 
-  const code = await createCode({ clientId: req.client.id, userId: user.id, redirectUri: req.requested, challenge: req.challenge, grants });
+  const code = await createCode({ clientId: req.client.id, userId: user.id, redirectUri: req.requested, challenge: req.challenge, grants, listGrants });
   return redirect(redirectWith(req.redirectUri, origin, req.state, { code }));
 }

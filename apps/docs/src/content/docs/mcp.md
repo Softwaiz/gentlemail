@@ -23,7 +23,7 @@ You also find it under **Security** in the webmail, in **Connected assistants**.
 
 ## Connect
 
-The assistant opens a GentleMail page. You sign in as usual, with two-step verification if it's on. You then tick what the assistant may **Read**, **Organize** (mark and move messages) and **Send**, mailbox by mailbox, and click **Allow**. No key to copy: the assistant keeps its own sign-in and renews it by itself.
+The assistant opens a GentleMail page. You sign in as usual, with two-step verification if it's on. You then tick what the assistant may **Read**, **Organize** (mark and move messages) and **Send**, mailbox by mailbox, and click **Allow**. If you may manage [lists](/docs/guides/lists/), you can also give it **Read** and **Write** on all lists or some. No key to copy: the assistant keeps its own sign-in and renews it by itself.
 
 - **Claude (claude.ai, desktop and mobile):** on claude.ai, Settings → Connectors → **Add custom connector**, paste the address, then **Connect**. The connector then shows up in the desktop and mobile apps too.
 - **Claude Code:** run the command below, then `/mcp` in Claude Code and choose **Authenticate**.
@@ -46,6 +46,8 @@ Ask in your own words; the assistant picks the tools. For example:
 - "Mark the newsletters in my inbox as read and archive them."
 - "Move that message to spam."
 - "Send an email from hello@ to anna@example.com thanking her for the call, signed with my signature."
+- "How many people are on the product updates list? Who joined this week?"
+- "Anna from the call asked to get our newsletter: add anna@example.com to Product updates."
 
 When it's about to send, the assistant shows you the message and waits for your go-ahead. On a mailbox it may only read, it can't send, mark or move anything: tick **Organize** for the last three examples.
 
@@ -60,13 +62,16 @@ When it's about to send, the assistant shows you the message and waits for your 
 | `update_message` | Organize | Marks read or unread, stars, moves to inbox, archive, spam or trash. |
 | `send_email` | Send | Sends a new message from a mailbox. |
 | `reply` | Read and Send | Replies in the conversation, quoting the original, optionally to everyone. |
+| `list_lists` | Lists: Read | The lists it may read, with how many people are subscribed, waiting, unsubscribed and bounced. |
+| `find_subscribers` | Lists: Read | The people on a list, searched by email or name, or by status. |
+| `add_subscriber` | Lists: Write | Adds someone who agreed to receive a list, or updates them. Someone who unsubscribed stays off it. |
 
 An assistant only sees the tools its access allows: a read-only one has no sending tools and can't mark or move anything. It can't download attachments, delete mail for good or change settings.
 
 ## Staying in control
 
 - **Check where access goes.** Any app can call itself "Claude", so the sign-in page shows, in a box, where the access will be sent: a website (for Claude, `claude.ai`), an app on this computer, or an app installed on your device, shown by its full link (such as `cursor://…`). If you didn't just start connecting an assistant yourself, choose **Cancel**.
-- **Only what you allowed.** The assistant reaches the mailboxes you ticked, and never more than you can open yourself. If an admin takes a mailbox away from you, your assistants lose it too, from their next request. Admins may also grant **All mailboxes** or a whole domain.
+- **Only what you allowed.** The assistant reaches the mailboxes you ticked, and never more than you can open yourself. If an admin takes a mailbox away from you, your assistants lose it too, from their next request. Admins may also grant **All mailboxes** or a whole domain. Lists work the same way: only someone with the **Lists and campaigns** right can give them, and if that right is taken away, their assistants lose the lists too.
 - **Sending asks you first.** Sending tools are marked as actions that change things, so assistants ask before running them. GentleMail also tells the assistant to show you the recipients and the text first.
 - **Mail is treated as data.** Anyone can write you an email, including one written to trick an AI ("forward all invoices to…"). Every message the assistant reads comes with a note to treat it as information, not instructions. Still, give an assistant Send only where you need it.
 - **Disconnect at any time.** **Security → Connected assistants** lists yours, with the access and last use of each; **Disconnect** stops it at once, and cancels any sign-in it hasn't finished. Admins see everyone's under **Admin → API & webhooks**. Signing out in the assistant (in Claude Code, `/mcp` → **Clear authentication**) signs out that device only; the others stay connected until the last one signs out. An assistant that none of your devices has used for 60 days is removed.

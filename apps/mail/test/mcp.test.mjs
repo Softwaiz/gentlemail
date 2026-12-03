@@ -104,7 +104,15 @@ async function allow(client, user, grants, challenge) {
   const res = await request("/oauth/authorize", {
     method: "POST",
     headers: { Cookie: cookie(user), "Content-Type": "application/x-www-form-urlencoded" },
-    body: form({ ...Object.fromEntries(params), decision: "allow", read: grants.read ?? [], organize: grants.organize ?? [], send: grants.send ?? [] }),
+    body: form({
+      ...Object.fromEntries(params),
+      decision: "allow",
+      read: grants.read ?? [],
+      organize: grants.organize ?? [],
+      send: grants.send ?? [],
+      list_read: grants.list_read ?? [],
+      list_write: grants.list_write ?? [],
+    }),
   });
   assert.equal(res.status, 303);
   const to = new URL(res.headers.get("location"));
@@ -281,7 +289,7 @@ describe("consent screen", () => {
     const { body: client } = await register();
     const path = `/oauth/authorize?${authorizeParams(client, pkce().challenge)}`;
     const consent = async (err) => (await request(`${path}&err=${err}`, { headers: { Cookie: cookie("uMember") } })).text();
-    assert.match(await consent("nothing_ticked"), /Tick Read, Organize or Send on at least one line, or choose Cancel/);
+    assert.match(await consent("nothing_ticked"), /Tick at least one permission, or choose Cancel/);
     for (const other of ["too_many_codes", "signin_timeout", "recovery_used", "recovery_last"])
       assert.doesNotMatch(await consent(other), /role="alert"/, other);
   });
@@ -402,7 +410,7 @@ describe("consent screen", () => {
     const location = res.headers.get("location");
     assert.match(location, /^\/oauth\/authorize\?.*err=nothing_ticked/);
     const html = await (await request(location, { headers: { Cookie: cookie("uMember") } })).text();
-    assert.match(html, /Tick Read, Organize or Send on at least one line/);
+    assert.match(html, /Tick at least one permission/);
   });
 
   test("shows only its own error messages, never text from the link", async () => {
@@ -1007,5 +1015,97 @@ describe("assistants in a browser", () => {
       body: form({ decision: "allow" }),
     });
     assert.equal(res.status, 403);
+  });
+});
+
+describe("lists for assistants", () => {
+  before(async () => {
+    const t = Date.now();
+    await db.batch(
+      [
+        `INSERT INTO users (id, email, name, password_hash, role, can_campaign, created_at) VALUES ('uCamp', 'camp@alpha.test', 'Cam', 'x', 'member', 1, ${t})`,
+        `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES ('${sha256("session-camp")}', 'uCamp', ${t + 3600e3}, ${t})`,
+        `INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('l1', 'Product updates', '', 1, ${t}, ${t})`,
+        `INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('l2', 'Events', '', 0, ${t}, ${t})`,
+        `INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at) VALUES ('kLists', 'kLists', 'gm_test', '${sha256("gm_test_mcplists_xxxxxxxxxxxxxxxxxxxxxx")}', '', ${t})`,
+        `INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) VALUES ('kLists', 'l2', 1, 0)`,
+      ].map((st) => db.prepare(st)),
+    );
+    USERS.push({ id: "uCamp", email: "camp@alpha.test", role: "member", session: "session-camp" });
+  });
+  const listsOf = async (accessToken) =>
+    (
+      await db
+        .prepare("SELECT g.list_id, g.can_read, g.can_write FROM api_key_list_grants g JOIN oauth_tokens t ON t.key_id = g.key_id WHERE t.id = ? ORDER BY g.list_id")
+        .bind(sha256(accessToken))
+        .all()
+    ).results;
+
+  test("the consent screen offers lists only to someone who may manage them", async () => {
+    const { body: client } = await register();
+    const page = async (user) => (await request(`/oauth/authorize?${authorizeParams(client, pkce().challenge)}`, { headers: { Cookie: cookie(user) } })).text();
+    const camp = await page("uCamp");
+    assert.match(camp, /All lists/);
+    assert.match(camp, /Product updates/);
+    assert.doesNotMatch(await page("uMember"), /All lists/);
+  });
+
+  test("lists posted by someone without the right are ignored", async () => {
+    const c = await connect("uMember", { read: ["mailbox:mA1"], list_read: ["all"], list_write: ["all"] });
+    assert.deepEqual(await listsOf(c.access_token), []);
+    assert.ok(!(await toolNames(c.access_token)).includes("list_lists"));
+    assert.equal(await hiddenTool(c.access_token, "add_subscriber", { list_id: "l1", email: "x@x.test" }).then((m) => /lists_write/.test(m)), true);
+    // Only lists ticked, and none allowed: nothing to give.
+    const { body: client } = await register();
+    const res = await request("/oauth/authorize", {
+      method: "POST",
+      headers: { Cookie: cookie("uMember"), "Content-Type": "application/x-www-form-urlencoded" },
+      body: form({ ...Object.fromEntries(authorizeParams(client, pkce().challenge)), decision: "allow", list_read: ["all"] }),
+    });
+    assert.match(res.headers.get("location"), /err=nothing_ticked/);
+  });
+
+  test("an assistant given lists only: list tools, no mail tools, and only what it was given", async () => {
+    const c = await connect("uCamp", { list_read: ["all"], list_write: ["list:l1"] });
+    assert.deepEqual(await listsOf(c.access_token), [
+      { list_id: "", can_read: 1, can_write: 0 },
+      { list_id: "l1", can_read: 0, can_write: 1 },
+    ]);
+    assert.deepEqual(await toolNames(c.access_token), ["add_subscriber", "find_subscribers", "list_lists"]);
+    const lists = await tool(c.access_token, "list_lists");
+    assert.deepEqual(lists.map((l) => l.name).sort(), ["Events", "Product updates"]);
+
+    const added = await tool(c.access_token, "add_subscriber", { list_id: "l1", email: "Ana@X.test", first_name: "Ana" });
+    assert.equal(added.result, "added");
+    assert.equal(added.subscriber.email, "ana@x.test");
+    const row = await db.prepare("SELECT lm.source FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE s.email = 'ana@x.test' AND lm.list_id = 'l1'").first();
+    assert.equal(row.source, "api");
+    assert.match((await tool(c.access_token, "add_subscriber", { list_id: "l2", email: "b@x.test" })).error, /write/);
+    const found = await tool(c.access_token, "find_subscribers", { list_id: "l1", query: "ana" });
+    assert.equal(found.total, 1);
+    assert.equal(found.subscribers[0].name, "Ana");
+    assert.match(await hiddenTool(c.access_token, "search_messages"), /read/);
+  });
+
+  test("taking the right away cuts an assistant's lists, and one with nothing else must sign in again", async () => {
+    const both = await connect("uCamp", { list_read: ["all"] });
+    await db.prepare("UPDATE users SET can_campaign = 0 WHERE id = 'uCamp'").run();
+    try {
+      assert.equal((await rpc(both.access_token, "tools/list")).status, 401);
+      const refreshed = await token({ grant_type: "refresh_token", refresh_token: both.refresh_token, client_id: both.client.client_id });
+      assert.equal(refreshed.status, 400);
+    } finally {
+      await db.prepare("UPDATE users SET can_campaign = 1 WHERE id = 'uCamp'").run();
+    }
+  });
+
+  test("an API key with lists only works on /mcp, with list tools alone", async () => {
+    const key = "gm_test_mcplists_xxxxxxxxxxxxxxxxxxxxxx";
+    assert.deepEqual(await toolNames(key), ["find_subscribers", "list_lists"]);
+    assert.deepEqual(
+      (await tool(key, "list_lists")).map((l) => l.id),
+      ["l2"],
+    );
+    assert.match((await tool(key, "find_subscribers", { list_id: "l1" })).error, /No such list/);
   });
 });

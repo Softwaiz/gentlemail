@@ -194,11 +194,12 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
   const { results: keys } = await env.DB.prepare(
     "SELECT * FROM api_keys WHERE user_id IS NULL ORDER BY revoked_at IS NOT NULL, created_at DESC",
   ).all<ApiKeyRow>();
-  const [grants, connections, connectionGrants, listGrants, { results: lists }] = await Promise.all([
+  const [grants, connections, connectionGrants, listGrants, connectionListGrants, { results: lists }] = await Promise.all([
     listActiveGrants(),
     listConnections(),
     listActiveGrants("connections"),
     listActiveListGrants(),
+    listActiveListGrants("connections"),
     env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
   ]);
   const listNames = new Map(lists.map((l) => [l.id, l.name]));
@@ -315,6 +316,8 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
           connections={connections}
           grants={connectionGrants}
           names={names}
+          listGrants={connectionListGrants}
+          lists={listNames}
           mcpUrl={`${base}/mcp`}
           showOwner
         />

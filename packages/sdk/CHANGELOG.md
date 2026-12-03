@@ -4,6 +4,9 @@ The SDK's own versions, released independently of the GentleMail app. Released w
 
 ## Unreleased
 
+### Added
+- Lists and subscribers, with a key that has the Lists permission (GentleMail 0.11.0 and later): `lists.list()`, `lists.get()`, `subscribers.list()`, `subscribers.add()`, `subscribers.addMany()` (up to 100), `subscribers.get()`, `subscribers.update()` and `subscribers.unsubscribe()`, with their types. `verifyWebhook()` types the `subscriber.subscribed` and `subscriber.unsubscribed` events.
+
 ### Changed
 - `Permission` includes `"organize"`, which `messages.update()` needs from GentleMail 0.6.1 on. Give your key Organize on the mailboxes it marks or moves ([#30](https://github.com/Softwaiz/gentlemail/pull/30)).
 

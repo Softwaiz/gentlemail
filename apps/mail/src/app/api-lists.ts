@@ -133,10 +133,13 @@ const RESULT = { added: "added", updated: "updated", left: "not_resubscribed", e
 
 /* ---------- GET /api/v1/lists ---------- */
 
-export const listsHandler = withListKey("read", async (_info, auth) => {
+export const listsHandler = withListKey("read", async (_info, auth) => readLists(auth));
+
+/** The lists this key can read, with their counts. The MCP tools call these functions too. */
+export async function readLists(auth: ListAuth) {
   const lists = (await listLists()).filter((l) => canList(auth, l.id, "read"));
   return apiJson({ data: lists.map(({ counts, ...l }) => listJson(l, counts)) });
-});
+}
 
 /* ---------- GET /api/v1/lists/:id ---------- */
 
@@ -149,10 +152,13 @@ export const listHandler = withListKey("read", async ({ params }, auth) => {
 
 /* ---------- GET /api/v1/lists/:id/subscribers ---------- */
 
-export const subscribersHandler = withListKey("read", async ({ params, request }, auth) => {
-  const list = await listFor(auth, params.id, "read");
+export const subscribersHandler = withListKey("read", async ({ params, request }, auth) =>
+  readSubscribers(auth, params.id, new URL(request.url).searchParams),
+);
+
+export async function readSubscribers(auth: ListAuth, listId: string, q: URLSearchParams) {
+  const list = await listFor(auth, listId, "read");
   if (list instanceof Response) return list;
-  const q = new URL(request.url).searchParams;
   const status = q.get("status");
   if (status && !isStatus(status)) return apiError(422, "invalid_status", "status must be subscribed, pending, unsubscribed or bounced.");
   const page = Number(q.get("page") ?? 1);
@@ -161,14 +167,16 @@ export const subscribersHandler = withListKey("read", async ({ params, request }
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return apiError(422, "invalid_limit", "limit must be from 1 to 100.");
   const { rows, total } = await listMembers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit });
   return apiJson({ data: rows.map((m) => subscriberJson(m, list)), total, page, limit, has_more: page * limit < total });
-});
+}
 
 /* ---------- PUT /api/v1/lists/:id/subscribers ---------- */
 
-export const putSubscribersHandler = withListKey("write", async ({ params, request }, auth) => {
-  const list = await listFor(auth, params.id, "write");
+export const putSubscribersHandler = withListKey("write", async ({ params, request }, auth) => putSubscribers(auth, params.id, await readJson(request)));
+
+/** Adds or updates one person (an object) or up to 100 ({ subscribers: [...] }). */
+export async function putSubscribers(auth: ListAuth, listId: string, body: unknown) {
+  const list = await listFor(auth, listId, "write");
   if (list instanceof Response) return list;
-  const body = await readJson(request);
   const many = isObject(body) && Array.isArray(body.subscribers);
   const people: unknown[] = many ? (body.subscribers as unknown[]) : [body];
   if (!many && !isObject(body)) return apiError(400, "invalid_json", 'Send a subscriber object, or {"subscribers": [...]} for up to 100.');
@@ -203,7 +211,7 @@ export const putSubscribersHandler = withListKey("write", async ({ params, reque
   if (one.result === "invalid_email") return apiError(422, "invalid_email", `${one.email} isn't a valid email address.`);
   if (one.result === "erased") return apiError(409, "erased", "This person asked to be erased. Only they can come back, by subscribing again themselves.");
   return apiJson({ result: one.result, subscriber: one.subscriber }, one.result === "added" ? 201 : 200);
-});
+}
 
 /* ---------- One subscriber ---------- */
 

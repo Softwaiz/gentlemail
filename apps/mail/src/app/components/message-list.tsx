@@ -186,20 +186,29 @@ export function MessageList({ mailboxId, folder, scope, items, showFolder }: Pro
 
 type Icon = React.ComponentType<{ className?: string }>;
 
+/**
+ * One action on the selected messages. On phones it's only its icon, in a circle, named by its
+ * tooltip; the red one (Trash, Delete forever) keeps its word, so it's never a guess.
+ */
 function Bulk({ icon: I, label, onClick, danger }: { icon: Icon; label: string; onClick: () => void; danger?: boolean }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label} // the text is hidden on phones
-      className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
-        danger && "text-destructive hover:text-destructive",
-      )}
-    >
-      <I className="size-3.5" />
-      <span className="hidden sm:inline">{label}</span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={label}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
+            danger ? "text-destructive hover:text-destructive" : "max-sm:w-8 max-sm:justify-center max-sm:rounded-full max-sm:px-0",
+          )}
+        >
+          <I className="size-3.5" />
+          <span className={cn(!danger && "hidden sm:inline")}>{label}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="sm:hidden">{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -211,7 +220,7 @@ function Quick({ icon: I, label, onClick }: { icon: Icon; label: string; onClick
           type="button"
           onClick={onClick}
           aria-label={label}
-          className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
+          className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
         >
           <I className="size-4" />
         </button>

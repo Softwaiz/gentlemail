@@ -44,7 +44,7 @@ export function SidebarNav({
     };
   }, [open]);
 
-  const iconButton = "grid size-9 place-items-center rounded-md text-sidebar-foreground hover:bg-sidebar-accent";
+  const iconButton = "grid size-9 place-items-center rounded-full text-sidebar-foreground hover:bg-sidebar-accent";
 
   return (
     <>

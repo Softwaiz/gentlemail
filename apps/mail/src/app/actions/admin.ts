@@ -146,8 +146,8 @@ export const deleteMailbox = serverAction([
     const mailbox = await env.DB.prepare("SELECT * FROM mailboxes WHERE id = ?").bind(id).first<Mailbox>();
     if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     if (confirm.trim().toLowerCase() !== mailbox.address.toLowerCase()) return fail(t({ id: "admin.type_exact_address_confirm", message: "Type the exact address to confirm." }));
-    // Files first, then rows (messages and attachments cascade).
-    for (const prefix of [`raw/${id}/`, `att/${id}/`, `bodies/${id}/`]) {
+    // Files first, then rows (messages, attachments and drafts cascade).
+    for (const prefix of [`raw/${id}/`, `att/${id}/`, `bodies/${id}/`, `drafts/${id}/`]) {
       let cursor: string | undefined;
       do {
         const list = await env.MAIL_BUCKET.list({ prefix, cursor });

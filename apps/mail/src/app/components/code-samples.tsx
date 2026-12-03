@@ -64,7 +64,7 @@ export function CodeSamples({
               aria-pressed={flavor === o.id}
               onClick={() => choose(o.id)}
               className={cn(
-                "rounded-[5px] px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground",
+                "rounded-[calc(var(--radius)-2px)] px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground",
                 flavor === o.id && "bg-background text-foreground shadow-sm",
               )}
             >

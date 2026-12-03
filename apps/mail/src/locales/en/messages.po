@@ -9,13 +9,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #. placeholder {0}: bcc.map(formatAddr).join(", ")
-#: src/app/pages/mailbox.tsx:296
+#: src/app/pages/mailbox.tsx:293
 msgid "thread.bcc"
 msgstr ", bcc {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: cc.map(formatAddr).join(", ")
-#: src/app/pages/mailbox.tsx:295
+#: src/app/pages/mailbox.tsx:292
 msgid "thread.cc"
 msgstr ", cc {0}"
 
@@ -25,8 +25,14 @@ msgid "settings.preview_message"
 msgstr "…your message"
 
 #. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:181
+msgid "drafts.no_recipient"
+msgstr "(no recipient)"
+
+#. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:187
 #: src/app/components/message-list.tsx:154
-#: src/app/pages/mailbox.tsx:209
+#: src/app/pages/mailbox.tsx:214
 msgid "common.no_subject"
 msgstr "(no subject)"
 
@@ -43,13 +49,13 @@ msgstr "{0, plural, one {# attempt} other {# attempts}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox.tsx:115
+#: src/app/pages/mailbox.tsx:119
 msgid "mailbox.count_unread"
 msgstr "{0, plural, one {# conversation, {unreadHere} unread} other {# conversations, {unreadHere} unread}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox.tsx:116
+#: src/app/pages/mailbox.tsx:120
 msgid "mailbox.count"
 msgstr "{0, plural, one {# conversation} other {# conversations}}"
 
@@ -58,6 +64,12 @@ msgstr "{0, plural, one {# conversation} other {# conversations}}"
 #: src/app/pages/admin.tsx:127
 msgid "admin.count_domains"
 msgstr "{0, plural, one {# domain} other {# domains}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: items.length
+#: src/app/pages/drafts-views.tsx:26
+msgid "drafts.count"
+msgstr "{0, plural, one {# draft, only you see it} other {# drafts, only you see them}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: access.size
@@ -77,12 +89,13 @@ msgstr "{0, plural, one {# message} other {# messages}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: msgs.length
-#: src/app/pages/mailbox.tsx:212
+#: src/app/pages/mailbox.tsx:217
 msgid "thread.messages"
 msgstr "{0, plural, one {# message} other {# messages}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: selected.size
+#: src/app/components/drafts-list.tsx:125
 #: src/app/components/message-list.tsx:92
 msgid "list.selected"
 msgstr "{0, plural, one {# selected} other {# selected}}"
@@ -95,13 +108,13 @@ msgstr "{0, plural, one {# user} other {# users}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox.tsx:112
+#: src/app/pages/mailbox.tsx:116
 msgid "mailbox.count_more_unread"
 msgstr "{0, plural, one {#+ conversation, {unreadHere} unread} other {#+ conversations, {unreadHere} unread}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox.tsx:113
+#: src/app/pages/mailbox.tsx:117
 msgid "mailbox.count_more"
 msgstr "{0, plural, one {#+ conversation} other {#+ conversations}}"
 
@@ -112,18 +125,10 @@ msgid "domains.delete_mailboxes_first"
 msgstr "{0, plural, one {Delete its # mailbox first.} other {Delete its # mailboxes first.}}"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: files.map((f) => f.name).join(", ")
-#. placeholder {1}: formatBytes(total)
-#: src/app/components/compose-form.tsx:42
-msgid "composer.files_over"
-msgstr "{0} ({1}, over the 25 MB limit)"
-
-#. js-lingui-explicit-id
-#. placeholder {0}: files.map((f) => f.name).join(", ")
-#. placeholder {1}: formatBytes(total)
-#: src/app/components/compose-form.tsx:43
-msgid "composer.files"
-msgstr "{0} ({1})"
+#. placeholder {0}: done.length
+#: src/app/components/drafts-list.tsx:40
+msgid "drafts.deleted"
+msgstr "{0, plural, one {Draft deleted} other {# drafts deleted}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: text(form, "name")
@@ -145,7 +150,7 @@ msgstr "{0} deleted."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: bad.address
-#: src/app/actions/mail.ts:149
+#: src/app/actions/mail.ts:150
 msgid "errors.bad_address"
 msgstr "{0} isn't a valid address."
 
@@ -160,6 +165,12 @@ msgstr "{0} KB"
 #: src/lib/util.ts:84
 msgid "size.mb"
 msgstr "{0} MB"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: formatBytes(total)
+#: src/app/components/compose-form.tsx:586
+msgid "drafts.files_total"
+msgstr "{0} of 25 MB"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: domain.name
@@ -184,7 +195,12 @@ msgid "admin.mailbox_created"
 msgstr "{address} created."
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:86
+#: src/app/components/compose-dock.tsx:120
+msgid "dock.made_room"
+msgstr "{closed, plural, one {An older message closed to make room. It's kept in Drafts.} other {# older messages closed to make room. They're kept in Drafts.}}"
+
+#. js-lingui-explicit-id
+#: src/app/components/shell-view.tsx:94
 msgid "shell.unread_count"
 msgstr "{count, plural, one {# unread} other {# unread}}"
 
@@ -194,7 +210,12 @@ msgid "domains.active_label"
 msgstr "{d} active"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:137
+#: src/app/components/shell-view.tsx:167
+msgid "shell.drafts_count"
+msgstr "{drafts, plural, one {# draft} other {# drafts}}"
+
+#. js-lingui-explicit-id
+#: src/app/pages/mailbox.tsx:141
 msgid "mailbox.empty"
 msgstr "{label} is empty"
 
@@ -224,7 +245,7 @@ msgid "admin.domain_exists"
 msgstr "{name} is already added."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:213
+#: src/app/pages/mailbox.tsx:218
 msgid "thread.people"
 msgstr "{people, plural, one {# person} other {# people}}"
 
@@ -260,7 +281,13 @@ msgid "access.deleted_mailbox"
 msgstr "a deleted mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:29
+#: src/app/actions/mail.ts:159
+msgid "drafts.file_missing"
+msgstr "A file in this draft can't be read. Remove it and add it again."
+
+#. js-lingui-explicit-id
+#: src/app/actions/drafts.ts:214
+#: src/app/actions/mail.ts:30
 msgid "errors.max_files"
 msgstr "A message can carry at most 32 files, images inside it included."
 
@@ -342,7 +369,7 @@ msgid "common.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:682
+#: src/app/components/rich-editor.tsx:738
 msgid "editor.add"
 msgstr "Add"
 
@@ -357,8 +384,8 @@ msgid "admin.add_active_domain_before"
 msgstr "Add an active domain before creating mailboxes."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:30
-#: src/app/actions/mail.ts:147
+#: src/app/actions/mail.ts:31
+#: src/app/actions/mail.ts:148
 msgid "errors.no_recipient"
 msgstr "Add at least one recipient."
 
@@ -368,8 +395,8 @@ msgid "admin.add_domain_2"
 msgstr "Add domain"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:395
-#: src/app/components/rich-editor.tsx:641
+#: src/app/components/rich-editor.tsx:445
+#: src/app/components/rich-editor.tsx:697
 msgid "editor.add_link"
 msgstr "Add link"
 
@@ -379,7 +406,7 @@ msgid "signature.logo_add"
 msgstr "Add logo"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:108
+#: src/app/components/composer.tsx:112
 msgid "composer.add_signature"
 msgstr "Add signature"
 
@@ -397,6 +424,11 @@ msgstr "Add webhook"
 #: src/app/components/signature-fields.tsx:101
 msgid "signature.hint"
 msgstr "Added below new messages, replies and forwards, logo included. You can leave it out of any single message."
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:545
+msgid "drafts.uploading"
+msgstr "Adding…"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:175
@@ -423,7 +455,7 @@ msgid "domains.admin"
 msgstr "Admin"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:178
+#: src/app/components/shell-view.tsx:189
 msgid "shell.admin"
 msgstr "Admin"
 
@@ -525,7 +557,7 @@ msgid "developers.api_webhooks"
 msgstr "API & webhooks"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:181
+#: src/app/components/shell-view.tsx:192
 msgid "shell.api"
 msgstr "API & webhooks"
 
@@ -552,12 +584,12 @@ msgid "action.archive"
 msgstr "Archive"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:37
+#: src/app/actions/mail.ts:38
 msgid "done.archive"
 msgstr "Archived."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:109
+#: src/worker.tsx:111
 msgid "nomailbox.body"
 msgstr "Ask an admin to give you access to a mailbox, then sign in again."
 
@@ -572,12 +604,20 @@ msgid "admin.password_min"
 msgstr "At least 10 characters."
 
 #. js-lingui-explicit-id
-#: src/app/components/compose-form.tsx:36
+#: src/app/components/compose-form.tsx:559
+#: src/app/components/compose-form.tsx:568
 msgid "composer.attach"
 msgstr "Attach files"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:158
+#: src/app/components/compose-form.tsx:526
+msgid "drafts.files"
+msgstr "Attached files"
+
+#. js-lingui-explicit-id
+#: src/app/actions/drafts.ts:212
+#: src/app/actions/mail.ts:168
+#: src/app/components/compose-form.tsx:377
 msgid "errors.attachments_limit"
 msgstr "Attachments are limited to 25 MB in total."
 
@@ -593,7 +633,7 @@ msgid "developers.http_intro"
 msgstr "Base URL <0>{base}/api/v1</0>. Send the key as a Bearer token."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:96
+#: src/app/components/composer.tsx:99
 msgid "composer.bcc"
 msgstr "Bcc"
 
@@ -603,17 +643,17 @@ msgid "updates.steps"
 msgstr "Before you update"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:165
+#: src/app/pages/compose.tsx:69
 msgid "settings.blocked"
 msgstr "Blocked senders"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:385
+#: src/app/components/rich-editor.tsx:435
 msgid "editor.bold"
 msgstr "Bold"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:396
+#: src/app/components/rich-editor.tsx:446
 msgid "editor.bullets"
 msgstr "Bulleted list"
 
@@ -630,6 +670,8 @@ msgstr "Can't scan it? Choose “Enter a setup key” in the app and type:"
 #. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:166
 #: src/app/components/action-form.tsx:245
+#: src/app/components/compose-dock.tsx:202
+#: src/app/components/compose-form.tsx:616
 #: src/app/components/mfa-panel.tsx:188
 #: src/app/pages/oauth.tsx:307
 msgid "common.cancel"
@@ -642,9 +684,14 @@ msgid "keys.cancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:93
+#: src/app/components/composer.tsx:96
 msgid "composer.cc"
 msgstr "Cc"
+
+#. js-lingui-explicit-id
+#: src/app/components/composer.tsx:90
+msgid "composer.cc_bcc"
+msgstr "Cc Bcc"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:326
@@ -678,7 +725,7 @@ msgid "switcher.choose"
 msgstr "Choose a mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:401
+#: src/app/components/rich-editor.tsx:451
 msgid "editor.clear"
 msgstr "Clear formatting"
 
@@ -686,6 +733,13 @@ msgstr "Clear formatting"
 #: src/app/components/ui/dialog.tsx:77
 msgid "common.close"
 msgstr "Close"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:393
+#: src/app/components/thread-reply.tsx:149
+#: src/app/components/thread-reply.tsx:153
+msgid "dock.close"
+msgstr "Close (kept in Drafts)"
 
 #. js-lingui-explicit-id
 #: src/app/components/mobile-nav.tsx:72
@@ -698,7 +752,7 @@ msgid "verify.code"
 msgstr "Code"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:399
+#: src/app/components/rich-editor.tsx:449
 msgid "editor.code"
 msgstr "Code"
 
@@ -711,6 +765,11 @@ msgstr "Code from your app"
 #: src/app/components/mfa-panel.tsx:24
 msgid "mfa.code_or_recovery"
 msgstr "Code from your app, or a recovery code"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:382
+msgid "dock.collapse"
+msgstr "Collapse"
 
 #. js-lingui-explicit-id
 #: src/app/pages/oauth.tsx:268
@@ -739,7 +798,12 @@ msgid "security.continue"
 msgstr "Continue where you were"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:143
+#: src/app/components/drafts-list.tsx:268
+msgid "drafts.continue"
+msgstr "Continue writing"
+
+#. js-lingui-explicit-id
+#: src/app/pages/mailbox.tsx:147
 msgid "mailbox.empty_hint"
 msgstr "Conversations you move here show up in this list."
 
@@ -791,6 +855,12 @@ msgid "menu.theme_dark"
 msgstr "Dark"
 
 #. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:129
+#: src/app/components/drafts-list.tsx:133
+msgid "drafts.delete_selected"
+msgstr "Delete"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
 #: src/app/pages/admin.tsx:445
 msgid "admin.delete_address"
@@ -801,6 +871,11 @@ msgstr "Delete {0}"
 #: src/app/pages/admin.tsx:446
 msgid "admin.delete_title"
 msgstr "Delete {0} forever?"
+
+#. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:211
+msgid "drafts.delete"
+msgstr "Delete draft"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:448
@@ -831,7 +906,7 @@ msgid "developers.delete_webhook"
 msgstr "Delete webhook"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:41
+#: src/app/actions/mail.ts:42
 msgid "done.delete"
 msgstr "Deleted forever."
 
@@ -866,9 +941,17 @@ msgid "common.disabled"
 msgstr "Disabled"
 
 #. js-lingui-explicit-id
-#: src/app/components/compose-form.tsx:48
+#: src/app/components/compose-form.tsx:591
+#: src/app/components/compose-form.tsx:597
+#: src/app/components/compose-form.tsx:600
+#: src/app/components/compose-form.tsx:625
 msgid "composer.discard"
 msgstr "Discard"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:610
+msgid "drafts.discard_title"
+msgstr "Discard this message?"
 
 #. js-lingui-explicit-id
 #: src/app/components/connections.tsx:90
@@ -928,7 +1011,7 @@ msgid "keys.done"
 msgstr "Done"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:355
+#: src/app/pages/mailbox.tsx:352
 msgid "thread.download"
 msgstr "Download"
 
@@ -941,6 +1024,18 @@ msgstr "Download .txt"
 #: src/app/components/mfa-panel.tsx:250
 msgid "mfa.save_first"
 msgstr "Download or copy them first"
+
+#. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:180
+#: src/app/components/drafts-list.tsx:263
+msgid "drafts.label"
+msgstr "Draft"
+
+#. js-lingui-explicit-id
+#: src/app/components/shell-view.tsx:170
+#: src/app/pages/drafts-views.tsx:23
+msgid "folder.drafts"
+msgstr "Drafts"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:322
@@ -959,10 +1054,10 @@ msgid "keys.edit_access"
 msgstr "Edit access"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:395
-#: src/app/components/rich-editor.tsx:641
-#: src/app/components/rich-editor.tsx:711
-#: src/app/components/rich-editor.tsx:712
+#: src/app/components/rich-editor.tsx:445
+#: src/app/components/rich-editor.tsx:697
+#: src/app/components/rich-editor.tsx:762
+#: src/app/components/rich-editor.tsx:770
 msgid "editor.edit_link"
 msgstr "Edit link"
 
@@ -1036,7 +1131,7 @@ msgid "spam.flagged"
 msgstr "Flagged as spam before it reached us."
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:149
+#: src/app/components/shell-view.tsx:146
 msgid "shell.folders"
 msgstr "Folders"
 
@@ -1046,29 +1141,36 @@ msgid "admin.someone_who_lost_their"
 msgstr "For someone who lost their phone and their recovery codes. Two-step is turned off and they're signed out everywhere; they sign in with their password and set it up again."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:405
+#: src/app/components/rich-editor.tsx:458
 msgid "editor.formatting"
 msgstr "Formatting"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:72
+#: src/app/components/compose-dock.tsx:295
+#: src/app/components/thread-reply.tsx:147
+#: src/app/pages/compose.tsx:43
 msgid "composer.title_forward"
 msgstr "Forward"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:247
-#: src/app/pages/mailbox.tsx:381
+#: src/app/components/thread-reply.tsx:200
+#: src/app/pages/mailbox.tsx:378
 msgid "thread.forward"
 msgstr "Forward"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: original.from_name || original.from_addr
-#: src/app/pages/compose.tsx:119
+#: src/app/components/drafts-list.tsx:185
+msgid "drafts.is_forward"
+msgstr "Forward"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: data.quote.from
+#: src/app/components/composer.tsx:124
 msgid "composer.quote_forward"
 msgstr "Forwarded message from {0}, added below your text"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:84
+#: src/app/components/composer.tsx:70
 msgid "composer.from"
 msgstr "From"
 
@@ -1076,6 +1178,11 @@ msgstr "From"
 #: src/app/components/update-notice.tsx:69
 msgid "updates.how_clone"
 msgstr "From your copy of the repository (a clone or a fork):"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:390
+msgid "dock.expand"
+msgstr "Full screen"
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:436
@@ -1134,6 +1241,7 @@ msgid "developers.docs_more"
 msgstr "Go further in the docs:"
 
 #. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:192
 #: src/app/components/message-list.tsx:158
 msgid "list.has_attachments"
 msgstr "Has attachments"
@@ -1170,7 +1278,7 @@ msgid "updates.how"
 msgstr "How to update"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:673
+#: src/app/components/rich-editor.tsx:729
 msgid "editor.link_placeholder"
 msgstr "https://… or name@example.com"
 
@@ -1196,7 +1304,7 @@ msgstr "If you lose your phone, each of these codes lets you sign in once. Keep 
 
 #. js-lingui-explicit-id
 #. placeholder {0}: spamReason(m.spam_reason)
-#: src/app/pages/mailbox.tsx:311
+#: src/app/pages/mailbox.tsx:308
 msgid "thread.in_spam"
 msgstr "In spam: {0}"
 
@@ -1241,7 +1349,7 @@ msgid "connections.disconnect_body"
 msgstr "It is refused from its next request. To use it again, connect it again and sign in."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:386
+#: src/app/components/rich-editor.tsx:436
 msgid "editor.italic"
 msgstr "Italic"
 
@@ -1249,6 +1357,17 @@ msgstr "Italic"
 #: src/app/components/code-samples.tsx:52
 msgid "code.sdk"
 msgstr "JavaScript SDK"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:520
+msgid "drafts.keep_it"
+msgstr "Keep it"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:277
+#: src/app/components/thread-reply.tsx:131
+msgid "dock.kept"
+msgstr "Kept in Drafts"
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:250
@@ -1313,7 +1432,7 @@ msgid "signature.line"
 msgstr "Line above the signature"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:674
+#: src/app/components/rich-editor.tsx:730
 msgid "editor.link_address"
 msgstr "Link address"
 
@@ -1329,7 +1448,7 @@ msgstr "Locally, put <0>SETUP_TOKEN=…</0> in <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:112
+#: src/worker.tsx:114
 msgid "menu.logout"
 msgstr "Log out"
 
@@ -1398,12 +1517,12 @@ msgid "admin.mailbox_saved"
 msgstr "Mailbox saved."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:179
+#: src/app/pages/compose.tsx:83
 msgid "settings.title"
 msgstr "Mailbox settings"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:164
+#: src/app/components/shell-view.tsx:175
 msgid "shell.mailbox_settings"
 msgstr "Mailbox settings"
 
@@ -1452,12 +1571,12 @@ msgid "action.mark_unread"
 msgstr "Mark unread"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:39
+#: src/app/actions/mail.ts:40
 msgid "done.spam"
 msgstr "Marked as spam. Future mail from this sender goes to spam."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:27
+#: src/app/actions/mail.ts:28
 msgid "errors.max_recipients"
 msgstr "Maximum 50 recipients per email."
 
@@ -1479,7 +1598,7 @@ msgstr "Menu"
 
 #. js-lingui-explicit-id
 #: src/app/components/editor-safety-net.tsx:36
-#: src/app/components/rich-editor.tsx:163
+#: src/app/components/rich-editor.tsx:164
 msgid "editor.message"
 msgstr "Message"
 
@@ -1489,7 +1608,8 @@ msgid "errors.message_title"
 msgstr "Message not found"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:209
+#: src/app/actions/mail.ts:221
+#: src/app/components/compose-dock.tsx:417
 msgid "done.sent"
 msgstr "Message sent."
 
@@ -1497,6 +1617,11 @@ msgstr "Message sent."
 #: src/app/pages/admin.tsx:211
 msgid "admin.messages"
 msgstr "Messages"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:179
+msgid "dock.label"
+msgstr "Messages being written"
 
 #. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:123
@@ -1517,12 +1642,12 @@ msgid "action.to_inbox"
 msgstr "Move to inbox"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:40
+#: src/app/actions/mail.ts:41
 msgid "done.inbox"
 msgstr "Moved to inbox."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:38
+#: src/app/actions/mail.ts:39
 msgid "done.trash"
 msgstr "Moved to trash."
 
@@ -1555,7 +1680,7 @@ msgid "keys.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:181
+#: src/app/pages/compose.tsx:85
 msgid "settings.name_signature"
 msgstr "Name and signature"
 
@@ -1565,7 +1690,7 @@ msgid "admin.name_before"
 msgstr "Name before the @"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:91
+#: src/app/components/composer.tsx:80
 msgid "composer.to_placeholder"
 msgstr "name@example.com, …"
 
@@ -1599,7 +1724,7 @@ msgstr "New key"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/pages/mailbox.tsx:142
+#: src/app/pages/mailbox.tsx:146
 msgid "mailbox.empty_inbox_hint"
 msgstr "New mail to {0} shows up here."
 
@@ -1610,13 +1735,14 @@ msgid "admin.new_mailbox"
 msgstr "New mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:73
+#: src/app/components/compose-dock.tsx:296
+#: src/app/pages/compose.tsx:44
 msgid "composer.title_new"
 msgstr "New message"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:123
-#: src/app/components/shell-view.tsx:147
+#: src/app/components/compose-dock.tsx:542
+#: src/app/components/shell-view.tsx:144
 msgid "shell.new_message"
 msgstr "New message"
 
@@ -1654,7 +1780,7 @@ msgid "developers.new_webhook"
 msgstr "New webhook"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:155
+#: src/app/pages/mailbox.tsx:159
 msgid "mailbox.newer"
 msgstr "Newer"
 
@@ -1684,6 +1810,11 @@ msgid "domains.no_domains_yet_use"
 msgstr "No domains yet. Use “New domain” to add the first one."
 
 #. js-lingui-explicit-id
+#: src/app/pages/drafts-views.tsx:33
+msgid "drafts.empty"
+msgstr "No drafts"
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:286
 msgid "developers.no_keys_yet_create"
 msgstr "No keys yet. Create one for each program that sends or reads mail."
@@ -1694,7 +1825,7 @@ msgid "switcher.none"
 msgstr "No mailbox matches."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:108
+#: src/worker.tsx:110
 msgid "nomailbox.title"
 msgstr "No mailbox yet"
 
@@ -1705,7 +1836,7 @@ msgid "admin.no_mailboxes_yet"
 msgstr "No mailboxes yet."
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:169
+#: src/app/components/shell-view.tsx:180
 msgid "shell.no_mailboxes"
 msgstr "No mailboxes yet."
 
@@ -1750,18 +1881,18 @@ msgid "developers.no_webhooks_yet_add"
 msgstr "No webhooks yet. Add one to start a workflow when mail arrives."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:89
-#: src/app/pages/mailbox.tsx:294
+#: src/app/pages/mailbox.tsx:93
+#: src/app/pages/mailbox.tsx:291
 msgid "list.nobody"
 msgstr "nobody"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:167
+#: src/app/pages/compose.tsx:71
 msgid "settings.blocked_none"
 msgstr "Nobody blocked."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:173
+#: src/app/pages/compose.tsx:77
 msgid "settings.trusted_none"
 msgstr "Nobody trusted yet."
 
@@ -1782,6 +1913,16 @@ msgid "oauth.dest_app"
 msgstr "Not a website: an app installed on this device, which opens links starting with {0}"
 
 #. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:644
+msgid "drafts.not_saved_conflict"
+msgstr "Not saved"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:642
+msgid "drafts.not_saved"
+msgstr "Not saved, trying again"
+
+#. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:95
 #: src/app/components/message-list.tsx:166
 #: src/app/components/thread-actions.tsx:52
@@ -1789,12 +1930,12 @@ msgid "action.not_spam"
 msgstr "Not spam"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:111
+#: src/app/actions/mail.ts:112
 msgid "done.not_spam"
 msgstr "Not spam. Mail from this sender stays in the inbox."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:137
+#: src/app/pages/mailbox.tsx:141
 msgid "mailbox.nothing_found"
 msgstr "Nothing found"
 
@@ -1804,7 +1945,12 @@ msgid "developers.nothing_sent_yet_use"
 msgstr "Nothing sent yet. Use “Send test event” to try your receiver."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:397
+#: src/app/components/drafts-list.tsx:267
+msgid "drafts.nothing_written"
+msgstr "Nothing written yet."
+
+#. js-lingui-explicit-id
+#: src/app/components/rich-editor.tsx:447
 msgid "editor.numbers"
 msgstr "Numbered list"
 
@@ -1834,7 +1980,7 @@ msgid "domains.state_ok"
 msgstr "OK"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:160
+#: src/app/pages/mailbox.tsx:164
 msgid "mailbox.older"
 msgstr "Older"
 
@@ -1880,10 +2026,21 @@ msgid "admin.only_applies_members_admins"
 msgstr "Only applies to members. Admins open every mailbox."
 
 #. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:278
+#: src/app/components/compose-dock.tsx:382
+msgid "dock.restore"
+msgstr "Open"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: shownUrl(view.url)
-#: src/app/components/rich-editor.tsx:697
+#: src/app/components/rich-editor.tsx:755
 msgid "editor.open_link"
 msgstr "Open {0}"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:604
+msgid "dock.to_panel"
+msgstr "Open in a panel"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:399
@@ -1901,9 +2058,14 @@ msgid "updates.guide"
 msgstr "Open the guide"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:320
+#: src/app/pages/mailbox.tsx:317
 msgid "thread.open_with_images"
 msgstr "Open with images"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:459
+msgid "dock.loading"
+msgstr "Opening…"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mono("html")
@@ -1936,7 +2098,7 @@ msgid "keys.organize"
 msgstr "Organize"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:390
+#: src/app/pages/mailbox.tsx:387
 msgid "thread.original"
 msgstr "Original .eml"
 
@@ -2042,7 +2204,7 @@ msgid "developers.quick_reference"
 msgstr "Quick reference"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:398
+#: src/app/components/rich-editor.tsx:448
 msgid "editor.quote"
 msgstr "Quote"
 
@@ -2102,7 +2264,7 @@ msgid "admin.recipients_see_next_address"
 msgstr "Recipients see it next to the address."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:184
+#: src/app/pages/compose.tsx:88
 msgid "settings.sender_name_hint"
 msgstr "Recipients see this next to the address."
 
@@ -2117,7 +2279,7 @@ msgid "mfa.file_title"
 msgstr "Recovery codes for {email} on {host}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:318
+#: src/app/pages/mailbox.tsx:315
 msgid "thread.images_blocked"
 msgstr "Remote images are blocked to protect your privacy."
 
@@ -2127,9 +2289,15 @@ msgid "admin.remove"
 msgstr "Remove"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:205
+#: src/app/pages/compose.tsx:109
 msgid "common.remove"
 msgstr "Remove"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: f.filename
+#: src/app/components/compose-form.tsx:534
+msgid "drafts.remove_file"
+msgstr "Remove {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: u.name
@@ -2154,10 +2322,10 @@ msgid "domains.remove_domain"
 msgstr "Remove domain"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:685
-#: src/app/components/rich-editor.tsx:685
-#: src/app/components/rich-editor.tsx:720
-#: src/app/components/rich-editor.tsx:721
+#: src/app/components/rich-editor.tsx:741
+#: src/app/components/rich-editor.tsx:742
+#: src/app/components/rich-editor.tsx:776
+#: src/app/components/rich-editor.tsx:780
 msgid "editor.remove_link"
 msgstr "Remove link"
 
@@ -2187,24 +2355,31 @@ msgid "signature.logo_replace"
 msgstr "Replace logo"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:70
+#: src/app/components/compose-dock.tsx:293
+#: src/app/components/thread-reply.tsx:147
+#: src/app/pages/compose.tsx:41
 msgid "composer.title_reply"
 msgstr "Reply"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:237
-#: src/app/pages/mailbox.tsx:371
+#: src/app/components/thread-reply.tsx:190
+#: src/app/pages/mailbox.tsx:368
 msgid "thread.reply"
 msgstr "Reply"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:242
-#: src/app/pages/mailbox.tsx:376
+#: src/app/components/drafts-list.tsx:184
+msgid "drafts.is_reply"
+msgstr "Reply"
+
+#. js-lingui-explicit-id
+#: src/app/components/thread-reply.tsx:195
+#: src/app/pages/mailbox.tsx:373
 msgid "thread.reply_all"
 msgstr "Reply all"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:207
+#: src/app/actions/mail.ts:219
 msgid "done.reply_sent"
 msgstr "Reply sent."
 
@@ -2233,7 +2408,7 @@ msgstr "Reset two-step verification for {0}?"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/pages/mailbox.tsx:107
+#: src/app/pages/mailbox.tsx:111
 msgid "mailbox.search_results"
 msgstr "Results for “{q}” in {0}"
 
@@ -2285,8 +2460,8 @@ msgid "menu.theme_system"
 msgstr "Same as device"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:682
-#: src/app/pages/compose.tsx:182
+#: src/app/components/rich-editor.tsx:738
+#: src/app/pages/compose.tsx:86
 msgid "common.save"
 msgstr "Save"
 
@@ -2321,10 +2496,20 @@ msgid "mfa.save_codes"
 msgstr "Save your recovery codes"
 
 #. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:640
+msgid "drafts.saved"
+msgstr "Saved"
+
+#. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:110
 #: src/app/components/action-form.tsx:170
 #: src/app/components/key-dialog.tsx:339
 msgid "common.saving"
+msgstr "Saving…"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:638
+msgid "drafts.saving"
 msgstr "Saving…"
 
 #. js-lingui-explicit-id
@@ -2333,17 +2518,17 @@ msgid "developers.sdk_guide"
 msgstr "SDK guide"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:104
+#: src/app/pages/mailbox.tsx:108
 msgid "mailbox.search_title"
 msgstr "Search"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:121
+#: src/app/pages/mailbox.tsx:125
 msgid "mailbox.search_label"
 msgstr "Search mail"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:121
+#: src/app/pages/mailbox.tsx:125
 msgid "mailbox.search_placeholder"
 msgstr "Search this mailbox"
 
@@ -2364,12 +2549,18 @@ msgid "list.select_one"
 msgstr "Select {0}"
 
 #. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:164
+msgid "drafts.select_one"
+msgstr "Select {name}"
+
+#. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:117
 #: src/app/components/message-list.tsx:85
 msgid "list.select_all"
 msgstr "Select all"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:58
+#: src/app/actions/mail.ts:59
 msgid "errors.select_one"
 msgstr "Select at least one conversation."
 
@@ -2379,12 +2570,22 @@ msgid "list.select_hint"
 msgstr "Select conversations to act on several at once"
 
 #. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:164
+msgid "drafts.select_untitled"
+msgstr "Select draft"
+
+#. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:122
+msgid "drafts.select_hint"
+msgstr "Select drafts to delete several at once"
+
+#. js-lingui-explicit-id
 #: src/app/components/access-summary.tsx:42
 msgid "access.send"
 msgstr "send"
 
 #. js-lingui-explicit-id
-#: src/app/components/compose-form.tsx:51
+#: src/app/components/compose-form.tsx:604
 msgid "composer.send"
 msgstr "Send"
 
@@ -2411,28 +2612,29 @@ msgid "admin.sender_name"
 msgstr "Sender name"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:184
+#: src/app/pages/compose.tsx:88
 msgid "settings.sender_name"
 msgstr "Sender name"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:236
+#: src/app/actions/mail.ts:248
 msgid "done.sender_removed"
 msgstr "Sender removed from the list."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:204
+#: src/app/actions/mail.ts:215
 msgid "errors.send_failed"
 msgstr "Sending failed. Try again in a moment."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: off[1]
-#: src/app/actions/mail.ts:32
+#: src/app/actions/mail.ts:33
 msgid "errors.sending_disabled"
 msgstr "Sending from {0} is disabled."
 
 #. js-lingui-explicit-id
-#: src/app/components/compose-form.tsx:51
+#: src/app/components/compose-dock.tsx:413
+#: src/app/components/compose-form.tsx:604
 msgid "composer.sending"
 msgstr "Sending…"
 
@@ -2467,7 +2669,7 @@ msgid "developers.settings"
 msgstr "Settings"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:226
+#: src/app/actions/mail.ts:238
 msgid "done.settings_saved"
 msgstr "Settings saved."
 
@@ -2570,6 +2772,7 @@ msgstr "Someone else already signs in with that email."
 
 #. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:57
+#: src/app/components/compose-form.tsx:190
 msgid "common.failed_connection_generic"
 msgstr "Something went wrong. Check your connection and try again."
 
@@ -2586,7 +2789,7 @@ msgid "action.spam"
 msgstr "Spam"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:127
+#: src/app/pages/mailbox.tsx:131
 msgid "mailbox.spam_note"
 msgstr "Spam is deleted automatically after {SPAM_RETENTION_DAYS} days. Marking a conversation “Not spam” keeps that sender in your inbox from now on."
 
@@ -2607,6 +2810,16 @@ msgid "action.starred"
 msgstr "Starred"
 
 #. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:211
+msgid "dock.replace"
+msgstr "Start a new one"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:196
+msgid "dock.replace_title"
+msgstr "Start another message?"
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:212
 msgid "admin.status"
 msgstr "Status"
@@ -2622,17 +2835,17 @@ msgid "developers.stops_all_deliveries_removes"
 msgstr "Stops all deliveries and removes their history."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:388
+#: src/app/components/rich-editor.tsx:438
 msgid "editor.strikethrough"
 msgstr "Strikethrough"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:99
+#: src/app/components/composer.tsx:103
 msgid "composer.subject"
 msgstr "Subject"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:391
+#: src/app/components/rich-editor.tsx:441
 msgid "editor.subscript"
 msgstr "Subscript"
 
@@ -2642,7 +2855,7 @@ msgid "developers.status_success"
 msgstr "success"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:392
+#: src/app/components/rich-editor.tsx:442
 msgid "editor.superscript"
 msgstr "Superscript"
 
@@ -2677,8 +2890,11 @@ msgid "mfa.mismatch"
 msgstr "That code didn't match. Use the newest code from your app."
 
 #. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:260
+#: src/app/components/drafts-list.tsx:18
 #: src/app/components/message-list.tsx:67
 #: src/app/components/thread-actions.tsx:22
+#: src/app/components/thread-reply.tsx:113
 #: src/app/components/user-menu.tsx:35
 #: src/app/components/user-menu.tsx:37
 msgid "common.failed_connection"
@@ -2720,9 +2936,24 @@ msgid "oauth.broken"
 msgstr "The app's sign-in request is broken ({detail}). Nothing was shared. Tell the app's makers, or try another app."
 
 #. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:428
+msgid "drafts.discard_failed"
+msgstr "The draft couldn't be discarded. Check your connection and try again."
+
+#. js-lingui-explicit-id
 #: src/app/components/editor-safety-net.tsx:30
 msgid "editor.failed"
 msgstr "The editor stopped working, so formatting is off. Your text is kept below: finish it and send, or copy it and reload the page."
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:391
+msgid "drafts.upload_failed"
+msgstr "The file couldn't be added. Check your connection and try again."
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:413
+msgid "drafts.remove_failed"
+msgstr "The file couldn't be removed. Try again."
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:458
@@ -2741,7 +2972,7 @@ msgid "errors.logo_link"
 msgstr "The logo's link must be a web address, like https://example.com."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:26
+#: src/app/actions/mail.ts:27
 msgid "errors.message_limit"
 msgstr "The message and its attachments exceed the 25 MB limit."
 
@@ -2754,6 +2985,16 @@ msgstr "The new password needs at least 10 characters."
 #: src/app/pages/developers.tsx:440
 msgid "developers.old_one_stops_working"
 msgstr "The old one stops working right away, so deliveries fail until your receiver uses the new one."
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:198
+msgid "dock.replace_body"
+msgstr "The one you're writing closes. It's kept in Drafts, so you can go on with it later."
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:498
+msgid "drafts.keep_theirs"
+msgstr "The other one"
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:176
@@ -2771,12 +3012,12 @@ msgid "admin.url_must_start_https"
 msgstr "The URL must start with https://."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:172
+#: src/app/pages/compose.tsx:76
 msgid "settings.trusted_body"
 msgstr "Their mail always reaches the inbox. Added when you mark a conversation as not spam."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:166
+#: src/app/pages/compose.tsx:70
 msgid "settings.blocked_body"
 msgstr "Their mail goes straight to spam. Added when you mark a conversation as spam."
 
@@ -2831,6 +3072,23 @@ msgid "admin.domain_no_longer_exists"
 msgstr "This domain no longer exists."
 
 #. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:478
+msgid "drafts.conflict"
+msgstr "This draft was changed in another window. Which version do you keep?"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:504
+msgid "drafts.deleted_here"
+msgstr "This draft was deleted from Drafts. Nothing is saved until you keep it."
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:254
+#: src/app/components/compose-form.tsx:400
+#: src/app/components/thread-reply.tsx:113
+msgid "drafts.gone"
+msgstr "This draft was sent or discarded in another window."
+
+#. js-lingui-explicit-id
 #: src/app/actions/admin.ts:246
 msgid "admin.key_no_longer_exists"
 msgstr "This key no longer exists or was revoked."
@@ -2841,7 +3099,7 @@ msgid "errors.mailbox_body"
 msgstr "This mailbox doesn't exist. It may have been deleted, or the link is wrong."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:142
+#: src/app/actions/mail.ts:143
 msgid "errors.mailbox_off"
 msgstr "This mailbox is turned off, so it can't send."
 
@@ -2853,10 +3111,20 @@ msgid "admin.mailbox_no_longer_exists"
 msgstr "This mailbox no longer exists."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:166
-#: src/app/actions/mail.ts:170
+#: src/app/actions/drafts.ts:45
+msgid "drafts.too_long"
+msgstr "This message is too long to be saved."
+
+#. js-lingui-explicit-id
+#: src/app/actions/mail.ts:176
+#: src/app/actions/mail.ts:180
 msgid "errors.too_long"
 msgstr "This message is too long to send."
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:481
+msgid "drafts.keep_mine"
+msgstr "This one"
 
 #. js-lingui-explicit-id
 #: src/app/actions/signature-errors.ts:7
@@ -2904,19 +3172,19 @@ msgid "mfa.key_hint"
 msgstr "Time-based, 6 digits. On a phone, you can also <0>open it in your app</0>."
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:90
+#: src/app/components/composer.tsx:76
 msgid "composer.to"
 msgstr "To"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: to.map(formatAddr).join(", ") || t({ id: "list.nobody", message: "nobody" })
-#: src/app/pages/mailbox.tsx:294
+#: src/app/pages/mailbox.tsx:291
 msgid "thread.to"
 msgstr "to {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: parseAddrs(m.to_json).map((a) => a.name || a.address).join(", ") || t({ id: "list.nobody", message: "nobody" })
-#: src/app/pages/mailbox.tsx:89
+#: src/app/pages/mailbox.tsx:93
 msgid "list.to"
 msgstr "To {0}"
 
@@ -2938,12 +3206,12 @@ msgid "action.trash"
 msgstr "Trash"
 
 #. js-lingui-explicit-id
-#: src/app/pages/compose.tsx:171
+#: src/app/pages/compose.tsx:75
 msgid "settings.trusted"
 msgstr "Trusted senders"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:140
+#: src/app/pages/mailbox.tsx:144
 msgid "mailbox.nothing_found_hint"
 msgstr "Try a name, an address or a word from the subject."
 
@@ -3037,9 +3305,14 @@ msgid "admin.type_exact_address_confirm"
 msgstr "Type the exact address to confirm."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:387
+#: src/app/components/rich-editor.tsx:437
 msgid "editor.underline"
 msgstr "Underline"
+
+#. js-lingui-explicit-id
+#: src/app/components/drafts-list.tsx:43
+msgid "common.undo"
+msgstr "Undo"
 
 #. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:124
@@ -3047,7 +3320,7 @@ msgid "domains.state_error"
 msgstr "Unknown"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:109
+#: src/app/actions/mail.ts:110
 msgid "errors.unknown_action"
 msgstr "Unknown action."
 
@@ -3057,7 +3330,7 @@ msgid "errors.unknown_language"
 msgstr "Unknown language."
 
 #. js-lingui-explicit-id
-#: src/app/components/compose-form.tsx:44
+#: src/app/components/compose-form.tsx:587
 msgid "composer.files_limit"
 msgstr "Up to 25 MB in total"
 
@@ -3113,9 +3386,14 @@ msgid "verify.submit"
 msgstr "Verify"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox.tsx:351
+#: src/app/pages/mailbox.tsx:348
 msgid "thread.view"
 msgstr "View"
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-dock.tsx:419
+msgid "dock.view"
+msgstr "View message"
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:304
@@ -3154,6 +3432,16 @@ msgid "updates.changes"
 msgstr "What changed"
 
 #. js-lingui-explicit-id
+#: src/app/pages/drafts-views.tsx:35
+msgid "drafts.empty_hint"
+msgstr "What you write is saved here as you write it, until you send it. Only you see your drafts."
+
+#. js-lingui-explicit-id
+#: src/app/components/compose-form.tsx:612
+msgid "drafts.discard_body"
+msgstr "What you wrote and the files you added are deleted. This can't be undone."
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:415
 msgid "admin.when_off_mail_rejected"
 msgstr "When off, mail to it is rejected and it can't send."
@@ -3179,12 +3467,12 @@ msgid "common.working"
 msgstr "Working…"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:186
+#: src/app/actions/mail.ts:196
 msgid "errors.empty_message"
 msgstr "Write a message or attach a file first."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:168
+#: src/app/components/rich-editor.tsx:169
 msgid "editor.placeholder"
 msgstr "Write your message…"
 
@@ -3209,11 +3497,12 @@ msgid "admin.cant_remove_yourself"
 msgstr "You can't remove yourself."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:56
-#: src/app/actions/mail.ts:126
-#: src/app/actions/mail.ts:141
-#: src/app/actions/mail.ts:217
-#: src/app/actions/mail.ts:234
+#: src/app/actions/drafts.ts:43
+#: src/app/actions/mail.ts:57
+#: src/app/actions/mail.ts:127
+#: src/app/actions/mail.ts:142
+#: src/app/actions/mail.ts:229
+#: src/app/actions/mail.ts:246
 msgid "errors.no_mailbox_access"
 msgstr "You don't have access to this mailbox."
 

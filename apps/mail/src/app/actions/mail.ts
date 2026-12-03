@@ -1,11 +1,12 @@
 "use server";
 
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
 import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
 import { type MessageRow, deleteMessageForever, getMailboxForUser, isFolder } from "@/lib/db";
 import { SendError, sendMail } from "@/lib/outbound";
+import { deleteStored, draftFiles, draftFilesForSending, getDraft } from "@/lib/drafts";
 import { readSignature } from "@/lib/signature";
 import { signatureProblemText } from "@/app/actions/signature-errors";
 import { learnFrom } from "@/lib/spam";
@@ -148,8 +149,17 @@ export const sendMessage = serverAction([
     const bad = [...to, ...cc, ...bcc].find((a) => !isEmail(a.address));
     if (bad) return fail(t({ id: "errors.bad_address", message: `${bad.address} isn't a valid address.` }));
 
+    // Written in a draft: its files were uploaded as they were added, and it goes once the message is sent.
+    const draftId = text(form, "draft_id");
+    const draft = draftId ? await getDraft(requestInfo.ctx.user!, mailbox.id, draftId) : null;
+    const stored = draft ? await draftFiles(draft.id) : [];
     const files = [];
-    let total = 0;
+    if (draft) {
+      const kept = await draftFilesForSending(draft.id);
+      if (!kept) return fail(t({ id: "drafts.file_missing", message: "A file in this draft can't be read. Remove it and add it again." }));
+      files.push(...kept);
+    }
+    let total = files.reduce((n, f) => n + f.content.byteLength, 0);
     for (const f of form.getAll("files")) {
       if (typeof f === "string" || !f.size) continue;
       total += f.size;
@@ -199,10 +209,12 @@ export const sendMessage = serverAction([
         files,
         original,
         mode,
+        alsoRun: draft ? [env.DB.prepare("DELETE FROM drafts WHERE id = ?").bind(draft.id)] : [],
       });
     } catch (e) {
       return fail(e instanceof SendError ? sendErrorText(e) : t({ id: "errors.send_failed", message: "Sending failed. Try again in a moment." }));
     }
+    if (stored.length) waitUntil(deleteStored(stored.map((f) => f.r2_key)));
     if (original && mode === "reply") {
       return ok(t({ id: "done.reply_sent", message: "Reply sent." }), { redirect: `/mb/${mailbox.id}/thread/${original.thread_id}?f=${original.folder}` });
     }

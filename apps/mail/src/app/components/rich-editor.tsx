@@ -1,5 +1,6 @@
 "use client";
 
+import { Hint } from "@/app/components/ui/tooltip";
 import { $generateHtmlFromNodes, $generateNodesFromDOM } from "@lexical/html";
 import { $createLinkNode, $isAutoLinkNode, $isLinkNode, $toggleLink, AutoLinkNode, LinkNode } from "@lexical/link";
 import { $isListNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND, ListItemNode, ListNode, REMOVE_LIST_COMMAND } from "@lexical/list";
@@ -203,6 +204,32 @@ function HtmlField({ name }: { name: string }) {
     form.addEventListener("formdata", fill);
     return () => form.removeEventListener("formdata", fill);
   }, [editor, name]);
+  // The form hears about changes to the text as it does for its other fields (the draft is saved on
+  // them), and can put HTML back in (a copy the browser kept): `composer:set-html` on this field.
+  useEffect(() => {
+    const input = field.current;
+    if (!input) return;
+    const set = (e: Event) => {
+      const html = (e as CustomEvent<string>).detail;
+      editor.update(
+        () => {
+          const nodes = $generateNodesFromDOM(editor, new DOMParser().parseFromString(html, "text/html"));
+          $getRoot().clear().select();
+          $insertNodes(nodes);
+          $setSelection(null);
+        },
+        { discrete: true },
+      );
+    };
+    input.addEventListener("composer:set-html", set);
+    const stop = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
+      if (dirtyElements.size || dirtyLeaves.size) input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return () => {
+      input.removeEventListener("composer:set-html", set);
+      stop();
+    };
+  }, [editor]);
   return <input ref={field} type="hidden" name={name} />;
 }
 
@@ -323,6 +350,29 @@ function Toolbar() {
 
   useEffect(() => setMod(/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl+"), []);
 
+  // On a phone the buttons stay on one line that scrolls sideways; the edges fade where more hide.
+  const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ before: false, after: false });
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const measure = () => {
+      const before = el.scrollLeft > 1;
+      const after = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setMore((m) => (m.before === before && m.after === after ? m : { before, after }));
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      ro.disconnect();
+    };
+  }, []);
+  const fade = (on: boolean) => (on ? "transparent, black 2rem" : "black, black");
+  const mask = more.before || more.after ? `linear-gradient(to right, ${fade(more.before)}, ${more.after ? "black calc(100% - 2rem), transparent" : "black"})` : undefined;
+
   const format = useCallback((f: TextFormatType) => editor.dispatchCommand(FORMAT_TEXT_COMMAND, f), [editor]);
   const openLink = useCallback(() => editor.dispatchCommand(OPEN_LINK_EDITOR, undefined), [editor]);
 
@@ -402,26 +452,32 @@ function Toolbar() {
   ];
 
   return (
-    <div role="toolbar" aria-label={t({ id: "editor.formatting", message: "Formatting" })} className="flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b px-3 py-1.5">
+    <div
+      ref={row}
+      role="toolbar"
+      aria-label={t({ id: "editor.formatting", message: "Formatting" })}
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
+      className="flex items-center gap-x-0.5 gap-y-1 overflow-x-auto overscroll-x-contain border-b px-3 py-1.5 [scrollbar-width:none] md:flex-wrap md:overflow-x-visible [&::-webkit-scrollbar]:hidden"
+    >
       {groups.map((group, i) => (
         <div key={i} className={cn("flex shrink-0 items-center gap-0.5", i > 0 && "ml-1 border-l pl-1.5")}>
           {group.map(({ icon: Icon, label, keys, active, run }) => (
+            <Hint key={label} label={label} keys={keys}>
             <button
-              key={label}
               type="button"
-              title={keys ? `${label} (${keys})` : label}
               aria-label={label}
               aria-pressed={active === undefined ? undefined : active}
               // Keep the selection in the text while clicking.
               onMouseDown={(e) => e.preventDefault()}
               onClick={run}
               className={cn(
-                "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                "grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                 active && "bg-accent text-foreground",
               )}
             >
               <Icon className="size-3.5" />
             </button>
+            </Hint>
           ))}
         </div>
       ))}
@@ -682,9 +738,11 @@ function LinkCard({ area }: { area: React.RefObject<HTMLDivElement | null> }) {
             {edit.key ? t({ id: "common.save", message: "Save" }) : t({ id: "editor.add", message: "Add" })}
           </button>
           {edit.key && (
-            <button type="button" onClick={() => removeLink(edit.key!)} title={t({ id: "editor.remove_link", message: "Remove link" })} aria-label={t({ id: "editor.remove_link", message: "Remove link" })} className={cn(button, "px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground")}>
+            <Hint label={t({ id: "editor.remove_link", message: "Remove link" })}>
+            <button type="button" onClick={() => removeLink(edit.key!)} aria-label={t({ id: "editor.remove_link", message: "Remove link" })} className={cn(button, "size-7 justify-center rounded-full px-0 text-muted-foreground hover:bg-accent hover:text-foreground")}>
               <Unlink className="size-3.5" />
             </button>
+            </Hint>
           )}
         </>
       ) : (
@@ -701,6 +759,7 @@ function LinkCard({ area }: { area: React.RefObject<HTMLDivElement | null> }) {
               <span className="truncate underline underline-offset-2">{shownUrl(view.url)}</span>
             </a>
             <span className="mx-0.5 h-5 border-l" aria-hidden />
+            <Hint label={t({ id: "editor.edit_link", message: "Edit link" })}>
             <button
               type="button"
               onClick={() => {
@@ -708,21 +767,22 @@ function LinkCard({ area }: { area: React.RefObject<HTMLDivElement | null> }) {
                 setHover(null);
                 setEdit({ key: view.key, draft: shownUrl(view.url), rect: null });
               }}
-              title={t({ id: "editor.edit_link", message: "Edit link" })}
               aria-label={t({ id: "editor.edit_link", message: "Edit link" })}
-              className={cn(button, "px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground")}
+              className={cn(button, "size-7 justify-center rounded-full px-0 text-muted-foreground hover:bg-accent hover:text-foreground")}
             >
               <Pencil className="size-3.5" />
             </button>
+            </Hint>
+            <Hint label={t({ id: "editor.remove_link", message: "Remove link" })}>
             <button
               type="button"
               onClick={() => removeLink(view.key)}
-              title={t({ id: "editor.remove_link", message: "Remove link" })}
               aria-label={t({ id: "editor.remove_link", message: "Remove link" })}
-              className={cn(button, "px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground")}
+              className={cn(button, "size-7 justify-center rounded-full px-0 text-muted-foreground hover:bg-accent hover:text-foreground")}
             >
               <Unlink className="size-3.5" />
             </button>
+            </Hint>
           </>
         )
       )}

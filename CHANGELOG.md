@@ -10,11 +10,29 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+### Added
+- The README has an **Install with Appflare** button next to **Deploy to Cloudflare**, for people who run [Appflare](https://appflare.dev): it installs a packaged release with no repository of your own, and you update it from Appflare. ([#56](https://github.com/Softwaiz/gentlemail/pull/56))
+
 ### Fixed
 - Letting Wrangler write the new database's ID into `wrangler.jsonc` no longer makes a later `git pull` conflict on the whole file. Wrangler lays out the file again when it adds something; the file now comes in that layout, so only the ID changes. No setting changed. ([#49](https://github.com/Softwaiz/gentlemail/pull/49))
 
 ### Upgrading
 - If you edited `wrangler.jsonc`, pulling this release can conflict there, once. Keep your file and put it in the new layout: see [Updating](https://gentlemail.dev/docs/updating/#a-conflict-in-wranglerjsonc). ([#49](https://github.com/Softwaiz/gentlemail/pull/49))
+
+## 0.9.0 (2026-12-02)
+
+### Added
+- Drafts. What you write is saved as you write it, and is there when you come back, on any device: closing the tab, reloading, losing the connection or being signed out no longer loses a message. **Drafts** below **Sent** lists yours; a reply being written shows at the end of its conversation, and **Reply** opens it. Files are uploaded when you add them and kept with the draft. Two windows on the same draft never overwrite each other: the second asks which version to keep. Delete drafts from the list without opening them: one with its trash button (also on a reply's draft in its conversation), or several selected at once, with **Undo** for a few seconds. Drafts are private to the person writing them. See [Drafts](https://gentlemail.dev/docs/guides/drafts/). ([#57](https://github.com/Softwaiz/gentlemail/pull/57))
+
+### Changed
+- On a phone, the composer's formatting buttons stay on one line that you swipe sideways, instead of wrapping onto a second line; the edge fades where more buttons are hidden. Their hints are the app's own tooltips, with the keyboard shortcut. ([#57](https://github.com/Softwaiz/gentlemail/pull/57))
+- **New message** opens a panel at the bottom right, over the page you're on, as in Gmail. It stays while you move between folders and conversations, and comes back after a reload. Its header collapses it (it slides down to its header; the chevron turns to open it again), opens it full screen, or closes it (it's saved and kept in Drafts, and the notice offers **Open**). Two can be open side by side, fewer on a narrow screen; on a phone, **New message** floats at the bottom right of mail lists instead of sitting in the header, and the message is a sheet over the whole screen that grows out of it, collapsed to a bar along the bottom that slides back up when you tap it. While the menu is open, it covers the bar and the button. Sending slides it away and a notice offers **View message**. ([#57](https://github.com/Softwaiz/gentlemail/pull/57))
+- **Reply**, **Reply all** and **Forward** open the composer inside the conversation, under the last message, instead of another page. ([#57](https://github.com/Softwaiz/gentlemail/pull/57))
+- Notices (sent, saved, errors) show at the top of the screen, since the bottom is where messages are written. ([#57](https://github.com/Softwaiz/gentlemail/pull/57))
+- Rounder corners across the webmail: every corner is about 4 px rounder (buttons and fields 8 px instead of 4, dialogs and cards 10 to 12 px instead of 6 to 8). Buttons that are only an icon are round: the actions on a message row, the menu button on phones, a dialog's close button. On a phone, the buttons for selected messages show their name in a tooltip, and the red one (Trash, Delete forever) keeps its word. ([#58](https://github.com/Softwaiz/gentlemail/pull/58))
+
+### Upgrading
+- Migration `0012_drafts.sql` (drafts and their files). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying. Until then, sending works, but drafts aren't saved. ([#57](https://github.com/Softwaiz/gentlemail/pull/57))
 
 ## 0.8.1 (2026-11-25)
 

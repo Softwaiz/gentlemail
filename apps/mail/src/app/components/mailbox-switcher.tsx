@@ -40,7 +40,7 @@ export function MailboxSwitcher({
 
   const go = (id: string) => {
     setOpen(false);
-    const keep = folder && ["inbox", "sent", "archive", "spam", "trash", "settings"].includes(folder) ? folder : "inbox";
+    const keep = folder && ["inbox", "sent", "archive", "spam", "trash", "drafts", "settings"].includes(folder) ? folder : "inbox";
     navigate(`/mb/${id}/${keep}`);
   };
 

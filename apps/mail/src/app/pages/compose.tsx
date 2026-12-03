@@ -1,34 +1,21 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
-import { Paperclip } from "lucide-react";
 import { removeSenderRule, saveMailboxSettings } from "@/app/actions/mail";
 import { ActionButton, ActionForm } from "@/app/components/action-form";
-import { ComposeForm } from "@/app/components/compose-form";
-import { RichEditor } from "@/app/components/rich-editor";
+import { Composer } from "@/app/components/composer";
+import { ToPanelButton } from "@/app/components/compose-dock";
 import { Field, Section } from "@/app/components/section";
 import { SignatureFields } from "@/app/components/signature-fields";
-import { Checkbox } from "@/app/components/ui/checkbox";
 import { PageHeader, Shell } from "@/app/components/shell";
-import { Badge } from "@/app/components/ui/badge";
 import { Input } from "@/app/components/ui/input";
-import { cn } from "@/lib/utils";
 import { missing } from "@/app/pages/errors";
+import { redirect } from "@/app/http";
 import type { SenderRule } from "@/lib/spam";
-import { type Mailbox, type MessageRow, getHtmlBody, getMailboxForUser, listAttachments, replyRecipients } from "@/lib/db";
-import { replyIntro } from "@/lib/outbound";
-import { hasSignature, logoUrl, signatureLook } from "@/lib/signature";
-import { signatureBlock } from "@/lib/signature-html";
-import { type Addr, formatAddr, formatBytes, formatDate, htmlToText } from "@/lib/util";
+import { getMailboxForUser } from "@/lib/db";
+import { loadComposer } from "@/lib/composer";
+import { logoUrl, signatureLook } from "@/lib/signature";
+import { formatDate } from "@/lib/util";
 import { t } from "@lingui/core/macro";
-
-async function loadOriginal(mailbox: Mailbox, id: string | null) {
-  if (!id) return null;
-  return env.DB.prepare("SELECT * FROM messages WHERE id = ? AND mailbox_id = ?")
-    .bind(id, mailbox.id)
-    .first<MessageRow>();
-}
-
-const prefix = (p: string, s: string) => (s.toLowerCase().startsWith(p.toLowerCase()) ? s : `${p} ${s}`);
 
 export async function ComposePage(ri: RequestInfo) {
   const { params, ctx, request } = ri;
@@ -36,116 +23,33 @@ export async function ComposePage(ri: RequestInfo) {
   const mailbox = await getMailboxForUser(user, params.mailboxId);
   if (!mailbox) return missing(ri, "mailbox");
   const url = new URL(request.url);
-  const replyId = url.searchParams.get("reply");
-  const forwardId = url.searchParams.get("forward");
-  const replyAll = url.searchParams.get("all") === "1";
-  const original = await loadOriginal(mailbox, replyId ?? forwardId);
-  const mode = original ? (replyId ? "reply" : "forward") : null;
-
-  let to = url.searchParams.get("to") ?? "";
-  let cc = "";
-  let subject = "";
-  if (original && mode === "reply") {
-    const r = replyRecipients(original, mailbox.address, replyAll);
-    to = r.to.map(formatAddr).join(", ");
-    cc = r.cc.map(formatAddr).join(", ");
-    subject = prefix("Re:", original.subject);
-  } else if (original && mode === "forward") {
-    subject = prefix("Fwd:", original.subject);
-  }
-
-  const quotePreview = original
-    ? original.text_body?.trim()
-      ? original.text_body
-      : htmlToText((await getHtmlBody(original)) ?? original.snippet)
-    : "";
-  // Images shown in the message go along inside it, so they aren't listed as files.
-  const fwdAtts = original && mode === "forward" ? (await listAttachments([original.id])).filter((a) => a.disposition !== "inline" || !a.content_id) : [];
+  const q = (k: string) => url.searchParams.get(k);
+  const draftId = q("draft");
+  const load = await loadComposer(user, mailbox, { draftId, reply: q("reply"), forward: q("forward"), all: q("all") === "1", to: q("to") });
+  // Sent or discarded since the link was made. Not while the page is drawn again after Send, which
+  // deleted it: the action's own redirect (to Sent, or the conversation) comes next.
+  if (!load.ok) return ri.isAction ? <Shell user={user} mailboxId={mailbox.id}>{null}</Shell> : redirect(`/mb/${mailbox.id}/${draftId ? "drafts" : "inbox"}`);
+  const data = load.data;
+  // Reply opens the reply already being written in this conversation, rather than a second one.
+  if (!draftId && data.draft.id) return redirect(`/mb/${mailbox.id}/compose?draft=${data.draft.id}`);
 
   return (
     <Shell user={user} mailboxId={mailbox.id}>
       <PageHeader
         title={
-          mode === "reply"
+          data.mode === "reply"
             ? t({ id: "composer.title_reply", message: "Reply" })
-            : mode === "forward"
+            : data.mode === "forward"
               ? t({ id: "composer.title_forward", message: "Forward" })
               : t({ id: "composer.title_new", message: "New message" })
         }
-      />
+      >
+        <ToPanelButton mailboxId={mailbox.id} />
+      </PageHeader>
       <div className="w-full max-w-5xl">
-
-      <ComposeForm discardHref={original ? `/mb/${mailbox.id}/thread/${original.thread_id}?f=${original.folder}` : `/mb/${mailbox.id}/inbox`}>
-        <input type="hidden" name="mailbox_id" value={mailbox.id} />
-        {original && <input type="hidden" name="original" value={original.id} />}
-        {mode && <input type="hidden" name="mode" value={mode} />}
-
-        <div className="flex items-center gap-3 border-b bg-muted/40 px-5 py-3 text-sm">
-          <span className="w-14 shrink-0 text-muted-foreground">{t({ id: "composer.from", message: "From" })}</span>
-          <span className="min-w-0 truncate">
-            <span className="font-medium">{mailbox.display_name}</span>{" "}
-            <span className="text-muted-foreground">{mailbox.address}</span>
-          </span>
-        </div>
-        <ComposeRow label={t({ id: "composer.to", message: "To" })}>
-          <input name="to" defaultValue={to} placeholder={t({ id: "composer.to_placeholder", message: "name@example.com, …" })} autoFocus={!to} className={fieldCls} />
-        </ComposeRow>
-        <ComposeRow label={t({ id: "composer.cc", message: "Cc" })}>
-          <input name="cc" defaultValue={cc} className={fieldCls} />
-        </ComposeRow>
-        <ComposeRow label={t({ id: "composer.bcc", message: "Bcc" })}>
-          <input name="bcc" className={fieldCls} />
-        </ComposeRow>
-        <ComposeRow label={t({ id: "composer.subject", message: "Subject" })}>
-          <input name="subject" defaultValue={subject} className={cn(fieldCls, "font-medium")} />
-        </ComposeRow>
-
-        <RichEditor autoFocus={!!to} />
-
-        {hasSignature(mailbox) && (
-          <div className="border-t border-dashed px-5 py-3">
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox name="signature" defaultChecked /> {t({ id: "composer.add_signature", message: "Add signature" })}
-            </label>
-            <div className="signature-view mt-3 overflow-x-auto" dangerouslySetInnerHTML={{ __html: signatureBlock(signatureLook(mailbox, logoUrl(mailbox))) }} />
-          </div>
-        )}
-
-        {original && (
-          <div className="mx-5 mb-4 max-h-56 overflow-auto border-l-2 border-input pl-4">
-            <div className="text-xs text-muted-foreground">
-              {mode === "reply"
-                ? <span lang="en">{replyIntro(original)}</span>
-                : t({ id: "composer.quote_forward", message: `Forwarded message from ${original.from_name || original.from_addr}, added below your text` })}
-            </div>
-            <pre className="mt-1.5 font-sans text-sm whitespace-pre-wrap text-muted-foreground">{quotePreview.slice(0, 2000)}</pre>
-          </div>
-        )}
-
-        {fwdAtts.length > 0 && (
-          <div className="mx-5 mb-4 flex flex-wrap gap-2">
-            {fwdAtts.map((a) => (
-              <Badge key={a.id} variant="secondary" className="gap-1.5 font-normal">
-                <Paperclip className="size-3" /> {a.filename} ({formatBytes(a.size)})
-              </Badge>
-            ))}
-          </div>
-        )}
-
-      </ComposeForm>
+        <Composer data={data} userId={user.id} />
       </div>
     </Shell>
-  );
-}
-
-const fieldCls = "h-11 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground";
-
-function ComposeRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="flex items-center gap-3 border-b px-5 focus-within:bg-accent/30">
-      <span className="w-14 shrink-0 text-sm text-muted-foreground">{label}</span>
-      {children}
-    </label>
   );
 }
 

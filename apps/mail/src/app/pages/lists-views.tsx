@@ -399,7 +399,7 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
         </FormDialog>
       </PageHeader>
       <div className="mb-6 grid gap-3">
-        <a className="justify-self-start text-sm underline underline-offset-4" href={`/lists/${list.id}/export.csv`}>{t({ id: "csv.export", message: "Export all subscribers as CSV" })}</a>
+        <a className="justify-self-start text-sm underline underline-offset-4" href={`/lists/${list.id}/export.csv`} download>{t({ id: "csv.export", message: "Export all subscribers as CSV" })}</a>
         <details className="rounded-lg border p-4">
           <summary className="cursor-pointer text-sm font-medium">{t({ id: "csv.import", message: "Import CSV" })}</summary>
           <div className="mt-4"><CsvImport listId={list.id} fields={fields} /></div>

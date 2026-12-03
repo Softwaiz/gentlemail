@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent } from 'storybook/test';
-import { CsvImportView, type CsvState } from './list-csv';
+import { CsvImportView, csvRetryError, type CsvState } from './list-csv';
 
 const fields = [{ key: 'company', label: 'Company', type: 'text' as const, position: 0 }];
 const state: CsvState = { mapping: ['email', 'first_name', 'field:company'], results: [], phase: 'mapping', busy: false, consent: false, completed: 0, total: 0, error: null };
@@ -14,7 +14,7 @@ const rows = [
 ];
 const meta = {
   title: 'Lists/CSV import', component: CsvImportView,
-  args: { state, fields, delimiter: ',', onFile: () => {}, onDelimiter: () => {}, onMapping: () => {}, onPreview: () => {}, onConsent: () => {}, onImport: () => {}, onReset: () => {} },
+  args: { state, fields, delimiter: ',', onFile: () => {}, onDelimiter: () => {}, onMapping: () => {}, onPreview: () => {}, onConsent: () => {}, onImport: () => {}, onReset: () => {}, onReviewMapping: () => {} },
 } satisfies Meta<typeof CsvImportView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -38,6 +38,8 @@ export const Preview: Story = {
   },
 };
 export const Progress: Story = { args: { state: { ...state, phase: 'importing', results: rows.slice(0, 3), consent: true, busy: true, total: 300, completed: 100 } } };
-export const Retry: Story = { args: { state: { ...state, phase: 'importing', results: rows.slice(0, 3), consent: true, total: 300, completed: 100, error: 'Connection interrupted. Completed batches are kept. Retry the remaining rows.' } } };
+export const Retry: Story = { render: (args) => <CsvImportView {...args} state={{ ...args.state, error: csvRetryError() }} />, args: { state: { ...state, phase: 'importing', results: rows.slice(0, 3), consent: true, total: 300, completed: 100 } } };
 export const Finished: Story = { args: { state: { ...state, phase: 'done', results: rows, consent: true, total: 3, completed: 3 } } };
 export const InvalidFile: Story = { args: { state: { ...state, error: 'Could not read this CSV. Use UTF-8, matching columns and closed quotes.' } } };
+
+export const OneRowFinished: Story = { args: { state: { ...state, phase: "done", total: 1, completed: 1, results: rows.slice(0, 1) } } };

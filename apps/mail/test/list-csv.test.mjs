@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createFromReadableStream, encodeReply } from 'react-server-dom-webpack/client.edge';
 import { BASE, q, sha256, startWorker } from './harness.mjs';
-import { parseCsv, csvRecord, deduplicateRows } from '../src/lib/list-csv.ts';
+import { parseCsv, csvRecord, CSV_EXPORT_MARKER, CSV_EXPORT_VERSION, deduplicateRows } from '../src/lib/list-csv.ts';
 
 let mf, db, request;
 const ADMIN = 'csv-admin', CAMPAIGNER = 'csv-campaigner', MEMBER = 'csv-member';
@@ -126,6 +126,46 @@ test('100-person batches cross D1 bind limits, retries do not duplicate subscrib
   const parsed=parseCsv(await res.text(),',');
   assert.equal(parsed.rows.filter(r=>r.values[0].startsWith('batch')).length,100);
   const exported=parsed.rows.find(r=>r.values[0]==='export@example.test');
-  assert.equal(exported.values[1],"'=SUM(1)"); assert.equal(exported.values[5],'Acme, "Inc" Paris');
+  assert.equal(exported.values[1],"=SUM(1)"); assert.equal(exported.values[5],'Acme, "Inc" Paris');
   assert.ok(parsed.rows.some(r=>r.values.includes('bounced')));
+});
+
+
+test('GentleMail exports round-trip formula-like text and apostrophes without changing shared subscriber data', async () => {
+  const names = ['+33 6 12 34', '=SUM(1)', '-a value', '@someone', "'a name", "'+33", "''two quotes"];
+  for (const [i, name] of names.entries()) await imports(row(`roundtrip${i}@example.test`, name, name), ['email','first_name','field:company']);
+  const before = await db.prepare("SELECT email,first_name,fields FROM subscribers WHERE email LIKE 'roundtrip%' ORDER BY email").all();
+  const response = await request('/lists/csv/export.csv', { headers: {Cookie:`kb_session=${CAMPAIGNER}`} });
+  const raw = await response.text();
+  assert.ok(raw.includes(CSV_EXPORT_MARKER));
+  assert.ok(raw.includes("'+33 6 12 34"), 'raw CSV remains formula-safe');
+  const parsed = parseCsv(raw, ',');
+  assert.ok(!parsed.headers.includes(CSV_EXPORT_MARKER), 'export encoding metadata is not a subscriber column');
+  const mapped = parsed.rows.filter(r => r.values[0].startsWith('roundtrip')).map(r => ({ row: r.row, values: [r.values[0],r.values[1],r.values[5]] }));
+  assert.equal((await imports(mapped, ['email','first_name','field:company'])).ok, true);
+  assert.deepEqual((await db.prepare("SELECT email,first_name,fields FROM subscribers WHERE email LIKE 'roundtrip%' ORDER BY email").all()).results, before.results);
+  assert.equal(parseCsv("email,name\na@example.test,'+33", ',').rows[0].values[1], "'+33", 'ordinary third-party uploads retain apostrophes');
+  const encoded = '\uFEFF'+csvRecord(['email','name',CSV_EXPORT_MARKER])+csvRecord(['a@example.test',"'original",CSV_EXPORT_VERSION]);
+  assert.equal(parseCsv(encoded, ',').rows[0].values[1], "'original");
+});
+
+test('CSV accepts supported language variants and reports invalid email before invalid fields', async () => {
+  for (const [input, expected] of [['EN','en'],['Fr','fr'],['en-US','en'],['fr_CA','fr']]) {
+    const email=`language-${input.toLowerCase().replace('_','-')}@example.test`;
+    assert.equal((await imports(row(email,input),['email','language'])).data[0].outcome, 'added');
+    assert.equal((await get(email)).language, expected);
+  }
+  const preview = await call('previewCsv',['csv',row('bad email','not-a-number'),['email','field:seats']]);
+  assert.equal(preview.data[0].outcome, 'invalid_email');
+});
+
+test('a removed custom field returns current mapping choices before a batch can write', async () => {
+  await db.prepare("INSERT INTO list_fields (list_id,key,label,type,position) VALUES ('csv','temporary','Temporary','text',2)").run();
+  assert.equal((await call('previewCsv',['csv',row('removed-field@example.test','value'),['email','field:temporary']])).ok,true);
+  await db.prepare("DELETE FROM list_fields WHERE list_id='csv' AND key='temporary'").run();
+  const result=await imports(row('removed-field@example.test','value'),['email','field:temporary']);
+  assert.equal(result.ok,false); assert.equal(result.code,'mapping_changed');
+  assert.ok(result.fields.every(f=>f.key!=='temporary'));
+  assert.equal(await get('removed-field@example.test'),null);
+  assert.equal((await imports(row('removed-field@example.test','value'),['email',''])).ok,true);
 });

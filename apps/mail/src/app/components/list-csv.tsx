@@ -8,7 +8,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Field, Section } from './section';
 import { FormError } from './action-form';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 
 export type CsvState = {
   parsed?: ParsedCsv; mapping: CsvMapping; results: CsvResult[]; phase: 'mapping' | 'preview' | 'importing' | 'done';
@@ -24,12 +24,15 @@ export const csvOutcome = (outcome: CsvResult['outcome']) => ({
   invalid_language: t({ id: 'csv.invalid_language', message: 'Skip: language must be en or fr' }),
   duplicate: t({ id: 'csv.duplicate', message: 'Skip: duplicate address' }),
 })[outcome];
+/** Only errors deliberately produced by validation/server replies may be shown verbatim. */
+class CsvFeedback extends Error {}
+export const csvRetryError = () => t({ id: 'csv.connection_retry', message: 'Connection interrupted. Completed batches are kept. Retry the remaining rows.' });
 const failure = () => t({ id: 'common.failed_connection_generic', message: 'Something went wrong. Check your connection and try again.' });
 
 /** Props-only screen so every stage can be inspected without a database or server functions. */
-export function CsvImportView({ state, fields, delimiter, onFile, onDelimiter, onMapping, onPreview, onConsent, onImport, onReset }: {
+export function CsvImportView({ state, fields, delimiter, onFile, onDelimiter, onMapping, onPreview, onConsent, onImport, onReset, onReviewMapping }: {
   state: CsvState; fields: ListField[]; delimiter: ',' | ';'; onFile: (file: File) => void; onDelimiter: (d: ',' | ';') => void;
-  onMapping: (mapping: CsvMapping) => void; onPreview: () => void; onConsent: (value: boolean) => void; onImport: () => void; onReset: () => void;
+  onMapping: (mapping: CsvMapping) => void; onPreview: () => void; onConsent: (value: boolean) => void; onImport: () => void; onReset: () => void; onReviewMapping: () => void;
 }) {
   const { parsed, mapping, results, phase, busy, consent, completed, total, error } = state;
   const options = [
@@ -70,7 +73,7 @@ export function CsvImportView({ state, fields, delimiter, onFile, onDelimiter, o
         </ul>
         {(phase === 'preview' || phase === 'importing') && <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1" checked={consent} disabled={busy} onChange={(e) => onConsent(e.target.checked)} />{t({ id: 'csv.consent', message: 'These people agreed to receive this list.' })}</label>}
         {(phase === 'importing' || phase === 'done') && <div role="status" className="grid gap-2 text-sm">
-          <span>{t({ id: 'csv.progress', message: `${completed} of ${total} rows processed.` })}</span>
+          <span>{t({ id: 'csv.progress', message: plural(total, { one: `${completed} of # row processed.`, other: `${completed} of # rows processed.` }) })}</span>
           <progress className="h-2 w-full accent-violet" value={completed} max={Math.max(total, 1)} />
           {phase === 'done' && <p>{t({ id: 'csv.done', message: 'Import finished. These are the actual results; statuses may have changed since preview.' })}</p>}
         </div>}
@@ -82,6 +85,7 @@ export function CsvImportView({ state, fields, delimiter, onFile, onDelimiter, o
             const link = document.createElement('a'); link.href = url; link.download = 'import-results.csv'; link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}>{t({ id: 'csv.report', message: 'Download row results' })}</Button>
+          {phase !== 'done' && <Button variant="outline" disabled={busy} onClick={onReviewMapping}>{t({ id: 'csv.review_mapping', message: 'Review column mapping' })}</Button>}
           <Button variant="outline" disabled={busy} onClick={onReset}>{t({ id: 'csv.reset', message: 'Choose another file' })}</Button>
         </div>
         <details className="text-sm">
@@ -109,6 +113,7 @@ const initial = (): CsvState => ({ mapping: [], results: [], phase: 'mapping', b
 
 export function CsvImport({ listId, fields }: { listId: string; fields: ListField[] }) {
   const [state, setState] = useState<CsvState>(initial);
+  const [availableFields, setAvailableFields] = useState(fields);
   const [delimiter, setDelimiter] = useState<',' | ';'>(',');
   const [pending, start] = useTransition();
   const text = useRef('');
@@ -119,12 +124,12 @@ export function CsvImport({ listId, fields }: { listId: string; fields: ListFiel
   const parse = (contents: string, d: ',' | ';') => {
     try {
       const parsed = parseCsv(contents, d);
-      const keys = new Set(['email', 'first_name', 'last_name', 'language', ...fields.map((f) => f.key)]);
+      const keys = new Set(['email', 'first_name', 'last_name', 'language', ...availableFields.map((f) => f.key)]);
       const used = new Set<string>();
       const mapping = parsed.headers.map((h) => {
         const key = h.trim().toLowerCase().replaceAll(' ', '_');
         if (!keys.has(key) || used.has(key)) return '';
-        used.add(key); return fields.some((f) => f.key === key) ? `field:${key}` : key;
+        used.add(key); return availableFields.some((f) => f.key === key) ? `field:${key}` : key;
       });
       setState({ ...initial(), parsed, mapping });
     } catch {
@@ -136,25 +141,32 @@ export function CsvImport({ listId, fields }: { listId: string; fields: ListFiel
     lock.current = true;
     start(async () => {
       setState((s) => ({ ...s, busy: true, error: null }));
-      try { await fn(); } catch (e) { setState((s) => ({ ...s, error: e instanceof Error ? e.message : failure() })); }
+      try { await fn(); } catch (e) { setState((s) => ({ ...s, error: e instanceof CsvFeedback ? e.message : s.phase === 'importing' ? csvRetryError() : failure() })); }
       finally { lock.current = false; setState((s) => ({ ...s, busy: false })); }
     });
+  };
+  const serverFailure = (result: Awaited<ReturnType<typeof previewCsv>>): never => {
+    if (result && !result.ok) {
+      if ('code' in result && result.code === 'mapping_changed') setAvailableFields(result.fields);
+      throw new CsvFeedback(result.error);
+    }
+    throw new CsvFeedback(failure());
   };
   const check = async (rows: CsvRow[], mapping: CsvMapping) => {
     const results: CsvResult[] = [];
     for (const batch of batches(rows)) {
       const result = await previewCsv(listId, batch, mapping);
-      if (!result?.ok || !result.data) throw new Error(result && !result.ok ? result.error : failure());
+      if (!result?.ok || !result.data) return serverFailure(result);
       results.push(...result.data);
     }
     return results;
   };
-  return <CsvImportView state={{ ...state, busy: state.busy || pending }} fields={fields} delimiter={delimiter}
+  return <CsvImportView state={{ ...state, busy: state.busy || pending }} fields={availableFields} delimiter={delimiter}
     onFile={(file) => work(async () => {
       text.current = '';
       setState({ ...initial(), busy: true });
-      if (file.size > CSV_MAX_BYTES) throw new Error(t({ id: 'csv.file_limit', message: 'Choose a CSV file no larger than 5 MiB.' }));
-      try { text.current = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); } catch { throw new Error(t({ id: 'csv.encoding', message: 'Save the CSV as UTF-8, then upload it again.' })); }
+      if (file.size > CSV_MAX_BYTES) throw new CsvFeedback(t({ id: 'csv.file_limit', message: 'Choose a CSV file no larger than 5 MiB.' }));
+      try { text.current = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); } catch { throw new CsvFeedback(t({ id: 'csv.encoding', message: 'Save the CSV as UTF-8, then upload it again.' })); }
       parse(text.current, delimiter);
     })}
     onDelimiter={(d) => { setDelimiter(d); if (text.current) parse(text.current, d); }}
@@ -178,13 +190,18 @@ export function CsvImport({ listId, fields }: { listId: string; fields: ListFiel
       while (next.current < accepted.current.length) {
         const batch = accepted.current[next.current];
         const result = await importCsv(listId, batch, state.mapping, state.consent);
-        if (!result?.ok || !result.data) throw new Error(result && !result.ok ? result.error : failure());
+        if (!result?.ok || !result.data) return serverFailure(result);
         actual.current.push(...result.data); next.current++;
         const completed = accepted.current.slice(0, next.current).reduce((n, b) => n + b.length, 0);
         setState((s) => ({ ...s, completed, results: [...actual.current].sort((a, b) => a.row - b.row) }));
       }
       setState((s) => ({ ...s, phase: 'done' }));
     })}
+    onReviewMapping={() => {
+      accepted.current = []; next.current = 0; actual.current = [];
+      setState((s) => ({ ...s, phase: 'mapping', results: [], consent: false, completed: 0, total: 0, error: null,
+        mapping: s.mapping.map((m) => m.startsWith('field:') && !availableFields.some((f) => `field:${f.key}` === m) ? '' : m) }));
+    }}
     onReset={() => { text.current = ''; accepted.current = []; actual.current = []; next.current = 0; setState(initial()); }}
   />;
 }

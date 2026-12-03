@@ -2,6 +2,9 @@
 export const CSV_MAX_BYTES = 5 * 1024 * 1024;
 export const CSV_MAX_ROWS = 10_000;
 export const CSV_BATCH = 100;
+/** Identifies reversible formula escaping without changing arbitrary third-party CSV uploads. */
+export const CSV_EXPORT_MARKER = '_gentlemail_csv';
+export const CSV_EXPORT_VERSION = 'escaped-v1';
 export type CsvRow = { row: number; values: string[] };
 export type CsvMapping = string[];
 export type CsvResult = { row: number; email: string; outcome: 'added' | 'updated' | 'left' | 'erased' | 'invalid_email' | 'invalid_field' | 'invalid_language' | 'duplicate'; field?: string };
@@ -12,7 +15,7 @@ export function parseCsv(text: string, delimiter: ',' | ';'): ParsedCsv {
   text = text.replace(/^\uFEFF/, '');
   const records: CsvRow[] = [];
   let cells: string[] = [], value = '', quoted = false, closed = false, row = 1, line = 1;
-  const cell = () => { cells.push(value); value = ''; closed = false; if (cells.length > 100) throw new Error('columns'); };
+  const cell = () => { cells.push(value); value = ''; closed = false; if (cells.length > 101) throw new Error('columns'); };
   const record = () => {
     cell();
     if (cells.some((v) => v.trim())) records.push({ row, values: cells });
@@ -34,13 +37,23 @@ export function parseCsv(text: string, delimiter: ',' | ';'): ParsedCsv {
   const header = records.shift();
   if (!header || !records.length) throw new Error('empty');
   if (records.some((r) => r.values.length !== header.values.length)) throw new Error('columns');
+  const marker = header.values.indexOf(CSV_EXPORT_MARKER);
+  if (marker >= 0) {
+    if (header.values.lastIndexOf(CSV_EXPORT_MARKER) !== marker || records.some((r) => r.values[marker] !== CSV_EXPORT_VERSION)) throw new Error('version');
+    header.values.splice(marker, 1);
+    for (const record of records) {
+      record.values.splice(marker, 1);
+      record.values = record.values.map((v) => v.startsWith("'") ? v.slice(1) : v);
+    }
+  }
+  if (header.values.length > 100) throw new Error('columns');
   return { headers: header.values, rows: records };
 }
 
 /** Formula-safe cells for spreadsheet programs, including leading whitespace and control characters. */
 export function csvCell(value: unknown): string {
   let s = String(value ?? '');
-  if (typeof value !== 'number' && (/^[\s\u0000-\u001f]*[=+@-]/.test(s) || /^[\t\r\n]/.test(s))) s = "'" + s;
+  if (typeof value !== 'number' && (s.startsWith("'") || /^[\s\u0000-\u001f]*[=+@-]/.test(s) || /^[\t\r\n]/.test(s))) s = "'" + s;
   return '"' + s.replaceAll('"', '""') + '"';
 }
 export const csvRecord = (cells: unknown[]) => cells.map(csvCell).join(',') + '\r\n';

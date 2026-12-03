@@ -235,11 +235,6 @@ msgid "dock.made_room"
 msgstr "{closed, plural, one {An older message closed to make room. It's kept in Drafts.} other {# older messages closed to make room. They're kept in Drafts.}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:73
-msgid "csv.progress"
-msgstr "{completed} of {total} rows processed."
-
-#. js-lingui-explicit-id
 #: src/app/components/shell-view.tsx:94
 msgid "shell.unread_count"
 msgstr "{count, plural, one {# unread} other {# unread}}"
@@ -304,6 +299,11 @@ msgstr "{name} is already added."
 #: src/app/pages/mailbox.tsx:218
 msgid "thread.people"
 msgstr "{people, plural, one {# person} other {# people}}"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:76
+msgid "csv.progress"
+msgstr "{total, plural, one {{completed} of # row processed.} other {{completed} of # rows processed.}}"
 
 #. js-lingui-explicit-id
 #: src/app/components/mailbox-switcher.tsx:58
@@ -848,7 +848,7 @@ msgid "developers.webhook_http_note"
 msgstr "Check the signature and reject timestamps older than five minutes. Answer with any 2xx status within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h. Attachment URLs need a key with the Read permission."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:64
+#: src/app/components/list-csv.tsx:67
 msgid "csv.checking"
 msgstr "Checking rows…"
 
@@ -858,7 +858,7 @@ msgid "mfa.checking"
 msgstr "Checking…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:156
+#: src/app/components/list-csv.tsx:168
 msgid "csv.file_limit"
 msgstr "Choose a CSV file no larger than 5 MiB."
 
@@ -868,13 +868,13 @@ msgid "switcher.choose"
 msgstr "Choose a mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:85
+#: src/app/components/list-csv.tsx:89
 msgid "csv.reset"
 msgstr "Choose another file"
 
 #. js-lingui-explicit-id
-#: src/app/actions/list-csv.ts:15
-#: src/app/actions/list-csv.ts:21
+#: src/app/actions/list-csv.ts:19
+#: src/app/actions/list-csv.ts:29
 msgid "csv.invalid_mapping"
 msgstr "Choose each column once, including one email column, then preview again."
 
@@ -926,7 +926,7 @@ msgid "dock.collapse"
 msgstr "Collapse"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:52
+#: src/app/components/list-csv.tsx:55
 msgid "csv.comma"
 msgstr "Comma (,)"
 
@@ -936,7 +936,7 @@ msgid "lists.field_name_example"
 msgstr "Company"
 
 #. js-lingui-explicit-id
-#: src/app/actions/list-csv.ts:49
+#: src/app/actions/list-csv.ts:59
 msgid "csv.consent_needed"
 msgstr "Confirm these people agreed to receive this list before importing."
 
@@ -960,6 +960,11 @@ msgstr "connected {0}"
 #: src/app/components/connections.tsx:45
 msgid "connections.title"
 msgstr "Connected assistants"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:29
+msgid "csv.connection_retry"
+msgstr "Connection interrupted. Completed batches are kept. Retry the remaining rows."
 
 #. js-lingui-explicit-id
 #: src/app/pages/security.tsx:61
@@ -994,7 +999,7 @@ msgid "keys.copy_key"
 msgstr "Copy your key"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:131
+#: src/app/components/list-csv.tsx:136
 msgid "csv.parse_error"
 msgstr "Could not read this CSV. Use UTF-8, the correct separator, matching columns and closed quotes; maximum 100 columns, 10,000 rows and 5 MiB."
 
@@ -1034,7 +1039,7 @@ msgid "keys.creating"
 msgstr "Creating…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:47
+#: src/app/components/list-csv.tsx:50
 msgid "csv.file"
 msgstr "CSV file"
 
@@ -1242,7 +1247,7 @@ msgid "mfa.save_first"
 msgstr "Download or copy them first"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:84
+#: src/app/components/list-csv.tsx:87
 msgid "csv.report"
 msgstr "Download row results"
 
@@ -1299,8 +1304,8 @@ msgid "signin.email"
 msgstr "Email"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:36
-#: src/app/components/list-csv.tsx:90
+#: src/app/components/list-csv.tsx:39
+#: src/app/components/list-csv.tsx:94
 #: src/app/pages/lists-views.tsx:233
 msgid "lists.email"
 msgstr "Email"
@@ -1423,7 +1428,7 @@ msgid "switcher.find"
 msgstr "Find a mailbox…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:37
+#: src/app/components/list-csv.tsx:40
 #: src/app/pages/lists-views.tsx:237
 msgid "lists.first_name"
 msgstr "First name"
@@ -1627,7 +1632,7 @@ msgid "mfa.save_codes_body"
 msgstr "If you lose your phone, each of these codes lets you sign in once. Keep them somewhere safe, like your password manager. This is the only time they're shown."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:36
+#: src/app/components/list-csv.tsx:39
 msgid "csv.ignore"
 msgstr "Ignore column"
 
@@ -1637,28 +1642,28 @@ msgid "lists.source_import"
 msgstr "Import"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:42
+#: src/app/components/list-csv.tsx:45
 #: src/app/pages/lists-views.tsx:404
 msgid "csv.import"
 msgstr "Import CSV"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:75
+#: src/app/components/list-csv.tsx:78
 msgid "csv.done"
 msgstr "Import finished. These are the actual results; statuses may have changed since preview."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:78
+#: src/app/components/list-csv.tsx:81
 msgid "csv.start"
 msgstr "Import subscribers"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:68
+#: src/app/components/list-csv.tsx:71
 msgid "csv.summary"
 msgstr "Import summary"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:78
+#: src/app/components/list-csv.tsx:81
 msgid "csv.running"
 msgstr "Importing…"
 
@@ -1745,7 +1750,7 @@ msgid "admin.key_revoked_programs_using"
 msgstr "Key revoked. Programs using it are refused from now on."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:38
+#: src/app/components/list-csv.tsx:41
 #: src/app/pages/lists-views.tsx:245
 #: src/app/pages/lists-views.tsx:250
 #: src/app/pages/lists-views.tsx:469
@@ -1758,7 +1763,7 @@ msgid "menu.language"
 msgstr "Language"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:37
+#: src/app/components/list-csv.tsx:40
 #: src/app/pages/lists-views.tsx:240
 msgid "lists.last_name"
 msgstr "Last name"
@@ -2683,7 +2688,7 @@ msgid "mfa.preparing"
 msgstr "Preparing…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:64
+#: src/app/components/list-csv.tsx:67
 msgid "csv.preview"
 msgstr "Preview import"
 
@@ -2939,7 +2944,7 @@ msgid "admin.reset_title"
 msgstr "Reset two-step verification for {0}?"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:90
+#: src/app/components/list-csv.tsx:94
 msgid "csv.result"
 msgstr "Result"
 
@@ -2955,9 +2960,14 @@ msgid "developers.retry_now"
 msgstr "Retry now"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:78
+#: src/app/components/list-csv.tsx:81
 msgid "csv.retry"
 msgstr "Retry remaining rows"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:88
+msgid "csv.review_mapping"
+msgstr "Review column mapping"
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:290
@@ -2982,12 +2992,12 @@ msgid "admin.role"
 msgstr "Role"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:90
+#: src/app/components/list-csv.tsx:94
 msgid "csv.row"
 msgstr "Row"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:88
+#: src/app/components/list-csv.tsx:92
 msgid "csv.details"
 msgstr "Row details (first 100)"
 
@@ -3044,7 +3054,7 @@ msgid "admin.save_details"
 msgstr "Save details"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:157
+#: src/app/components/list-csv.tsx:169
 msgid "csv.encoding"
 msgstr "Save the CSV as UTF-8, then upload it again."
 
@@ -3158,7 +3168,7 @@ msgid "drafts.select_hint"
 msgstr "Select drafts to delete several at once"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:53
+#: src/app/components/list-csv.tsx:56
 msgid "csv.semicolon"
 msgstr "Semicolon (;)"
 
@@ -3227,7 +3237,7 @@ msgid "folder.sent"
 msgstr "Sent"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:50
+#: src/app/components/list-csv.tsx:53
 msgid "csv.delimiter"
 msgstr "Separator"
 
@@ -3396,7 +3406,7 @@ msgstr "Something people subscribe to, such as Product updates or a monthly news
 #. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:57
 #: src/app/components/compose-form.tsx:190
-#: src/app/components/list-csv.tsx:27
+#: src/app/components/list-csv.tsx:30
 msgid "common.failed_connection_generic"
 msgstr "Something went wrong. Check your connection and try again."
 
@@ -3696,7 +3706,7 @@ msgid "errors.page_body"
 msgstr "There's nothing at this address. The link may be mistyped or out of date."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:71
+#: src/app/components/list-csv.tsx:74
 msgid "csv.consent"
 msgstr "These people agreed to receive this list."
 
@@ -3788,10 +3798,15 @@ msgid "errors.list_body"
 msgstr "This list doesn't exist. It may have been deleted, or the link is wrong."
 
 #. js-lingui-explicit-id
-#: src/app/actions/list-csv.ts:12
+#: src/app/actions/list-csv.ts:16
 #: src/app/actions/lists.ts:30
 msgid "lists.list_gone"
 msgstr "This list no longer exists."
+
+#. js-lingui-explicit-id
+#: src/app/actions/list-csv.ts:22
+msgid "csv.fields_changed"
+msgstr "This list's fields changed. Review the column mapping and preview again. Completed batches stay saved."
 
 #. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:28
@@ -4090,7 +4105,7 @@ msgid "lists.status_unsubscribed"
 msgstr "Unsubscribed"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:67
+#: src/app/components/list-csv.tsx:70
 msgid "csv.kept_off"
 msgstr "Unsubscribed and bounced people stay off the list, even when their details are updated. Erased addresses are skipped."
 
@@ -4115,7 +4130,7 @@ msgid "csv.left"
 msgstr "Update details; stays off the list"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:42
+#: src/app/components/list-csv.tsx:45
 msgid "csv.help"
 msgstr "Upload up to 10,000 people (5 MiB), map the columns, then review before importing. Nothing is saved until you confirm."
 

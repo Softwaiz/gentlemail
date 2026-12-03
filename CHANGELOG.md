@@ -19,6 +19,8 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 ### Fixed
 - Assistant list tools add only the one person shown for confirmation, and startup instructions match their permissions. Deleted lists and a person's removed Lists and campaigns right no longer appear as usable assistant access. ([#67](https://github.com/Softwaiz/gentlemail/pull/67))
 
+- List CSV links download directly. Exported formula-like text and apostrophes survive re-import without changing subscriber details; supported language variants are accepted, retry errors are translated, and changed fields can be remapped. ([#68](https://github.com/Softwaiz/gentlemail/pull/68))
+
 ### Upgrading
 - Migration `0014_list_grants.sql` (the Lists permission on API keys), applied with `0013_lists.sql`. ([#66](https://github.com/Softwaiz/gentlemail/pull/66))
 - Migration `0013_lists.sql` (lists, subscribers and the Lists and campaigns right). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying, or signing in fails. ([#65](https://github.com/Softwaiz/gentlemail/pull/65))

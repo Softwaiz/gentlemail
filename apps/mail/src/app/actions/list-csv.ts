@@ -5,14 +5,22 @@ import { serverAction, serverQuery } from 'rwsdk/worker';
 import { campaignsOnly, fail, ok, type ActionResult } from './guards';
 import { CSV_BATCH, CSV_MAX_BYTES, type CsvMapping, type CsvRow, type CsvResult } from '@/lib/list-csv';
 import { fieldsOf, getList, readFieldValues, saveSubscribers, emitMemberEvents, type SubscriberInput } from '@/lib/lists';
+import { type ListField } from '@/lib/lists';
+import { isEmail } from '@/lib/util';
 import { isLocale } from '@/lib/i18n';
 import { t } from '@lingui/core/macro';
 
-async function process(listId: string, rows: CsvRow[], mapping: CsvMapping, preview: boolean): Promise<ActionResult<CsvResult[]>> {
+type CsvResponse = ActionResult<CsvResult[]> | { ok: false; error: string; code: 'mapping_changed'; fields: ListField[] };
+
+async function process(listId: string, rows: CsvRow[], mapping: CsvMapping, preview: boolean): Promise<CsvResponse> {
   if (!(await getList(listId))) return fail(t({ id: 'lists.list_gone', message: 'This list no longer exists.' }));
   const fields = await fieldsOf(listId);
   const allowed = new Set(['', 'email', 'first_name', 'last_name', 'language', ...fields.map((f) => `field:${f.key}`)]);
   if (!Array.isArray(mapping)) return fail(t({ id: 'csv.invalid_mapping', message: 'Choose each column once, including one email column, then preview again.' }));
+  if (mapping.some((m) => typeof m === 'string' && m.startsWith('field:') && !allowed.has(m))) {
+    return { ok: false, code: 'mapping_changed', fields,
+      error: t({ id: 'csv.fields_changed', message: "This list's fields changed. Review the column mapping and preview again. Completed batches stay saved." }) };
+  }
   const mapped = mapping.filter(Boolean);
   if (!Array.isArray(mapping) || mapping.length > 100 || mapping.filter((m) => m === 'email').length !== 1 ||
       new Set(mapped).size !== mapped.length || mapping.some((m) => !allowed.has(m)) || !Array.isArray(rows) || rows.length > CSV_BATCH || !rows.length ||
@@ -26,14 +34,16 @@ async function process(listId: string, rows: CsvRow[], mapping: CsvMapping, prev
   for (const row of rows) {
     const values = Object.fromEntries(mapping.flatMap((key, i) => key ? [[key, row.values[i].trim()]] : []));
     const email = values.email.toLowerCase();
-    const custom = Object.fromEntries(fields.filter((f) => `field:${f.key}` in values).map((f) => [f.key, values[`field:${f.key}`]]));
-    const { values: fieldValues, invalid } = readFieldValues(fields, custom);
     const result: CsvResult = { row: row.row, email, outcome: 'invalid_email' };
     results.push(result);
+    if (!isEmail(email)) continue;
+    const custom = Object.fromEntries(fields.filter((f) => `field:${f.key}` in values).map((f) => [f.key, values[`field:${f.key}`]]));
+    const { values: fieldValues, invalid } = readFieldValues(fields, custom);
     if (invalid) { result.outcome = 'invalid_field'; result.field = invalid.label; continue; }
-    if (values.language && !isLocale(values.language)) { result.outcome = 'invalid_language'; continue; }
+    const language = values.language?.toLowerCase().split(/[-_]/)[0];
+    if (language && !isLocale(language)) { result.outcome = 'invalid_language'; continue; }
     indices.push(results.length - 1);
-    inputs.push({ email, ...(values.first_name !== undefined && { firstName: values.first_name }), ...(values.last_name !== undefined && { lastName: values.last_name }), ...(values.language !== undefined && { language: values.language || null }), fields: fieldValues });
+    inputs.push({ email, ...(values.first_name !== undefined && { firstName: values.first_name }), ...(values.last_name !== undefined && { lastName: values.last_name }), ...(values.language !== undefined && { language: language || null }), fields: fieldValues });
   }
   const saved = await saveSubscribers(listId, inputs, 'import', preview);
   for (let i = 0; i < saved.length; i++) results[indices[i]].outcome = saved[i].outcome;

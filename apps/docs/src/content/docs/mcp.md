@@ -123,3 +123,11 @@ On macOS, use `security find-generic-password -s gentlemail -w` instead. With 1P
 - Registration takes up to 5 redirect URIs of up to 500 characters, and 10 registrations a minute from one address (`429 slow_down` beyond).
 - An assistant left with no access, an admin's included (for anyone else's, when its person can no longer open any of its mailboxes), gets `401 invalid_token`, and refreshing fails with `invalid_grant`, so it signs in again. The same goes for refreshing while the admin requires two-step verification the person hasn't set up (`/mcp` answers `403 mfa_required`). JSON-RPC batches (older protocol versions) hold at most 10 messages.
 - `/mcp`, the OAuth endpoints and the discovery documents answer any site (CORS), for assistants that run in a browser. They read only the tokens sent with the request, never the webmail's cookies.
+
+### Choosing lists when connecting
+
+The consent screen lets people with the **Lists and campaigns** right share lists separately from mailboxes. Start with Read for an assistant that only needs counts or to find people; add Write only when it should add or update subscribers. A person whose Lists and campaigns right is removed loses list access through their assistant too.
+
+![Assistant consent with separate list permissions on a computer.](/docs/screenshots/assistant-lists-desktop.png)
+
+![Assistant consent with list permissions on a phone.](/docs/screenshots/assistant-lists-phone.png)

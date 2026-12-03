@@ -1,0 +1,51 @@
+name: Feature proposal
+description: Propose something new, before building it. We agree on it here first, then it can be built.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A feature starts here, **before any code**: it may overlap with something already planned, or need a different shape. Once a maintainer marks it agreed, you (or we) can build it. See CONTRIBUTING.md.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What can't people do today, or what goes wrong? Who runs into it?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: What people would see and do. Screens, settings, API endpoints, as it applies.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How we'll know it's done
+      description: What must be true when it ships, including what the tests will check.
+    validations:
+      required: true
+  - type: textarea
+    id: access
+    attributes:
+      label: Access and privacy
+      description: Who can see or change what? What must someone without access never get? Does anything leave the instance (a push service, a third party)?
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Not included
+      description: What this deliberately leaves out, so it stays small enough to review.
+  - type: dropdown
+    id: build
+    attributes:
+      label: Would you build it?
+      options:
+        - Yes, once it's agreed
+        - I'd like help
+        - No, just proposing
+    validations:
+      required: true

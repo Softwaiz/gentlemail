@@ -634,7 +634,7 @@ msgid "access.all_of"
 msgstr "All of {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:53
+#: src/app/pages/oauth-views.tsx:61
 msgid "oauth.allow"
 msgstr "Allow"
 
@@ -654,9 +654,14 @@ msgid "oauth.dest_local"
 msgstr "An app on this computer, not a website."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:19
+#: src/app/pages/oauth-views.tsx:20
 msgid "oauth.intro"
 msgstr "An app that calls itself <0>“{clientName}”</0> wants to use mail as <1>{userEmail}</1>. Choose what it may read, organize and send. You can disconnect it at any time under Security."
+
+#. js-lingui-explicit-id
+#: src/app/pages/oauth-views.tsx:26
+msgid "oauth.intro_lists"
+msgstr "An app that calls itself <0>“{clientName}”</0> wants to use your lists as <1>{userEmail}</1>. Choose which lists it may read and add people to. You can disconnect it at any time under Security."
 
 #. js-lingui-explicit-id
 #: src/app/actions/lists.ts:186
@@ -806,7 +811,7 @@ msgstr "Can't scan it? Choose “Enter a setup key” in the app and type:"
 #: src/app/components/compose-dock.tsx:202
 #: src/app/components/compose-form.tsx:616
 #: src/app/components/mfa-panel.tsx:188
-#: src/app/pages/oauth-views.tsx:56
+#: src/app/pages/oauth-views.tsx:64
 msgid "common.cancel"
 msgstr "Cancel"
 
@@ -1563,7 +1568,7 @@ msgid "mfa.saved"
 msgstr "I've saved them"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:27
+#: src/app/pages/oauth-views.tsx:35
 msgid "oauth.given_to"
 msgstr "If you allow it, access is given to"
 
@@ -3442,12 +3447,12 @@ msgid "oauth.bad_redirect"
 msgstr "The app asked to send you back to an address it didn't register. Nothing was shared."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:32
+#: src/app/pages/oauth-views.tsx:40
 msgid "oauth.check_site"
 msgstr "The app picks its own name, so check this address instead: for Claude it is the website claude.ai. If you didn't just start connecting an assistant yourself, choose Cancel."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:36
+#: src/app/pages/oauth-views.tsx:44
 msgid "oauth.check"
 msgstr "The app picks its own name, so check this address instead. If you didn't just start connecting an assistant yourself, choose Cancel."
 
@@ -4149,7 +4154,7 @@ msgid "admin.role_own"
 msgstr "You can't change your own role."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:49
+#: src/app/pages/oauth-views.tsx:57
 msgid "oauth.nothing"
 msgstr "You can't open any mailbox yet, so there is nothing to share. Ask an admin."
 

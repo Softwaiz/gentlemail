@@ -16,11 +16,19 @@ export function AuthorizeView({ clientName, userEmail, targets, allowAll, lists,
   return (
     <AuthCard title={t({ id: "oauth.title", message: "Connect an assistant" })} err={err}>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        <Trans id="oauth.intro">
-          An app that calls itself <span className={strong}>“{clientName}”</span> wants to use mail as{" "}
-          <span className={strong}>{userEmail}</span>. Choose what it may read, organize and send. You can disconnect it at any time
-          under Security.
-        </Trans>
+        {shareableMail ? (
+          <Trans id="oauth.intro">
+            An app that calls itself <span className={strong}>“{clientName}”</span> wants to use mail as{" "}
+            <span className={strong}>{userEmail}</span>. Choose what it may read, organize and send. You can disconnect it at any time
+            under Security.
+          </Trans>
+        ) : (
+          <Trans id="oauth.intro_lists">
+            An app that calls itself <span className={strong}>“{clientName}”</span> wants to use your lists as{" "}
+            <span className={strong}>{userEmail}</span>. Choose which lists it may read and add people to. You can disconnect it at any
+            time under Security.
+          </Trans>
+        )}
       </p>
       {/* Anyone can register an app under any name, so the address is what to check. */}
       <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-sm">

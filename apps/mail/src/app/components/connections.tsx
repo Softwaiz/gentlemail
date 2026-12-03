@@ -39,7 +39,11 @@ export function Connections({
     else byKey.set(g.key_id, [g]);
   }
   const listsByKey = new Map<string, ListGrant[]>();
-  for (const g of listGrants) listsByKey.set(g.key_id, [...(listsByKey.get(g.key_id) ?? []), g]);
+  for (const g of listGrants) {
+    const list = listsByKey.get(g.key_id);
+    if (list) list.push(g);
+    else listsByKey.set(g.key_id, [g]);
+  }
   return (
     <Section
       title={t({ id: "connections.title", message: "Connected assistants" })}

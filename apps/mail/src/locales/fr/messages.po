@@ -633,7 +633,7 @@ msgid "access.all_of"
 msgstr "Tout {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:53
+#: src/app/pages/oauth-views.tsx:61
 msgid "oauth.allow"
 msgstr "Autoriser"
 
@@ -653,9 +653,14 @@ msgid "oauth.dest_local"
 msgstr "Une application sur cet ordinateur, pas un site web."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:19
+#: src/app/pages/oauth-views.tsx:20
 msgid "oauth.intro"
 msgstr "Une application qui se présente comme <0>« {clientName} »</0> veut utiliser le courrier en tant que <1>{userEmail}</1>. Choisissez ce qu'elle peut lire, organiser et envoyer. Vous pouvez la déconnecter à tout moment dans Sécurité."
+
+#. js-lingui-explicit-id
+#: src/app/pages/oauth-views.tsx:26
+msgid "oauth.intro_lists"
+msgstr "Une application qui se présente comme <0>« {clientName} »</0> veut utiliser vos listes en tant que <1>{userEmail}</1>. Choisissez les listes qu'elle peut lire et auxquelles elle peut ajouter des personnes. Vous pouvez la déconnecter à tout moment dans Sécurité."
 
 #. js-lingui-explicit-id
 #: src/app/actions/lists.ts:186
@@ -805,7 +810,7 @@ msgstr "Impossible de le scanner ? Choisissez « Saisir une clé de configurat
 #: src/app/components/compose-dock.tsx:202
 #: src/app/components/compose-form.tsx:616
 #: src/app/components/mfa-panel.tsx:188
-#: src/app/pages/oauth-views.tsx:56
+#: src/app/pages/oauth-views.tsx:64
 msgid "common.cancel"
 msgstr "Annuler"
 
@@ -1562,7 +1567,7 @@ msgid "mfa.saved"
 msgstr "Je les ai enregistrés"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:27
+#: src/app/pages/oauth-views.tsx:35
 msgid "oauth.given_to"
 msgstr "Si vous l'autorisez, l'accès est donné à"
 
@@ -3441,12 +3446,12 @@ msgid "oauth.bad_redirect"
 msgstr "L'application a demandé à vous renvoyer vers une adresse qu'elle n'a pas déclarée. Rien n'a été partagé."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:32
+#: src/app/pages/oauth-views.tsx:40
 msgid "oauth.check_site"
 msgstr "L'application choisit son propre nom, vérifiez donc plutôt cette adresse : pour Claude, c'est le site claude.ai. Si vous n'êtes pas vous-même en train de connecter un assistant, choisissez Annuler."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:36
+#: src/app/pages/oauth-views.tsx:44
 msgid "oauth.check"
 msgstr "L'application choisit son propre nom, vérifiez donc plutôt cette adresse. Si vous n'êtes pas vous-même en train de connecter un assistant, choisissez Annuler."
 
@@ -4148,7 +4153,7 @@ msgid "admin.role_own"
 msgstr "Vous ne pouvez pas changer votre propre rôle."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth-views.tsx:49
+#: src/app/pages/oauth-views.tsx:57
 msgid "oauth.nothing"
 msgstr "Vous ne pouvez encore ouvrir aucune boîte mail, il n'y a donc rien à partager. Demandez à un administrateur."
 

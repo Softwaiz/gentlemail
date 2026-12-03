@@ -104,7 +104,7 @@ export async function listGrantsFromForm(form: FormData): Promise<ListGrant[]> {
   return grants;
 }
 
-export const listGrantStatements = (keyId: string, grants: ListGrant[]) => [
+const listGrantStatements = (keyId: string, grants: ListGrant[]) => [
   env.DB.prepare("DELETE FROM api_key_list_grants WHERE key_id = ?").bind(keyId),
   ...grants.map((g) =>
     env.DB.prepare("INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) VALUES (?, ?, ?, ?)").bind(keyId, g.list_id, g.can_read, g.can_write),

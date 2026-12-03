@@ -860,7 +860,7 @@ msgid "mfa.checking"
 msgstr "Checking…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:154
+#: src/app/components/list-csv.tsx:156
 msgid "csv.file_limit"
 msgstr "Choose a CSV file no larger than 5 MiB."
 
@@ -878,7 +878,7 @@ msgstr "Choose another file"
 #: src/app/actions/list-csv.ts:15
 #: src/app/actions/list-csv.ts:21
 msgid "csv.invalid_mapping"
-msgstr "Choose each column once, including one email column. Send at most 100 rows per batch."
+msgstr "Choose each column once, including one email column, then preview again."
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:451
@@ -3046,7 +3046,7 @@ msgid "admin.save_details"
 msgstr "Save details"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:155
+#: src/app/components/list-csv.tsx:157
 msgid "csv.encoding"
 msgstr "Save the CSV as UTF-8, then upload it again."
 

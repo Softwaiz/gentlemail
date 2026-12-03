@@ -12,13 +12,13 @@ async function process(listId: string, rows: CsvRow[], mapping: CsvMapping, prev
   if (!(await getList(listId))) return fail(t({ id: 'lists.list_gone', message: 'This list no longer exists.' }));
   const fields = await fieldsOf(listId);
   const allowed = new Set(['', 'email', 'first_name', 'last_name', 'language', ...fields.map((f) => `field:${f.key}`)]);
-  if (!Array.isArray(mapping)) return fail(t({ id: 'csv.invalid_mapping', message: 'Choose each column once, including one email column. Send at most 100 rows per batch.' }));
+  if (!Array.isArray(mapping)) return fail(t({ id: 'csv.invalid_mapping', message: 'Choose each column once, including one email column, then preview again.' }));
   const mapped = mapping.filter(Boolean);
   if (!Array.isArray(mapping) || mapping.length > 100 || mapping.filter((m) => m === 'email').length !== 1 ||
       new Set(mapped).size !== mapped.length || mapping.some((m) => !allowed.has(m)) || !Array.isArray(rows) || rows.length > CSV_BATCH || !rows.length ||
       rows.some((r) => !r || !Number.isInteger(r.row) || r.row < 1 || !Array.isArray(r.values) || r.values.length !== mapping.length || r.values.some((v) => typeof v !== 'string' || v.length > CSV_MAX_BYTES)) ||
       JSON.stringify(rows).length > 6 * CSV_MAX_BYTES) {
-    return fail(t({ id: 'csv.invalid_mapping', message: 'Choose each column once, including one email column. Send at most 100 rows per batch.' }));
+    return fail(t({ id: 'csv.invalid_mapping', message: 'Choose each column once, including one email column, then preview again.' }));
   }
   const results: CsvResult[] = [];
   const inputs: SubscriberInput[] = [];

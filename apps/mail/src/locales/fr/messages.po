@@ -859,7 +859,7 @@ msgid "mfa.checking"
 msgstr "Vérification…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:154
+#: src/app/components/list-csv.tsx:156
 msgid "csv.file_limit"
 msgstr "Choisissez un fichier CSV de 5 Mio maximum."
 
@@ -877,7 +877,7 @@ msgstr "Choisir un autre fichier"
 #: src/app/actions/list-csv.ts:15
 #: src/app/actions/list-csv.ts:21
 msgid "csv.invalid_mapping"
-msgstr "Choisissez chaque colonne une seule fois, dont une colonne e-mail. Envoyez au maximum 100 lignes par lot."
+msgstr "Choisissez chaque colonne une seule fois, dont une colonne e-mail, puis relancez l’aperçu."
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:451
@@ -3045,7 +3045,7 @@ msgid "admin.save_details"
 msgstr "Enregistrer"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:155
+#: src/app/components/list-csv.tsx:157
 msgid "csv.encoding"
 msgstr "Enregistrez le CSV en UTF-8, puis importez-le à nouveau."
 

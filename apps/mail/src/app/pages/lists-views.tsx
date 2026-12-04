@@ -1,5 +1,5 @@
-import { CsvImport } from "@/app/components/list-csv";
-import { Download, Plus, Search, Trash2, Upload, Users } from "lucide-react";
+import { ListMenu } from "@/app/components/list-menu";
+import { Plus, Search, Trash2, Users } from "lucide-react";
 import {
   addFieldAction,
   addSubscriberAction,
@@ -8,7 +8,6 @@ import {
   eraseSubscriberAction,
   removeFieldAction,
   unsubscribeAction,
-  updateListAction,
   updateSubscriberAction,
 } from "@/app/actions/lists";
 import { ActionButton, ConfirmAction, FormDialog } from "@/app/components/action-form";
@@ -22,7 +21,6 @@ import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { Textarea } from "@/app/components/ui/textarea";
-import { Hint } from "@/app/components/ui/tooltip";
 import type { Counts, FieldType, ListField, MemberSource, MemberStatus } from "@/lib/lists";
 import { cn } from "@/lib/utils";
 import { dateLocale } from "@/lib/util";
@@ -370,46 +368,17 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
 
   return (
     <>
+      {/* One main action and ⋮ for the rest: on a phone the main one fills the width; from sm, both sit right of the title. */}
       <PageHeader
+        className="sm:flex-nowrap"
+        actionsClassName="w-full flex-nowrap sm:w-auto"
         title={list.name}
         back={{ href: "/lists", label: t({ id: "lists.title", message: "Lists" }) }}
         sub={list.description || subscribedCount(counts.subscribed)}
       >
-        <CsvImport
-          listId={list.id}
-          fields={fields}
-          trigger={
-            <Button variant="outline" size="sm">
-              <Upload />
-              {t({ id: "csv.import_button", message: "Import" })}
-            </Button>
-          }
-        />
-        <Hint label={t({ id: "csv.export", message: "Export all subscribers as CSV" })}>
-          <Button asChild variant="outline" size="sm">
-            <a href={`/lists/${list.id}/export.csv`} download>
-              <Download />
-              {t({ id: "csv.export_button", message: "Export" })}
-            </a>
-          </Button>
-        </Hint>
         <FormDialog
           trigger={
-            <Button variant="outline" size="sm">
-              {t({ id: "lists.settings", message: "Settings" })}
-            </Button>
-          }
-          title={t({ id: "lists.settings_title", message: `${list.name} settings` })}
-          action={updateListAction}
-          submitLabel={t({ id: "lists.save", message: "Save" })}
-          wide
-        >
-          <input type="hidden" name="id" value={list.id} />
-          {listFields(list)}
-        </FormDialog>
-        <FormDialog
-          trigger={
-            <Button size="sm">
+            <Button className="max-sm:flex-1">
               <Plus /> {t({ id: "lists.add_subscriber", message: "Add subscriber" })}
             </Button>
           }
@@ -427,6 +396,17 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
             </span>
           </ConfirmBox>
         </FormDialog>
+        <ListMenu
+          listId={list.id}
+          listName={list.name}
+          fields={fields}
+          settings={
+            <>
+              <input type="hidden" name="id" value={list.id} />
+              {listFields(list)}
+            </>
+          }
+        />
       </PageHeader>
 
       <div className="flex flex-col gap-6">

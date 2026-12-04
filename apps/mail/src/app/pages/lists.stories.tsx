@@ -94,6 +94,21 @@ export const AddSubscriber: StoryObj<typeof ListView> = {
   },
 };
 
+/** One main action; import, export and settings are behind ⋮, and a menu item opens its dialog. */
+export const MoreActions: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: list,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(within(canvasElement).queryByRole("button", { name: "Settings" })).toBeNull();
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "More actions" }));
+    await expect((await page.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Import CSV…", "Export CSV", "Settings…"]);
+    await expect(page.getByRole("menuitem", { name: "Export CSV" })).toHaveAttribute("download");
+    await userEvent.click(page.getByRole("menuitem", { name: "Settings…" }));
+    await expect(await page.findByRole("dialog", { name: /settings/ })).toBeVisible();
+  },
+};
+
 /** Erasing asks for the address to be typed before the red button works. */
 export const Erase: StoryObj<typeof ListView> = {
   render: (args) => <ListView {...args} />,

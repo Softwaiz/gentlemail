@@ -251,8 +251,13 @@ function parseProblem(e: unknown) {
   }
 }
 
-export function CsvImport({ listId, fields, trigger }: { listId: string; fields: ListField[]; trigger: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+/** Opened by its `trigger`, or by whatever holds `open` (a menu item). */
+export function CsvImport({ listId, fields, trigger, open: openProp, onOpenChange }: {
+  listId: string; fields: ListField[]; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void;
+}) {
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   const [state, setState] = useState<CsvState>(initial);
   const [availableFields, setAvailableFields] = useState(fields);
   // A field added on the page after it loaded can be mapped too.

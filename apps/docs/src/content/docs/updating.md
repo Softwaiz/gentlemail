@@ -81,7 +81,7 @@ Skipping releases is fine: the same command applies every pending migration, old
 
 | Release | Migration | What it adds |
 |---|---|---|
-| Next release | `0013_lists.sql` | [Lists](/docs/guides/lists/) and their subscribers, and the **Lists and campaigns** right on people. Until it's applied, signing in fails. |
+| Next release | `0013_lists.sql`, `0014_list_grants.sql` | [Lists](/docs/guides/lists/) and their subscribers, the **Lists and campaigns** right on people, and the **Lists** permission on [API keys](/docs/api/lists/). Until they're applied, signing in fails. |
 | 0.9.0 | `0012_drafts.sql` | [Drafts](/docs/guides/drafts/) and their files. Until it's applied, sending works but drafts aren't saved. |
 | 0.8.0 | `0011_signatures.sql` | Formatted [signatures](/docs/guides/signatures/) and their logo. Until it's applied, mailbox settings can't be saved. |
 | 0.7.0 | `0010_user_language.sql` | Each person's [language](/docs/guides/languages/), saved on their account. Until it's applied, signing in fails. |

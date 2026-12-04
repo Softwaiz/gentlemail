@@ -1,6 +1,6 @@
 "use server";
 
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { serverAction } from "rwsdk/worker";
 import { type ActionResult, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
 import {
@@ -8,6 +8,7 @@ import {
   type FieldType,
   cleanName,
   deleteList,
+  emitMemberEvents,
   eraseSubscriber,
   fieldKeyProblem,
   fieldsOf,
@@ -151,7 +152,8 @@ export const addSubscriberAction = serverAction([
     if (!form.get("consent")) return fail(t({ id: "lists.consent_needed", message: "Only add people who agreed to receive this list. Tick the box to confirm they did." }));
     const { subscriber, invalid } = await readSubscriber(listId, form, true);
     if (invalid) return fieldInvalid(invalid.label);
-    const { outcome } = await saveSubscriber(listId, subscriber, "manual");
+    const { outcome, id } = await saveSubscriber(listId, subscriber, "manual");
+    if (outcome === "added" && id) waitUntil(emitMemberEvents("subscriber.subscribed", listId, [id]).catch((e) => console.error("list webhook failed", e)));
     switch (outcome) {
       case "invalid_email":
         return fail(t({ id: "lists.enter_email", message: "Enter a valid email address." }));
@@ -195,6 +197,7 @@ export const unsubscribeAction = serverAction([
   campaignsOnly,
   async (listId: string, subscriberId: string): Promise<ActionResult> => {
     if (!(await unsubscribe(listId, subscriberId, "manual"))) return fail(t({ id: "lists.not_subscribed", message: "This person isn't subscribed to this list." }));
+    waitUntil(emitMemberEvents("subscriber.unsubscribed", listId, [subscriberId]).catch((e) => console.error("list webhook failed", e)));
     return ok(t({ id: "lists.unsubscribed", message: "Unsubscribed. They won't get this list's campaigns any more." }));
   },
 ]);

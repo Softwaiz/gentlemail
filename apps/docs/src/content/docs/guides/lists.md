@@ -37,7 +37,7 @@ Adding someone who is already on the list updates their details. What you leave 
 
 **Unsubscribe** takes someone off the list. They stay in it, marked **Unsubscribed** with the date, so they're never added back by mistake:
 
-- Adding them again by hand (or through the API, or an import) updates their details but **doesn't subscribe them again**.
+- Adding them again by hand (or [through the API](/docs/api/lists/), or an import) updates their details but **doesn't subscribe them again**.
 - Only they can come back, by subscribing again themselves.
 
 Leaving one list doesn't take them off the others.
@@ -45,6 +45,10 @@ Leaving one list doesn't take them off the others.
 ### Erasing
 
 For someone who asked you to delete their data: **Erase**, then type their address. They're removed from every list, with everything known about them. Only a fingerprint of the address is kept (a hash), so an import or the API can't add them again. The address can't be read back from it, but someone with a copy of your database who already knows an address could check whether it was erased. They can still subscribe again themselves.
+
+## From your product
+
+An API key with the **Lists** permission adds the people who sign up to your product, keeps their details up to date and unsubscribes them, and [webhooks](/docs/webhooks/) tell your product when someone joins or leaves. See [Lists and subscribers](/docs/api/lists/).
 
 ## Fields
 
@@ -54,4 +58,4 @@ Removing a field keeps the values people already have, in case you add it back. 
 
 ## Deleting a list
 
-At the bottom of a list's page, in red: type its name to confirm. The list and who is on it are removed. People who aren't on any other list are removed too.
+At the bottom of a list's page, in red: type its name to confirm. The list and who is on it are removed. People who aren't on any other list are removed too. No `subscriber.unsubscribed` webhook is sent for them, and [API keys](/docs/api/lists/) lose their access to the list: a key that had only this one can't reach any list until you give it another.

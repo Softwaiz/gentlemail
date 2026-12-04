@@ -31,6 +31,9 @@ export type AccessTargets = {
 };
 /** "all" | "domain:<id>" | "mailbox:<id>" → permissions granted directly on it. */
 export type AccessValue = Record<string, Record<Perm, boolean>>;
+/** "all" | "list:<id>" → the Lists permissions granted on it. */
+export type ListAccessValue = Record<string, { read: boolean; write: boolean }>;
+export type ListTarget = { id: string; name: string };
 
 /** The permissions, in column order (the server's Scope; kept here, as this file runs in the browser). */
 type Perm = "read" | "organize" | "send";
@@ -201,8 +204,73 @@ export function AccessEditor({
   );
 }
 
+const LIST_COLUMNS = "grid-cols-[minmax(0,1fr)_repeat(2,52px)] sm:grid-cols-[minmax(0,1fr)_repeat(2,64px)]";
+
+/**
+ * Read / Write on every list or on some, apart from the mailboxes: a key for signups needs nothing else. Posts
+ * checkboxes "list_read" and "list_write" valued "all" or "list:<id>". A list covered by "All lists" shows as
+ * ticked and locked, and still posts its own grant.
+ */
+export function ListAccessEditor({ lists, initial }: { lists: ListTarget[]; initial: ListAccessValue }) {
+  const [value, setValue] = useState<ListAccessValue>(initial);
+  const own = (target: string, p: "read" | "write") => !!value[target]?.[p];
+  const toggle = (target: string, p: "read" | "write", on: boolean) =>
+    setValue((v) => ({ ...v, [target]: { ...(v[target] ?? { read: false, write: false }), [p]: on } }));
+  const perms = [
+    { perm: "read" as const, name: "list_read", label: t({ id: "keys.read", message: "Read" }) },
+    { perm: "write" as const, name: "list_write", label: t({ id: "keys.write", message: "Write" }) },
+  ];
+  const row = (target: string, title: string, hint?: string) => (
+    <div key={target} className={cn("grid items-center gap-2 px-3 py-2", LIST_COLUMNS, target === "all" ? "bg-muted/40" : "pl-5 sm:pl-7")}>
+      <div className="min-w-0">
+        <div className={cn("text-sm max-sm:[overflow-wrap:anywhere] sm:truncate", target === "all" && "font-medium")}>{title}</div>
+        {hint && <div className="text-xs text-muted-foreground sm:truncate">{hint}</div>}
+      </div>
+      {perms.map(({ perm, name, label: permLabel }) => {
+        const label = `${title}: ${permLabel}`;
+        return (
+          <div key={perm} className="grid place-items-center">
+            {target !== "all" && own("all", perm) ? (
+              <>
+                <Checkbox checked disabled aria-label={t({ id: "keys.included", message: `${label}: included by a broader line` })} />
+                {own(target, perm) && <input type="hidden" name={name} value={target} />}
+              </>
+            ) : (
+              <Checkbox name={name} value={target} checked={own(target, perm)} onCheckedChange={(c) => toggle(target, perm, c === true)} aria-label={label} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+  return (
+    <div className="grid gap-2">
+      <div className="overflow-hidden rounded-md border">
+        <div className={cn("grid gap-2 border-b px-3 py-1.5 text-[11px] font-medium text-muted-foreground sm:text-xs", LIST_COLUMNS)}>
+          <span>{t({ id: "keys.lists_access", message: "Lists" })}</span>
+          {perms.map(({ perm, label }) => (
+            <span key={perm} className="text-center">
+              {label}
+            </span>
+          ))}
+        </div>
+        <div className="max-h-[30vh] divide-y overflow-y-auto">
+          {row("all", t({ id: "keys.all_lists", message: "All lists" }), t({ id: "keys.every_list_now_later", message: "Every list, now and later" }))}
+          {lists.map((l) => row(`list:${l.id}`, l.name))}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        <Trans id="keys.list_perms_help">
+          <strong className="font-medium text-foreground">Read</strong>: see lists and their subscribers.{" "}
+          <strong className="font-medium text-foreground">Write</strong>: add, change and unsubscribe people, for example from your product's sign-up.
+        </Trans>
+      </p>
+    </div>
+  );
+}
+
 /** Create an API key; the key is shown once, inside the dialog, and never put in the page or a URL. */
-export function NewKeyDialog({ targets }: { targets: AccessTargets }) {
+export function NewKeyDialog({ targets, lists }: { targets: AccessTargets; lists: ListTarget[] }) {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<{ name: string; key: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -269,6 +337,7 @@ export function NewKeyDialog({ targets }: { targets: AccessTargets }) {
               <Input id="key-name" name="name" placeholder={t({ id: "keys.invoice_agent", message: "Invoice agent" })} required autoFocus />
             </div>
             <AccessEditor targets={targets} initial={{}} />
+            <ListAccessEditor lists={lists} initial={{}} />
             <FormError error={error} />
             <DialogFooter>
               <DialogClose asChild>
@@ -293,11 +362,15 @@ export function EditKeyAccessDialog({
   name,
   targets,
   initial,
+  lists,
+  listInitial,
 }: {
   keyId: string;
   name: string;
   targets: AccessTargets;
   initial: AccessValue;
+  lists: ListTarget[];
+  listInitial: ListAccessValue;
 }) {
   const [open, setOpen] = useState(false);
   const { run, pending, error, setError } = useServerAction(updateKeyAccessAction, { onSuccess: () => setOpen(false) });
@@ -328,6 +401,7 @@ export function EditKeyAccessDialog({
           </DialogHeader>
           {/* Remount with fresh values each time the dialog opens. */}
           {open && <AccessEditor targets={targets} initial={initial} />}
+          {open && <ListAccessEditor lists={lists} initial={listInitial} />}
           <FormError error={error} />
           <DialogFooter>
             <DialogClose asChild>

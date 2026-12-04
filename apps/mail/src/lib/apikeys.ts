@@ -80,8 +80,46 @@ export const grantStatements = (keyId: string, grants: Grant[]) => [
   ),
 ];
 
+/* ---------- The Lists permission ---------- */
+
+/** Read and/or write on every list (list_id "") or on one list. Separate from mailbox grants. */
+export type ListGrant = { list_id: string; can_read: number; can_write: number };
+export type ListPerm = "read" | "write";
+
+/**
+ * Reads the Lists part of the key dialog: checkboxes "list_read" and "list_write" whose values are "all" or
+ * "list:<id>". Lists that no longer exist are dropped.
+ */
+export async function listGrantsFromForm(form: FormData): Promise<ListGrant[]> {
+  const read = new Set(form.getAll("list_read").map(String));
+  const write = new Set(form.getAll("list_write").map(String));
+  const { results } = await env.DB.prepare("SELECT id FROM lists").all<{ id: string }>();
+  const known = new Set(["all", ...results.map((l) => `list:${l.id}`)]);
+  const grants: ListGrant[] = [];
+  for (const target of new Set([...read, ...write])) {
+    if (!known.has(target)) continue;
+    grants.push({ list_id: target === "all" ? "" : target.slice(5), can_read: read.has(target) ? 1 : 0, can_write: write.has(target) ? 1 : 0 });
+  }
+  return grants;
+}
+
+const listGrantStatements = (keyId: string, grants: ListGrant[]) => [
+  env.DB.prepare("DELETE FROM api_key_list_grants WHERE key_id = ?").bind(keyId),
+  ...grants.map((g) =>
+    env.DB.prepare("INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) VALUES (?, ?, ?, ?)").bind(keyId, g.list_id, g.can_read, g.can_write),
+  ),
+];
+
+/** The Lists grants of every live API key (one query). */
+export async function listActiveListGrants(): Promise<(ListGrant & { key_id: string })[]> {
+  const { results } = await env.DB.prepare(
+    "SELECT g.* FROM api_key_list_grants g JOIN api_keys k ON k.id = g.key_id WHERE k.revoked_at IS NULL AND k.user_id IS NULL",
+  ).all<ListGrant & { key_id: string }>();
+  return results;
+}
+
 /** Creates a key and returns the plain value. It is shown once and only its hash is stored. */
-export async function createApiKey(input: { name: string; grants: Grant[]; userId: string }) {
+export async function createApiKey(input: { name: string; grants: Grant[]; listGrants?: ListGrant[]; userId: string }) {
   const key = `gm_${b64url(crypto.getRandomValues(new Uint8Array(32)))}`;
   const id = newId();
   await env.DB.batch([
@@ -90,6 +128,7 @@ export async function createApiKey(input: { name: string; grants: Grant[]; userI
        VALUES (?, ?, ?, ?, NULL, '', ?, ?)`,
     ).bind(id, input.name, key.slice(0, 10), await sha256(key), input.userId, now()),
     ...grantStatements(id, input.grants),
+    ...listGrantStatements(id, input.listGrants ?? []),
   ]);
   return { id, key };
 }
@@ -99,10 +138,11 @@ export async function createApiKey(input: { name: string; grants: Grant[]; userI
  * api_keys.mailbox_id, whose ON DELETE CASCADE would otherwise delete the key
  * along with that mailbox.
  */
-export async function setApiKeyGrants(keyId: string, grants: Grant[]) {
+export async function setApiKeyGrants(keyId: string, grants: Grant[], listGrants?: ListGrant[]) {
   await env.DB.batch([
     env.DB.prepare("UPDATE api_keys SET mailbox_id = NULL WHERE id = ?").bind(keyId),
     ...grantStatements(keyId, grants),
+    ...(listGrants ? listGrantStatements(keyId, listGrants) : []),
   ]);
 }
 
@@ -296,6 +336,40 @@ export async function authenticate(request: Request, scope: Scope | null, opts: 
   );
   return auth;
 }
+
+/** An API key checked for /api/v1/lists: its Lists grants. */
+export type ListAuth = { key: ApiKeyRow; grants: ListGrant[] };
+
+/**
+ * Checks the Bearer key for the lists endpoints: an API key (not a token from signing in) with a Lists grant
+ * allowing `perm` on at least one list. Which list it may use is checked per request with canList().
+ */
+export async function authenticateLists(request: Request, perm: ListPerm): Promise<ListAuth | Response> {
+  const header = request.headers.get("Authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token) return apiError(401, "unauthorized", "Send your API key as: Authorization: Bearer <key>");
+  if (token.startsWith(ACCESS_PREFIX)) return apiError(401, "unauthorized", "Tokens from signing in work on /mcp only. Use an API key here.");
+  const key = await env.DB.prepare("SELECT * FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL AND user_id IS NULL")
+    .bind(await sha256(token))
+    .first<ApiKeyRow>();
+  if (!key) return apiError(401, "unauthorized", "Unknown or revoked API key.");
+  const { results: grants } = await env.DB.prepare("SELECT list_id, can_read, can_write FROM api_key_list_grants WHERE key_id = ?")
+    .bind(key.id)
+    .all<ListGrant>();
+  if (!grants.some((g) => (perm === "read" ? g.can_read : g.can_write)))
+    return apiError(403, "forbidden", `This key has no "${perm}" permission on any list. Give it one under Lists in Admin → API & webhooks.`);
+  waitUntil(
+    env.DB.prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?")
+      .bind(now(), key.id)
+      .run()
+      .catch((e) => console.error("last_used_at update failed", e)),
+  );
+  return { key, grants };
+}
+
+/** Whether the key may read or write this list: a grant on every list or on that one. */
+export const canList = (auth: ListAuth, listId: string, perm: ListPerm) =>
+  auth.grants.some((g) => (g.list_id === "" || g.list_id === listId) && (perm === "read" ? g.can_read : g.can_write));
 
 /** What the key may do on this mailbox: the union of every grant that covers it. */
 export function permFor(auth: ApiAuth, mailbox: { id: string; address: string }): Perm {

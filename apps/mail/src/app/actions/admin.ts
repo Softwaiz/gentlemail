@@ -5,7 +5,7 @@ import { signatureProblemText } from "@/app/actions/signature-errors";
 import { readSignature } from "@/lib/signature";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
-import { createApiKey, endConnections, grantsFromForm, setApiKeyGrants } from "@/lib/apikeys";
+import { createApiKey, endConnections, grantsFromForm, listGrantsFromForm, setApiKeyGrants } from "@/lib/apikeys";
 import { createUser, currentSessionId, hashPassword } from "@/lib/auth";
 import { type Domain, type Mailbox, isDomainActive } from "@/lib/db";
 import { forgetUpdateNews } from "@/lib/updates";
@@ -235,10 +235,10 @@ export const createKeyAction = serverAction([
   async (form: FormData): Promise<ActionResult<{ name: string; key: string }>> => {
     const name = text(form, "name").slice(0, 80);
     if (!name) return fail(t({ id: "admin.give_key_name_such", message: "Give the key a name, such as the program that uses it." }));
-    const grants = await grantsFromForm(form);
-    if (!grants.length) return fail(t({ id: "admin.tick_read_organize_send", message: "Tick Read, Organize or Send on at least one line." }));
+    const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
+    if (!grants.length && !listGrants.length) return fail(t({ id: "admin.tick_read_organize_send", message: "Tick Read, Organize or Send on at least one line, or Read or Write on a list." }));
     // The key goes back in the action result only, never into a URL or the page.
-    const { key } = await createApiKey({ name, grants, userId: me().id });
+    const { key } = await createApiKey({ name, grants, listGrants, userId: me().id });
     return ok(t({ id: "admin.key_created", message: "Key created." }), { data: { name, key } });
   },
 ]);
@@ -249,9 +249,10 @@ export const updateKeyAccessAction = serverAction([
   async (id: string, form: FormData): Promise<ActionResult> => {
     const key = await env.DB.prepare("SELECT id FROM api_keys WHERE id = ? AND revoked_at IS NULL AND user_id IS NULL").bind(id).first();
     if (!key) return fail(t({ id: "admin.key_no_longer_exists", message: "This key no longer exists or was revoked." }));
-    const grants = await grantsFromForm(form);
-    if (!grants.length) return fail(t({ id: "admin.tick_read_organize_send_2", message: "Tick Read, Organize or Send on at least one line, or revoke the key instead." }));
-    await setApiKeyGrants(id, grants);
+    const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
+    if (!grants.length && !listGrants.length)
+      return fail(t({ id: "admin.tick_read_organize_send_2", message: "Tick Read, Organize or Send on at least one line, or Read or Write on a list, or revoke the key instead." }));
+    await setApiKeyGrants(id, grants, listGrants);
     return ok(t({ id: "admin.key_access_updated_applies", message: "Key access updated. It applies from the next request." }));
   },
 ]);

@@ -18,6 +18,10 @@ Programs send and read mail through the HTTP API, on the same mailboxes people u
 | `GET /messages/:id` | Read | One message, with its text, its original HTML and its attachments. |
 | `POST /messages/:id` | Organize | Mark read or unread, star, archive, trash, spam or move back to the inbox. |
 | `GET /attachments/:id` | Read | The file itself. |
+| `GET /lists`, `GET /lists/:id` | Lists: Read | The lists this key can read, with their counts and fields. |
+| `GET /lists/:id/subscribers[/:subscriber]` | Lists: Read | [Who is on a list](/docs/api/lists/#read), or one person by id or email. |
+| `PUT /lists/:id/subscribers` | Lists: Write | [Add or update people](/docs/api/lists/), one or up to 100. |
+| `PATCH`, `DELETE /lists/:id/subscribers/:subscriber` | Lists: Write | Change someone's details, or unsubscribe them. |
 
 Inside the app, **Admin → API & webhooks** has a quick reference with your instance's address filled in.
 

@@ -1,11 +1,16 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { env } from "cloudflare:workers";
 import { type AttachmentRow, type MessageRow, listAttachments, parseAddrs } from "./db";
-import { newId, now } from "./util";
+import { chunks, newId, now } from "./util";
 
-export type WebhookEvent = "message.received" | "message.sent";
-export const EVENTS: { id: WebhookEvent; label: string }[] = [
-  { id: "message.received", label: "Message received" },
-  { id: "message.sent", label: "Message sent" },
+export type WebhookEvent = "message.received" | "message.sent" | "subscriber.subscribed" | "subscriber.unsubscribed";
+/** The events a webhook can be sent. `label` is shown in the app: read it with i18n._(). */
+export const EVENTS: { id: WebhookEvent; label: MessageDescriptor }[] = [
+  { id: "message.received", label: msg({ id: "webhooks.event_received", message: "Message received" }) },
+  { id: "message.sent", label: msg({ id: "webhooks.event_sent", message: "Message sent" }) },
+  { id: "subscriber.subscribed", label: msg({ id: "webhooks.event_subscribed", message: "Someone joined a list" }) },
+  { id: "subscriber.unsubscribed", label: msg({ id: "webhooks.event_unsubscribed", message: "Someone left a list" }) },
 ];
 
 export type WebhookRow = {
@@ -174,6 +179,46 @@ export async function emitMessageEvent(event: WebhookEvent, messageId: string) {
       await attemptDelivery(d, hook);
     }),
   );
+}
+
+/** Deliveries tried as soon as they're recorded; the rest go out with the next cron run, within a minute. */
+const TRY_AT_ONCE = 5;
+
+/**
+ * Records events that aren't about a message (a subscriber joined or left a list) for every active webhook that
+ * asked for them, whatever its mailbox. A few are tried at once; the rest, and any that fail, by the cron.
+ */
+export async function emitEvents(events: { event: WebhookEvent; data: unknown }[]) {
+  if (!events.length) return;
+  const { results: hooks } = await env.DB.prepare("SELECT * FROM webhooks WHERE active = 1").all<WebhookRow>();
+  const deliveries: [DeliveryRow, WebhookRow][] = [];
+  for (const hook of hooks) {
+    const wanted = new Set(hook.events.split(","));
+    for (const { event, data } of events) {
+      if (!wanted.has(event)) continue;
+      const id = newId();
+      const created = now();
+      // The delivery id doubles as the idempotency key for receivers.
+      const payload = JSON.stringify({ id, event, created_at: new Date(created).toISOString(), data });
+      deliveries.push([
+        { id, webhook_id: hook.id, event, message_id: null, payload, status: "pending", attempts: 0, last_status: null, last_error: null, next_attempt_at: created, created_at: created, delivered_at: null },
+        hook,
+      ]);
+    }
+  }
+  // The first few are tried right away: they're due a little later, so the cron, if it runs meanwhile, doesn't send
+  // them too. A failed try sets its own next attempt.
+  for (const [d] of deliveries.slice(0, TRY_AT_ONCE)) d.next_attempt_at = d.created_at + 5 * 60_000;
+  for (const part of chunks(deliveries, 50))
+    await env.DB.batch(
+      part.map(([d]) =>
+        env.DB.prepare(
+          `INSERT INTO webhook_deliveries (id, webhook_id, event, message_id, payload, status, attempts, next_attempt_at, created_at)
+           VALUES (?, ?, ?, NULL, ?, 'pending', 0, ?, ?)`,
+        ).bind(d.id, d.webhook_id, d.event, d.payload, d.next_attempt_at, d.created_at),
+      ),
+    );
+  await Promise.all(deliveries.slice(0, TRY_AT_ONCE).map(([d, hook]) => attemptDelivery(d, hook)));
 }
 
 /** Sends a sample event so the receiver can be checked from the admin page. */

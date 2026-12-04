@@ -1,5 +1,5 @@
-import type { AccessTargets, AccessValue } from "@/app/components/key-dialog";
-import type { Grant } from "@/lib/apikeys";
+import type { AccessTargets, AccessValue, ListAccessValue } from "@/app/components/key-dialog";
+import type { Grant, ListGrant } from "@/lib/apikeys";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
 
@@ -16,8 +16,25 @@ export const targetNames = (targets: AccessTargets) =>
     ...targets.mailboxes.map((m) => [`mailbox:${m.id}`, m.address] as const),
   ]);
 
-/** One line per grant, broadest first: "All mailboxes · read, organize, send". */
-export function AccessSummary({ grants, names }: { grants: Grant[]; names: Map<string, string> }) {
+/** "all" | "list:<id>" → its Lists permissions, as the key dialog takes them. */
+export const listGrantValue = (grants: ListGrant[]): ListAccessValue =>
+  Object.fromEntries(grants.map((g) => [g.list_id ? `list:${g.list_id}` : "all", { read: !!g.can_read, write: !!g.can_write }]));
+
+/**
+ * One line per grant, broadest first: "All mailboxes · read, organize, send", then the lists: "All lists · read,
+ * write". `lists` names the lists by id.
+ */
+export function AccessSummary({
+  grants,
+  names,
+  listGrants = [],
+  lists,
+}: {
+  grants: Grant[];
+  names: Map<string, string>;
+  listGrants?: ListGrant[];
+  lists?: Map<string, string>;
+}) {
   const order = { all: 0, domain: 1, mailbox: 2 } as const;
   const name = (g: Grant) =>
     g.target_type === "all"
@@ -26,27 +43,44 @@ export function AccessSummary({ grants, names }: { grants: Grant[]; names: Map<s
         (g.target_type === "domain"
           ? t({ id: "access.removed_domain", message: "a removed domain" })
           : t({ id: "access.deleted_mailbox", message: "a deleted mailbox" })));
-  const sorted = [...grants].sort((a, b) => order[a.target_type] - order[b.target_type]);
-  if (!sorted.length) return <span className="text-muted-foreground">{t({ id: "access.none", message: "No access" })}</span>;
-  const shown = sorted.slice(0, 3);
+  const lines = [
+    ...[...grants]
+      .sort((a, b) => order[a.target_type] - order[b.target_type])
+      .map((g) => ({
+        key: grantKey(g),
+        name: name(g),
+        broad: g.target_type !== "mailbox",
+        perms: [
+          g.can_read && t({ id: "access.read", message: "read" }),
+          g.can_organize && t({ id: "access.organize", message: "organize" }),
+          g.can_send && t({ id: "access.send", message: "send" }),
+        ],
+      })),
+    ...[...listGrants]
+      .sort((a, b) => Number(!!a.list_id) - Number(!!b.list_id))
+      .map((g) => ({
+        key: `list:${g.list_id}`,
+        name: g.list_id
+          ? (lists?.get(g.list_id) ?? t({ id: "access.deleted_list", message: "a deleted list" }))
+          : t({ id: "access.all_lists", message: "All lists" }),
+        broad: !g.list_id,
+        perms: [g.can_read && t({ id: "access.read", message: "read" }), g.can_write && t({ id: "access.write", message: "write" })],
+      })),
+  ];
+  if (!lines.length) return <span className="text-muted-foreground">{t({ id: "access.none", message: "No access" })}</span>;
+  const shown = lines.slice(0, 3);
   return (
     <ul className="grid gap-0.5">
-      {shown.map((g) => (
-        <li key={grantKey(g)} className="text-[13px]">
-          <span className={cn(g.target_type !== "mailbox" && "font-medium")}>{name(g)}</span>
+      {shown.map((l) => (
+        <li key={l.key} className="text-[13px]">
+          <span className={cn(l.broad && "font-medium")}>{l.name}</span>
           <span className="text-muted-foreground">
             {" · "}
-            {[
-              g.can_read && t({ id: "access.read", message: "read" }),
-              g.can_organize && t({ id: "access.organize", message: "organize" }),
-              g.can_send && t({ id: "access.send", message: "send" }),
-            ]
-              .filter(Boolean)
-              .join(", ")}
+            {l.perms.filter(Boolean).join(", ")}
           </span>
         </li>
       ))}
-      {sorted.length > shown.length && <li className="text-xs text-muted-foreground">{t({ id: "access.more", message: `+${sorted.length - shown.length} more` })}</li>}
+      {lines.length > shown.length && <li className="text-xs text-muted-foreground">{t({ id: "access.more", message: `+${lines.length - shown.length} more` })}</li>}
     </ul>
   );
 }

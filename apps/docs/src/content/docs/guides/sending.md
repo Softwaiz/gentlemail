@@ -5,12 +5,12 @@ description: Campaigns and confirmation emails go out through your own Amazon SE
 
 Campaigns, and the emails that ask people to confirm they want a list, are sent through **your own Amazon SES account**, never through Cloudflare. Cloudflare's Email Service is made for mail people write to each other: its terms don't allow bulk or marketing mail. Your mailboxes keep sending and receiving through Cloudflare as before; SES only carries campaigns.
 
-Admins connect SES in **Admin → Sending campaigns**.
+Admins connect SES in **Campaigns → Settings**, in the sidebar. People with the **Lists and campaigns** right see the Campaigns group, but not its Settings.
 
 ## Before you start
 
 - An **AWS account** with Amazon SES, in the region you want to send from (for example `eu-west-1`, Ireland).
-- The `SETTINGS_KEY` secret on your GentleMail: the SES keys are stored encrypted with it. If it's missing, Admin says "A secret is missing". See [Deploy](/docs/deploy/#configuration).
+- The `SETTINGS_KEY` secret on your GentleMail: the SES keys are stored encrypted with it. If it's missing, Campaigns → Settings says "A secret is missing". See [Deploy](/docs/deploy/#configuration).
 
 ## Create keys for GentleMail
 
@@ -37,7 +37,7 @@ Use these keys for GentleMail only, so you can delete them without breaking anyt
 
 ## Connect
 
-**Admin → Sending campaigns → Connect Amazon SES**, then the region, the access key ID and the secret. GentleMail asks SES about the account before saving anything:
+**Campaigns → Settings → Connect Amazon SES**, then the region, the access key ID and the secret. GentleMail asks SES about the account before saving anything:
 
 - Keys AWS doesn't know: "AWS didn't accept these keys". Nothing is saved.
 - Keys without `ses:GetAccount`: it says to add the policy above.

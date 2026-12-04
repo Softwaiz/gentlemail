@@ -123,7 +123,7 @@ Values in `wrangler.jsonc`, plus one secret:
 |---|---|
 | The build fails right away on a full copy of the repository | Root directory must be `apps/mail`. |
 | `/setup` says the token is missing | Set the `SETUP_TOKEN` secret, then reload. |
-| Admin says "A secret is missing" under Sending campaigns | Set the `SETTINGS_KEY` secret (`openssl rand -hex 32`), then reload. |
+| **Campaigns → Settings** says "A secret is missing" | Set the `SETTINGS_KEY` secret (`openssl rand -hex 32`), then reload. |
 | Mail sent to you never arrives | Email Routing is on for the domain, and its catch-all sends to this Worker. |
 | Senders get a 550 bounce | The address has no mailbox, or its domain or mailbox is turned off in Admin. |
 | Sending fails | Run `npx wrangler email sending enable <domain>`, and check the account is on Workers Paid. |

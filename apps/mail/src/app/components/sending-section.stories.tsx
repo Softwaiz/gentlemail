@@ -3,14 +3,14 @@ import { expect, userEvent, within } from "storybook/test";
 import type { SesAccount } from "@/lib/ses";
 import { SendingSection } from "./sending-section";
 
-/* The Amazon SES account campaigns are sent through, on the Admin page. Made-up keys and numbers, fixed dates. */
+/* The Amazon SES account campaigns are sent through, on Campaigns → Settings. Made-up keys and numbers, fixed dates. */
 
 const regions = ["us-east-1", "eu-west-1", "eu-west-3"];
 const sandbox: SesAccount = { region: "eu-west-1", keyEnd: "7QXA", production: false, sendingEnabled: true, max24h: 200, maxPerSecond: 1, sent24h: 3, checkedAt: Date.UTC(2026, 11, 4, 9, 30) };
 const production: SesAccount = { ...sandbox, production: true, max24h: 50000, maxPerSecond: 14, sent24h: 1240 };
 
 const meta = {
-  title: "Admin/Sending campaigns",
+  title: "Campaigns/Settings: Amazon SES",
   component: SendingSection,
   args: { account: null, canConnect: true, regions },
   decorators: [

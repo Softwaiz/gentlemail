@@ -32,7 +32,7 @@ function keyFields(regions: readonly string[], account: SesAccount | null) {
 }
 
 /**
- * On the Admin page: the Amazon SES account campaigns are sent through. Props only, for stories.
+ * On Campaigns → Settings: the Amazon SES account campaigns are sent through. Props only, for stories.
  * `canConnect` is false when the Worker has no SETTINGS_KEY to encrypt the keys with.
  */
 export function SendingSection({ account, canConnect, regions }: { account: SesAccount | null; canConnect: boolean; regions: readonly string[] }) {
@@ -51,7 +51,7 @@ export function SendingSection({ account, canConnect, regions }: { account: SesA
   return (
     <Section
       id="sending"
-      title={t({ id: "ses.title", message: "Sending campaigns" })}
+      title={t({ id: "ses.title", message: "Amazon SES" })}
       description={t({ id: "ses.description", message: "Campaigns and confirmation emails go out through your Amazon SES account, never through Cloudflare. Mailbox mail isn't affected." })}
       action={!account && connect}
     >

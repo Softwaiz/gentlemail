@@ -6,7 +6,7 @@ import { now } from "@/lib/util";
 /*
  * Amazon SES, the only service campaigns are sent through (PRD 16). This file holds the connection: the keys an
  * admin gives, sealed in `settings` with SETTINGS_KEY, and what SES says about the account (sandbox, quota, rate),
- * kept beside them so the Admin page doesn't call AWS on every load. SES API v2, signed with SigV4; no AWS SDK.
+ * kept beside them so Campaigns → Settings doesn't call AWS on every load. SES API v2, signed with SigV4; no AWS SDK.
  */
 
 /** Regions where SES sends email. https://docs.aws.amazon.com/general/latest/gr/ses.html */

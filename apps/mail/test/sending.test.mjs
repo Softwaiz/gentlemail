@@ -52,7 +52,7 @@ beforeEach(async () => {
 /** Calls a server function in actions/sending.ts. Its result, or { status } when the guard refused. */
 async function call(name, args = [], session = ADMIN, req = request) {
   const multipart = new Response(await encodeReply(args));
-  const res = await req(`/admin?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/sending.ts#${name}`)}`, {
+  const res = await req(`/campaigns/settings?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/sending.ts#${name}`)}`, {
     method: "POST",
     headers: { ...(session && { Cookie: `kb_session=${session}` }), Origin: BASE, "Content-Type": multipart.headers.get("content-type"), "x-rsc-data-only": "true" },
     body: await multipart.arrayBuffer(),
@@ -80,9 +80,21 @@ describe("who may connect SES", () => {
     assert.deepEqual(await settings(), {});
   });
 
-  test("a member doesn't see the section on the Admin page", async () => {
-    const html = await (await request("/admin", { headers: { Cookie: `kb_session=${MEMBER}` } })).text();
-    assert.ok(!html.includes("Connect Amazon SES"));
+  test("Campaigns → Settings is for admins: a member with the Campaigns right is refused the page and doesn't see its link", async () => {
+    const res = await request("/campaigns/settings", { headers: { Cookie: `kb_session=${MEMBER}` } });
+    assert.equal(res.status, 403);
+    assert.ok(!(await res.text()).includes("Connect Amazon SES"));
+    const lists = await (await request("/lists", { headers: { Cookie: `kb_session=${MEMBER}` } })).text();
+    assert.ok(lists.includes('href="/lists"') && !lists.includes('href="/campaigns/settings"'));
+    assert.equal((await request("/campaigns/settings")).status, 303, "signed out: to sign-in");
+  });
+
+  test("an admin finds it in the Campaigns group of the sidebar, and no longer on the Admin page", async () => {
+    const page = await (await request("/campaigns/settings", { headers: { Cookie: `kb_session=${ADMIN}` } })).text();
+    assert.ok(page.includes("Campaign settings") && page.includes("Connect Amazon SES"));
+    assert.ok(page.includes('href="/campaigns/settings"') && page.includes('aria-current="page"'));
+    const admin = await (await request("/admin", { headers: { Cookie: `kb_session=${ADMIN}` } })).text();
+    assert.ok(!admin.includes("Connect Amazon SES"));
   });
 });
 
@@ -101,9 +113,9 @@ describe("connecting", () => {
     assert.deepEqual({ ...a, checkedAt: 0 }, { region: "eu-west-1", keyEnd: "1234", production: false, sendingEnabled: true, max24h: 200, maxPerSecond: 1, sent24h: 3, checkedAt: 0 });
   });
 
-  test("the Admin page shows the account, never the keys", async () => {
+  test("Campaigns → Settings shows the account, never the keys", async () => {
     await connect();
-    const html = await (await request("/admin", { headers: { Cookie: `kb_session=${ADMIN}` } })).text();
+    const html = await (await request("/campaigns/settings", { headers: { Cookie: `kb_session=${ADMIN}` } })).text();
     for (const shown of ["In the SES sandbox", "…1234", "eu-west-1"]) assert.ok(html.includes(shown), shown);
     assert.ok(!html.includes(SECRET) && !html.includes(KEY_ID));
   });
@@ -169,7 +181,7 @@ describe("without SETTINGS_KEY", () => {
       assert.equal(r.ok, false);
       assert.match(r.error, /SETTINGS_KEY/);
       assert.equal((await other.db.prepare("SELECT COUNT(*) AS n FROM settings").first()).n, 0);
-      const html = await (await other.request("/admin", { headers: { Cookie: `kb_session=${ADMIN}` } })).text();
+      const html = await (await other.request("/campaigns/settings", { headers: { Cookie: `kb_session=${ADMIN}` } })).text();
       assert.ok(html.includes("A secret is missing"));
     } finally {
       await other.mf.dispose();

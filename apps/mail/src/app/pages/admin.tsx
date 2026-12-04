@@ -16,8 +16,6 @@ import { resetUserMfaAction, setRequireMfaAction } from "@/app/actions/security"
 import { isMfaRequired } from "@/lib/mfa";
 import { isUpdateCheckOn } from "@/lib/updates";
 import { UpdateCheck } from "@/app/components/update-check";
-import { SendingSection } from "@/app/components/sending-section";
-import { hasSettingsKey, sesAccount, SES_REGIONS } from "@/lib/ses";
 import { FormSelect } from "@/app/components/form-select";
 import { cn } from "@/lib/utils";
 import { Field, Section, StatusBadge, pinned } from "@/app/components/section";
@@ -75,7 +73,7 @@ function CheckList({
 
 export async function AdminPage({ ctx }: RequestInfo) {
   const user = ctx.user!;
-  const [{ results: mailboxes }, { results: users }, { results: members }, domains, mfaRequired, updateCheck, ses] = await Promise.all([
+  const [{ results: mailboxes }, { results: users }, { results: members }, domains, mfaRequired, updateCheck] = await Promise.all([
     env.DB.prepare(
       `SELECT m.*,
         (SELECT COUNT(*) FROM messages x WHERE x.mailbox_id = m.id) AS total,
@@ -87,7 +85,6 @@ export async function AdminPage({ ctx }: RequestInfo) {
     listDomainsWithCounts(),
     isMfaRequired(),
     isUpdateCheckOn(),
-    sesAccount(),
   ]);
   const usable = domains.filter((d) => d.active);
   const memberUsers = users.filter((u) => u.role !== "admin");
@@ -365,8 +362,6 @@ export async function AdminPage({ ctx }: RequestInfo) {
             </TableBody>
           </Table>
         </Section>
-
-        <SendingSection account={ses} canConnect={hasSettingsKey()} regions={SES_REGIONS} />
 
         <UpdateCheck on={updateCheck} />
       </div>

@@ -108,7 +108,7 @@ export function CsvImportView({ open, onOpenChange, trigger, state, fields, deli
                 <label
                   className={cn('flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center text-sm transition-colors hover:border-primary/60 hover:bg-accent/40 has-[input:focus-visible]:border-primary has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50',
                     dragging && 'border-primary bg-accent/60', busy && 'pointer-events-none opacity-60')}
-                  onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+                  onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
                   onDrop={(e) => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files?.[0]); }}>
                   <Upload className="size-6 text-muted-foreground" />
                   <span className="font-medium">{busy ? t({ id: 'csv.reading', message: 'Reading the file…' }) : t({ id: 'csv.drop', message: 'Choose a CSV file, or drop it here' })}</span>
@@ -160,7 +160,8 @@ export function CsvImportView({ open, onOpenChange, trigger, state, fields, deli
                   </li>)}
                 </ul>
                 <p className="text-sm text-muted-foreground">{t({ id: 'csv.kept_off', message: 'Unsubscribed and bounced people stay off the list, even when their details are updated. Erased addresses are skipped.' })}</p>
-                <div className="max-h-64 overflow-auto rounded-md border">
+                {/* The table's own container is the scroll box (it already scrolls sideways), so its header can stay in place. */}
+                <div className="overflow-hidden rounded-md border [&>[data-slot=table-container]]:max-h-64">
                   <Table>
                     <TableHeader className="sticky top-0 bg-background"><TableRow>
                       <TableHead className="w-16">{t({ id: 'csv.row', message: 'Row' })}</TableHead>

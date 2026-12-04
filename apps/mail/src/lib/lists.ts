@@ -238,6 +238,7 @@ export async function saveSubscribers(
   listId: string,
   inputs: SubscriberInput[],
   source: Exclude<MemberSource, "page">,
+  preview = false,
 ): Promise<{ outcome: SaveOutcome; id?: string }[]> {
   const emails = inputs.map((i) => normalizeEmail(i.email));
   const valid = [...new Set(emails.filter(isEmail))];
@@ -250,6 +251,27 @@ export async function saveSubscribers(
       .bind(...part.map((e) => hashOf.get(e)))
       .all<{ email_hash: string }>();
     for (const g of results) erased.add(g.email_hash);
+  }
+
+  // A preview (the CSV review) works the outcomes out from each person's status now, as the write would, and
+  // writes nothing. Callers still check access.
+  if (preview) {
+    const status = new Map<string, MemberStatus>();
+    for (const part of chunks(valid)) {
+      const { results } = await env.DB.prepare(
+        `SELECT s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email IN (${part.map(() => "?").join(", ")})`,
+      )
+        .bind(listId, ...part)
+        .all<{ email: string; status: MemberStatus }>();
+      for (const r of results) status.set(r.email, r.status);
+    }
+    return emails.map((email) => {
+      if (!isEmail(email)) return { outcome: "invalid_email" as const };
+      if (erased.has(hashOf.get(email)!)) return { outcome: "erased" as const };
+      const before = status.get(email);
+      status.set(email, !before || before === "pending" ? "subscribed" : before);
+      return { outcome: !before || before === "pending" ? ("added" as const) : before === "subscribed" ? ("updated" as const) : ("left" as const) };
+    });
   }
 
   // Per address, everything given, later on top. Outcomes come from the write itself (below), so two calls adding

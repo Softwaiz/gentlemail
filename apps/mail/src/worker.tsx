@@ -1,3 +1,4 @@
+import { exportListCsv } from "@/app/pages/list-csv";
 import {
   deleteSubscriberHandler,
   listHandler as listApiHandler,
@@ -86,6 +87,7 @@ const app = defineApp([
   // Raw (non-HTML-document) endpoints
   route("/logout", { post: logoutAction }),
   route("/attachments/:id", [requireUser, attachmentHandler]),
+  route("/lists/:id/export.csv", [requireUser, requireCampaigns, exportListCsv]),
   route("/raw/:id", [requireUser, rawHandler]),
   route("/signature-logo/:mailboxId", [requireUser, signatureLogoHandler]),
   route("/body/:id", [requireUser, bodyHandler]),

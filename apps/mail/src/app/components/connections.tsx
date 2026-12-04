@@ -22,7 +22,7 @@ import { t } from "@lingui/core/macro";
  */
 function NoAssistantArt() {
   return (
-    <svg viewBox="0 0 160 72" className="h-16 w-auto text-muted-foreground" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 160 72" className="h-20 w-auto text-muted-foreground sm:h-24" fill="none" aria-hidden="true">
       {/* The assistant: a chat bubble with a spark. */}
       <path d="M8 14a8 8 0 0 1 8-8h28a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-9 8v-8h-1a8 8 0 0 1-8-8z" className="fill-card stroke-current" strokeWidth="1.5" />
       <path d="M30 15l2.2 5.3L37.5 22.5l-5.3 2.2L30 30l-2.2-5.3-5.3-2.2 5.3-2.2z" className="fill-unread" />

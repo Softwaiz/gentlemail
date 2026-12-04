@@ -200,17 +200,22 @@ const isApiTab = (s: string): s is ApiTab => (API_TABS as readonly string[]).inc
 export const apiTabHref = (tab: ApiTab) => `/admin/api/${tab}`;
 
 /**
- * Admin's tabs: Mailboxes & users (/admin), then API keys, Connected assistants, Webhooks and Quick reference. Each tab
- * but the first shows how many it holds; `counts` is returned for the API tabs' paging.
+ * Admin's tabs: Domains (/admin/domains, also /admin), Users, Mailboxes, then API keys, Connected assistants, Webhooks
+ * and Quick reference. Each shows how many it holds; `counts` is returned for the API tabs' paging.
  */
-export async function adminTabs(active: "people" | ApiTab) {
+export async function adminTabs(active: "domains" | "users" | "mailboxes" | ApiTab) {
   const counts = (await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
+    `SELECT (SELECT COUNT(*) FROM domains) AS domains,
+            (SELECT COUNT(*) FROM users) AS users,
+            (SELECT COUNT(*) FROM mailboxes) AS mailboxes,
+            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
             (SELECT COUNT(*) FROM api_keys WHERE user_id IS NOT NULL AND revoked_at IS NULL) AS assistants,
             (SELECT COUNT(*) FROM webhooks) AS webhooks`,
-  ).first<Record<"keys" | "assistants" | "webhooks", number>>())!;
+  ).first<Record<"domains" | "users" | "mailboxes" | "keys" | "assistants" | "webhooks", number>>())!;
   const tabs: PageTab[] = [
-    { href: "/admin", label: t({ id: "admin.tab_people", message: "Mailboxes & users" }), active: active === "people" },
+    { href: "/admin/domains", label: t({ id: "admin.domains", message: "Domains" }), count: counts.domains, active: active === "domains" },
+    { href: "/admin/users", label: t({ id: "admin.users", message: "Users" }), count: counts.users, active: active === "users" },
+    { href: "/admin/mailboxes", label: t({ id: "admin.mailboxes", message: "Mailboxes" }), count: counts.mailboxes, active: active === "mailboxes" },
     { href: apiTabHref("keys"), label: t({ id: "developers.api_keys", message: "API keys" }), count: counts.keys, active: active === "keys" },
     { href: apiTabHref("assistants"), label: t({ id: "connections.title", message: "Connected assistants" }), count: counts.assistants, active: active === "assistants" },
     { href: apiTabHref("webhooks"), label: t({ id: "developers.webhooks", message: "Webhooks" }), count: counts.webhooks, active: active === "webhooks" },
@@ -218,6 +223,10 @@ export async function adminTabs(active: "people" | ApiTab) {
   ];
   return { tabs, counts };
 }
+
+/** What Admin is for, under its title on every tab. */
+export const adminSub = () =>
+  t({ id: "admin.sub", message: "The domains, people and mailboxes of this app, and the programs and assistants that use it." });
 
 /** Admin's tab row, on /admin and on each API tab. */
 export const AdminTabs = ({ tabs }: { tabs: PageTab[] }) => (
@@ -495,7 +504,7 @@ export async function DevelopersPage(ri: RequestInfo) {
     <Shell user={ctx.user!} folder="admin">
       <PageHeader
         title={t({ id: "admin.admin", message: "Admin" })}
-        sub={t({ id: "developers.let_other_programs_send", message: "Let other programs send and read mail, and get notified the moment mail arrives." })}
+        sub={adminSub()}
       />
       <AdminTabs tabs={tabs} />
       {body}

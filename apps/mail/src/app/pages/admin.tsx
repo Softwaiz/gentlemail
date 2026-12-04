@@ -30,9 +30,9 @@ import { Switch } from "@/app/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { missing } from "@/app/pages/errors";
 import { DomainsGrid, listDomainsWithCounts } from "@/app/pages/domains";
-import { AdminTabs, adminTabs } from "@/app/pages/developers";
+import { AdminTabs, adminSub, adminTabs } from "@/app/pages/developers";
 import { type Mailbox, domainOf } from "@/lib/db";
-import { plural, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 
 type UserRow = { id: string; email: string; name: string; role: string; created_at: number; mfa_enabled_at: number | null; can_campaign: number };
 
@@ -72,7 +72,10 @@ function CheckList({
 
 /* ---------- Overview: domains, mailboxes, users ---------- */
 
-export async function AdminPage({ ctx }: RequestInfo) {
+/** Admin's first three tabs: Domains (/admin and /admin/domains), Users, Mailboxes. The API tabs are in developers.tsx. */
+export type AdminSection = "domains" | "users" | "mailboxes";
+
+export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "domains") {
   const user = ctx.user!;
   const [{ results: mailboxes }, { results: users }, { results: members }, domains, mfaRequired, updateCheck, { tabs }] = await Promise.all([
     env.DB.prepare(
@@ -86,7 +89,7 @@ export async function AdminPage({ ctx }: RequestInfo) {
     listDomainsWithCounts(),
     isMfaRequired(),
     isUpdateCheckOn(),
-    adminTabs("people"),
+    adminTabs(section),
   ]);
   const usable = domains.filter((d) => d.active);
   const memberUsers = users.filter((u) => u.role !== "admin");
@@ -132,241 +135,243 @@ export async function AdminPage({ ctx }: RequestInfo) {
 
   return (
     <Shell user={user} folder="admin">
-      <PageHeader
-        title={t({ id: "admin.admin", message: "Admin" })}
-        sub={[
-          t({ id: "admin.count_domains", message: plural(domains.length, { one: "# domain", other: "# domains" }) }),
-          t({ id: "admin.count_mailboxes", message: plural(mailboxes.length, { one: "# mailbox", other: "# mailboxes" }) }),
-          t({ id: "admin.count_users", message: plural(users.length, { one: "# user", other: "# users" }) }),
-        ].join(", ")}
-      />
+      <PageHeader title={t({ id: "admin.admin", message: "Admin" })} sub={adminSub()} />
       <AdminTabs tabs={tabs} />
 
       <div className="flex flex-col gap-6">
-        <Section
-          title={t({ id: "admin.domains", message: "Domains" })}
-          description={t({ id: "admin.every_domain_app_receives", message: "Every domain this app receives and sends mail for. Each must be a zone in the same Cloudflare account." })}
-          action={
-            <FormDialog
-              trigger={
-                <Button>
-                  <Plus /> {t({ id: "admin.new_domain", message: "New domain" })}
-                </Button>
-              }
-              title={t({ id: "admin.add_domain", message: "Add a domain" })}
-              description={t({ id: "admin.youll_get_steps_connect", message: "You'll get the steps that connect it to Cloudflare Email next." })}
-              action={createDomain}
-              submitLabel={t({ id: "admin.add_domain_2", message: "Add domain" })}
-            >
-              <Field label={t({ id: "admin.domain_name", message: "Domain name" })}>
-                <Input name="name" placeholder={t({ id: "admin.acme_com", message: "acme.com" })} required autoFocus />
-              </Field>
-            </FormDialog>
-          }
-        >
-          <DomainsGrid domains={domains} />
-        </Section>
-
-        <Section
-          title={t({ id: "admin.mailboxes", message: "Mailboxes" })}
-          description={t({ id: "admin.addresses_receive_send_mail", message: "Addresses that receive and send mail. Each one can be shared with several users." })}
-          action={
-            <FormDialog
-              trigger={
-                <Button disabled={!usable.length}>
-                  <Plus /> {t({ id: "admin.new_mailbox", message: "New mailbox" })}
-                </Button>
-              }
-              title={t({ id: "admin.new_mailbox", message: "New mailbox" })}
-              description={t({ id: "admin.mail_address_shows_up", message: "Mail to this address shows up here as soon as it's created." })}
-              action={createMailbox}
-              submitLabel={t({ id: "admin.create_mailbox", message: "Create mailbox" })}
-              wide
-            >
-              <div className="grid gap-1.5">
-                <span className="text-sm font-medium">{t({ id: "admin.address", message: "Address" })}</span>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-                  <Input name="local" placeholder={t({ id: "admin.hello", message: "hello" })} required pattern="[A-Za-z0-9._+\-]+" aria-label={t({ id: "admin.name_before", message: "Name before the @" })} autoFocus />
-                  <span className="text-muted-foreground">@</span>
-                  <FormSelect
-                    name="domain"
-                    aria-label={t({ id: "admin.domain", message: "Domain" })}
-                    options={usable.map((d) => ({ value: d.name, label: d.name }))}
-                    defaultValue={usable[0]?.name}
-                  />
-                </div>
-              </div>
-              <Field label={t({ id: "admin.sender_name", message: "Sender name" })} hint={t({ id: "admin.recipients_see_next_address", message: "Recipients see it next to the address." })}>
-                <Input name="display_name" placeholder={t({ id: "admin.acme_support", message: "Acme Support" })} required />
-              </Field>
-              <div className="grid gap-1.5">
-                <span className="text-sm font-medium">{t({ id: "admin.who_can_use", message: "Who can use it" })}</span>
-                <span className="-mt-1 text-xs text-muted-foreground">{t({ id: "admin.admins_always_can", message: "Admins always can." })}</span>
-                <CheckList
-                  name="members"
-                  items={memberUsers.map((u) => ({ value: u.id, label: u.name, sub: u.email }))}
-                  checked={new Set()}
-                  empty={t({ id: "admin.no_members_yet_only", message: "No members yet. Only admins will see it." })}
-                />
-              </div>
-            </FormDialog>
-          }
-        >
-          {!usable.length && <p className="mb-4 text-sm text-muted-foreground">{t({ id: "admin.add_active_domain_before", message: "Add an active domain before creating mailboxes." })}</p>}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className={pinned}>{t({ id: "admin.address", message: "Address" })}</TableHead>
-                <TableHead>{t({ id: "admin.sender_name", message: "Sender name" })}</TableHead>
-                <TableHead>{t({ id: "admin.access", message: "Access" })}</TableHead>
-                <TableHead className="text-right">{t({ id: "admin.messages", message: "Messages" })}</TableHead>
-                <TableHead>{t({ id: "admin.status", message: "Status" })}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {mailboxes.map((m) => (
-                <TableRow key={m.id}>
-                  <TableCell className={pinned}>
-                    <a href={`/mb/${m.id}/inbox`} className="font-medium hover:underline">
-                      {m.address}
-                    </a>
-                  </TableCell>
-                  <TableCell>{m.display_name}</TableCell>
-                  <TableCell className="max-w-64 truncate text-muted-foreground">{m.member_names || t({ id: "admin.admins_only", message: "Admins only" })}</TableCell>
-                  <TableCell className="text-right tabular-nums">{m.total}</TableCell>
-                  <TableCell>
-                    <StatusBadge on={!!m.active} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" asChild>
-                      <a href={`/admin/mailboxes/${m.id}`}>{t({ id: "admin.manage", message: "Manage" })}</a>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {mailboxes.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
-                    {t({ id: "admin.no_mailboxes_yet", message: "No mailboxes yet." })}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </Section>
-
-        <Section
-          title={t({ id: "admin.users", message: "Users" })}
-          description={t({ id: "admin.members_only_see_mailboxes", message: "Members only see the mailboxes you give them. Admins see every mailbox." })}
-          action={
-            <FormDialog
-              trigger={
-                <Button>
-                  <Plus /> {t({ id: "admin.new_user", message: "New user" })}
-                </Button>
-              }
-              title={t({ id: "admin.new_user", message: "New user" })}
-              description={t({ id: "admin.they_sign_email_password", message: "They sign in with this email and password." })}
-              action={createUserAction}
-              submitLabel={t({ id: "admin.add_user", message: "Add user" })}
-              wide
-            >
-              {userFields()}
-            </FormDialog>
-          }
-        >
-          <label className="mb-4 flex items-start gap-3 rounded-md border px-4 py-3">
-            <ActionSwitch action={setRequireMfaAction} id="require_mfa" checked={mfaRequired} label={t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })} />
-            <span className="text-sm">
-              <span className="block font-medium">{t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })}</span>
-              <span className="block text-muted-foreground">
-                {mfaRequired
-                  ? t({ id: "admin.require_on", message: "On: people without it must set it up before they can open their mail." })
-                  : t({ id: "admin.require_off", message: "Off: each person can still turn it on for themselves in Security." })}
+        {section === "domains" && (
+          <>
+          <Section
+            title={t({ id: "admin.domains", message: "Domains" })}
+            description={t({ id: "admin.every_domain_app_receives", message: "Every domain this app receives and sends mail for. Each must be a zone in the same Cloudflare account." })}
+            action={
+              <FormDialog
+                trigger={
+                  <Button>
+                    <Plus /> {t({ id: "admin.new_domain", message: "New domain" })}
+                  </Button>
+                }
+                title={t({ id: "admin.add_domain", message: "Add a domain" })}
+                description={t({ id: "admin.youll_get_steps_connect", message: "You'll get the steps that connect it to Cloudflare Email next." })}
+                action={createDomain}
+                submitLabel={t({ id: "admin.add_domain_2", message: "Add domain" })}
+              >
+                <Field label={t({ id: "admin.domain_name", message: "Domain name" })}>
+                  <Input name="name" placeholder={t({ id: "admin.acme_com", message: "acme.com" })} required autoFocus />
+                </Field>
+              </FormDialog>
+            }
+          >
+            <DomainsGrid domains={domains} />
+          </Section>
+          </>
+        )}
+        {section === "users" && (
+          <>
+          <Section
+            title={t({ id: "admin.users", message: "Users" })}
+            description={t({ id: "admin.members_only_see_mailboxes", message: "Members only see the mailboxes you give them. Admins see every mailbox." })}
+            action={
+              <FormDialog
+                trigger={
+                  <Button>
+                    <Plus /> {t({ id: "admin.new_user", message: "New user" })}
+                  </Button>
+                }
+                title={t({ id: "admin.new_user", message: "New user" })}
+                description={t({ id: "admin.they_sign_email_password", message: "They sign in with this email and password." })}
+                action={createUserAction}
+                submitLabel={t({ id: "admin.add_user", message: "Add user" })}
+                wide
+              >
+                {userFields()}
+              </FormDialog>
+            }
+          >
+            <label className="mb-4 flex items-start gap-3 rounded-md border px-4 py-3">
+              <ActionSwitch action={setRequireMfaAction} id="require_mfa" checked={mfaRequired} label={t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })} />
+              <span className="text-sm">
+                <span className="block font-medium">{t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })}</span>
+                <span className="block text-muted-foreground">
+                  {mfaRequired
+                    ? t({ id: "admin.require_on", message: "On: people without it must set it up before they can open their mail." })
+                    : t({ id: "admin.require_off", message: "Off: each person can still turn it on for themselves in Security." })}
+                </span>
               </span>
-            </span>
-          </label>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className={pinned}>{t({ id: "admin.name", message: "Name" })}</TableHead>
-                <TableHead>{t({ id: "admin.login_email", message: "Login email" })}</TableHead>
-                <TableHead>{t({ id: "admin.role", message: "Role" })}</TableHead>
-                <TableHead>{t({ id: "admin.two_step", message: "Two-step" })}</TableHead>
-                <TableHead>{t({ id: "admin.mailboxes", message: "Mailboxes" })}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {users.map((u) => {
-                const access = accessOf(u.id);
-                return (
-                  <TableRow key={u.id}>
-                    <TableCell className={cn(pinned, "font-medium")}>
-                      {u.name}
-                      {u.id === user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t({ id: "admin.you", message: "(you)" })}</span>}
-                    </TableCell>
-                    <TableCell>{u.email}</TableCell>
-                    <TableCell>
-                      <StatusBadge on={u.role === "admin"} onLabel={t({ id: "admin.admin", message: "Admin" })} offLabel={t({ id: "admin.member", message: "Member" })} />
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge on={!!u.mfa_enabled_at} onLabel={t({ id: "admin.on", message: "On" })} offLabel={t({ id: "admin.off", message: "Off" })} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{u.role === "admin" ? t({ id: "admin.all", message: "All" }) : access.size}</TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      <FormDialog
-                        trigger={
-                          <Button variant="ghost" size="sm">
-                            {t({ id: "admin.edit", message: "Edit" })}
-                          </Button>
-                        }
-                        title={t({ id: "admin.edit_user", message: `Edit ${u.name}` })}
-                        description={t({ id: "admin.changing_password_signs_them", message: "Changing the password signs them out on other devices." })}
-                        action={updateUserAction}
-                        submitLabel={t({ id: "admin.save_changes", message: "Save changes" })}
-                        wide
-                      >
-                        {userFields(u)}
-                      </FormDialog>
-                      {u.id !== user.id && !!u.mfa_enabled_at && (
-                        <ConfirmAction
+            </label>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className={pinned}>{t({ id: "admin.name", message: "Name" })}</TableHead>
+                  <TableHead>{t({ id: "admin.login_email", message: "Login email" })}</TableHead>
+                  <TableHead>{t({ id: "admin.role", message: "Role" })}</TableHead>
+                  <TableHead>{t({ id: "admin.two_step", message: "Two-step" })}</TableHead>
+                  <TableHead>{t({ id: "admin.mailboxes", message: "Mailboxes" })}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {users.map((u) => {
+                  const access = accessOf(u.id);
+                  return (
+                    <TableRow key={u.id}>
+                      <TableCell className={cn(pinned, "font-medium")}>
+                        {u.name}
+                        {u.id === user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t({ id: "admin.you", message: "(you)" })}</span>}
+                      </TableCell>
+                      <TableCell>{u.email}</TableCell>
+                      <TableCell>
+                        <StatusBadge on={u.role === "admin"} onLabel={t({ id: "admin.admin", message: "Admin" })} offLabel={t({ id: "admin.member", message: "Member" })} />
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge on={!!u.mfa_enabled_at} onLabel={t({ id: "admin.on", message: "On" })} offLabel={t({ id: "admin.off", message: "Off" })} />
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{u.role === "admin" ? t({ id: "admin.all", message: "All" }) : access.size}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        <FormDialog
                           trigger={
                             <Button variant="ghost" size="sm">
-                              {t({ id: "admin.reset_two_step", message: "Reset two-step" })}
+                              {t({ id: "admin.edit", message: "Edit" })}
                             </Button>
                           }
-                          title={t({ id: "admin.reset_title", message: `Reset two-step verification for ${u.name}?` })}
-                          description={t({ id: "admin.someone_who_lost_their", message: "For someone who lost their phone and their recovery codes. Two-step is turned off and they're signed out everywhere; they sign in with their password and set it up again." })}
-                          confirmLabel={t({ id: "admin.reset_two_step", message: "Reset two-step" })}
-                          action={resetUserMfaAction}
-                          args={[u.id]}
-                        />
-                      )}
-                      {u.id !== user.id && (
-                        <ConfirmAction
-                          trigger={
-                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-                              {t({ id: "admin.remove", message: "Remove" })}
-                            </Button>
-                          }
-                          title={t({ id: "admin.remove_title", message: `Remove ${u.name}?` })}
-                          description={t({ id: "admin.they_lose_access_straight", message: "They lose access straight away. Mailboxes and mail are kept." })}
-                          confirmLabel={t({ id: "admin.remove_user", message: "Remove user" })}
-                          action={deleteUserAction}
-                          args={[u.id]}
-                        />
-                      )}
+                          title={t({ id: "admin.edit_user", message: `Edit ${u.name}` })}
+                          description={t({ id: "admin.changing_password_signs_them", message: "Changing the password signs them out on other devices." })}
+                          action={updateUserAction}
+                          submitLabel={t({ id: "admin.save_changes", message: "Save changes" })}
+                          wide
+                        >
+                          {userFields(u)}
+                        </FormDialog>
+                        {u.id !== user.id && !!u.mfa_enabled_at && (
+                          <ConfirmAction
+                            trigger={
+                              <Button variant="ghost" size="sm">
+                                {t({ id: "admin.reset_two_step", message: "Reset two-step" })}
+                              </Button>
+                            }
+                            title={t({ id: "admin.reset_title", message: `Reset two-step verification for ${u.name}?` })}
+                            description={t({ id: "admin.someone_who_lost_their", message: "For someone who lost their phone and their recovery codes. Two-step is turned off and they're signed out everywhere; they sign in with their password and set it up again." })}
+                            confirmLabel={t({ id: "admin.reset_two_step", message: "Reset two-step" })}
+                            action={resetUserMfaAction}
+                            args={[u.id]}
+                          />
+                        )}
+                        {u.id !== user.id && (
+                          <ConfirmAction
+                            trigger={
+                              <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+                                {t({ id: "admin.remove", message: "Remove" })}
+                              </Button>
+                            }
+                            title={t({ id: "admin.remove_title", message: `Remove ${u.name}?` })}
+                            description={t({ id: "admin.they_lose_access_straight", message: "They lose access straight away. Mailboxes and mail are kept." })}
+                            confirmLabel={t({ id: "admin.remove_user", message: "Remove user" })}
+                            action={deleteUserAction}
+                            args={[u.id]}
+                          />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </Section>
+          </>
+        )}
+        {section === "mailboxes" && (
+          <>
+          <Section
+            title={t({ id: "admin.mailboxes", message: "Mailboxes" })}
+            description={t({ id: "admin.addresses_receive_send_mail", message: "Addresses that receive and send mail. Each one can be shared with several users." })}
+            action={
+              <FormDialog
+                trigger={
+                  <Button disabled={!usable.length}>
+                    <Plus /> {t({ id: "admin.new_mailbox", message: "New mailbox" })}
+                  </Button>
+                }
+                title={t({ id: "admin.new_mailbox", message: "New mailbox" })}
+                description={t({ id: "admin.mail_address_shows_up", message: "Mail to this address shows up here as soon as it's created." })}
+                action={createMailbox}
+                submitLabel={t({ id: "admin.create_mailbox", message: "Create mailbox" })}
+                wide
+              >
+                <div className="grid gap-1.5">
+                  <span className="text-sm font-medium">{t({ id: "admin.address", message: "Address" })}</span>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                    <Input name="local" placeholder={t({ id: "admin.hello", message: "hello" })} required pattern="[A-Za-z0-9._+\-]+" aria-label={t({ id: "admin.name_before", message: "Name before the @" })} autoFocus />
+                    <span className="text-muted-foreground">@</span>
+                    <FormSelect
+                      name="domain"
+                      aria-label={t({ id: "admin.domain", message: "Domain" })}
+                      options={usable.map((d) => ({ value: d.name, label: d.name }))}
+                      defaultValue={usable[0]?.name}
+                    />
+                  </div>
+                </div>
+                <Field label={t({ id: "admin.sender_name", message: "Sender name" })} hint={t({ id: "admin.recipients_see_next_address", message: "Recipients see it next to the address." })}>
+                  <Input name="display_name" placeholder={t({ id: "admin.acme_support", message: "Acme Support" })} required />
+                </Field>
+                <div className="grid gap-1.5">
+                  <span className="text-sm font-medium">{t({ id: "admin.who_can_use", message: "Who can use it" })}</span>
+                  <span className="-mt-1 text-xs text-muted-foreground">{t({ id: "admin.admins_always_can", message: "Admins always can." })}</span>
+                  <CheckList
+                    name="members"
+                    items={memberUsers.map((u) => ({ value: u.id, label: u.name, sub: u.email }))}
+                    checked={new Set()}
+                    empty={t({ id: "admin.no_members_yet_only", message: "No members yet. Only admins will see it." })}
+                  />
+                </div>
+              </FormDialog>
+            }
+          >
+            {!usable.length && <p className="mb-4 text-sm text-muted-foreground">{t({ id: "admin.add_active_domain_before", message: "Add an active domain before creating mailboxes." })}</p>}
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className={pinned}>{t({ id: "admin.address", message: "Address" })}</TableHead>
+                  <TableHead>{t({ id: "admin.sender_name", message: "Sender name" })}</TableHead>
+                  <TableHead>{t({ id: "admin.access", message: "Access" })}</TableHead>
+                  <TableHead className="text-right">{t({ id: "admin.messages", message: "Messages" })}</TableHead>
+                  <TableHead>{t({ id: "admin.status", message: "Status" })}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {mailboxes.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell className={pinned}>
+                      <a href={`/mb/${m.id}/inbox`} className="font-medium hover:underline">
+                        {m.address}
+                      </a>
+                    </TableCell>
+                    <TableCell>{m.display_name}</TableCell>
+                    <TableCell className="max-w-64 truncate text-muted-foreground">{m.member_names || t({ id: "admin.admins_only", message: "Admins only" })}</TableCell>
+                    <TableCell className="text-right tabular-nums">{m.total}</TableCell>
+                    <TableCell>
+                      <StatusBadge on={!!m.active} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" asChild>
+                        <a href={`/admin/mailboxes/${m.id}`}>{t({ id: "admin.manage", message: "Manage" })}</a>
+                      </Button>
                     </TableCell>
                   </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </Section>
-
-        <UpdateCheck on={updateCheck} />
+                ))}
+                {mailboxes.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
+                      {t({ id: "admin.no_mailboxes_yet", message: "No mailboxes yet." })}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </Section>
+          </>
+        )}
+        {section === "domains" && <UpdateCheck on={updateCheck} />}
       </div>
     </Shell>
   );
@@ -389,7 +394,7 @@ export async function AdminMailboxPage(ri: RequestInfo) {
 
   return (
     <Shell user={ctx.user!} folder="admin">
-      <PageHeader title={mailbox.display_name} back={{ href: "/admin", label: t({ id: "admin.admin", message: "Admin" }) }} sub={mailbox.address}>
+      <PageHeader title={mailbox.display_name} back={{ href: "/admin/mailboxes", label: t({ id: "admin.mailboxes", message: "Mailboxes" }) }} sub={mailbox.address}>
         {domain && (
           <Button variant="outline" asChild>
             <a href={`/admin/domains/${domain.id}`}>{domainOf(mailbox.address)}</a>

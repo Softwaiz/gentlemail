@@ -157,7 +157,7 @@ export async function AdminDomainPage(ri: RequestInfo) {
 
   return (
     <Shell user={ctx.user!} folder="admin">
-      <PageHeader title={d} back={{ href: "/admin", label: t({ id: "domains.admin", message: "Admin" }) }}>
+      <PageHeader title={d} back={{ href: "/admin/domains", label: t({ id: "admin.domains", message: "Domains" }) }}>
         <label className="flex items-center gap-2.5 rounded-md border bg-card px-3 py-2 text-sm">
           <ActionSwitch action={setDomainActive} id={domain.id} checked={!!domain.active} label={t({ id: "domains.active_label", message: `${d} active` })} />
           {domain.active ? t({ id: "domains.active", message: "Active" }) : t({ id: "domains.turned_off", message: "Turned off" })}

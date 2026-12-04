@@ -369,12 +369,13 @@ export async function DevelopersPage(ri: RequestInfo) {
               {t({ id: "developers.no_webhooks_yet_add", message: "No webhooks yet. Add one to start a workflow when mail arrives." })}
             </p>
           ) : (
-            <ul className="divide-y border-y">
+            // Each webhook is its own card; the area around them stays the page.
+            <ul className="grid gap-2">
               {hooks.map((h) => (
                 <li key={h.id}>
                   <a
                     href={`/admin/webhooks/${h.id}`}
-                    className="-mx-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-3 py-3 transition-colors hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 transition-colors hover:border-input hover:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
                     {/* Phones: name and status, then the URL on its own line, then mailbox and failures. */}
                     <span className="min-w-0 font-medium max-sm:flex-auto sm:min-w-40">{h.name}</span>

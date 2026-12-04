@@ -56,3 +56,23 @@ export function NoWebhookArt() {
     </svg>
   );
 }
+
+/** API keys: a key, and the program that will use it, not there yet. */
+export function NoKeyArt() {
+  return (
+    <svg viewBox="0 0 160 72" className={art} fill="none" aria-hidden="true">
+      {/* The key: a round head with a lime eye, and its teeth. */}
+      <circle cx="24" cy="26" r="14" className="fill-card stroke-current" strokeWidth="1.5" />
+      <circle cx="24" cy="26" r="5" className="fill-unread" />
+      <path d="M38 26h18v8M48 26v6" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* On its way to a program. */}
+      <path d="M64 26h36" className={drift} strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" />
+      <path d="M97 21l6 5-6 5" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* The program: a terminal window with a prompt, dashed because it has no key yet. */}
+      <rect x="110" y="6" width="42" height="40" rx="7" className="stroke-current" strokeWidth="1.5" strokeDasharray="4 4" />
+      <path d="M110 16h42" className="stroke-current opacity-40" strokeWidth="1.5" />
+      <path d="M119 25l5 4.5-5 4.5M128 35h10" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M118 56h34M126 64h18" className="stroke-current opacity-40" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

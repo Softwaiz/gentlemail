@@ -33,3 +33,7 @@ export function TabHeading({ title, description }: { title: string; description?
 /** One item of a tab's list, as its own card. */
 export const itemCard =
   "rounded-lg border bg-card px-4 py-3 transition-colors hover:border-input hover:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))]";
+
+/** A tab's table as a card: rounded, bordered, its first and last columns clear of the edge. */
+export const tableCard =
+  "overflow-hidden rounded-lg border bg-card [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4";

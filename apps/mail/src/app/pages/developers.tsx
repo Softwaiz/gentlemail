@@ -28,8 +28,8 @@ import { Pager } from "@/app/components/pager";
 import { pageWindow } from "@/lib/pages";
 import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/access-summary";
 import { ConnectionCards } from "@/app/components/connections";
-import { EmptyState, NoWebhookArt } from "@/app/components/empty-state";
-import { BottomBar, TabHeading, itemCard } from "@/app/components/bottom-bar";
+import { EmptyState, NoKeyArt, NoWebhookArt } from "@/app/components/empty-state";
+import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";
 import { type ApiKeyRow, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import { type Mailbox } from "@/lib/db";
 import { formatDate } from "@/lib/util";
@@ -252,78 +252,89 @@ export async function DevelopersPage(ri: RequestInfo) {
     for (const g of allListGrants) listGrantsByKey.set(g.key_id, [...(listGrantsByKey.get(g.key_id) ?? []), g]);
     const listGrantsOf = (id: string) => listGrantsByKey.get(id) ?? [];
     body = (
-      <Section
-        id="keys"
-        title={t({ id: "developers.api_keys", message: "API keys" })}
-        description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
-        action={<NewKeyDialog targets={targets} lists={lists} />}
-      >
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className={pinned}>{t({ id: "developers.name", message: "Name" })}</TableHead>
-                <TableHead>{t({ id: "developers.access", message: "Access" })}</TableHead>
-                <TableHead>{t({ id: "developers.last_used", message: "Last used" })}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {keys.map((k) => (
-                <TableRow
-                  key={k.id}
-                  className={cn(k.revoked_at && "opacity-50")}
-                >
-                  <TableCell className={cn(pinned, "min-w-32 whitespace-normal")}>
-                    <div className="font-medium">{k.name}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{k.prefix}…</div>
-                  </TableCell>
-                  <TableCell className="min-w-56 whitespace-normal">
-                    {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} listGrants={listGrantsOf(k.id)} lists={listNames} />}
-                  </TableCell>
-                  <TableCell className="min-w-28 whitespace-normal text-muted-foreground">
-                    {k.last_used_at ? formatDate(k.last_used_at, true) : t({ id: "connections.never", message: "Never" })}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {k.revoked_at ? (
-                      <span className="text-xs text-muted-foreground">{t({ id: "developers.revoked", message: "Revoked" })}</span>
-                    ) : (
-                      <div className="flex justify-end gap-1">
-                        <EditKeyAccessDialog
-                          keyId={k.id}
-                          name={k.name}
-                          targets={targets}
-                          initial={grantValue(grantsOf(k.id))}
-                          lists={lists}
-                          listInitial={listGrantValue(listGrantsOf(k.id))}
-                        />
-                        <ConfirmAction
-                          trigger={
-                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-                              {t({ id: "developers.revoke", message: "Revoke" })}
-                            </Button>
-                          }
-                          title={`Revoke “${k.name}”?`}
-                          description={t({ id: "developers.programs_using_key_are", message: "Programs using this key are refused from the next request. This can't be undone." })}
-                          confirmLabel={t({ id: "developers.revoke_key", message: "Revoke key" })}
-                          action={revokeKeyAction}
-                          args={[k.id]}
-                        />
-                      </div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {keys.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="py-6 text-center whitespace-normal text-muted-foreground">
-                    {t({ id: "developers.no_keys_yet_create", message: "No keys yet. Create one for each program that sends or reads mail." })}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        {pager("keys", w)}
-      </Section>
+      <>
+        <div id="keys" className="min-w-0 scroll-mt-4">
+          <TabHeading
+            title={t({ id: "developers.api_keys", message: "API keys" })}
+            description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
+          />
+          {keys.length === 0 ? (
+            <EmptyState
+              art={<NoKeyArt />}
+              title={t({ id: "developers.no_keys_title", message: "No API keys yet." })}
+              hint={t({
+                id: "developers.no_keys_hint",
+                message: "Create one with New key below for each program that sends or reads mail. It's shown only once, so keep it in that program's secrets.",
+              })}
+            />
+          ) : (
+            // The table is the card; the area around it stays the page.
+            <div className={tableCard}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className={pinned}>{t({ id: "developers.name", message: "Name" })}</TableHead>
+                    <TableHead>{t({ id: "developers.access", message: "Access" })}</TableHead>
+                    <TableHead>{t({ id: "developers.last_used", message: "Last used" })}</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {keys.map((k) => (
+                    <TableRow
+                      key={k.id}
+                      className={cn(k.revoked_at && "opacity-50")}
+                    >
+                      <TableCell className={cn(pinned, "min-w-32 whitespace-normal")}>
+                        <div className="font-medium">{k.name}</div>
+                        <div className="font-mono text-xs text-muted-foreground">{k.prefix}…</div>
+                      </TableCell>
+                      <TableCell className="min-w-56 whitespace-normal">
+                        {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} listGrants={listGrantsOf(k.id)} lists={listNames} />}
+                      </TableCell>
+                      <TableCell className="min-w-28 whitespace-normal text-muted-foreground">
+                        {k.last_used_at ? formatDate(k.last_used_at, true) : t({ id: "connections.never", message: "Never" })}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {k.revoked_at ? (
+                          <span className="text-xs text-muted-foreground">{t({ id: "developers.revoked", message: "Revoked" })}</span>
+                        ) : (
+                          <div className="flex justify-end gap-1">
+                            <EditKeyAccessDialog
+                              keyId={k.id}
+                              name={k.name}
+                              targets={targets}
+                              initial={grantValue(grantsOf(k.id))}
+                              lists={lists}
+                              listInitial={listGrantValue(listGrantsOf(k.id))}
+                            />
+                            <ConfirmAction
+                              trigger={
+                                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+                                  {t({ id: "developers.revoke", message: "Revoke" })}
+                                </Button>
+                              }
+                              title={`Revoke “${k.name}”?`}
+                              description={t({ id: "developers.programs_using_key_are", message: "Programs using this key are refused from the next request. This can't be undone." })}
+                              confirmLabel={t({ id: "developers.revoke_key", message: "Revoke key" })}
+                              action={revokeKeyAction}
+                              args={[k.id]}
+                            />
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          {pager("keys", w)}
+        </div>
+        <BottomBar className="justify-end max-md:*:w-full">
+          <NewKeyDialog targets={targets} lists={lists} />
+        </BottomBar>
+      </>
     );
   } else if (tab === "assistants") {
     const w = pageWindow(counts.assistants, asked);

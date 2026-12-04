@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { SectionLink } from "@/app/components/section-link";
 import { Button } from "@/app/components/ui/button";
+import { Hint } from "@/app/components/ui/tooltip";
 import { pageItems } from "@/lib/pages";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
@@ -23,11 +24,13 @@ export function Pager({ page, pages, href, section, className }: {
         {icon}
       </Button>
     ) : (
-      <Button asChild variant="ghost" size="icon-sm">
-        <SectionLink section={section} href={href(to)} aria-label={label} rel={to < page ? "prev" : "next"}>
-          {icon}
-        </SectionLink>
-      </Button>
+      <Hint label={label}>
+        <Button asChild variant="ghost" size="icon-sm">
+          <SectionLink section={section} href={href(to)} aria-label={label} rel={to < page ? "prev" : "next"}>
+            {icon}
+          </SectionLink>
+        </Button>
+      </Hint>
     );
   return (
     <nav aria-label={t({ id: "pager.label", message: "Pages" })} className={cn("flex items-center gap-1", className)}>

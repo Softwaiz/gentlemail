@@ -22,6 +22,7 @@ import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { Textarea } from "@/app/components/ui/textarea";
+import { Hint } from "@/app/components/ui/tooltip";
 import type { Counts, FieldType, ListField, MemberSource, MemberStatus } from "@/lib/lists";
 import { cn } from "@/lib/utils";
 import { dateLocale } from "@/lib/util";
@@ -384,12 +385,14 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
             </Button>
           }
         />
-        <Button asChild variant="outline" size="sm">
-          <a href={`/lists/${list.id}/export.csv`} download title={t({ id: "csv.export", message: "Export all subscribers as CSV" })}>
-            <Download />
-            {t({ id: "csv.export_button", message: "Export" })}
-          </a>
-        </Button>
+        <Hint label={t({ id: "csv.export", message: "Export all subscribers as CSV" })}>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/lists/${list.id}/export.csv`} download>
+              <Download />
+              {t({ id: "csv.export_button", message: "Export" })}
+            </a>
+          </Button>
+        </Hint>
         <FormDialog
           trigger={
             <Button variant="outline" size="sm">

@@ -27,7 +27,8 @@ import { PageTabs, type PageTab } from "@/app/components/page-tabs";
 import { Pager } from "@/app/components/pager";
 import { pageWindow } from "@/lib/pages";
 import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/access-summary";
-import { Connections } from "@/app/components/connections";
+import { ConnectionCards } from "@/app/components/connections";
+import { BottomBar, TabHeading, itemCard } from "@/app/components/bottom-bar";
 import { type ApiKeyRow, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import { type Mailbox } from "@/lib/db";
 import { formatDate } from "@/lib/util";
@@ -332,7 +333,7 @@ export async function DevelopersPage(ri: RequestInfo) {
       env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
     ]);
     body = (
-      <Connections
+      <ConnectionCards
         id="assistants"
         connections={connections}
         grants={grants}
@@ -340,7 +341,6 @@ export async function DevelopersPage(ri: RequestInfo) {
         listGrants={listGrants}
         lists={new Map(lists.map((l) => [l.id, l.name]))}
         mcpUrl={`${base}/mcp`}
-        showOwner
         footer={pager("assistants", w)}
       />
     );
@@ -354,16 +354,15 @@ export async function DevelopersPage(ri: RequestInfo) {
     )
       .bind(w.size, w.offset)
       .all<WebhookRow & { last_status: string | null; failed: number }>();
-    // Experiment: this tab has no card. The list sits on the page, and New webhook is in a bar pinned to the
-    // bottom of the screen (fixed on phones; on wider screens sticky at the foot of the page).
+    // Experiment: no card around the tab. The list sits on the page, each webhook its own card, and New webhook is in
+    // a bar pinned to the bottom of the screen.
     body = (
       <>
         <div id="webhooks" className="min-w-0 scroll-mt-4">
-          {/* The headline: before reading anything else, you know which section you're on. */}
-          <h2 className="text-xl font-semibold tracking-[-0.015em] sm:text-2xl">{t({ id: "developers.webhooks", message: "Webhooks" })}</h2>
-          <p className="mt-1.5 mb-5 max-w-prose text-sm text-muted-foreground">
-            {t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
-          </p>
+          <TabHeading
+            title={t({ id: "developers.webhooks", message: "Webhooks" })}
+            description={t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
+          />
           {hooks.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
               {t({ id: "developers.no_webhooks_yet_add", message: "No webhooks yet. Add one to start a workflow when mail arrives." })}
@@ -375,7 +374,7 @@ export async function DevelopersPage(ri: RequestInfo) {
                 <li key={h.id}>
                   <a
                     href={`/admin/webhooks/${h.id}`}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 transition-colors hover:border-input hover:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className={cn(itemCard, "flex flex-wrap items-center gap-x-4 gap-y-1 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none")}
                   >
                     {/* Phones: name and status, then the URL on its own line, then mailbox and failures. */}
                     <span className="min-w-0 font-medium max-sm:flex-auto sm:min-w-40">{h.name}</span>
@@ -392,10 +391,7 @@ export async function DevelopersPage(ri: RequestInfo) {
           )}
           {pager("webhooks", w)}
         </div>
-        <div
-          data-slot="bottom-bar"
-          className="z-20 flex justify-end border-t bg-background/85 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:*:w-full md:sticky md:bottom-0 md:-mx-8 md:mt-auto md:-mb-20 md:px-8"
-        >
+        <BottomBar className="justify-end max-md:*:w-full">
           <FormDialog
             trigger={
               <Button>
@@ -409,7 +405,7 @@ export async function DevelopersPage(ri: RequestInfo) {
           >
             <HookFields mailboxes={mailboxes} />
           </FormDialog>
-        </div>
+        </BottomBar>
       </>
     );
   } else {

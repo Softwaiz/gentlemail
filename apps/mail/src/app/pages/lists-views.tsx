@@ -13,7 +13,9 @@ import {
 } from "@/app/actions/lists";
 import { ActionButton, ConfirmAction, FormDialog } from "@/app/components/action-form";
 import { FormSelect } from "@/app/components/form-select";
-import { Field, Section, cardRow, cardTable, cardTableHeader } from "@/app/components/section";
+import { Field, Section, pinned } from "@/app/components/section";
+import { Pager } from "@/app/components/pager";
+import { SectionLink } from "@/app/components/section-link";
 import { PageHeader } from "@/app/components/shell-view";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
@@ -426,6 +428,7 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
         </dl>
 
         <Section
+          id="subscribers"
           title={t({ id: "lists.subscribers", message: "Subscribers" })}
           description={
             all === 0
@@ -435,7 +438,7 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
         >
           {all > 0 && (
             <div className="mb-4 flex flex-col gap-3">
-              <form method="get" action={`/lists/${list.id}`} role="search" className="relative w-full sm:w-96">
+              <form method="get" action={`/lists/${list.id}#subscribers`} role="search" className="relative w-full sm:w-96">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 {status && <input type="hidden" name="status" value={status} />}
                 <Input
@@ -449,8 +452,9 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
               </form>
               <nav aria-label={t({ id: "lists.filter", message: "Filter by status" })} className="flex flex-wrap gap-1.5">
                 {filters.map((f) => (
-                  <a
+                  <SectionLink
                     key={f ?? "all"}
+                    section="subscribers"
                     href={href({ status: f, page: 1 })}
                     aria-current={status === f ? "page" : undefined}
                     className={cn(
@@ -460,7 +464,7 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
                   >
                     {f ? statusName(f) : t({ id: "lists.filter_all", message: "Everyone" })}
                     <span className="ml-1.5 tabular-nums opacity-70">{num(f ? counts[f] : all)}</span>
-                  </a>
+                  </SectionLink>
                 ))}
               </nav>
             </div>
@@ -470,10 +474,10 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
             <p className="py-8 text-center text-sm text-muted-foreground">{t({ id: "lists.no_match", message: "Nobody matches." })}</p>
           ) : (
             members.length > 0 && (
-              <Table className={cardTable}>
-                <TableHeader className={cardTableHeader}>
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableHead>{t({ id: "lists.person", message: "Person" })}</TableHead>
+                    <TableHead className={pinned}>{t({ id: "lists.person", message: "Person" })}</TableHead>
                     <TableHead>{t({ id: "lists.status", message: "Status" })}</TableHead>
                     <TableHead>{t({ id: "lists.language", message: "Language" })}</TableHead>
                     <TableHead>{t({ id: "lists.added", message: "Added" })}</TableHead>
@@ -485,8 +489,8 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
                     const name = [m.firstName, m.lastName].filter(Boolean).join(" ");
                     const active = m.status === "subscribed" || m.status === "pending";
                     return (
-                      <TableRow key={m.id} className={cn(cardRow, "max-lg:grid-cols-[auto_1fr]")}>
-                        <TableCell className="max-lg:col-span-2 max-lg:whitespace-normal">
+                      <TableRow key={m.id}>
+                        <TableCell className={cn(pinned, "min-w-44 max-w-[60vw] whitespace-normal lg:max-w-none")}>
                           <span className="block font-medium [overflow-wrap:anywhere]">{name || m.email}</span>
                           {name && <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{m.email}</span>}
                         </TableCell>
@@ -494,10 +498,10 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
                           <StatusPill status={m.status} />
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">{languageName(m.language)}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground max-lg:col-span-2">
+                        <TableCell className="text-sm text-muted-foreground">
                           {m.date} <span className="text-xs">· {sourceName(m.source)}</span>
                         </TableCell>
-                        <TableCell className="text-right whitespace-nowrap max-lg:col-span-2 max-lg:-mb-1 max-lg:-ml-3 max-lg:text-left">
+                        <TableCell className="text-right whitespace-nowrap">
                           <FormDialog
                             trigger={
                               <Button variant="ghost" size="sm">
@@ -554,23 +558,10 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
           )}
 
           {pages > 1 && (
-            <nav aria-label={t({ id: "lists.pages", message: "Pages" })} className="mt-4 flex items-center justify-between gap-3 text-sm">
-              <span className="text-muted-foreground">
-                {t({ id: "lists.page_of", message: `Page ${page} of ${pages}` })} · {peopleCount(total)}
-              </span>
-              <span className="flex gap-2">
-                {page > 1 && (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={href({ page: page - 1 })}>{t({ id: "lists.previous", message: "Previous" })}</a>
-                  </Button>
-                )}
-                {page < pages && (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={href({ page: page + 1 })}>{t({ id: "lists.next", message: "Next" })}</a>
-                  </Button>
-                )}
-              </span>
-            </nav>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm text-muted-foreground">{peopleCount(total)}</span>
+              <Pager page={page} pages={pages} href={(p) => href({ page: p })} section="subscribers" />
+            </div>
           )}
         </Section>
 

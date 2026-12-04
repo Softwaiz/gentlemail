@@ -18,7 +18,7 @@ import { isUpdateCheckOn } from "@/lib/updates";
 import { UpdateCheck } from "@/app/components/update-check";
 import { FormSelect } from "@/app/components/form-select";
 import { cn } from "@/lib/utils";
-import { Field, Section, StatusBadge, cardRow, cardTable, cardTableHeader } from "@/app/components/section";
+import { Field, Section, StatusBadge, pinned } from "@/app/components/section";
 import { SignatureFields } from "@/app/components/signature-fields";
 import { logoUrl, signatureLook } from "@/lib/signature";
 import { PageHeader, Shell } from "@/app/components/shell";
@@ -210,11 +210,10 @@ export async function AdminPage({ ctx }: RequestInfo) {
           }
         >
           {!usable.length && <p className="mb-4 text-sm text-muted-foreground">{t({ id: "admin.add_active_domain_before", message: "Add an active domain before creating mailboxes." })}</p>}
-          {/* Phones: address and Manage; sender name and status; who has access and the message count. */}
-          <Table className={cardTable}>
-            <TableHeader className={cardTableHeader}>
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableHead>{t({ id: "admin.address", message: "Address" })}</TableHead>
+                <TableHead className={pinned}>{t({ id: "admin.address", message: "Address" })}</TableHead>
                 <TableHead>{t({ id: "admin.sender_name", message: "Sender name" })}</TableHead>
                 <TableHead>{t({ id: "admin.access", message: "Access" })}</TableHead>
                 <TableHead className="text-right">{t({ id: "admin.messages", message: "Messages" })}</TableHead>
@@ -224,22 +223,19 @@ export async function AdminPage({ ctx }: RequestInfo) {
             </TableHeader>
             <TableBody>
               {mailboxes.map((m) => (
-                <TableRow key={m.id} className={cn(cardRow, "max-lg:grid-cols-[1fr_auto]")}>
-                  <TableCell className="max-lg:truncate">
+                <TableRow key={m.id}>
+                  <TableCell className={pinned}>
                     <a href={`/mb/${m.id}/inbox`} className="font-medium hover:underline">
                       {m.address}
                     </a>
                   </TableCell>
-                  <TableCell className="max-lg:row-start-2 max-lg:truncate max-lg:text-xs max-lg:text-muted-foreground">{m.display_name}</TableCell>
-                  <TableCell className="max-w-64 truncate text-muted-foreground max-lg:row-start-3 max-lg:max-w-none max-lg:text-xs">{m.member_names || t({ id: "admin.admins_only", message: "Admins only" })}</TableCell>
-                  <TableCell className="text-right tabular-nums max-lg:row-start-3 max-lg:text-xs max-lg:text-muted-foreground">
-                    <span className="lg:hidden">{t({ id: "admin.count_messages", message: plural(m.total, { one: "# message", other: "# messages" }) })}</span>
-                    <span className="max-lg:hidden">{m.total}</span>
-                  </TableCell>
-                  <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:text-right">
+                  <TableCell>{m.display_name}</TableCell>
+                  <TableCell className="max-w-64 truncate text-muted-foreground">{m.member_names || t({ id: "admin.admins_only", message: "Admins only" })}</TableCell>
+                  <TableCell className="text-right tabular-nums">{m.total}</TableCell>
+                  <TableCell>
                     <StatusBadge on={!!m.active} />
                   </TableCell>
-                  <TableCell className="text-right max-lg:col-start-2 max-lg:row-start-1 max-lg:-my-1">
+                  <TableCell className="text-right">
                     <Button variant="ghost" size="sm" asChild>
                       <a href={`/admin/mailboxes/${m.id}`}>{t({ id: "admin.manage", message: "Manage" })}</a>
                     </Button>
@@ -248,7 +244,7 @@ export async function AdminPage({ ctx }: RequestInfo) {
               ))}
               {mailboxes.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-6 text-center text-muted-foreground max-lg:block">
+                  <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
                     {t({ id: "admin.no_mailboxes_yet", message: "No mailboxes yet." })}
                   </TableCell>
                 </TableRow>
@@ -288,11 +284,10 @@ export async function AdminPage({ ctx }: RequestInfo) {
               </span>
             </span>
           </label>
-          {/* Phones: name; login email; role, two-step and mailboxes; then the buttons. */}
-          <Table className={cardTable}>
-            <TableHeader className={cardTableHeader}>
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableHead>{t({ id: "admin.name", message: "Name" })}</TableHead>
+                <TableHead className={pinned}>{t({ id: "admin.name", message: "Name" })}</TableHead>
                 <TableHead>{t({ id: "admin.login_email", message: "Login email" })}</TableHead>
                 <TableHead>{t({ id: "admin.role", message: "Role" })}</TableHead>
                 <TableHead>{t({ id: "admin.two_step", message: "Two-step" })}</TableHead>
@@ -304,27 +299,20 @@ export async function AdminPage({ ctx }: RequestInfo) {
               {users.map((u) => {
                 const access = accessOf(u.id);
                 return (
-                  <TableRow key={u.id} className={cn(cardRow, "max-lg:grid-cols-[auto_auto_1fr]")}>
-                    <TableCell className="font-medium max-lg:col-span-3 max-lg:whitespace-normal">
+                  <TableRow key={u.id}>
+                    <TableCell className={cn(pinned, "font-medium")}>
                       {u.name}
                       {u.id === user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t({ id: "admin.you", message: "(you)" })}</span>}
                     </TableCell>
-                    <TableCell className="max-lg:col-span-3 max-lg:text-xs max-lg:text-muted-foreground max-lg:[overflow-wrap:anywhere] max-lg:whitespace-normal">{u.email}</TableCell>
+                    <TableCell>{u.email}</TableCell>
                     <TableCell>
                       <StatusBadge on={u.role === "admin"} onLabel={t({ id: "admin.admin", message: "Admin" })} offLabel={t({ id: "admin.member", message: "Member" })} />
                     </TableCell>
                     <TableCell>
-                      <StatusBadge on={!!u.mfa_enabled_at} onLabel={t({ id: "admin.on", message: "On" })} offLabel={t({ id: "admin.off", message: "Off" })} label={t({ id: "admin.two_step", message: "Two-step" })} />
+                      <StatusBadge on={!!u.mfa_enabled_at} onLabel={t({ id: "admin.on", message: "On" })} offLabel={t({ id: "admin.off", message: "Off" })} />
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-lg:text-xs">
-                      <span className="max-lg:hidden">{u.role === "admin" ? t({ id: "admin.all", message: "All" }) : access.size}</span>
-                      <span className="lg:hidden">
-                        {u.role === "admin"
-                          ? t({ id: "admin.all_mailboxes", message: "All mailboxes" })
-                          : t({ id: "admin.count_mailboxes", message: plural(access.size, { one: "# mailbox", other: "# mailboxes" }) })}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right whitespace-nowrap max-lg:col-span-3 max-lg:-mb-1 max-lg:-ml-3 max-lg:text-left">
+                    <TableCell className="text-muted-foreground">{u.role === "admin" ? t({ id: "admin.all", message: "All" }) : access.size}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
                       <FormDialog
                         trigger={
                           <Button variant="ghost" size="sm">

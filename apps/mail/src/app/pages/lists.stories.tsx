@@ -108,16 +108,42 @@ export const Erase: StoryObj<typeof ListView> = {
   },
 };
 
-/** Filtered to one status, on page 2 of 3: the filter is marked and both page links keep it. */
+/** Filtered to one status, on page 2 of 3: the filter is marked and every page link keeps it. */
 export const FilteredAndPaged: StoryObj<typeof ListView> = {
   render: (args) => <ListView {...args} />,
   args: { ...list, status: "subscribed", q: "acme", total: 120, page: 2, members: members.slice(0, 1) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("link", { name: /^Subscribed/ })).toHaveAttribute("aria-current", "page");
-    await expect(canvas.getByRole("link", { name: "Previous" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed");
-    await expect(canvas.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3");
-    await expect(canvas.getByText(/Page 2 of 3/)).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Previous page" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed#subscribers");
+    await expect(canvas.getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3#subscribers");
+    await expect(canvas.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    await expect(canvas.getByRole("link", { name: "Page 3" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3#subscribers");
+    await expect(canvas.getByText("120 people")).toBeVisible();
+  },
+};
+
+/** 52 pages, in the middle: the first, the current one with its neighbours, the last, gaps between. */
+export const ManyPages: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: { ...list, total: 2600, page: 26, members: members.slice(0, 2) },
+  play: async ({ canvasElement }) => {
+    const pager = within(within(canvasElement).getByRole("navigation", { name: "Pages" }));
+    const shown = pager.getAllByRole("link").map((a) => a.getAttribute("aria-label"));
+    await expect(shown).toEqual(["Previous page", "Page 1", "Page 25", "Page 26", "Page 27", "Page 52", "Next page"]);
+    await expect(pager.getAllByText("…")).toHaveLength(2);
+  },
+};
+
+/** On the first page the previous arrow stays in its place, disabled, so the row doesn't move. */
+export const FirstOfManyPages: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: { ...list, total: 2600, page: 1, members: members.slice(0, 2) },
+  play: async ({ canvasElement }) => {
+    const pager = within(within(canvasElement).getByRole("navigation", { name: "Pages" }));
+    await expect(pager.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await expect(pager.getByRole("link", { name: "Page 5" })).toBeVisible();
+    await expect(pager.getByRole("link", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
   },
 };
 

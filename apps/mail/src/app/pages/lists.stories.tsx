@@ -115,10 +115,10 @@ export const FilteredAndPaged: StoryObj<typeof ListView> = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("link", { name: /^Subscribed/ })).toHaveAttribute("aria-current", "page");
-    await expect(canvas.getByRole("link", { name: "Previous page" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed");
-    await expect(canvas.getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3");
+    await expect(canvas.getByRole("link", { name: "Previous page" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed#subscribers");
+    await expect(canvas.getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3#subscribers");
     await expect(canvas.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
-    await expect(canvas.getByRole("link", { name: "Page 3" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3");
+    await expect(canvas.getByRole("link", { name: "Page 3" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3#subscribers");
     await expect(canvas.getByText("120 people")).toBeVisible();
   },
 };

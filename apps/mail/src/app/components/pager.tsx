@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { SectionLink } from "@/app/components/section-link";
 import { Button } from "@/app/components/ui/button";
 import { pageItems } from "@/lib/pages";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,12 @@ import { t } from "@lingui/core/macro";
  * The arrows stay in place on the first and last page (shown disabled), and the row keeps its width, so nothing
  * jumps under the pointer while paging. Seven numbers at most, so the same row fits a phone.
  */
-export function Pager({ page, pages, href, className }: { page: number; pages: number; href: (page: number) => string; className?: string }) {
+export function Pager({ page, pages, href, section, className }: {
+  page: number; pages: number; href: (page: number) => string;
+  /** The id of the section it pages: you stay there instead of going back to the top of the page. */
+  section: string;
+  className?: string;
+}) {
   if (pages <= 1) return null;
   const arrow = (to: number, label: string, icon: React.ReactNode) =>
     to < 1 || to > pages ? (
@@ -18,9 +24,9 @@ export function Pager({ page, pages, href, className }: { page: number; pages: n
       </Button>
     ) : (
       <Button asChild variant="ghost" size="icon-sm">
-        <a href={href(to)} aria-label={label} rel={to < page ? "prev" : "next"}>
+        <SectionLink section={section} href={href(to)} aria-label={label} rel={to < page ? "prev" : "next"}>
           {icon}
-        </a>
+        </SectionLink>
       </Button>
     );
   return (
@@ -35,13 +41,14 @@ export function Pager({ page, pages, href, className }: { page: number; pages: n
           ) : (
             <li key={item}>
               <Button asChild variant={item === page ? "default" : "ghost"} size="icon-sm" className="tabular-nums">
-                <a
+                <SectionLink
+                  section={section}
                   href={href(item)}
                   aria-current={item === page ? "page" : undefined}
                   aria-label={t({ id: "pager.page", message: `Page ${item}` })}
                 >
                   {item}
-                </a>
+                </SectionLink>
               </Button>
             </li>
           ),

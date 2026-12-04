@@ -15,7 +15,8 @@ import { t } from "@lingui/core/macro";
  * A list's other actions, behind ⋮ next to its main button: import, export, settings. The dialogs live outside the
  * menu, and the chosen one opens only once the menu has closed and given focus back to ⋮: the dialog then takes
  * focus. A dialog gives focus back to its own trigger when it closes, and these have none, so closing one focuses
- * ⋮ here. Not modal, so the menu never leaves the page blocked.
+ * ⋮ here. Not modal, so the menu never leaves the page blocked. ⋮ has the corners of the button next to it
+ * (`rounded-md`), not the circle icon buttons have on their own.
  */
 export function ListMenu({ listId, listName, fields, settings }: {
   listId: string;
@@ -38,7 +39,7 @@ export function ListMenu({ listId, listName, fields, settings }: {
       <DropdownMenu modal={false}>
         <Hint label={more}>
           <DropdownMenuTrigger asChild>
-            <Button ref={button} variant="outline" size="icon" aria-label={more} className="shrink-0">
+            <Button ref={button} variant="outline" size="icon" aria-label={more} className="shrink-0 rounded-md">
               <EllipsisVertical />
             </Button>
           </DropdownMenuTrigger>

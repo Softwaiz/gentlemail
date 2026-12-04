@@ -2255,7 +2255,7 @@ msgid "mailbox.newer"
 msgstr "Plus récents"
 
 #. js-lingui-explicit-id
-#: src/app/components/pager.tsx:53
+#: src/app/components/pager.tsx:50
 msgid "pager.next"
 msgstr "Page suivante"
 
@@ -2621,14 +2621,9 @@ msgid "keys.other_mailboxes"
 msgstr "Autres boîtes mail"
 
 #. js-lingui-explicit-id
-#: src/app/components/pager.tsx:44
+#: src/app/components/pager.tsx:41
 msgid "pager.page"
 msgstr "Page {item}"
-
-#. js-lingui-explicit-id
-#: src/app/components/pager.tsx:30
-msgid "pager.page_of"
-msgstr "Page {page} sur {pages}"
 
 #. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:22

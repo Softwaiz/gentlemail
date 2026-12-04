@@ -123,14 +123,14 @@ export const FilteredAndPaged: StoryObj<typeof ListView> = {
   },
 };
 
-/** 52 pages, in the middle: the first two, the current one with its neighbours, the last two, gaps between. */
+/** 52 pages, in the middle: the first, the current one with its neighbours, the last, gaps between. */
 export const ManyPages: StoryObj<typeof ListView> = {
   render: (args) => <ListView {...args} />,
   args: { ...list, total: 2600, page: 26, members: members.slice(0, 2) },
   play: async ({ canvasElement }) => {
     const pager = within(within(canvasElement).getByRole("navigation", { name: "Pages" }));
     const shown = pager.getAllByRole("link").map((a) => a.getAttribute("aria-label"));
-    await expect(shown).toEqual(["Previous page", "Page 1", "Page 2", "Page 25", "Page 26", "Page 27", "Page 51", "Page 52", "Next page"]);
+    await expect(shown).toEqual(["Previous page", "Page 1", "Page 25", "Page 26", "Page 27", "Page 52", "Next page"]);
     await expect(pager.getAllByText("…")).toHaveLength(2);
   },
 };
@@ -142,7 +142,7 @@ export const FirstOfManyPages: StoryObj<typeof ListView> = {
   play: async ({ canvasElement }) => {
     const pager = within(within(canvasElement).getByRole("navigation", { name: "Pages" }));
     await expect(pager.getByRole("button", { name: "Previous page" })).toBeDisabled();
-    await expect(pager.getByRole("link", { name: "Page 6" })).toBeVisible();
+    await expect(pager.getByRole("link", { name: "Page 5" })).toBeVisible();
     await expect(pager.getByRole("link", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
   },
 };

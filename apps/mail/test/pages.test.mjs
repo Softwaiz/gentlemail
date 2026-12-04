@@ -7,24 +7,24 @@ const show = (page, pages) => pageItems(page, pages).map((x) => (x === 'gap' ? '
 test('few pages: every number, no gaps', () => {
   assert.equal(show(1, 1), '1');
   assert.equal(show(2, 3), '1 2 3');
-  assert.equal(show(5, 9), '1 2 3 4 5 6 7 8 9');
+  assert.equal(show(4, 7), '1 2 3 4 5 6 7');
 });
 
-test('many pages: the first two, the current with its neighbours, the last two', () => {
-  assert.equal(show(1, 52), '1 2 3 4 5 6 … 51 52');
-  assert.equal(show(5, 52), '1 2 3 4 5 6 … 51 52');
-  assert.equal(show(6, 52), '1 2 … 5 6 7 … 51 52');
-  assert.equal(show(26, 52), '1 2 … 25 26 27 … 51 52');
-  assert.equal(show(48, 52), '1 2 … 47 48 49 50 51 52');
-  assert.equal(show(52, 52), '1 2 … 47 48 49 50 51 52');
-  assert.equal(show(5, 10), '1 2 3 4 5 6 … 9 10');
-  assert.equal(show(6, 10), '1 2 … 5 6 7 8 9 10');
+test('many pages: the first, the current with its neighbours, the last', () => {
+  assert.equal(show(1, 53), '1 2 3 4 5 … 53');
+  assert.equal(show(4, 53), '1 2 3 4 5 … 53');
+  assert.equal(show(5, 53), '1 … 4 5 6 … 53');
+  assert.equal(show(26, 53), '1 … 25 26 27 … 53');
+  assert.equal(show(50, 53), '1 … 49 50 51 52 53');
+  assert.equal(show(53, 53), '1 … 49 50 51 52 53');
+  assert.equal(show(4, 8), '1 2 3 4 5 … 8');
+  assert.equal(show(5, 8), '1 … 4 5 6 7 8');
 });
 
 test('the row keeps its width on every page, and a page out of range shows the nearest end', () => {
-  for (const pages of [10, 11, 12, 52, 1000]) {
-    for (let page = 1; page <= pages; page++) assert.equal(pageItems(page, pages).length, 9, `${page} of ${pages}`);
+  for (const pages of [8, 9, 10, 53, 1000]) {
+    for (let page = 1; page <= pages; page++) assert.equal(pageItems(page, pages).length, 7, `${page} of ${pages}`);
   }
-  assert.equal(show(99, 52), show(52, 52));
-  assert.equal(show(0, 52), show(1, 52));
+  assert.equal(show(99, 53), show(53, 53));
+  assert.equal(show(0, 53), show(1, 53));
 });

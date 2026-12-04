@@ -2,7 +2,7 @@ import { disconnectAssistantAction } from "@/app/actions/connections";
 import { ConfirmAction } from "@/app/components/action-form";
 import { AccessSummary } from "@/app/components/access-summary";
 import { Code } from "@/app/components/code-samples";
-import { Section, cardRow, cardTable, cardTableHeader } from "@/app/components/section";
+import { Section, pinned } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import type { Connection, Grant, ListGrant } from "@/lib/apikeys";
@@ -59,10 +59,10 @@ export function Connections({
     >
       <div className="grid gap-4">
         <Code>{mcpUrl}</Code>
-        <Table className={cardTable}>
-          <TableHeader className={cardTableHeader}>
+        <Table>
+          <TableHeader>
             <TableRow>
-              <TableHead>{t({ id: "connections.assistant", message: "Assistant" })}</TableHead>
+              <TableHead className={pinned}>{t({ id: "connections.assistant", message: "Assistant" })}</TableHead>
               <TableHead>{t({ id: "connections.access", message: "Access" })}</TableHead>
               <TableHead>{t({ id: "connections.last_used", message: "Last used" })}</TableHead>
               <TableHead />
@@ -70,31 +70,21 @@ export function Connections({
           </TableHeader>
           <TableBody>
             {connections.map((c) => (
-              <TableRow key={c.id} className={cn(cardRow, "max-lg:grid-cols-[1fr_auto]")}>
-                <TableCell className="min-w-32 whitespace-normal max-lg:min-w-0">
+              <TableRow key={c.id}>
+                <TableCell className={cn(pinned, "min-w-32 whitespace-normal")}>
                   <div className="font-medium">{c.name}</div>
                   <div className="text-xs text-muted-foreground">
                     {showOwner ? `${c.user_email} · ` : ""}
                     {t({ id: "connections.connected", message: `connected ${formatDate(c.created_at)}` })}
                   </div>
                 </TableCell>
-                <TableCell className="whitespace-normal max-lg:col-span-2 max-lg:row-start-2">
+                <TableCell className="min-w-56 whitespace-normal">
                   <AccessSummary grants={byKey.get(c.id) ?? []} names={names} listGrants={listsByKey.get(c.id)} lists={lists} />
                 </TableCell>
-                <TableCell className="text-muted-foreground lg:min-w-28 lg:whitespace-normal max-lg:col-span-2 max-lg:row-start-3 max-lg:text-xs">
-                  {c.last_used_at ? (
-                    <>
-                      <span className="lg:hidden">{t({ id: "connections.last_used", message: "Last used" })} </span>
-                      {formatDate(c.last_used_at, true)}
-                    </>
-                  ) : (
-                    <>
-                      <span className="max-lg:hidden">{t({ id: "connections.never", message: "Never" })}</span>
-                      <span className="lg:hidden">{t({ id: "connections.never_used", message: "Never used" })}</span>
-                    </>
-                  )}
+                <TableCell className="min-w-28 whitespace-normal text-muted-foreground">
+                  {c.last_used_at ? formatDate(c.last_used_at, true) : t({ id: "connections.never", message: "Never" })}
                 </TableCell>
-                <TableCell className="text-right max-lg:col-start-2 max-lg:row-start-1 max-lg:self-start">
+                <TableCell className="text-right">
                   <ConfirmAction
                     trigger={
                       <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
@@ -112,7 +102,7 @@ export function Connections({
             ))}
             {connections.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-center whitespace-normal text-muted-foreground max-lg:block">
+                <TableCell colSpan={4} className="py-6 text-center whitespace-normal text-muted-foreground">
                   {t({ id: "connections.none", message: "No assistant connected yet." })}
                 </TableCell>
               </TableRow>

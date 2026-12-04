@@ -34,17 +34,14 @@ export function Section({
   );
 }
 
-/** `label` names the badge below lg, where table headers are hidden ("Two-step  On"). */
 export function StatusBadge({
   on,
   onLabel,
   offLabel,
-  label,
 }: {
   on: boolean;
   onLabel?: string;
   offLabel?: string;
-  label?: string;
 }) {
   const badge = (
     <span
@@ -57,13 +54,7 @@ export function StatusBadge({
       {on ? (onLabel ?? t({ id: "common.active", message: "Active" })) : (offLabel ?? t({ id: "common.disabled", message: "Disabled" }))}
     </span>
   );
-  if (!label) return badge;
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="text-xs text-muted-foreground lg:hidden">{label}</span>
-      {badge}
-    </span>
-  );
+  return badge;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -77,9 +68,9 @@ export function Field({ label, hint, children }: { label: string; hint?: React.R
 }
 
 /*
- * Tables in a Section turn into a list of small cards on phones and tablets (below lg): the header row is hidden and
- * each row becomes a grid. Pages place the cells with max-lg: column and row classes.
+ * Tables stay tables on every screen: on a phone they scroll sideways (Table's container does that), and the first
+ * column stays pinned to the left so you always see whose row you're reading. Put `pinned` on that column's head and
+ * cells. Its background is the card's, tinted like the row on hover, so the columns scrolling under it don't show.
  */
-export const cardTable = "max-lg:block max-lg:[&_tbody]:block";
-export const cardTableHeader = "max-lg:hidden";
-export const cardRow = "max-lg:grid max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5 max-lg:py-3 max-lg:[&>td]:p-0";
+export const pinned =
+  "sticky left-0 z-10 bg-card [tr:hover>&]:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))] max-lg:shadow-[inset_-1px_0_0_var(--color-border)]";

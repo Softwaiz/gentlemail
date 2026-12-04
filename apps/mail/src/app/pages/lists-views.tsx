@@ -13,7 +13,7 @@ import {
 } from "@/app/actions/lists";
 import { ActionButton, ConfirmAction, FormDialog } from "@/app/components/action-form";
 import { FormSelect } from "@/app/components/form-select";
-import { Field, Section, cardRow, cardTable, cardTableHeader } from "@/app/components/section";
+import { Field, Section, pinned } from "@/app/components/section";
 import { Pager } from "@/app/components/pager";
 import { SectionLink } from "@/app/components/section-link";
 import { PageHeader } from "@/app/components/shell-view";
@@ -486,10 +486,10 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
             <p className="py-8 text-center text-sm text-muted-foreground">{t({ id: "lists.no_match", message: "Nobody matches." })}</p>
           ) : (
             members.length > 0 && (
-              <Table className={cardTable}>
-                <TableHeader className={cardTableHeader}>
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableHead>{t({ id: "lists.person", message: "Person" })}</TableHead>
+                    <TableHead className={pinned}>{t({ id: "lists.person", message: "Person" })}</TableHead>
                     <TableHead>{t({ id: "lists.status", message: "Status" })}</TableHead>
                     <TableHead>{t({ id: "lists.language", message: "Language" })}</TableHead>
                     <TableHead>{t({ id: "lists.added", message: "Added" })}</TableHead>
@@ -501,8 +501,8 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
                     const name = [m.firstName, m.lastName].filter(Boolean).join(" ");
                     const active = m.status === "subscribed" || m.status === "pending";
                     return (
-                      <TableRow key={m.id} className={cn(cardRow, "max-lg:grid-cols-[auto_1fr]")}>
-                        <TableCell className="max-lg:col-span-2 max-lg:whitespace-normal">
+                      <TableRow key={m.id}>
+                        <TableCell className={cn(pinned, "min-w-44 max-w-[60vw] whitespace-normal lg:max-w-none")}>
                           <span className="block font-medium [overflow-wrap:anywhere]">{name || m.email}</span>
                           {name && <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{m.email}</span>}
                         </TableCell>
@@ -510,10 +510,10 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
                           <StatusPill status={m.status} />
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">{languageName(m.language)}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground max-lg:col-span-2">
+                        <TableCell className="text-sm text-muted-foreground">
                           {m.date} <span className="text-xs">· {sourceName(m.source)}</span>
                         </TableCell>
-                        <TableCell className="text-right whitespace-nowrap max-lg:col-span-2 max-lg:-mb-1 max-lg:-ml-3 max-lg:text-left">
+                        <TableCell className="text-right whitespace-nowrap">
                           <FormDialog
                             trigger={
                               <Button variant="ghost" size="sm">

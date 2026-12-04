@@ -15,7 +15,7 @@ import { Code, CodeSamples, type Sample } from "@/app/components/code-samples";
 import { FormSelect, type Option } from "@/app/components/form-select";
 import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/key-dialog";
 import { PageHeader, Shell } from "@/app/components/shell";
-import { Field, Section, StatusBadge, cardRow, cardTable, cardTableHeader } from "@/app/components/section";
+import { Field, Section, StatusBadge, pinned } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
@@ -236,11 +236,10 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
           description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
           action={<NewKeyDialog targets={targets} lists={lists} />}
         >
-          {/* Phones and tablets: each key is a small card (name, key and buttons; access; last use). */}
-          <Table className={cardTable}>
-            <TableHeader className={cardTableHeader}>
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableHead>{t({ id: "developers.name", message: "Name" })}</TableHead>
+                <TableHead className={pinned}>{t({ id: "developers.name", message: "Name" })}</TableHead>
                 <TableHead>{t({ id: "developers.access", message: "Access" })}</TableHead>
                 <TableHead>{t({ id: "developers.last_used", message: "Last used" })}</TableHead>
                 <TableHead />
@@ -250,29 +249,19 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
               {keys.map((k) => (
                 <TableRow
                   key={k.id}
-                  className={cn(cardRow, "max-lg:grid-cols-[1fr_auto]", k.revoked_at && "opacity-50")}
+                  className={cn(k.revoked_at && "opacity-50")}
                 >
-                  <TableCell className="min-w-32 whitespace-normal max-lg:min-w-0">
+                  <TableCell className={cn(pinned, "min-w-32 whitespace-normal")}>
                     <div className="font-medium">{k.name}</div>
                     <div className="font-mono text-xs text-muted-foreground">{k.prefix}…</div>
                   </TableCell>
-                  <TableCell className="whitespace-normal max-lg:col-span-2 max-lg:row-start-2">
+                  <TableCell className="min-w-56 whitespace-normal">
                     {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} listGrants={listGrantsOf(k.id)} lists={listNames} />}
                   </TableCell>
-                  <TableCell className="text-muted-foreground lg:min-w-28 lg:whitespace-normal max-lg:col-span-2 max-lg:row-start-3 max-lg:text-xs">
-                    {k.last_used_at ? (
-                      <>
-                        <span className="lg:hidden">{t({ id: "connections.last_used", message: "Last used" })} </span>
-                        {formatDate(k.last_used_at, true)}
-                      </>
-                    ) : (
-                      <>
-                        <span className="max-lg:hidden">{t({ id: "connections.never", message: "Never" })}</span>
-                        <span className="lg:hidden">{t({ id: "connections.never_used", message: "Never used" })}</span>
-                      </>
-                    )}
+                  <TableCell className="min-w-28 whitespace-normal text-muted-foreground">
+                    {k.last_used_at ? formatDate(k.last_used_at, true) : t({ id: "connections.never", message: "Never" })}
                   </TableCell>
-                  <TableCell className="text-right max-lg:col-start-2 max-lg:row-start-1 max-lg:self-start">
+                  <TableCell className="text-right">
                     {k.revoked_at ? (
                       <span className="text-xs text-muted-foreground">{t({ id: "developers.revoked", message: "Revoked" })}</span>
                     ) : (
@@ -304,7 +293,7 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
               ))}
               {keys.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="py-6 text-center whitespace-normal text-muted-foreground max-lg:block">
+                  <TableCell colSpan={4} className="py-6 text-center whitespace-normal text-muted-foreground">
                     {t({ id: "developers.no_keys_yet_create", message: "No keys yet. Create one for each program that sends or reads mail." })}
                   </TableCell>
                 </TableRow>

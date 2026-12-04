@@ -9,6 +9,7 @@ export function Section({
   children,
   className,
   tone,
+  id,
 }: {
   title: string;
   description?: React.ReactNode;
@@ -16,9 +17,11 @@ export function Section({
   children: React.ReactNode;
   className?: string;
   tone?: "danger";
+  /** To link to the section (`#id`); it stops a little below the top of the screen. */
+  id?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-lg border bg-card", tone === "danger" && "border-destructive/35", className)}>
+    <section id={id} className={cn("min-w-0 scroll-mt-4 rounded-lg border bg-card", tone === "danger" && "border-destructive/35", className)}>
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-6">
         <div>
           <h2 className={cn("text-base font-semibold tracking-[-0.01em]", tone === "danger" && "text-destructive")}>{title}</h2>

@@ -176,7 +176,10 @@ export const createUserAction = serverAction([
     if (password.length < 10) return fail(t({ id: "admin.password_needs_least_10", message: "The password needs at least 10 characters." }));
     if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first()) return fail(t({ id: "admin.someone_already_signs_email", message: "Someone already signs in with that email." }));
     const id = await createUser({ email, name: text(form, "name"), password, role });
-    if (role === "member") await env.DB.batch(accessStatements(id, form.getAll("mailboxes").map(String)));
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET can_campaign = ? WHERE id = ?").bind(form.get("can_campaign") ? 1 : 0, id),
+      ...(role === "member" ? accessStatements(id, form.getAll("mailboxes").map(String)) : []),
+    ]);
     return ok(t({ id: "admin.user_added", message: `${text(form, "name")} added.` }));
   },
 ]);
@@ -195,7 +198,9 @@ export const updateUserAction = serverAction([
     if (password && password.length < 10) return fail(t({ id: "admin.new_password_needs_least", message: "The new password needs at least 10 characters." }));
     const role = isSelf ? user.role : text(form, "role") === "admin" ? "admin" : "member";
 
-    const stmts = [env.DB.prepare("UPDATE users SET name = ?, email = ?, role = ? WHERE id = ?").bind(text(form, "name"), email, role, id)];
+    const stmts = [
+      env.DB.prepare("UPDATE users SET name = ?, email = ?, role = ?, can_campaign = ? WHERE id = ?").bind(text(form, "name"), email, role, form.get("can_campaign") ? 1 : 0, id),
+    ];
     if (password) {
       stmts.push(env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), id));
       // Whoever knew the old password may be signed in or have connected an assistant: both end.

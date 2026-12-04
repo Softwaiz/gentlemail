@@ -10,6 +10,12 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+### Added
+- Lists, the first part of newsletters and campaigns: something people subscribe to, such as a monthly newsletter or product updates, with how many people are on it and who. **Lists** in the sidebar shows them; a list's page has its subscribers (search, filter by status), their language and the list's own fields (company, plan…), which campaigns will use as variables. People can be added by hand, only after ticking that they agreed to receive the list. **Unsubscribe** marks someone as having left: adding them again later updates their details but never subscribes them again; only they can. **Erase** removes a person from every list at their request, keeping only a fingerprint (a hash) of the address so they aren't added again. Admins give the **Lists and campaigns** right to the people who may manage lists. Nothing is sent yet: campaigns, the subscribe page and the API come next. See [Lists](https://gentlemail.dev/docs/guides/lists/). ([#65](https://github.com/Softwaiz/gentlemail/pull/65))
+
+### Upgrading
+- Migration `0013_lists.sql` (lists, subscribers and the Lists and campaigns right). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying, or signing in fails. ([#65](https://github.com/Softwaiz/gentlemail/pull/65))
+
 ## 0.10.0 (2026-12-03)
 
 ### Added

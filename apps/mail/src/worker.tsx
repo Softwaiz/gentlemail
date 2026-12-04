@@ -8,7 +8,7 @@ import { chooseLocale, createI18n, followRequestI18n, isLocale, localeCookie, lo
 import { Document } from "@/app/document";
 import { setCommonHeaders } from "@/app/headers";
 import { checkOrigin, cors, redirect, requireSignedIn, requireUser } from "@/app/http";
-import { pageNotFound, requireAdmin, requireFolder, requireMailbox, requireRecord, requireThread } from "@/app/access";
+import { pageNotFound, requireAdmin, requireCampaigns, requireFolder, requireMailbox, requireRecord, requireThread } from "@/app/access";
 import { AdminMailboxPage, AdminPage } from "@/app/pages/admin";
 import { AdminDomainPage } from "@/app/pages/domains";
 import { Button } from "@/app/components/ui/button";
@@ -16,6 +16,7 @@ import { AuthCard, LoginPage, LoginVerifyPage, SetupPage, loginAction, loginVeri
 import { SecurityPage } from "@/app/pages/security";
 import { ComposePage, SettingsPage } from "@/app/pages/compose";
 import { DraftsPage } from "@/app/pages/drafts";
+import { ListPage, ListsPage } from "@/app/pages/lists";
 import { attachmentHandler, bodyHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
@@ -126,6 +127,10 @@ const app = defineApp([
     route("/admin/domains/:id", [requireAdmin, requireRecord("domains", "domain"), AdminDomainPage]),
     route("/admin/mailboxes/:id", [requireAdmin, requireRecord("mailboxes", "mailbox"), AdminMailboxPage]),
     route("/admin/users/:id", [requireAdmin, () => redirect("/admin")]),
+
+    // Lists people subscribe to: admins, and people an admin gave the Campaigns right.
+    route("/lists", [requireCampaigns, ListsPage]),
+    route("/lists/:id", [requireCampaigns, requireRecord("lists", "list"), ListPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),

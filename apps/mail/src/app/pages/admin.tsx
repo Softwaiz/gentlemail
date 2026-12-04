@@ -33,7 +33,7 @@ import { DomainsGrid, listDomainsWithCounts } from "@/app/pages/domains";
 import { type Mailbox, domainOf } from "@/lib/db";
 import { plural, t } from "@lingui/core/macro";
 
-type UserRow = { id: string; email: string; name: string; role: string; created_at: number; mfa_enabled_at: number | null };
+type UserRow = { id: string; email: string; name: string; role: string; created_at: number; mfa_enabled_at: number | null; can_campaign: number };
 
 /** Called while rendering, so the names are in the reader's language. */
 const roles = () => [
@@ -80,7 +80,7 @@ export async function AdminPage({ ctx }: RequestInfo) {
         (SELECT GROUP_CONCAT(u.name, ', ') FROM mailbox_members mm JOIN users u ON u.id = mm.user_id WHERE mm.mailbox_id = m.id) AS member_names
        FROM mailboxes m ORDER BY m.address`,
     ).all<Mailbox & { total: number; member_names: string | null }>(),
-    env.DB.prepare("SELECT id, email, name, role, created_at, mfa_enabled_at FROM users ORDER BY created_at").all<UserRow>(),
+    env.DB.prepare("SELECT id, email, name, role, created_at, mfa_enabled_at, can_campaign FROM users ORDER BY created_at").all<UserRow>(),
     env.DB.prepare("SELECT mailbox_id, user_id FROM mailbox_members").all<{ mailbox_id: string; user_id: string }>(),
     listDomainsWithCounts(),
     isMfaRequired(),
@@ -116,6 +116,15 @@ export async function AdminPage({ ctx }: RequestInfo) {
         <span className="-mt-1 text-xs text-muted-foreground">{t({ id: "admin.only_applies_members_admins", message: "Only applies to members. Admins open every mailbox." })}</span>
         <CheckList name="mailboxes" items={mailboxItems} checked={u ? accessOf(u.id) : new Set()} empty={t({ id: "admin.no_mailboxes_yet", message: "No mailboxes yet." })} />
       </div>
+      <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm">
+        <Checkbox name="can_campaign" defaultChecked={!!u?.can_campaign} className="mt-0.5" />
+        <span className="grid gap-0.5">
+          <span className="font-medium">{t({ id: "admin.campaigns_right", message: "Lists and campaigns" })}</span>
+          <span className="text-xs text-muted-foreground">
+            {t({ id: "admin.campaigns_right_hint", message: "See and manage every list and its subscribers' details. Admins always can." })}
+          </span>
+        </span>
+      </label>
     </>
   );
 

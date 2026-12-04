@@ -12,6 +12,7 @@ import {
 } from "@/app/actions/admin";
 import { ActionButton, ActionForm, ConfirmAction, FormDialog } from "@/app/components/action-form";
 import { Code, CodeSamples, type Sample } from "@/app/components/code-samples";
+import { highlight } from "@/lib/highlight";
 import { FormSelect, type Option } from "@/app/components/form-select";
 import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/key-dialog";
 import { PageHeader, Shell } from "@/app/components/shell";
@@ -86,6 +87,10 @@ const link = "font-medium text-foreground underline underline-offset-4 hover:no-
 const mono = (s: string) => <code className="font-mono">{s}</code>;
 
 /** Send, read and webhooks, each with the SDK and over HTTP. `base` is this instance's URL. */
+/** Each sample colored on the server: TypeScript for the SDK, the HTTP one as its `httpLang` says. */
+const colorSamples = (list: Sample[]) =>
+  Promise.all(list.map(async (s) => ({ ...s, sdkTokens: await highlight(s.sdk, "typescript"), httpTokens: await highlight(s.http, s.httpLang ?? "http") })));
+
 const samples = (base: string, example: string): Sample[] => [
   {
     title: t({ id: "developers.send_email", message: "Send an email" }),
@@ -100,6 +105,7 @@ await mail.send({
   text: "Hello, the invoice is attached.",
   attachments: [{ filename: "invoice.pdf", content: pdfBytes }], // bytes or base64
 });`,
+    httpLang: "shellscript",
     http: `curl ${base}/api/v1/send \\
   -H "Authorization: Bearer $GENTLEMAIL_KEY" \\
   -H "Content-Type: application/json" \\
@@ -370,7 +376,7 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
                     </a>{" "}
                     from npm: typed, no dependencies, runs on Workers, Node 20+, Deno and Bun. It also checks webhook signatures for you.
                   </Trans>
-                  <Code>npm install gentlemail</Code>
+                  <Code tokens={await highlight("npm install gentlemail", "shellscript")}>npm install gentlemail</Code>
                 </>
               ),
               http: (
@@ -379,7 +385,7 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
                 </Trans>
               ),
             }}
-            samples={samples(base, example)}
+            samples={await colorSamples(samples(base, example))}
           />
           <p className="mt-6 border-t pt-4 text-sm text-muted-foreground">
             {t({ id: "developers.docs_more", message: "Go further in the docs:" })}{" "}

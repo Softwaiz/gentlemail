@@ -22,12 +22,13 @@ export function Section({
 }) {
   return (
     <section id={id} className={cn("min-w-0 scroll-mt-4 rounded-lg border bg-card", tone === "danger" && "border-destructive/35", className)}>
-      <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-6">
-        <div>
+      {/* Title and description on the left, the button on the right; on a phone the button goes under them, full width. */}
+      <div className="flex flex-col gap-3 px-4 pt-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6 sm:px-6">
+        <div className="min-w-0 sm:flex-1">
           <h2 className={cn("text-base font-semibold tracking-[-0.01em]", tone === "danger" && "text-destructive")}>{title}</h2>
           {description && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>}
         </div>
-        {action}
+        {action && <div className="shrink-0 max-sm:*:w-full">{action}</div>}
       </div>
       <div className="px-4 pt-4 pb-5 sm:px-6 sm:pb-6">{children}</div>
     </section>

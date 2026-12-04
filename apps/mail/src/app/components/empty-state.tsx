@@ -1,0 +1,58 @@
+import { cn } from "@/lib/utils";
+
+/**
+ * A tab with nothing in it yet: a picture, what's missing, and how to get it. Pictures are drawn in the muted text
+ * colour with one lime accent; their dashed link drifts (CSS `dash-drift`, only when motion is allowed).
+ */
+export function EmptyState({ art, title, hint, className }: { art: React.ReactNode; title: string; hint: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex flex-col items-center px-4 py-12 text-center", className)}>
+      {art}
+      <p className="mt-5 font-medium">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
+
+const art = "h-20 w-auto text-muted-foreground sm:h-24";
+const drift = "stroke-current motion-safe:animate-[dash-drift_1.6s_linear_infinite]";
+
+/** Connected assistants: an assistant's chat bubble, not linked yet to the mail server. */
+export function NoAssistantArt() {
+  return (
+    <svg viewBox="0 0 160 72" className={art} fill="none" aria-hidden="true">
+      {/* The assistant: a chat bubble with a spark. */}
+      <path d="M8 14a8 8 0 0 1 8-8h28a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-9 8v-8h-1a8 8 0 0 1-8-8z" className="fill-card stroke-current" strokeWidth="1.5" />
+      <path d="M30 15l2.2 5.3L37.5 22.5l-5.3 2.2L30 30l-2.2-5.3-5.3-2.2 5.3-2.2z" className="fill-unread" />
+      {/* The link that isn't made yet. */}
+      <path d="M58 26h44" className={drift} strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" />
+      <circle cx="80" cy="26" r="7" className="fill-background stroke-current" strokeWidth="1.5" />
+      <path d="M77.5 23.5l5 5m0-5l-5 5" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" />
+      {/* The mail server: a box with an envelope. */}
+      <rect x="108" y="6" width="44" height="40" rx="8" className="fill-card stroke-current" strokeWidth="1.5" />
+      <rect x="117" y="16" width="26" height="18" rx="2.5" className="stroke-current" strokeWidth="1.5" />
+      <path d="M117.5 17.5l12.5 9 12.5-9" className="stroke-current" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M116 56h36M124 64h20" className="stroke-current opacity-40" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Webhooks: mail arrives, but no URL is waiting for the event yet. */
+export function NoWebhookArt() {
+  return (
+    <svg viewBox="0 0 160 72" className={art} fill="none" aria-hidden="true">
+      {/* Mail arriving, with a lime dot: new. */}
+      <rect x="8" y="10" width="44" height="32" rx="5" className="fill-card stroke-current" strokeWidth="1.5" />
+      <path d="M9 12l21 15 21-15" className="stroke-current" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="51" cy="10" r="5" className="fill-unread" />
+      {/* The event on its way, with nowhere to land. */}
+      <path d="M60 26h40" className={drift} strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" />
+      <path d="M97 21l6 5-6 5" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Your endpoint: a window with a { } in it, dashed because it isn't there yet. */}
+      <rect x="110" y="6" width="42" height="40" rx="7" className="stroke-current" strokeWidth="1.5" strokeDasharray="4 4" />
+      <path d="M110 16h42" className="stroke-current opacity-40" strokeWidth="1.5" />
+      <path d="M125 22c-3 0-3 2-3 4.5s0 2.5-2.5 3c2.5.5 2.5.5 2.5 3s0 4.5 3 4.5M137 22c3 0 3 2 3 4.5s0 2.5 2.5 3c-2.5.5-2.5.5-2.5 3s0 4.5-3 4.5" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M118 56h34M126 64h18" className="stroke-current opacity-40" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

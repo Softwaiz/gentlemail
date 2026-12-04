@@ -28,6 +28,7 @@ import { Pager } from "@/app/components/pager";
 import { pageWindow } from "@/lib/pages";
 import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/access-summary";
 import { ConnectionCards } from "@/app/components/connections";
+import { EmptyState, NoWebhookArt } from "@/app/components/empty-state";
 import { BottomBar, TabHeading, itemCard } from "@/app/components/bottom-bar";
 import { type ApiKeyRow, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import { type Mailbox } from "@/lib/db";
@@ -364,9 +365,14 @@ export async function DevelopersPage(ri: RequestInfo) {
             description={t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
           />
           {hooks.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              {t({ id: "developers.no_webhooks_yet_add", message: "No webhooks yet. Add one to start a workflow when mail arrives." })}
-            </p>
+            <EmptyState
+              art={<NoWebhookArt />}
+              title={t({ id: "developers.no_webhooks_title", message: "No webhooks yet." })}
+              hint={t({
+                id: "developers.no_webhooks_hint",
+                message: "Add one with New webhook below: when mail arrives or is sent, we POST a signed event to your URL, ready to start a workflow.",
+              })}
+            />
           ) : (
             // Each webhook is its own card; the area around them stays the page.
             <ul className="grid gap-2">

@@ -99,7 +99,7 @@ The app runs on `workers.dev` until you give it a hostname like `mail.example.co
 1. **Receive:** from another address, write to one of your mailboxes. It appears in its Inbox within seconds.
 2. **Unknown address:** write to an address with no mailbox. The sender gets a bounce (550).
 3. **Send:** reply from GentleMail. In Gmail, **Show original** should say `SPF: PASS` and `DKIM: PASS`.
-4. **API:** create a key with **Send** on that mailbox in **Admin → API & webhooks**, then [send a message](/docs/api/send/).
+4. **API:** create a key with **Send** on that mailbox in **Admin → API keys**, then [send a message](/docs/api/send/).
 5. **Webhook:** add a webhook for `message.received` pointing at a request inspector, and send yourself a message.
 
 ## Configuration

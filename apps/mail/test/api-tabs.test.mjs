@@ -1,6 +1,6 @@
 /*
- * API & webhooks is four tabs, each its own address: API keys (/admin/api/keys, also /admin/api), Connected
- * assistants, Webhooks and Quick reference. Only the open tab's rows are read, 50 at a time with a pager; each tab
+ * Admin is five tabs, each its own address: Mailboxes & users (/admin), then API keys (/admin/api/keys, also
+ * /admin/api), Connected assistants, Webhooks and Quick reference. Only the open tab's rows are read, 50 at a time with a pager; each tab
  * shows its count. Admins only.
  */
 import assert from 'node:assert/strict';
@@ -35,7 +35,7 @@ const get = async (path, session = ADMIN) => {
   return { status: res.status, html: await res.text() };
 };
 /** The open tab: the tab row's link marked as the current page (the sidebar has its own). */
-const current = (html) => html.match(/<nav aria-label="API &amp; webhooks sections"[^]*?<a[^>]*aria-current="page"[^>]*>([^<]*)/)?.[1];
+const current = (html) => html.match(/<nav aria-label="Admin sections"[^]*?<a[^>]*aria-current="page"[^>]*>([^<]*)/)?.[1];
 
 describe('tabs', () => {
   test('each tab is its own address and shows only its own section', async () => {
@@ -63,7 +63,21 @@ describe('tabs', () => {
   test('the other tabs are fetched ahead, never the open one', async () => {
     const { html } = await get('/admin/api/webhooks');
     const ahead = [...html.matchAll(/<link rel="x-prefetch" href="([^"]+)"/g)].map((m) => m[1]).sort();
-    assert.deepEqual(ahead, ['/admin/api/assistants', '/admin/api/keys', '/admin/api/reference']);
+    assert.deepEqual(ahead, ['/admin', '/admin/api/assistants', '/admin/api/keys', '/admin/api/reference']);
+  });
+
+  test('Admin opens on Mailboxes & users, with the API tabs next to it', async () => {
+    const { status, html } = await get('/admin');
+    assert.equal(status, 200);
+    assert.equal(current(html), 'Mailboxes &amp; users');
+    for (const [href, n] of [['keys', 53], ['assistants', 0], ['webhooks', 3]])
+      assert.match(html, new RegExp(`href="/admin/api/${href}"[^>]*>[^<]*<span[^>]*>${n}</span>`), href);
+  });
+
+  test('the sidebar has Admin only, lit on the API tabs too', async () => {
+    const { html } = await get('/admin/api/webhooks');
+    assert.ok(!html.includes('href="/admin/api" '), 'no API & webhooks link');
+    assert.match(html, /<a[^>]*href="\/admin"[^>]*aria-current="page"|<a[^>]*aria-current="page"[^>]*href="\/admin"/);
   });
 
   test('an unknown tab is a page not found', async () => {

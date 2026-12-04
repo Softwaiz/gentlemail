@@ -30,6 +30,7 @@ import { Switch } from "@/app/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { missing } from "@/app/pages/errors";
 import { DomainsGrid, listDomainsWithCounts } from "@/app/pages/domains";
+import { AdminTabs, adminTabs } from "@/app/pages/developers";
 import { type Mailbox, domainOf } from "@/lib/db";
 import { plural, t } from "@lingui/core/macro";
 
@@ -73,7 +74,7 @@ function CheckList({
 
 export async function AdminPage({ ctx }: RequestInfo) {
   const user = ctx.user!;
-  const [{ results: mailboxes }, { results: users }, { results: members }, domains, mfaRequired, updateCheck] = await Promise.all([
+  const [{ results: mailboxes }, { results: users }, { results: members }, domains, mfaRequired, updateCheck, { tabs }] = await Promise.all([
     env.DB.prepare(
       `SELECT m.*,
         (SELECT COUNT(*) FROM messages x WHERE x.mailbox_id = m.id) AS total,
@@ -85,6 +86,7 @@ export async function AdminPage({ ctx }: RequestInfo) {
     listDomainsWithCounts(),
     isMfaRequired(),
     isUpdateCheckOn(),
+    adminTabs("people"),
   ]);
   const usable = domains.filter((d) => d.active);
   const memberUsers = users.filter((u) => u.role !== "admin");
@@ -138,6 +140,7 @@ export async function AdminPage({ ctx }: RequestInfo) {
           t({ id: "admin.count_users", message: plural(users.length, { one: "# user", other: "# users" }) }),
         ].join(", ")}
       />
+      <AdminTabs tabs={tabs} />
 
       <div className="flex flex-col gap-6">
         <Section

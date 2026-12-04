@@ -193,11 +193,36 @@ X-GentleMail-Signature: v1=<hex HMAC-SHA256(secret, timestamp + "." + body)>
 
 /* ---------- /admin/api/:tab ---------- */
 
-/** The tabs of API & webhooks, each its own address: /admin/api/keys (also /admin/api), /assistants, /webhooks, /reference. */
+/** The API tabs of Admin, each its own address: /admin/api/keys (also /admin/api), /assistants, /webhooks, /reference. */
 const API_TABS = ["keys", "assistants", "webhooks", "reference"] as const;
 type ApiTab = (typeof API_TABS)[number];
 const isApiTab = (s: string): s is ApiTab => (API_TABS as readonly string[]).includes(s);
 export const apiTabHref = (tab: ApiTab) => `/admin/api/${tab}`;
+
+/**
+ * Admin's tabs: Mailboxes & users (/admin), then API keys, Connected assistants, Webhooks and Quick reference. Each tab
+ * but the first shows how many it holds; `counts` is returned for the API tabs' paging.
+ */
+export async function adminTabs(active: "people" | ApiTab) {
+  const counts = (await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
+            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NOT NULL AND revoked_at IS NULL) AS assistants,
+            (SELECT COUNT(*) FROM webhooks) AS webhooks`,
+  ).first<Record<"keys" | "assistants" | "webhooks", number>>())!;
+  const tabs: PageTab[] = [
+    { href: "/admin", label: t({ id: "admin.tab_people", message: "Mailboxes & users" }), active: active === "people" },
+    { href: apiTabHref("keys"), label: t({ id: "developers.api_keys", message: "API keys" }), count: counts.keys, active: active === "keys" },
+    { href: apiTabHref("assistants"), label: t({ id: "connections.title", message: "Connected assistants" }), count: counts.assistants, active: active === "assistants" },
+    { href: apiTabHref("webhooks"), label: t({ id: "developers.webhooks", message: "Webhooks" }), count: counts.webhooks, active: active === "webhooks" },
+    { href: apiTabHref("reference"), label: t({ id: "developers.quick_reference", message: "Quick reference" }), active: active === "reference" },
+  ];
+  return { tabs, counts };
+}
+
+/** Admin's tab row, on /admin and on each API tab. */
+export const AdminTabs = ({ tabs }: { tabs: PageTab[] }) => (
+  <PageTabs tabs={tabs} label={t({ id: "admin.sections", message: "Admin sections" })} className="mb-6" />
+);
 
 export async function DevelopersPage(ri: RequestInfo) {
   const { ctx, request, params } = ri;
@@ -217,18 +242,7 @@ export async function DevelopersPage(ri: RequestInfo) {
   const example = mailboxes[0]?.address ?? "hello@example.com";
 
   // Each tab shows how many it holds; only the open tab's rows are read, a page at a time.
-  const counts = (await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
-            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NOT NULL AND revoked_at IS NULL) AS assistants,
-            (SELECT COUNT(*) FROM webhooks) AS webhooks`,
-  ).first<Record<"keys" | "assistants" | "webhooks", number>>())!;
-
-  const tabs: PageTab[] = [
-    { href: apiTabHref("keys"), label: t({ id: "developers.api_keys", message: "API keys" }), count: counts.keys, active: tab === "keys" },
-    { href: apiTabHref("assistants"), label: t({ id: "connections.title", message: "Connected assistants" }), count: counts.assistants, active: tab === "assistants" },
-    { href: apiTabHref("webhooks"), label: t({ id: "developers.webhooks", message: "Webhooks" }), count: counts.webhooks, active: tab === "webhooks" },
-    { href: apiTabHref("reference"), label: t({ id: "developers.quick_reference", message: "Quick reference" }), active: tab === "reference" },
-  ];
+  const { tabs, counts } = await adminTabs(tab);
   const pager = (section: ApiTab, w: { page: number; pages: number }) => (
     <Pager page={w.page} pages={w.pages} href={(n) => `${apiTabHref(section)}?page=${n}`} section={section} className="mt-4" />
   );
@@ -478,12 +492,12 @@ export async function DevelopersPage(ri: RequestInfo) {
   }
 
   return (
-    <Shell user={ctx.user!} folder="api">
+    <Shell user={ctx.user!} folder="admin">
       <PageHeader
-        title={t({ id: "developers.api_webhooks", message: "API & webhooks" })}
+        title={t({ id: "admin.admin", message: "Admin" })}
         sub={t({ id: "developers.let_other_programs_send", message: "Let other programs send and read mail, and get notified the moment mail arrives." })}
       />
-      <PageTabs tabs={tabs} label={t({ id: "developers.sections", message: "API & webhooks sections" })} className="mb-6" />
+      <AdminTabs tabs={tabs} />
       {body}
     </Shell>
   );
@@ -514,8 +528,8 @@ export async function WebhookPage(ri: RequestInfo) {
     .all<DeliveryRow>();
 
   return (
-    <Shell user={ctx.user!} folder="api">
-      <PageHeader title={hook.name} back={{ href: "/admin/api/webhooks", label: t({ id: "developers.api_webhooks", message: "API & webhooks" }) }} sub={<span className="[overflow-wrap:anywhere]">{hook.url}</span>}>
+    <Shell user={ctx.user!} folder="admin">
+      <PageHeader title={hook.name} back={{ href: "/admin/api/webhooks", label: t({ id: "developers.webhooks", message: "Webhooks" }) }} sub={<span className="[overflow-wrap:anywhere]">{hook.url}</span>}>
         <ActionButton variant="outline" action={testWebhookAction} args={[hook.id]}>
           {t({ id: "developers.send_test_event", message: "Send test event" })}
         </ActionButton>

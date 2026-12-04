@@ -33,7 +33,7 @@ function catalog(locale) {
 const screens = files(join(root, "app")).filter((f) => f.endsWith(".tsx") && !f.endsWith(".stories.tsx") && !f.includes("/components/ui/"));
 
 // Text that is the same in every language: names, code and examples of code.
-const ALLOWED = new Set(["SPF", "DMARC", "HTTP", "GentleMail", "npm install gentlemail", "English", "Français"]);
+const ALLOWED = new Set(["SPF", "DMARC", "HTTP", "GentleMail", "npm install gentlemail", "English", "Français", "AKIA…"]);
 
 test("no text is written straight in a page or component", () => {
   const found = [];

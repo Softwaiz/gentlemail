@@ -42,6 +42,7 @@ Your repository keeps GentleMail's history, so a release is one `git pull`. It c
    npx wrangler deploy                            # the Worker, the D1 database and the R2 bucket
    npx wrangler d1 migrations apply DB --remote   # the tables
    npx wrangler secret put SETUP_TOKEN            # any long random string, used once at /setup
+   npx wrangler secret put SETTINGS_KEY           # openssl rand -hex 32; encrypts the Amazon SES keys
    ```
 4. Commit your `wrangler.jsonc` and push:
    ```sh
@@ -60,7 +61,7 @@ Forking on GitHub works the same way, and updates with its **Sync fork** button.
 
 ### Deploy to Cloudflare button
 
-The quickest way to try GentleMail. [Click it](https://deploy.workers.cloudflare.com/?url=https://github.com/Softwaiz/gentlemail/tree/main/apps/mail): Cloudflare copies the app into a new repository on your GitHub account, lets you choose the Worker name, creates the D1 database and the R2 bucket, asks for `SETUP_TOKEN` (any long random string, for example from `openssl rand -hex 32`), then builds and deploys. Every later push to that repository deploys again, with the database migrations applied first. The app sits at the root of that repository, so there's no path to set.
+The quickest way to try GentleMail. [Click it](https://deploy.workers.cloudflare.com/?url=https://github.com/Softwaiz/gentlemail/tree/main/apps/mail): Cloudflare copies the app into a new repository on your GitHub account, lets you choose the Worker name, creates the D1 database and the R2 bucket, asks for `SETUP_TOKEN` and `SETTINGS_KEY` (two different long random strings, for example from `openssl rand -hex 32`), then builds and deploys. Every later push to that repository deploys again, with the database migrations applied first. The app sits at the root of that repository, so there's no path to set.
 
 That copy isn't connected to GentleMail's repository: it doesn't follow our releases, and [updating it](/docs/updating/#a-repository-made-by-the-deploy-button) takes more steps.
 
@@ -114,6 +115,7 @@ Values in `wrangler.jsonc`, plus one secret:
 | `APP_NAME` | Name shown in the interface and the browser tab. |
 | `SPAM_SCORE_THRESHOLD` | Optional. See [Spam](/docs/guides/spam/). |
 | `SETUP_TOKEN` (secret) | One-time token for `/setup`. |
+| `SETTINGS_KEY` (secret) | At least 32 characters. Encrypts the secret settings kept in the database, such as the [Amazon SES keys](/docs/guides/sending/). Keep it: if it changes, SES has to be connected again. |
 
 ## Troubleshooting
 
@@ -121,6 +123,7 @@ Values in `wrangler.jsonc`, plus one secret:
 |---|---|
 | The build fails right away on a full copy of the repository | Root directory must be `apps/mail`. |
 | `/setup` says the token is missing | Set the `SETUP_TOKEN` secret, then reload. |
+| Admin says "A secret is missing" under Sending campaigns | Set the `SETTINGS_KEY` secret (`openssl rand -hex 32`), then reload. |
 | Mail sent to you never arrives | Email Routing is on for the domain, and its catch-all sends to this Worker. |
 | Senders get a 550 bounce | The address has no mailbox, or its domain or mailbox is turned off in Admin. |
 | Sending fails | Run `npx wrangler email sending enable <domain>`, and check the account is on Workers Paid. |

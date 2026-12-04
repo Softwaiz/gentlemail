@@ -105,7 +105,7 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         // Taller than the screen, the dialog scrolls (max-h on the content) and its buttons stay at the bottom edge.
-        "sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-2 bg-background px-6 pt-3 pb-6 sm:flex-row sm:justify-end",
+        "sticky -bottom-6 z-30 -mx-6 -mb-6 flex flex-col-reverse gap-2 bg-background px-6 pt-3 pb-6 sm:flex-row sm:justify-end",
         className
       )}
       {...props}

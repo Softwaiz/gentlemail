@@ -204,7 +204,7 @@ msgstr "{0} removed."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/lists-views.tsx:382
+#: src/app/pages/lists-views.tsx:398
 msgid "lists.settings_title"
 msgstr "{0} settings"
 
@@ -225,7 +225,7 @@ msgid "admin.mailbox_created"
 msgstr "{address} created."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:582
+#: src/app/pages/lists-views.tsx:591
 msgid "lists.delete_confirm_body"
 msgstr "{all, plural, one {# person is on it. This can't be undone.} other {# people are on it. This can't be undone.}}"
 
@@ -306,7 +306,7 @@ msgid "thread.people"
 msgstr "{people, plural, one {# person} other {# people}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:76
+#: src/app/components/list-csv.tsx:184
 msgid "csv.progress"
 msgstr "{total, plural, one {{completed} of # row processed.} other {{completed} of # rows processed.}}"
 
@@ -314,6 +314,11 @@ msgstr "{total, plural, one {{completed} of # row processed.} other {{completed}
 #: src/app/components/mailbox-switcher.tsx:58
 msgid "switcher.available"
 msgstr "{total, plural, one {# available} other {# available}}"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:211
+msgid "csv.start_n"
+msgstr "{total, plural, one {Import # person} other {Import # people}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: lines.length - shown.length
@@ -441,7 +446,7 @@ msgid "common.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:399
+#: src/app/pages/lists-views.tsx:415
 msgid "lists.add"
 msgstr "Add"
 
@@ -495,8 +500,8 @@ msgid "composer.add_signature"
 msgstr "Add signature"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:393
-#: src/app/pages/lists-views.tsx:396
+#: src/app/pages/lists-views.tsx:409
+#: src/app/pages/lists-views.tsx:412
 msgid "lists.add_subscriber"
 msgstr "Add subscriber"
 
@@ -511,7 +516,7 @@ msgid "developers.add_webhook"
 msgstr "Add webhook"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:480
+#: src/app/pages/lists-views.tsx:489
 msgid "lists.added"
 msgstr "Added"
 
@@ -669,6 +674,11 @@ msgid "oauth.intro_lists"
 msgstr "An app that calls itself <0>“{clientName}”</0> wants to use your lists as <1>{userEmail}</1>. Choose which lists it may read and add people to. You can disconnect it at any time under Security."
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:203
+msgid "csv.another_file"
+msgstr "Another file"
+
+#. js-lingui-explicit-id
 #: src/app/actions/lists.ts:186
 msgid "lists.email_taken"
 msgstr "Another subscriber already has this address."
@@ -815,6 +825,7 @@ msgstr "Can't scan it? Choose “Enter a setup key” in the app and type:"
 #: src/app/components/action-form.tsx:245
 #: src/app/components/compose-dock.tsx:202
 #: src/app/components/compose-form.tsx:616
+#: src/app/components/list-csv.tsx:207
 #: src/app/components/mfa-panel.tsx:188
 #: src/app/pages/oauth-views.tsx:64
 msgid "common.cancel"
@@ -858,7 +869,7 @@ msgid "developers.webhook_http_note"
 msgstr "Check the signature and reject timestamps older than five minutes. Answer with any 2xx status within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h. Attachment URLs need a key with the Read permission."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:67
+#: src/app/components/list-csv.tsx:208
 msgid "csv.checking"
 msgstr "Checking rows…"
 
@@ -868,19 +879,19 @@ msgid "mfa.checking"
 msgstr "Checking…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:191
+#: src/app/components/list-csv.tsx:313
 msgid "csv.file_limit"
 msgstr "Choose a CSV file no larger than 5 MiB."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:114
+msgid "csv.drop"
+msgstr "Choose a CSV file, or drop it here"
 
 #. js-lingui-explicit-id
 #: src/app/components/mailbox-switcher.tsx:55
 msgid "switcher.choose"
 msgstr "Choose a mailbox"
-
-#. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:89
-msgid "csv.reset"
-msgstr "Choose another file"
 
 #. js-lingui-explicit-id
 #: src/app/actions/list-csv.ts:19
@@ -936,7 +947,28 @@ msgid "dock.collapse"
 msgstr "Collapse"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:55
+#. placeholder {0}: i + 1
+#: src/app/components/list-csv.tsx:141
+msgid "csv.column_n"
+msgstr "Column {0}"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:135
+msgid "csv.your_column"
+msgstr "Column in your file"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:65
+msgid "csv.step_columns"
+msgstr "Columns"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:204
+msgid "csv.back_columns"
+msgstr "Columns"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:123
 msgid "csv.comma"
 msgstr "Comma (,)"
 
@@ -972,7 +1004,7 @@ msgid "connections.title"
 msgstr "Connected assistants"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:29
+#: src/app/components/list-csv.tsx:35
 msgid "csv.connection_retry"
 msgstr "Connection interrupted. Completed batches are kept. Retry the remaining rows."
 
@@ -1009,7 +1041,7 @@ msgid "keys.copy_key"
 msgstr "Copy your key"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:131
+#: src/app/components/list-csv.tsx:249
 msgid "csv.parse_error"
 msgstr "Could not read this CSV. Use UTF-8, the correct separator, matching columns and closed quotes; maximum 100 columns, 10,000 rows and 5 MiB."
 
@@ -1049,7 +1081,7 @@ msgid "keys.creating"
 msgstr "Creating…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:50
+#: src/app/components/list-csv.tsx:116
 msgid "csv.file"
 msgstr "CSV file"
 
@@ -1083,7 +1115,7 @@ msgstr "Delete {0} forever?"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/lists-views.tsx:581
+#: src/app/pages/lists-views.tsx:590
 msgid "lists.delete_confirm_title"
 msgstr "Delete {0}?"
 
@@ -1105,8 +1137,8 @@ msgid "action.delete_forever"
 msgstr "Delete forever"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:578
-#: src/app/pages/lists-views.tsx:583
+#: src/app/pages/lists-views.tsx:587
+#: src/app/pages/lists-views.tsx:592
 msgid "lists.delete"
 msgstr "Delete list"
 
@@ -1121,7 +1153,7 @@ msgid "admin.delete_mailboxes_domain_first"
 msgstr "Delete the mailboxes on this domain first."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:569
+#: src/app/pages/lists-views.tsx:578
 msgid "lists.delete_title"
 msgstr "Delete this list"
 
@@ -1242,6 +1274,11 @@ msgid "keys.done"
 msgstr "Done"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:213
+msgid "csv.close"
+msgstr "Done"
+
+#. js-lingui-explicit-id
 #: src/app/pages/mailbox.tsx:352
 msgid "thread.download"
 msgstr "Download"
@@ -1257,7 +1294,7 @@ msgid "mfa.save_first"
 msgstr "Download or copy them first"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:87
+#: src/app/components/list-csv.tsx:181
 msgid "csv.report"
 msgstr "Download row results"
 
@@ -1279,7 +1316,7 @@ msgid "admin.edit"
 msgstr "Edit"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:505
+#: src/app/pages/lists-views.tsx:514
 msgid "lists.edit"
 msgstr "Edit"
 
@@ -1291,7 +1328,7 @@ msgstr "Edit {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: name || m.email
-#: src/app/pages/lists-views.tsx:508
+#: src/app/pages/lists-views.tsx:517
 msgid "lists.edit_subscriber"
 msgstr "Edit {0}"
 
@@ -1314,8 +1351,8 @@ msgid "signin.email"
 msgstr "Email"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:39
-#: src/app/components/list-csv.tsx:94
+#: src/app/components/list-csv.tsx:69
+#: src/app/components/list-csv.tsx:167
 #: src/app/pages/lists-views.tsx:236
 msgid "lists.email"
 msgstr "Email"
@@ -1344,14 +1381,14 @@ msgid "verify.intro"
 msgstr "Enter the 6-digit code from your authenticator app for <0>{email}</0>."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:535
-#: src/app/pages/lists-views.tsx:543
+#: src/app/pages/lists-views.tsx:544
+#: src/app/pages/lists-views.tsx:552
 msgid "lists.erase"
 msgstr "Erase"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: m.email
-#: src/app/pages/lists-views.tsx:538
+#: src/app/pages/lists-views.tsx:547
 msgid "lists.erase_title"
 msgstr "Erase {0}?"
 
@@ -1392,12 +1429,17 @@ msgid "admin.every_message_attachment_deleted"
 msgstr "Every message and attachment in it is deleted. Mail sent to the address afterwards is rejected."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:462
+#: src/app/pages/lists-views.tsx:471
 msgid "lists.filter_all"
 msgstr "Everyone"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:412
+#: src/app/pages/lists-views.tsx:389
+msgid "csv.export_button"
+msgstr "Export"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:387
 msgid "csv.export"
 msgstr "Export all subscribers as CSV"
 
@@ -1422,7 +1464,12 @@ msgid "lists.fields"
 msgstr "Fields"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:451
+#: src/app/components/list-csv.tsx:64
+msgid "csv.step_file"
+msgstr "File"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:460
 msgid "lists.filter"
 msgstr "Filter by status"
 
@@ -1438,10 +1485,15 @@ msgid "switcher.find"
 msgstr "Find a mailbox…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:40
+#: src/app/components/list-csv.tsx:70
 #: src/app/pages/lists-views.tsx:240
 msgid "lists.first_name"
 msgstr "First name"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:136
+msgid "csv.example"
+msgstr "First row"
 
 #. js-lingui-explicit-id
 #: src/lib/spam.ts:96
@@ -1454,7 +1506,7 @@ msgid "shell.folders"
 msgstr "Folders"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:406
+#: src/app/pages/lists-views.tsx:422
 msgid "lists.consent_hint"
 msgstr "For example by signing up in your product. Mailing people who never agreed gets your domain filtered as spam."
 
@@ -1464,7 +1516,7 @@ msgid "developers.mailbox_hint_lists"
 msgstr "For message events. Subscriber events are sent whatever the mailbox."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:539
+#: src/app/pages/lists-views.tsx:548
 msgid "lists.erase_body"
 msgstr "For someone who asked you to delete their data. They're removed from every list with all their details. Only a fingerprint of the address is kept, so an import or the API can't add them again."
 
@@ -1642,7 +1694,7 @@ msgid "mfa.save_codes_body"
 msgstr "If you lose your phone, each of these codes lets you sign in once. Keep them somewhere safe, like your password manager. This is the only time they're shown."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:39
+#: src/app/components/list-csv.tsx:69
 msgid "csv.ignore"
 msgstr "Ignore column"
 
@@ -1652,28 +1704,27 @@ msgid "lists.source_import"
 msgstr "Import"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:45
-#: src/app/pages/lists-views.tsx:414
+#: src/app/pages/lists-views.tsx:382
+msgid "csv.import_button"
+msgstr "Import"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:83
 msgid "csv.import"
 msgstr "Import CSV"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:78
+#: src/app/components/list-csv.tsx:189
 msgid "csv.done"
 msgstr "Import finished. These are the actual results; statuses may have changed since preview."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:81
-msgid "csv.start"
-msgstr "Import subscribers"
-
-#. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:71
+#: src/app/components/list-csv.tsx:156
 msgid "csv.summary"
 msgstr "Import summary"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:81
+#: src/app/components/list-csv.tsx:210
 msgid "csv.running"
 msgstr "Importing…"
 
@@ -1760,10 +1811,10 @@ msgid "admin.key_revoked_programs_using"
 msgstr "Key revoked. Programs using it are refused from now on."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:41
+#: src/app/components/list-csv.tsx:71
 #: src/app/pages/lists-views.tsx:248
 #: src/app/pages/lists-views.tsx:253
-#: src/app/pages/lists-views.tsx:479
+#: src/app/pages/lists-views.tsx:488
 msgid "lists.language"
 msgstr "Language"
 
@@ -1773,7 +1824,7 @@ msgid "menu.language"
 msgstr "Language"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:40
+#: src/app/components/list-csv.tsx:70
 #: src/app/pages/lists-views.tsx:243
 msgid "lists.last_name"
 msgstr "Last name"
@@ -2229,7 +2280,7 @@ msgid "admin.new_secret_generated_update"
 msgstr "New secret generated. Update your receiver."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:18
+#: src/app/components/list-csv.tsx:24
 msgid "csv.added"
 msgstr "New subscription"
 
@@ -2381,7 +2432,7 @@ msgid "settings.blocked_none"
 msgstr "Nobody blocked."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:471
+#: src/app/pages/lists-views.tsx:480
 msgid "lists.no_match"
 msgstr "Nobody matches."
 
@@ -2391,7 +2442,7 @@ msgid "settings.trusted_none"
 msgstr "Nobody trusted yet."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:433
+#: src/app/pages/lists-views.tsx:442
 msgid "lists.no_subscribers_hint"
 msgstr "Nobody yet. Add people who agreed to receive this list, or send them from your product through the API."
 
@@ -2672,7 +2723,7 @@ msgid "admin.permanently_deletes_mailbox_all"
 msgstr "Permanently deletes the mailbox with all its messages and attachments. This can't be undone."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:477
+#: src/app/pages/lists-views.tsx:486
 msgid "lists.person"
 msgstr "Person"
 
@@ -2708,7 +2759,7 @@ msgid "mfa.preparing"
 msgstr "Preparing…"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:67
+#: src/app/components/list-csv.tsx:208
 msgid "csv.preview"
 msgstr "Preview import"
 
@@ -2774,6 +2825,11 @@ msgstr "Read mail"
 #: src/app/pages/developers.tsx:140
 msgid "developers.reading_needs_key_read"
 msgstr "Reading needs a key with the Read permission on that mailbox, marking and moving needs Organize, and sending needs Send."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:114
+msgid "csv.reading"
+msgstr "Reading the file…"
 
 #. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:143
@@ -2902,7 +2958,7 @@ msgid "domains.remove_body"
 msgstr "Removes {d} from this app. Cloudflare settings stay as they are, so turn off the catch-all too if mail shouldn't reach this app anymore."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:570
+#: src/app/pages/lists-views.tsx:579
 msgid "lists.delete_hint"
 msgstr "Removes the list and who is on it. People on no other list are removed too. Campaigns already sent keep their numbers."
 
@@ -2964,7 +3020,7 @@ msgid "admin.reset_title"
 msgstr "Reset two-step verification for {0}?"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:94
+#: src/app/components/list-csv.tsx:168
 msgid "csv.result"
 msgstr "Result"
 
@@ -2980,14 +3036,14 @@ msgid "developers.retry_now"
 msgstr "Retry now"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:81
+#: src/app/components/list-csv.tsx:210
 msgid "csv.retry"
 msgstr "Retry remaining rows"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:88
-msgid "csv.review_mapping"
-msgstr "Review column mapping"
+#: src/app/components/list-csv.tsx:66
+msgid "csv.step_review"
+msgstr "Review and import"
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:291
@@ -3012,29 +3068,24 @@ msgid "admin.role"
 msgstr "Role"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:94
+#: src/app/components/list-csv.tsx:166
 msgid "csv.row"
 msgstr "Row"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:124
+#: src/app/components/list-csv.tsx:242
 msgid "csv.columns_row"
 msgstr "Row {row} doesn't have as many cells as the header row. Check the separator, and quotes around cells that contain it."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:127
+#: src/app/components/list-csv.tsx:245
 msgid "csv.quotes_row"
 msgstr "Row {row} has a quote that isn't closed, or one in the middle of a cell. Put quotes around the whole cell, and double the quotes inside it."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:129
+#: src/app/components/list-csv.tsx:247
 msgid "csv.version_row"
 msgstr "Row {row}: leave the _gentlemail_csv column as escaped-v1, or empty on rows you added."
-
-#. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:92
-msgid "csv.details"
-msgstr "Row details (first 100)"
 
 #. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:205
@@ -3063,8 +3114,8 @@ msgid "common.save"
 msgstr "Save"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:384
-#: src/app/pages/lists-views.tsx:510
+#: src/app/pages/lists-views.tsx:400
+#: src/app/pages/lists-views.tsx:519
 msgid "lists.save"
 msgstr "Save"
 
@@ -3089,7 +3140,7 @@ msgid "admin.save_details"
 msgstr "Save details"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:192
+#: src/app/components/list-csv.tsx:314
 msgid "csv.encoding"
 msgstr "Save the CSV as UTF-8, then upload it again."
 
@@ -3109,6 +3160,16 @@ msgid "drafts.saved"
 msgstr "Saved"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:137
+msgid "csv.saved_as"
+msgstr "Saved as"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:145
+msgid "csv.saved_as_for"
+msgstr "Saved as, for {header}"
+
+#. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:110
 #: src/app/components/action-form.tsx:170
 #: src/app/components/key-dialog.tsx:413
@@ -3121,6 +3182,11 @@ msgid "drafts.saving"
 msgstr "Saving…"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:131
+msgid "csv.columns_help"
+msgstr "Say what each column of your file is. One of them must be the email; the others can be ignored."
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:398
 msgid "developers.sdk_guide"
 msgstr "SDK guide"
@@ -3131,7 +3197,7 @@ msgid "mailbox.search_title"
 msgstr "Search"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:448
+#: src/app/pages/lists-views.tsx:457
 msgid "lists.search_placeholder"
 msgstr "Search by email or name"
 
@@ -3141,7 +3207,7 @@ msgid "mailbox.search_label"
 msgstr "Search mail"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:447
+#: src/app/pages/lists-views.tsx:456
 msgid "lists.search"
 msgstr "Search subscribers"
 
@@ -3203,7 +3269,7 @@ msgid "drafts.select_hint"
 msgstr "Select drafts to delete several at once"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:56
+#: src/app/components/list-csv.tsx:124
 msgid "csv.semicolon"
 msgstr "Semicolon (;)"
 
@@ -3272,7 +3338,7 @@ msgid "folder.sent"
 msgstr "Sent"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:53
+#: src/app/components/list-csv.tsx:119
 msgid "csv.delimiter"
 msgstr "Separator"
 
@@ -3302,7 +3368,7 @@ msgid "developers.settings"
 msgstr "Settings"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:379
+#: src/app/pages/lists-views.tsx:395
 msgid "lists.settings"
 msgstr "Settings"
 
@@ -3399,27 +3465,27 @@ msgid "developers.signing_secret"
 msgstr "Signing secret"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:25
+#: src/app/components/list-csv.tsx:31
 msgid "csv.duplicate"
 msgstr "Skip: duplicate address"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:21
+#: src/app/components/list-csv.tsx:27
 msgid "csv.erased"
 msgstr "Skip: erased address"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:22
+#: src/app/components/list-csv.tsx:28
 msgid "csv.invalid_email"
 msgstr "Skip: invalid email"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:23
+#: src/app/components/list-csv.tsx:29
 msgid "csv.invalid_field"
 msgstr "Skip: invalid field"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:24
+#: src/app/components/list-csv.tsx:30
 msgid "csv.invalid_language"
 msgstr "Skip: language must be en or fr"
 
@@ -3451,7 +3517,7 @@ msgstr "Something people subscribe to, such as Product updates or a monthly news
 #. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:57
 #: src/app/components/compose-form.tsx:190
-#: src/app/components/list-csv.tsx:30
+#: src/app/components/list-csv.tsx:36
 msgid "common.failed_connection_generic"
 msgstr "Something went wrong. Check your connection and try again."
 
@@ -3504,9 +3570,14 @@ msgid "admin.status"
 msgstr "Status"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:478
+#: src/app/pages/lists-views.tsx:487
 msgid "lists.status"
 msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:85
+msgid "csv.steps"
+msgstr "Steps"
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:333
@@ -3549,7 +3620,7 @@ msgid "lists.subscriber_saved"
 msgstr "Subscriber saved."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:430
+#: src/app/pages/lists-views.tsx:439
 msgid "lists.subscribers"
 msgstr "Subscribers"
 
@@ -3670,6 +3741,11 @@ msgid "drafts.remove_failed"
 msgstr "The file couldn't be removed. Try again."
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:180
+msgid "csv.first_100"
+msgstr "The first 100 rows. Download the results for all of them."
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:482
 msgid "developers.last_30_attempts_newest"
 msgstr "The last 30 attempts, newest first."
@@ -3751,7 +3827,7 @@ msgid "errors.page_body"
 msgstr "There's nothing at this address. The link may be mistyped or out of date."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:74
+#: src/app/components/list-csv.tsx:193
 msgid "csv.consent"
 msgstr "These people agreed to receive this list."
 
@@ -3766,12 +3842,12 @@ msgid "admin.they_sign_email_password"
 msgstr "They sign in with this email and password."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:523
+#: src/app/pages/lists-views.tsx:532
 msgid "lists.unsubscribe_body"
 msgstr "They stop getting this list's campaigns. You can't subscribe them again: only they can, from the subscribe page."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:397
+#: src/app/pages/lists-views.tsx:413
 msgid "lists.add_subscriber_hint"
 msgstr "They're subscribed at once, with no confirmation email."
 
@@ -3796,17 +3872,17 @@ msgid "errors.message_body"
 msgstr "This conversation isn't in this mailbox. It may have been deleted for good, or the link is wrong."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:125
+#: src/app/components/list-csv.tsx:243
 msgid "csv.columns"
 msgstr "This CSV has more than 100 columns."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:121
+#: src/app/components/list-csv.tsx:239
 msgid "csv.empty"
 msgstr "This CSV has no rows under its header row."
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:119
+#: src/app/components/list-csv.tsx:237
 msgid "csv.too_big"
 msgstr "This CSV is too big: at most 10,000 rows and 5 MiB. Split it into several files."
 
@@ -3902,7 +3978,7 @@ msgid "drafts.keep_mine"
 msgstr "This one"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:404
+#: src/app/pages/lists-views.tsx:420
 msgid "lists.consent"
 msgstr "This person agreed to receive this list"
 
@@ -4153,14 +4229,14 @@ msgid "errors.unknown_language"
 msgstr "Unknown language."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:519
-#: src/app/pages/lists-views.tsx:527
+#: src/app/pages/lists-views.tsx:528
+#: src/app/pages/lists-views.tsx:536
 msgid "lists.unsubscribe"
 msgstr "Unsubscribe"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: m.email
-#: src/app/pages/lists-views.tsx:522
+#: src/app/pages/lists-views.tsx:531
 msgid "lists.unsubscribe_title"
 msgstr "Unsubscribe {0}?"
 
@@ -4170,7 +4246,7 @@ msgid "lists.status_unsubscribed"
 msgstr "Unsubscribed"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:70
+#: src/app/components/list-csv.tsx:162
 msgid "csv.kept_off"
 msgstr "Unsubscribed and bounced people stay off the list, even when their details are updated. Erased addresses are skipped."
 
@@ -4185,17 +4261,17 @@ msgid "composer.files_limit"
 msgstr "Up to 25 MB in total"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:19
+#: src/app/components/list-csv.tsx:25
 msgid "csv.updated"
 msgstr "Update details"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:20
+#: src/app/components/list-csv.tsx:26
 msgid "csv.left"
 msgstr "Update details; stays off the list"
 
 #. js-lingui-explicit-id
-#: src/app/components/list-csv.tsx:45
+#: src/app/components/list-csv.tsx:84
 msgid "csv.help"
 msgstr "Upload up to 10,000 people (5 MiB), map the columns, then review before importing. Nothing is saved until you confirm."
 
@@ -4244,6 +4320,11 @@ msgstr "User saved."
 #: src/app/pages/admin.tsx:261
 msgid "admin.users"
 msgstr "Users"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:115
+msgid "csv.drop_hint"
+msgstr "UTF-8, with a header row. A file exported from a list works as it is."
 
 #. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:307

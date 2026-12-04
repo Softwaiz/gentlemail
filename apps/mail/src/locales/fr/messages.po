@@ -388,7 +388,7 @@ msgid "developers.access"
 msgstr "Accès"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:170
+#: src/app/components/connections.tsx:203
 msgid "connections.access"
 msgstr "Accès"
 
@@ -496,6 +496,11 @@ msgid "lists.add_subscriber"
 msgstr "Ajouter un abonné"
 
 #. js-lingui-explicit-id
+#: src/app/components/connections.tsx:121
+msgid "connections.none_hint"
+msgstr "Ajoutez l'adresse ci-dessus à Claude, ChatGPT ou un autre assistant, puis connectez-vous depuis celui-ci. Il apparaîtra ici, avec ce à quoi il a accès."
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:269
 msgid "admin.add_user"
 msgstr "Ajouter l'utilisateur"
@@ -585,12 +590,8 @@ msgid "mfa.intro"
 msgstr "Après votre mot de passe, la connexion demande aussi un code à 6 chiffres d'une application d'authentification sur votre téléphone, comme Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden ou Authy. Quelqu'un qui découvre votre mot de passe ne peut toujours pas entrer."
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:77
-msgid "connections.intro_below"
-msgstr "Les assistants IA comme Claude ou ChatGPT, connectés en se connectant à votre compte. Chacun n'accède qu'aux boîtes mail et aux listes choisies lors de sa connexion. Pour en connecter un, ajoutez-lui l'adresse du serveur affichée en bas de l'écran comme serveur MCP ou connecteur personnalisé."
-
-#. js-lingui-explicit-id
-#: src/app/components/connections.tsx:156
+#: src/app/components/connections.tsx:100
+#: src/app/components/connections.tsx:189
 msgid "connections.intro"
 msgstr "Les assistants IA comme Claude ou ChatGPT, connectés en se connectant à votre compte. Chacun n'accède qu'aux boîtes mail et aux listes choisies lors de sa connexion. Pour en connecter un, ajoutez-lui cette adresse de serveur comme serveur MCP ou connecteur personnalisé :"
 
@@ -733,7 +734,7 @@ msgid "lists.confirm_label"
 msgstr "Demander aux personnes qui s'abonnent sur la page de confirmer par e-mail"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:169
+#: src/app/components/connections.tsx:202
 msgid "connections.assistant"
 msgstr "Assistant"
 
@@ -990,14 +991,14 @@ msgstr "Connecter ce domaine"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: formatDate(c.created_at)
-#: src/app/components/connections.tsx:93
-#: src/app/components/connections.tsx:182
+#: src/app/components/connections.tsx:135
+#: src/app/components/connections.tsx:215
 msgid "connections.connected"
 msgstr "connecté le {0}"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:76
-#: src/app/components/connections.tsx:153
+#: src/app/components/connections.tsx:99
+#: src/app/components/connections.tsx:186
 #: src/app/pages/developers.tsx:227
 msgid "connections.title"
 msgstr "Assistants connectés"
@@ -1023,14 +1024,14 @@ msgid "mailbox.empty_hint"
 msgstr "Les conversations que vous déplacez ici apparaissent dans cette liste."
 
 #. js-lingui-explicit-id
-#: src/app/components/copy-button.tsx:18
+#: src/app/components/copy-button.tsx:23
 #: src/app/components/key-dialog.tsx:321
 #: src/app/components/mfa-panel.tsx:248
 msgid "common.copied"
 msgstr "Copié"
 
 #. js-lingui-explicit-id
-#: src/app/components/copy-button.tsx:18
+#: src/app/components/copy-button.tsx:22
 #: src/app/components/key-dialog.tsx:321
 #: src/app/components/mfa-panel.tsx:248
 msgid "common.copy"
@@ -1218,14 +1219,14 @@ msgid "drafts.discard_title"
 msgstr "Supprimer ce message ?"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:35
-#: src/app/components/connections.tsx:40
+#: src/app/components/connections.tsx:58
+#: src/app/components/connections.tsx:63
 msgid "connections.disconnect"
 msgstr "Déconnecter"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/components/connections.tsx:38
+#: src/app/components/connections.tsx:61
 msgid "connections.disconnect_title"
 msgstr "Déconnecter « {0} » ?"
 
@@ -1766,7 +1767,7 @@ msgid "developers.invoice_processor"
 msgstr "Traitement des factures"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:39
+#: src/app/components/connections.tsx:62
 msgid "connections.disconnect_body"
 msgstr "Il est refusé dès sa prochaine requête. Pour l'utiliser de nouveau, connectez-le à nouveau et connectez-vous."
 
@@ -1831,8 +1832,8 @@ msgid "developers.last_used"
 msgstr "Dernière utilisation"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:102
-#: src/app/components/connections.tsx:171
+#: src/app/components/connections.tsx:144
+#: src/app/components/connections.tsx:204
 msgid "connections.last_used"
 msgstr "Dernière utilisation"
 
@@ -2206,8 +2207,8 @@ msgid "composer.to_placeholder"
 msgstr "nom@exemple.com, …"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:103
-#: src/app/components/connections.tsx:189
+#: src/app/components/connections.tsx:145
+#: src/app/components/connections.tsx:222
 #: src/app/pages/developers.tsx:283
 msgid "connections.never"
 msgstr "Jamais"
@@ -2317,8 +2318,8 @@ msgid "verify.recovery_hint"
 msgstr "Pas d'accès à votre application ? Tapez l'un de vos codes de secours (comme <0>abcde-23456</0>) dans la même case. Chacun fonctionne une fois."
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:84
-#: src/app/components/connections.tsx:199
+#: src/app/components/connections.tsx:119
+#: src/app/components/connections.tsx:232
 msgid "connections.none"
 msgstr "Aucun assistant connecté pour l'instant."
 
@@ -3340,7 +3341,7 @@ msgid "csv.delimiter"
 msgstr "Séparateur"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:113
+#: src/app/components/connections.tsx:109
 msgid "connections.server_address"
 msgstr "Adresse du serveur"
 

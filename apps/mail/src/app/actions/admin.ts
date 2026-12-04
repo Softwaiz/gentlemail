@@ -346,6 +346,6 @@ export const deleteWebhookAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
     await env.DB.prepare("DELETE FROM webhooks WHERE id = ?").bind(id).run();
-    return ok(t({ id: "admin.webhook_deleted", message: "Webhook deleted." }), { redirect: "/admin/api" });
+    return ok(t({ id: "admin.webhook_deleted", message: "Webhook deleted." }), { redirect: "/admin/api/webhooks" });
   },
 ]);

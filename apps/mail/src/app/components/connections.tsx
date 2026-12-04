@@ -22,6 +22,8 @@ export function Connections({
   lists,
   mcpUrl,
   showOwner = false,
+  id,
+  footer,
 }: {
   connections: Connection[];
   grants: (Grant & { key_id: string })[];
@@ -31,6 +33,10 @@ export function Connections({
   lists?: Map<string, string>;
   mcpUrl: string;
   showOwner?: boolean;
+  /** The section's id, to link to it (`#id`). */
+  id?: string;
+  /** Under the table: the pager on API & webhooks. */
+  footer?: React.ReactNode;
 }) {
   const byKey = new Map<string, Grant[]>();
   for (const g of grants) {
@@ -46,6 +52,7 @@ export function Connections({
   }
   return (
     <Section
+      id={id}
       title={t({ id: "connections.title", message: "Connected assistants" })}
       description={
         <>
@@ -110,6 +117,7 @@ export function Connections({
           </TableBody>
         </Table>
       </div>
+      {footer}
     </Section>
   );
 }

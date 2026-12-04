@@ -34,7 +34,7 @@ before(async () => {
 after(() => mf?.dispose());
 
 test('API & webhooks arrives with its samples colored, the code intact', async () => {
-  const html = await (await request('/admin/api', { headers: { Cookie: 'kb_session=s-admin' } })).text();
+  const html = await (await request('/admin/api/reference', { headers: { Cookie: 'kb_session=s-admin' } })).text();
   assert.match(html, /<span style="color:#[0-9A-Fa-f]{6}">import<\/span>/, 'the SDK sample is colored');
   assert.match(html, /<span style="color:#[0-9A-Fa-f]{6}">npm<\/span>/, 'npm install is colored');
   const text = html.replace(/<[^>]+>/g, '').replaceAll('&quot;', '"');

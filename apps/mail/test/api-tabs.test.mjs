@@ -1,0 +1,106 @@
+/*
+ * API & webhooks is four tabs, each its own address: API keys (/admin/api/keys, also /admin/api), Connected
+ * assistants, Webhooks and Quick reference. Only the open tab's rows are read, 50 at a time with a pager; each tab
+ * shows its count. Admins only.
+ */
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { q, sha256, startWorker } from './harness.mjs';
+
+const t = 1_780_000_000_000;
+const ADMIN = 's-admin';
+const MEMBER = 's-member';
+const keys = Array.from({ length: 53 }, (_, i) =>
+  `INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at) VALUES ('k${i}', 'Key ${String(i).padStart(2, '0')}', 'gm_k${i}', ${q(sha256(`key-${i}`))}, '', ${t + i});`);
+const hooks = Array.from({ length: 3 }, (_, i) =>
+  `INSERT INTO webhooks (id, name, url, secret, mailbox_id, events, active, created_at) VALUES ('wh${i}', 'Hook ${i}', 'https://hooks.test/${i}', 'whsec_${i}', NULL, 'message.received', 1, ${t + i});`);
+
+let mf, request;
+before(async () => {
+  ({ mf, request } = await startWorker(
+    [
+      `INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('u1', 'admin@alpha.test', 'A', 'x', 'admin', ${t});`,
+      `INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('u2', 'member@alpha.test', 'M', 'x', 'member', ${t});`,
+      `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (${q(sha256(ADMIN))}, 'u1', ${Date.now() + 3600e3}, ${t});`,
+      `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (${q(sha256(MEMBER))}, 'u2', ${Date.now() + 3600e3}, ${t});`,
+      ...keys,
+      ...hooks,
+    ].join('\n'),
+  ));
+});
+after(() => mf?.dispose());
+
+const get = async (path, session = ADMIN) => {
+  const res = await request(path, { headers: { Cookie: `kb_session=${session}` } });
+  return { status: res.status, html: await res.text() };
+};
+/** The open tab: the tab row's link marked as the current page (the sidebar has its own). */
+const current = (html) => html.match(/<nav aria-label="API &amp; webhooks sections"[^]*?<a[^>]*aria-current="page"[^>]*>([^<]*)/)?.[1];
+
+describe('tabs', () => {
+  test('each tab is its own address and shows only its own section', async () => {
+    for (const [path, tab, has, lacks] of [
+      ['/admin/api', 'API keys', 'Key 52', ['New webhook', 'Hook 0', 'npm install']],
+      ['/admin/api/keys', 'API keys', 'Key 52', ['Hook 0']],
+      ['/admin/api/assistants', 'Connected assistants', 'No assistant connected yet.', ['Key 52', 'Hook 0']],
+      ['/admin/api/webhooks', 'Webhooks', 'Hook 2', ['Key 52', 'npm install']],
+      ['/admin/api/reference', 'Quick reference', 'npm install', ['Key 52', 'Hook 0']],
+    ]) {
+      const { status, html } = await get(path);
+      assert.equal(status, 200, path);
+      assert.equal(current(html), tab, path);
+      assert.ok(html.includes(has), `${path} shows ${has}`);
+      for (const s of lacks) assert.ok(!html.includes(s), `${path} doesn't show ${s}`);
+    }
+  });
+
+  test('the tabs show their counts', async () => {
+    const { html } = await get('/admin/api/reference');
+    for (const [href, n] of [['keys', 53], ['assistants', 0], ['webhooks', 3]])
+      assert.match(html, new RegExp(`href="/admin/api/${href}"[^>]*>[^<]*<span[^>]*>${n}</span>`), href);
+  });
+
+  test('an unknown tab is a page not found', async () => {
+    assert.equal((await get('/admin/api/nope')).status, 404);
+  });
+
+  test('a webhook page goes back to the Webhooks tab', async () => {
+    assert.match((await get('/admin/webhooks/wh0')).html, /href="\/admin\/api\/webhooks"/);
+  });
+});
+
+describe('paging', () => {
+  test('API keys come 50 a page, newest first, with a pager', async () => {
+    const one = (await get('/admin/api/keys')).html;
+    assert.ok(one.includes('Key 52') && one.includes('Key 03') && !one.includes('Key 02'));
+    assert.match(one, /href="\/admin\/api\/keys\?page=2#keys"/);
+    const two = (await get('/admin/api/keys?page=2')).html;
+    assert.ok(two.includes('Key 02') && two.includes('Key 00') && !two.includes('Key 03'));
+  });
+
+  test('a page past the end shows the last one; nonsense shows the first', async () => {
+    assert.ok((await get('/admin/api/keys?page=99')).html.includes('Key 00'));
+    assert.ok((await get('/admin/api/keys?page=abc')).html.includes('Key 52'));
+  });
+
+  test('a short list has no pager', async () => {
+    assert.ok(!(await get('/admin/api/webhooks')).html.includes('page=2'));
+  });
+});
+
+describe('access', () => {
+  test('a member is refused every tab, and sees none of it', async () => {
+    for (const path of ['/admin/api', '/admin/api/keys', '/admin/api/assistants', '/admin/api/webhooks', '/admin/api/reference']) {
+      const { status, html } = await get(path, MEMBER);
+      assert.equal(status, 403, path);
+      assert.ok(!html.includes('Key 52') && !html.includes('Hook 0'), path);
+    }
+  });
+
+  test('a signed-out visitor is sent to sign in', async () => {
+    for (const path of ['/admin/api/keys', '/admin/api/webhooks', '/admin/api/nope']) {
+      const res = await request(path, { redirect: 'manual' });
+      assert.equal(res.status, 303, path);
+    }
+  });
+});

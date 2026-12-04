@@ -359,7 +359,9 @@ export async function DevelopersPage(ri: RequestInfo) {
     body = (
       <>
         <div id="webhooks" className="min-w-0 scroll-mt-4">
-          <p className="mb-5 max-w-prose text-sm text-muted-foreground">
+          {/* The headline: before reading anything else, you know which section you're on. */}
+          <h2 className="text-xl font-semibold tracking-[-0.015em] sm:text-2xl">{t({ id: "developers.webhooks", message: "Webhooks" })}</h2>
+          <p className="mt-1.5 mb-5 max-w-prose text-sm text-muted-foreground">
             {t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
           </p>
           {hooks.length === 0 ? (

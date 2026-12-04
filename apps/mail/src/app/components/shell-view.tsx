@@ -252,12 +252,14 @@ export function PageHeader({
   sub,
   children,
   className,
+  actionsClassName,
 }: {
   title: React.ReactNode;
   back?: { href: string; label: string };
   sub?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  actionsClassName?: string;
 }) {
   return (
     <header className={cn("mb-6 flex flex-wrap items-end justify-between gap-4", className)}>
@@ -273,7 +275,7 @@ export function PageHeader({
         <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
         {sub && <div className="mt-1 text-sm text-muted-foreground">{sub}</div>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className={cn("flex flex-wrap items-center gap-2", actionsClassName)}>{children}</div>}
     </header>
   );
 }

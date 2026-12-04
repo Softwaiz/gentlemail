@@ -4,10 +4,16 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { previewCsv, importCsv, importDone } from '@/app/actions/list-csv';
 import { type ListField } from '@/lib/lists';
 import { CSV_MAX_BYTES, CSV_BATCH, CsvParseError, csvRecord, parseCsv, deduplicateRows, type ParsedCsv, type CsvMapping, type CsvResult, type CsvRow } from '@/lib/list-csv';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { ArrowLeft, Check, Download, Upload } from 'lucide-react';
 import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { Field, Section } from './section';
+import { Checkbox } from './ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+import { Field } from './section';
 import { FormError } from './action-form';
+import { cn } from '@/lib/utils';
 import { plural, t } from '@lingui/core/macro';
 
 export type CsvState = {
@@ -29,74 +35,187 @@ class CsvFeedback extends Error {}
 export const csvRetryError = () => t({ id: 'csv.connection_retry', message: 'Connection interrupted. Completed batches are kept. Retry the remaining rows.' });
 const failure = () => t({ id: 'common.failed_connection_generic', message: 'Something went wrong. Check your connection and try again.' });
 
-/** Props-only screen so every stage can be inspected without a database or server functions. */
-export function CsvImportView({ state, fields, delimiter, onFile, onDelimiter, onMapping, onPreview, onConsent, onImport, onReset, onReviewMapping }: {
+type Step = 'file' | 'columns' | 'review';
+const IGNORE = '__ignore';
+
+/** The import results as a CSV the person can keep: one line per row of their file. */
+function downloadResults(results: CsvResult[]) {
+  const csv = '﻿' + csvRecord(['row', 'email', 'result', 'field']) + results.map((r) => csvRecord([r.row, r.email, csvOutcome(r.outcome), r.field])).join('');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a'); link.href = url; link.download = 'import-results.csv'; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * The whole import in one dialog, a step at a time: choose the file, say what each column is, review and import.
+ * Props-only, so every step can be looked at in stories without a database or server functions. While a batch is
+ * being checked or saved the dialog can't be closed; closing it otherwise drops the file and starts again next time.
+ */
+export function CsvImportView({ open, onOpenChange, trigger, state, fields, delimiter, onFile, onDelimiter, onMapping, onPreview, onConsent, onImport, onReset, onReviewMapping }: {
+  open: boolean; onOpenChange: (open: boolean) => void; trigger?: React.ReactNode;
   state: CsvState; fields: ListField[]; delimiter: ',' | ';'; onFile: (file: File) => void; onDelimiter: (d: ',' | ';') => void;
   onMapping: (mapping: CsvMapping) => void; onPreview: () => void; onConsent: (value: boolean) => void; onImport: () => void; onReset: () => void; onReviewMapping: () => void;
 }) {
   const { parsed, mapping, results, phase, busy, consent, completed, total, error } = state;
+  const reduce = useReducedMotion();
+  const [dragging, setDragging] = useState(false);
+  const step: Step = !parsed ? 'file' : phase === 'mapping' ? 'columns' : 'review';
+  const steps: [Step, string][] = [
+    ['file', t({ id: 'csv.step_file', message: 'File' })],
+    ['columns', t({ id: 'csv.step_columns', message: 'Columns' })],
+    ['review', t({ id: 'csv.step_review', message: 'Review and import' })],
+  ];
   const options = [
-    ['', t({ id: 'csv.ignore', message: 'Ignore column' })], ['email', t({ id: 'lists.email', message: 'Email' })],
+    [IGNORE, t({ id: 'csv.ignore', message: 'Ignore column' })], ['email', t({ id: 'lists.email', message: 'Email' })],
     ['first_name', t({ id: 'lists.first_name', message: 'First name' })], ['last_name', t({ id: 'lists.last_name', message: 'Last name' })],
     ['language', t({ id: 'lists.language', message: 'Language' })], ...fields.map((f) => [`field:${f.key}`, f.label]),
   ];
   const counts = new Map<CsvResult['outcome'], number>();
   for (const row of results) counts.set(row.outcome, (counts.get(row.outcome) ?? 0) + 1);
-  return <Section title={t({ id: 'csv.import', message: 'Import CSV' })} description={t({ id: 'csv.help', message: 'Upload up to 10,000 people (5 MiB), map the columns, then review before importing. Nothing is saved until you confirm.' })}>
-    <div className="grid gap-4">
-      <FormError error={error} />
-      {phase === 'mapping' && <>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t({ id: 'csv.file', message: 'CSV file' })}>
-            <Input type="file" accept=".csv,text/csv" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; if (file) onFile(file); }} />
-          </Field>
-          <Field label={t({ id: 'csv.delimiter', message: 'Separator' })}>
-            <select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={delimiter} disabled={busy} onChange={(e) => onDelimiter(e.target.value as ',' | ';')}>
-              <option value=",">{t({ id: 'csv.comma', message: 'Comma (,)' })}</option>
-              <option value=";">{t({ id: 'csv.semicolon', message: 'Semicolon (;)' })}</option>
-            </select>
-          </Field>
+  const locked = busy;
+  const pick = (file: File | undefined) => { if (file && !busy) onFile(file); };
+
+  return <Dialog open={open} onOpenChange={(o) => { if (!locked) onOpenChange(o); }}>
+    {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+    <DialogContent showCloseButton={!locked} className="flex max-h-[min(90dvh,48rem)] flex-col gap-0 p-0 sm:max-w-2xl"
+      onEscapeKeyDown={(e) => locked && e.preventDefault()} onInteractOutside={(e) => locked && e.preventDefault()}>
+      <DialogHeader className="gap-3 border-b p-6 pb-4">
+        <DialogTitle>{t({ id: 'csv.import', message: 'Import CSV' })}</DialogTitle>
+        <DialogDescription>{t({ id: 'csv.help', message: 'Upload up to 10,000 people (5 MiB), map the columns, then review before importing. Nothing is saved until you confirm.' })}</DialogDescription>
+        <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label={t({ id: 'csv.steps', message: 'Steps' })}>
+          {steps.map(([key, label], i) => {
+            const at = steps.findIndex(([k]) => k === step);
+            return <li key={key} className="flex items-center gap-2" aria-current={key === step ? 'step' : undefined}>
+              {i > 0 && <span aria-hidden className="h-px w-4 bg-border" />}
+              <span className={cn('grid size-5 place-items-center rounded-full border text-[11px] tabular-nums transition-colors',
+                i < at && 'border-primary bg-primary text-primary-foreground', i === at && 'border-primary text-foreground', i > at && 'text-muted-foreground')}>
+                {i < at ? <Check className="size-3" /> : i + 1}
+              </span>
+              <span className={cn(i === at ? 'font-medium text-foreground' : 'text-muted-foreground')}>{label}</span>
+            </li>;
+          })}
+        </ol>
+      </DialogHeader>
+
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
+          <FormError error={error} />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={step} className="grid gap-4"
+              initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: reduce ? 0 : 0.18, ease: 'easeOut' }}>
+              {step === 'file' && <>
+                <label
+                  className={cn('flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center text-sm transition-colors hover:border-primary/60 hover:bg-accent/40 has-[input:focus-visible]:border-primary has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50',
+                    dragging && 'border-primary bg-accent/60', busy && 'pointer-events-none opacity-60')}
+                  onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+                  onDrop={(e) => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files?.[0]); }}>
+                  <Upload className="size-6 text-muted-foreground" />
+                  <span className="font-medium">{busy ? t({ id: 'csv.reading', message: 'Reading the file…' }) : t({ id: 'csv.drop', message: 'Choose a CSV file, or drop it here' })}</span>
+                  <span className="text-xs text-muted-foreground">{t({ id: 'csv.drop_hint', message: 'UTF-8, with a header row. A file exported from a list works as it is.' })}</span>
+                  <input type="file" accept=".csv,text/csv" className="sr-only" disabled={busy} aria-label={t({ id: 'csv.file', message: 'CSV file' })}
+                    onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+                </label>
+                <Field label={t({ id: 'csv.delimiter', message: 'Separator' })}>
+                  <Select value={delimiter} disabled={busy} onValueChange={(v) => onDelimiter(v as ',' | ';')}>
+                    <SelectTrigger className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value=",">{t({ id: 'csv.comma', message: 'Comma (,)' })}</SelectItem>
+                      <SelectItem value=";">{t({ id: 'csv.semicolon', message: 'Semicolon (;)' })}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </>}
+
+              {step === 'columns' && parsed && <>
+                <p className="text-sm text-muted-foreground">{t({ id: 'csv.columns_help', message: 'Say what each column of your file is. One of them must be the email; the others can be ignored.' })}</p>
+                <div className="overflow-x-auto rounded-md border">
+                  <Table>
+                    <TableHeader><TableRow>
+                      <TableHead>{t({ id: 'csv.your_column', message: 'Column in your file' })}</TableHead>
+                      <TableHead>{t({ id: 'csv.example', message: 'First row' })}</TableHead>
+                      <TableHead className="w-52">{t({ id: 'csv.saved_as', message: 'Saved as' })}</TableHead>
+                    </TableRow></TableHeader>
+                    <TableBody>
+                      {parsed.headers.map((header, i) => <TableRow key={i}>
+                        <TableCell className="font-medium">{header || t({ id: 'csv.column_n', message: `Column ${i + 1}` })}</TableCell>
+                        <TableCell className="max-w-48 truncate text-muted-foreground">{parsed.rows[0]?.values[i]}</TableCell>
+                        <TableCell>
+                          <Select value={mapping[i] || IGNORE} disabled={busy} onValueChange={(v) => onMapping(mapping.map((m, j) => j === i ? (v === IGNORE ? '' : v) : m))}>
+                            <SelectTrigger className="w-full" aria-label={t({ id: 'csv.saved_as_for', message: `Saved as, for ${header}` })}><SelectValue /></SelectTrigger>
+                            <SelectContent>{options.map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </TableCell>
+                      </TableRow>)}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>}
+
+              {step === 'review' && <>
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={t({ id: 'csv.summary', message: 'Import summary' })}>
+                  {[...counts].map(([outcome, count]) => <li key={outcome} className="rounded-md border px-3 py-2">
+                    <div className="text-lg font-semibold tabular-nums">{count}</div>
+                    <div className="text-xs text-muted-foreground">{csvOutcome(outcome)}</div>
+                  </li>)}
+                </ul>
+                <p className="text-sm text-muted-foreground">{t({ id: 'csv.kept_off', message: 'Unsubscribed and bounced people stay off the list, even when their details are updated. Erased addresses are skipped.' })}</p>
+                {/* The table's own container is the scroll box (it already scrolls sideways), so its header can stay in place. */}
+                <div className="overflow-hidden rounded-md border [&>[data-slot=table-container]]:max-h-64">
+                  <Table>
+                    <TableHeader className="sticky top-0 bg-background"><TableRow>
+                      <TableHead className="w-16">{t({ id: 'csv.row', message: 'Row' })}</TableHead>
+                      <TableHead>{t({ id: 'lists.email', message: 'Email' })}</TableHead>
+                      <TableHead>{t({ id: 'csv.result', message: 'Result' })}</TableHead>
+                    </TableRow></TableHeader>
+                    <TableBody>
+                      {results.slice(0, 100).map((r) => <TableRow key={r.row}>
+                        <TableCell className="tabular-nums text-muted-foreground">{r.row}</TableCell>
+                        <TableCell className="max-w-56 truncate">{r.email}</TableCell>
+                        <TableCell className={cn(r.outcome !== 'added' && r.outcome !== 'updated' && 'text-muted-foreground')}>{csvOutcome(r.outcome)}{r.field && ` (${r.field})`}</TableCell>
+                      </TableRow>)}
+                    </TableBody>
+                  </Table>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>{results.length > 100 && t({ id: 'csv.first_100', message: 'The first 100 rows. Download the results for all of them.' })}</span>
+                  <Button variant="link" size="sm" className="h-auto p-0" disabled={busy} onClick={() => downloadResults(results)}><Download />{t({ id: 'csv.report', message: 'Download row results' })}</Button>
+                </div>
+                {(phase === 'importing' || phase === 'done') && <div role="status" className="grid gap-2 text-sm">
+                  <span>{t({ id: 'csv.progress', message: plural(total, { one: `${completed} of # row processed.`, other: `${completed} of # rows processed.` }) })}</span>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
+                    <motion.div className="h-full rounded-full bg-primary" initial={false}
+                      animate={{ width: `${(completed / Math.max(total, 1)) * 100}%` }} transition={{ duration: reduce ? 0 : 0.3, ease: 'easeOut' }} />
+                  </div>
+                  {phase === 'done' && <p>{t({ id: 'csv.done', message: 'Import finished. These are the actual results; statuses may have changed since preview.' })}</p>}
+                </div>}
+                {phase === 'preview' && <label className="flex items-start gap-3 rounded-md border p-3 text-sm">
+                  <Checkbox className="mt-0.5" checked={consent} disabled={busy} onCheckedChange={(v) => onConsent(v === true)} />
+                  <span>{t({ id: 'csv.consent', message: 'These people agreed to receive this list.' })}</span>
+                </label>}
+              </>}
+            </motion.div>
+          </AnimatePresence>
         </div>
-        {parsed && <div className="grid gap-3 sm:grid-cols-2">
-          {parsed.headers.map((header, i) => <Field key={i} label={`${i + 1}. ${header}`} hint={parsed.rows[0]?.values[i]}>
-            <select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={mapping[i] ?? ''} disabled={busy} onChange={(e) => onMapping(mapping.map((v, j) => j === i ? e.target.value : v))}>
-              {options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </Field>)}
-        </div>}
-        {parsed && <Button className="justify-self-start" disabled={busy} onClick={onPreview}>{busy ? t({ id: 'csv.checking', message: 'Checking rows…' }) : t({ id: 'csv.preview', message: 'Preview import' })}</Button>}
-      </>}
-      {phase !== 'mapping' && <>
-        <p className="text-sm text-muted-foreground">{t({ id: 'csv.kept_off', message: 'Unsubscribed and bounced people stay off the list, even when their details are updated. Erased addresses are skipped.' })}</p>
-        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label={t({ id: 'csv.summary', message: 'Import summary' })}>
-          {[...counts].map(([outcome, count]) => <li key={outcome}><strong className="tabular-nums">{count}</strong> {csvOutcome(outcome)}</li>)}
-        </ul>
-        {(phase === 'preview' || phase === 'importing') && <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1" checked={consent} disabled={busy} onChange={(e) => onConsent(e.target.checked)} />{t({ id: 'csv.consent', message: 'These people agreed to receive this list.' })}</label>}
-        {(phase === 'importing' || phase === 'done') && <div role="status" className="grid gap-2 text-sm">
-          <span>{t({ id: 'csv.progress', message: plural(total, { one: `${completed} of # row processed.`, other: `${completed} of # rows processed.` }) })}</span>
-          <progress className="h-2 w-full accent-violet" value={completed} max={Math.max(total, 1)} />
-          {phase === 'done' && <p>{t({ id: 'csv.done', message: 'Import finished. These are the actual results; statuses may have changed since preview.' })}</p>}
-        </div>}
-        <div className="flex flex-wrap gap-2">
-          {phase !== 'done' && <Button disabled={busy || !consent || !total} onClick={onImport}>{busy ? t({ id: 'csv.running', message: 'Importing…' }) : phase === 'importing' ? t({ id: 'csv.retry', message: 'Retry remaining rows' }) : t({ id: 'csv.start', message: 'Import subscribers' })}</Button>}
-          <Button variant="outline" disabled={busy} onClick={() => {
-            const csv = '\uFEFF' + csvRecord(['row', 'email', 'result', 'field']) + results.map((r) => csvRecord([r.row, r.email, csvOutcome(r.outcome), r.field])).join('');
-            const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-            const link = document.createElement('a'); link.href = url; link.download = 'import-results.csv'; link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          }}>{t({ id: 'csv.report', message: 'Download row results' })}</Button>
-          {phase !== 'done' && <Button variant="outline" disabled={busy} onClick={onReviewMapping}>{t({ id: 'csv.review_mapping', message: 'Review column mapping' })}</Button>}
-          <Button variant="outline" disabled={busy} onClick={onReset}>{t({ id: 'csv.reset', message: 'Choose another file' })}</Button>
+      </MotionConfig>
+
+      <DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t p-4 sm:justify-between">
+        <div>
+          {step === 'columns' && <Button variant="ghost" disabled={busy} onClick={onReset}><ArrowLeft />{t({ id: 'csv.another_file', message: 'Another file' })}</Button>}
+          {step === 'review' && phase === 'preview' && <Button variant="ghost" disabled={busy} onClick={onReviewMapping}><ArrowLeft />{t({ id: 'csv.back_columns', message: 'Columns' })}</Button>}
         </div>
-        <details className="text-sm">
-          <summary className="cursor-pointer">{t({ id: 'csv.details', message: 'Row details (first 100)' })}</summary>
-          <div className="mt-3 max-h-80 overflow-auto"><table className="w-full text-left text-xs"><thead><tr>
-            <th className="p-2">{t({ id: 'csv.row', message: 'Row' })}</th><th className="p-2">{t({ id: 'lists.email', message: 'Email' })}</th><th className="p-2">{t({ id: 'csv.result', message: 'Result' })}</th>
-          </tr></thead><tbody>{results.slice(0, 100).map((r) => <tr key={r.row} className="border-t"><td className="p-2">{r.row}</td><td className="max-w-48 truncate p-2">{r.email}</td><td className="p-2">{csvOutcome(r.outcome)}{r.field && ` (${r.field})`}</td></tr>)}</tbody></table></div>
-        </details>
-      </>}
-    </div>
-  </Section>;
+        <div className="flex gap-2">
+          {phase !== 'done' && <Button variant="outline" disabled={locked} onClick={() => onOpenChange(false)}>{t({ id: 'common.cancel', message: 'Cancel' })}</Button>}
+          {step === 'columns' && <Button disabled={busy} onClick={onPreview}>{busy ? t({ id: 'csv.checking', message: 'Checking rows…' }) : t({ id: 'csv.preview', message: 'Preview import' })}</Button>}
+          {step === 'review' && phase !== 'done' && <Button disabled={busy || !consent || !total} onClick={onImport}>
+            {busy ? t({ id: 'csv.running', message: 'Importing…' }) : phase === 'importing' ? t({ id: 'csv.retry', message: 'Retry remaining rows' })
+              : t({ id: 'csv.start_n', message: plural(total, { one: 'Import # person', other: 'Import # people' }) })}
+          </Button>}
+          {phase === 'done' && <Button onClick={() => onOpenChange(false)}>{t({ id: 'csv.close', message: 'Done' })}</Button>}
+        </div>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }
 
 function batches(rows: CsvRow[]) {
@@ -132,7 +251,13 @@ function parseProblem(e: unknown) {
   }
 }
 
-export function CsvImport({ listId, fields }: { listId: string; fields: ListField[] }) {
+/** Opened by its `trigger`, or by whatever holds `open` (a menu item). */
+export function CsvImport({ listId, fields, trigger, open: openProp, onOpenChange }: {
+  listId: string; fields: ListField[]; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void;
+}) {
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   const [state, setState] = useState<CsvState>(initial);
   const [availableFields, setAvailableFields] = useState(fields);
   // A field added on the page after it loaded can be mapped too.
@@ -184,7 +309,10 @@ export function CsvImport({ listId, fields }: { listId: string; fields: ListFiel
     }
     return results;
   };
-  return <CsvImportView state={{ ...state, busy: state.busy || pending }} fields={availableFields} delimiter={delimiter}
+  const reset = () => { text.current = ''; accepted.current = []; actual.current = []; next.current = 0; setState(initial()); };
+  return <CsvImportView open={open} trigger={trigger} state={{ ...state, busy: state.busy || pending }} fields={availableFields} delimiter={delimiter}
+    // Closing drops the file: opening again starts from the first step.
+    onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}
     onFile={(file) => work(async () => {
       text.current = '';
       setState({ ...initial(), busy: true });
@@ -226,6 +354,6 @@ export function CsvImport({ listId, fields }: { listId: string; fields: ListFiel
       setState((s) => ({ ...s, phase: 'mapping', results: [], consent: false, completed: 0, total: 0, error: null,
         mapping: s.mapping.map((m) => m.startsWith('field:') && !availableFields.some((f) => `field:${f.key}` === m) ? '' : m) }));
     }}
-    onReset={() => { text.current = ''; accepted.current = []; actual.current = []; next.current = 0; setState(initial()); }}
+    onReset={reset}
   />;
 }

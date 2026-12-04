@@ -19,11 +19,11 @@ Lists belong to the whole GentleMail, not to a mailbox.
 - **Description**: what subscribers get, and how often.
 - **Ask people who subscribe on the page to confirm by email**: on by default. Someone who subscribes on the list's public page is **Waiting for confirmation** until they click the link in an email, which keeps typos and bots off the list. Turn it off for a list your product fills, whose people already agreed in it. People you add yourself (or through the API) are never asked.
 
-**Settings** on a list's page changes these later.
+On a list's page, **⋮ → Settings** changes these later.
 
 ## Subscribers
 
-A list's page shows how many people are **Subscribed**, **Waiting for confirmation**, **Unsubscribed** and **Bounced**, then the people themselves, newest first, 50 to a page. Below them, the page numbers: the first and the last, the page you're on with the one before and after it, and **…** for those in between; the arrows go to the previous and next page. Search by email or name, or show one status: both start again from the first page.
+At the top of a list's page, **Add subscriber** and **⋮** for the rest: import, export and settings. On a phone, **Add subscriber** takes the whole width. Below, the page shows how many people are **Subscribed**, **Waiting for confirmation**, **Unsubscribed** and **Bounced**, then the people themselves, newest first, 50 to a page. Below them, the page numbers: the first and the last, the page you're on with the one before and after it, and **…** for those in between; the arrows go to the previous and next page. Search by email or name, or show one status: both start again from the first page.
 
 Each person has an email, a first and last name, a **language** and the list's **fields**. Their language decides which version of a campaign they get: a campaign written in French and English sends the French one to people whose language is French, and its default version to people with no language or another one.
 
@@ -62,13 +62,13 @@ At the bottom of a list's page, in red: type its name to confirm. The list and w
 
 ## Importing a CSV
 
-Open a list, then **Import CSV**. Upload a UTF-8 file (with a header row), choose comma or semicolon as its separator, and map its columns to email, first name, last name, language (`en` or `fr`, including forms such as `EN`, `Fr` and `en-US`) and the list's existing fields. Ignore any other columns. Each destination can be mapped once; email is required. Files may have up to 10,000 people, 100 columns and 5 MiB. Quoted cells may contain separators, line breaks and escaped quotes. If the file can't be read, the message says which row to fix.
+Open a list, then **⋮ → Import CSV**. The import happens in a dialog, in three steps. **File**: choose or drop a UTF-8 file (with a header row) and its separator, comma or semicolon. **Columns**: say what each column is: email, first name, last name, language (`en` or `fr`, including forms such as `EN`, `Fr` and `en-US`) and the list's existing fields. Ignore any other columns. Each destination can be mapped once; email is required. Files may have up to 10,000 people, 100 columns and 5 MiB. Quoted cells may contain separators, line breaks and escaped quotes. If the file can't be read, the message says which row to fix.
 
-**Preview import** checks the rows without saving anything. It shows new subscriptions, details to update, people staying off the list and skipped rows with reasons. If an address appears more than once, the last valid row wins. Download the row results to inspect every row; the screen shows the first 100.
+**Preview import** checks the rows without saving anything and moves to **Review and import**. It shows new subscriptions, details to update, people staying off the list and skipped rows with reasons. If an address appears more than once, the last valid row wins. Download the row results to inspect every row; the screen shows the first 100.
 
-Confirm that these people agreed to receive this list before importing. They are subscribed immediately, without a confirmation email. People who unsubscribed or bounced keep that status, while their details update. Erased addresses are skipped. Unmapped fields stay unchanged; a mapped empty cell clears that value. Subscriber details are shared across lists, so updating a name or language changes it everywhere.
+Confirm that these people agreed to receive this list, then **Import**. They are subscribed immediately, without a confirmation email. People who unsubscribed or bounced keep that status, while their details update. Erased addresses are skipped. Unmapped fields stay unchanged; a mapped empty cell clears that value. Subscriber details are shared across lists, so updating a name or language changes it everywhere.
 
-The import runs in batches, with progress and actual results. If a batch fails, retry the remaining rows while keeping the page open. Closing or refreshing the page loses local progress; uploading the file again updates existing memberships without subscribing people twice. Status and erasure are checked again during import, so results can differ from the preview. If the list’s fields change, choose **Review column mapping**, update the mapping and preview again. Completed batches stay saved; the new preview may update those people again. New subscriptions emit `subscriber.subscribed` webhooks; updating someone already subscribed doesn't emit another subscription event.
+The import runs in batches, with progress and actual results. The dialog can't be closed while a batch is being saved. If a batch fails, retry the remaining rows. Closing the dialog or refreshing the page loses local progress; uploading the file again updates existing memberships without subscribing people twice. Status and erasure are checked again during import, so results can differ from the preview. If the list’s fields change, go back to **Columns**, update the mapping and preview again. Completed batches stay saved; the new preview may update those people again. New subscriptions emit `subscriber.subscribed` webhooks; updating someone already subscribed doesn't emit another subscription event.
 
 ![CSV import preview on a computer, before importing subscribers.](/docs/screenshots/lists-csv-desktop.png)
 
@@ -76,6 +76,6 @@ The import runs in batches, with progress and actual results. If a batch fails, 
 
 ## Exporting a CSV
 
-**Export all subscribers as CSV** downloads the entire list, including subscribed, pending, unsubscribed and bounced people. It includes names, language, declared custom fields, status, source and membership dates. Search and status filters do not limit the export. Only people with access to lists can download it.
+**⋮ → Export CSV**, at the top of a list's page, downloads the entire list as a CSV, including subscribed, pending, unsubscribed and bounced people. It includes names, language, declared custom fields, status, source and membership dates. Search and status filters do not limit the export. Only people with access to lists can download it.
 
 Text that spreadsheet programs might treat as a formula is escaped in CSV downloads. GentleMail recognizes its own exports and reverses that escaping on re-import, including original leading apostrophes. Keep the export’s `_gentlemail_csv` column if you edit it before importing; on rows you add, leave that cell empty and they're read as typed. Ordinary CSV uploads retain their apostrophes unchanged. Imported status columns are ignored: importing an export cannot restore someone who unsubscribed.

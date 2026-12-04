@@ -12,34 +12,45 @@ const rows = [
   { row: 6, email: 'invalid', outcome: 'invalid_email' as const },
   { row: 7, email: 'ada@example.test', outcome: 'duplicate' as const },
 ];
+const parsed = { headers: ['email', 'first_name', 'company'], rows: [{ row: 2, values: ['ada@example.test', 'Ada', 'Acme'] }] };
 const meta = {
   title: 'Lists/CSV import', component: CsvImportView,
-  args: { state, fields, delimiter: ',', onFile: () => {}, onDelimiter: () => {}, onMapping: () => {}, onPreview: () => {}, onConsent: () => {}, onImport: () => {}, onReset: () => {}, onReviewMapping: () => {} },
+  args: { open: true, onOpenChange: () => {}, state, fields, delimiter: ',', onFile: () => {}, onDelimiter: () => {}, onMapping: () => {}, onPreview: () => {}, onConsent: () => {}, onImport: () => {}, onReset: () => {}, onReviewMapping: () => {} },
 } satisfies Meta<typeof CsvImportView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Upload: Story = {};
-export const Mapping: Story = {
-  args: { state: { ...state, parsed: { headers: ['email', 'first_name', 'company'], rows: [{ row: 2, values: ['ada@example.test', 'Ada', 'Acme'] }] } } },
+/** Step 1: the file. The dialog opens on it. */
+export const Upload: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Preview import' })).toBeEnabled();
-    await expect(canvas.getAllByRole('combobox')).toHaveLength(4);
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(page.getByRole('dialog', { name: 'Import CSV' })).toBeVisible();
+    await expect(page.getByText('Choose a CSV file, or drop it here')).toBeVisible();
+    await expect(page.getByRole('listitem', { current: 'step' })).toHaveTextContent('File');
+  },
+};
+export const Mapping: Story = {
+  args: { state: { ...state, parsed } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(page.getByRole('button', { name: 'Preview import' })).toBeEnabled();
+    await expect(page.getAllByRole('combobox')).toHaveLength(3);
+    await expect(page.getByRole('listitem', { current: 'step' })).toHaveTextContent('Columns');
   },
 };
 export const Preview: Story = {
-  args: { state: { ...state, phase: 'preview', results: rows, total: 3 } },
+  args: { state: { ...state, parsed, phase: 'preview', results: rows, total: 3 } },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Import subscribers' })).toBeDisabled();
-    await expect(canvas.getByRole('checkbox')).not.toBeChecked();
-    await userEvent.click(canvas.getByText('Row details (first 100)'));
-    await expect(canvas.getByText('cam@example.test')).toBeVisible();
+    const page = within(canvasElement.ownerDocument.body);
+    const start = page.getByRole('button', { name: 'Import 3 people' });
+    await expect(start).toBeDisabled();
+    await expect(page.getByText('cam@example.test')).toBeVisible();
+    await userEvent.click(page.getByRole('checkbox'));
   },
 };
-export const Progress: Story = { args: { state: { ...state, phase: 'importing', results: rows.slice(0, 3), consent: true, busy: true, total: 300, completed: 100 } } };
-export const Retry: Story = { render: (args) => <CsvImportView {...args} state={{ ...args.state, error: csvRetryError() }} />, args: { state: { ...state, phase: 'importing', results: rows.slice(0, 3), consent: true, total: 300, completed: 100 } } };
-export const Finished: Story = { args: { state: { ...state, phase: 'done', results: rows, consent: true, total: 3, completed: 3 } } };
+/** Saving: the dialog can't be closed until the batch in flight is done. */
+export const Progress: Story = { play: async ({ canvasElement }) => { await expect(within(canvasElement.ownerDocument.body).queryByRole('button', { name: 'Close' })).toBeNull(); }, args: { state: { ...state, parsed, phase: 'importing', results: rows.slice(0, 3), consent: true, busy: true, total: 300, completed: 100 } } };
+export const Retry: Story = { render: (args) => <CsvImportView {...args} state={{ ...args.state, error: csvRetryError() }} />, args: { state: { ...state, parsed, phase: 'importing', results: rows.slice(0, 3), consent: true, total: 300, completed: 100 } } };
+export const Finished: Story = { args: { state: { ...state, parsed, phase: 'done', results: rows, consent: true, total: 3, completed: 3 } } };
 export const InvalidFile: Story = { args: { state: { ...state, error: 'Could not read this CSV. Use UTF-8, matching columns and closed quotes.' } } };
 
-export const OneRowFinished: Story = { args: { state: { ...state, phase: "done", total: 1, completed: 1, results: rows.slice(0, 1) } } };
+export const OneRowFinished: Story = { args: { state: { ...state, parsed, phase: "done", total: 1, completed: 1, results: rows.slice(0, 1) } } };

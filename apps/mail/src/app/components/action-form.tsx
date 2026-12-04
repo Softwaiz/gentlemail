@@ -126,16 +126,26 @@ export function FormDialog({
   submitLabel,
   children,
   wide,
+  open: openProp,
+  onOpenChange,
 }: {
-  trigger: React.ReactNode;
+  /** Leave it out when something else opens the dialog (a menu item): then pass `open` and `onOpenChange`. */
+  trigger?: React.ReactNode;
   title: string;
   description?: React.ReactNode;
   action: Action<[FormData], unknown>;
   submitLabel: string;
   children: React.ReactNode;
   wide?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => {
+    setOpenState(o);
+    onOpenChange?.(o);
+  };
   const { run, pending, error, setError } = useServerAction(action, { onSuccess: () => setOpen(false) });
   return (
     <Dialog
@@ -145,7 +155,7 @@ export function FormDialog({
         if (!o) setError(null);
       }}
     >
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className={cn(wide && "sm:max-w-xl")}>
         <form
           className="grid gap-5"

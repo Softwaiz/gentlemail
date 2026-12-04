@@ -23,7 +23,7 @@ Lists belong to the whole GentleMail, not to a mailbox.
 
 ## Subscribers
 
-A list's page shows how many people are **Subscribed**, **Waiting for confirmation**, **Unsubscribed** and **Bounced**, then the people themselves, newest first, 50 at a time. Search by email or name, or show one status.
+A list's page shows how many people are **Subscribed**, **Waiting for confirmation**, **Unsubscribed** and **Bounced**, then the people themselves, newest first, 50 to a page. Below them, the page numbers: the first two and the last two, the page you're on with the one before and after it, and **…** for those in between; the arrows go to the previous and next page. On a phone, the arrows surround **Page 3 of 52**. Search by email or name, or show one status: both start again from the first page.
 
 Each person has an email, a first and last name, a **language** and the list's **fields**. Their language decides which version of a campaign they get: a campaign written in French and English sends the French one to people whose language is French, and its default version to people with no language or another one.
 

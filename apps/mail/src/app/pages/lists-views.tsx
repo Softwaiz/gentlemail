@@ -14,6 +14,7 @@ import {
 import { ActionButton, ConfirmAction, FormDialog } from "@/app/components/action-form";
 import { FormSelect } from "@/app/components/form-select";
 import { Field, Section, cardRow, cardTable, cardTableHeader } from "@/app/components/section";
+import { Pager } from "@/app/components/pager";
 import { PageHeader } from "@/app/components/shell-view";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
@@ -554,23 +555,10 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
           )}
 
           {pages > 1 && (
-            <nav aria-label={t({ id: "lists.pages", message: "Pages" })} className="mt-4 flex items-center justify-between gap-3 text-sm">
-              <span className="text-muted-foreground">
-                {t({ id: "lists.page_of", message: `Page ${page} of ${pages}` })} · {peopleCount(total)}
-              </span>
-              <span className="flex gap-2">
-                {page > 1 && (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={href({ page: page - 1 })}>{t({ id: "lists.previous", message: "Previous" })}</a>
-                  </Button>
-                )}
-                {page < pages && (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={href({ page: page + 1 })}>{t({ id: "lists.next", message: "Next" })}</a>
-                  </Button>
-                )}
-              </span>
-            </nav>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm text-muted-foreground">{peopleCount(total)}</span>
+              <Pager page={page} pages={pages} href={(p) => href({ page: p })} />
+            </div>
           )}
         </Section>
 

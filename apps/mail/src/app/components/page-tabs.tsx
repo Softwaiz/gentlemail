@@ -9,6 +9,10 @@ export type PageTab = { href: string; label: string; count?: number; active: boo
  * Tabs that are links: each one is its own address, so Back, bookmarks and sharing a link land on that tab, and the
  * page only loads what the open tab shows. On a narrow screen the row scrolls sideways, with a fade on the side where
  * there's more, and the open tab is brought into view when the page loads.
+ *
+ * The other tabs are fetched ahead (`<link rel="x-prefetch">`, rwsdk's navigation cache), so clicking one draws it
+ * without waiting for the server. rwsdk drops that cache after every navigation or change and fetches it again, so
+ * a tab is never older than the page you're looking at.
  */
 export function PageTabs({ tabs, label, className }: { tabs: PageTab[]; label: string; className?: string }) {
   const row = useRef<HTMLDivElement>(null);
@@ -26,6 +30,7 @@ export function PageTabs({ tabs, label, className }: { tabs: PageTab[]; label: s
 
   return (
     <nav aria-label={label} className={cn("relative -mx-4 sm:mx-0", className)}>
+      {tabs.map((tab) => !tab.active && <link key={tab.href} rel="x-prefetch" href={tab.href} />)}
       <div
         ref={row}
         className="scrollbar-none flex gap-1 overflow-x-auto border-b px-4 [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-24px),transparent)] sm:px-0 sm:[mask-image:none]"

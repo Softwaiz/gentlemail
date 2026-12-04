@@ -60,6 +60,12 @@ describe('tabs', () => {
       assert.match(html, new RegExp(`href="/admin/api/${href}"[^>]*>[^<]*<span[^>]*>${n}</span>`), href);
   });
 
+  test('the other tabs are fetched ahead, never the open one', async () => {
+    const { html } = await get('/admin/api/webhooks');
+    const ahead = [...html.matchAll(/<link rel="x-prefetch" href="([^"]+)"/g)].map((m) => m[1]).sort();
+    assert.deepEqual(ahead, ['/admin/api/assistants', '/admin/api/keys', '/admin/api/reference']);
+  });
+
   test('an unknown tab is a page not found', async () => {
     assert.equal((await get('/admin/api/nope')).status, 404);
   });

@@ -17,7 +17,7 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 - Assistants and the SDK can use lists: someone with the **Lists and campaigns** right can give an assistant Read and Write on lists when connecting it, and it gets three tools: `list_lists`, `find_subscribers` and `add_subscriber`. If that right is taken away, their assistants lose the lists at once. An API key with the Lists permission gets the same tools on `/mcp`. The SDK has `lists` and `subscribers` (in its next version, 0.2.0). ([#67](https://github.com/Softwaiz/gentlemail/pull/67))
 
 ### Changed
-- The code examples on **API & webhooks** (the SDK, `curl`, the webhook request) are in color, like in an editor. The colors are worked out on the server, so the page loads no highlighter. ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
+- The code examples on **API & webhooks** (the SDK, `curl`, the webhook request) are in color, like in an editor. The colors are worked out on the server, so the page loads no highlighter. ([#73](https://github.com/Softwaiz/gentlemail/pull/73))
 - Tables stay tables on a phone: they scroll sideways, with the first column (the person, mailbox, user, key or assistant) pinned on the left, instead of turning into a stack of cards. In Lists, Admin, API & webhooks and connected assistants. ([#70](https://github.com/Softwaiz/gentlemail/pull/70))
 
 ### Upgrading

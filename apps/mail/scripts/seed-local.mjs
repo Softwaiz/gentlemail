@@ -154,32 +154,6 @@ sql.push(
 );
 
 const file = join(tmp, "seed.sql");
-// Lists (review copy only): two lists, fields, and people in every state.
-sql.push("DELETE FROM lists WHERE id LIKE 'seed-%';", "DELETE FROM subscribers WHERE id LIKE 'seed-%';");
-sql.push(
-  row("lists", { id: "seed-list-news", name: "Product updates", description: "What's new, once a month.", confirm: 1, created_at: days(25), updated_at: days(2) }),
-  row("lists", { id: "seed-list-beta", name: "Beta testers", description: "", confirm: 0, created_at: days(10), updated_at: days(1) }),
-  row("list_fields", { list_id: "seed-list-news", key: "company", label: "Company", type: "text", position: 0 }),
-  row("list_fields", { list_id: "seed-list-news", key: "seats", label: "Seats", type: "number", position: 1 }),
-  row("list_fields", { list_id: "seed-list-beta", key: "trial_ends", label: "Trial ends", type: "date", position: 0 }),
-);
-const people = [
-  ["Amara", "Okafor", "en", { company: "Kariba Ltd", seats: 12 }, [["news", "subscribed"], ["beta", "subscribed"]]],
-  ["Louis", "Martin", "fr", { company: "Atelier Martin", seats: 3 }, [["news", "subscribed"]]],
-  ["Chen", "Wei", null, { trial_ends: "2027-01-15" }, [["beta", "subscribed"]]],
-  ["Sofia", "Rossi", "en", { company: "Rossi & Figli" }, [["news", "pending"]]],
-  ["Jonas", "Berg", null, {}, [["news", "unsubscribed"]]],
-  ["", "", null, {}, [["news", "bounced"]]],
-];
-people.forEach(([first, last, language, fields, lists], i) => {
-  const id = `seed-sub-${i}`;
-  sql.push(row("subscribers", { id, email: `${(first || "person" + i).toLowerCase()}@people.example`, first_name: first, last_name: last, language, fields: JSON.stringify(fields), created_at: days(20 - i), updated_at: days(5 - i / 2) }));
-  for (const [list, status] of lists) {
-    const left = status === "unsubscribed" || status === "bounced";
-    sql.push(row("list_members", { list_id: `seed-list-${list}`, subscriber_id: id, status, source: ["page", "api", "import", "manual"][i % 4], joined_at: status === "pending" ? null : days(15 - i), left_at: left ? days(3) : null, left_via: status === "bounced" ? "bounce" : left ? "link" : null, created_at: days(16 - i), updated_at: days(3) }));
-  }
-});
-
 writeFileSync(file, sql.join("\n") + "\n");
 const run = (args) => execFileSync("npx", ["wrangler", ...args], { stdio: ["ignore", "ignore", "inherit"] });
 run(["d1", "execute", "DB", "--local", "--file", file]);

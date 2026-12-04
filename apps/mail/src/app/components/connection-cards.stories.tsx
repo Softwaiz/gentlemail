@@ -19,7 +19,8 @@ type Story = StoryObj<typeof meta>;
 export const Cards: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole("listitem")).toHaveLength(2);
+    await expect(canvas.getByText("Example assistant")).toBeVisible();
+    await expect(canvas.getByText("Second assistant")).toBeVisible();
     await expect(canvas.getByText("https://mail.example.test/mcp")).toBeVisible();
     await expect(canvas.getByRole("button", { name: /copy/i })).toBeVisible();
   },

@@ -84,6 +84,13 @@ describe('tabs', () => {
       assert.match(html, new RegExp(`href="${href}"[^>]*>[^<]*<span[^>]*>${n}</span>`), href);
   });
 
+  test('with no domains or mailboxes, those tabs say so, and how to add one', async () => {
+    assert.ok((await get('/admin/domains')).html.includes('No domains yet.'));
+    const mailboxes = (await get('/admin/mailboxes')).html;
+    assert.ok(mailboxes.includes('No mailboxes yet.'));
+    assert.ok(mailboxes.includes('Add an active domain in the Domains tab first'), 'no domain to create one on');
+  });
+
   test('the sidebar has Admin only, lit on the API tabs too', async () => {
     const { html } = await get('/admin/api/webhooks');
     assert.ok(!html.includes('href="/admin/api" '), 'no API & webhooks link');

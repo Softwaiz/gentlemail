@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { EmptyState, NoAssistantArt, NoKeyArt, NoWebhookArt } from "./empty-state";
+import { EmptyState, NoAssistantArt, NoDomainArt, NoKeyArt, NoMailboxArt, NoWebhookArt } from "./empty-state";
 
 const meta = {
   title: "API & webhooks/Empty state", component: EmptyState,
@@ -11,4 +11,6 @@ type Story = StoryObj<typeof meta>;
 export const Webhooks: Story = { play: async ({ canvasElement }) => { await expect(within(canvasElement).getByText("No webhooks yet.")).toBeVisible(); } };
 export const Keys: Story = { args: { art: <NoKeyArt />, title: "No API keys yet.", hint: "Create one with New key for each program that sends or reads mail. It's shown only once, so keep it in that program's secrets." } };
 export const Assistants: Story = { args: { art: <NoAssistantArt />, title: "No assistant connected yet.", hint: "Add the address above to Claude, ChatGPT or another assistant, then sign in from it. It shows up here, with what it can reach." } };
+export const Domains: Story = { args: { art: <NoDomainArt />, title: "No domains yet.", hint: "Add one with New domain. It must be a zone in this Cloudflare account; you'll get the steps that connect it to Cloudflare Email next." } };
+export const Mailboxes: Story = { args: { art: <NoMailboxArt />, title: "No mailboxes yet.", hint: "Create one with New mailbox, then choose who can use it. Mail to its address shows up as soon as it's created." } };
 export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };

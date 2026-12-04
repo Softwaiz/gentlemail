@@ -76,3 +76,40 @@ export function NoKeyArt() {
     </svg>
   );
 }
+
+/** Domains: a domain on the web, not yet a zone this app sends from. */
+export function NoDomainArt() {
+  return (
+    <svg viewBox="0 0 160 72" className={art} fill="none" aria-hidden="true">
+      {/* The domain: a globe, with a lime point on it. */}
+      <circle cx="28" cy="26" r="18" className="fill-card stroke-current" strokeWidth="1.5" />
+      <path d="M10 26h36M28 8c-6 5-8 11-8 18s2 13 8 18M28 8c6 5 8 11 8 18s-2 13-8 18" className="stroke-current" strokeWidth="1.5" />
+      <circle cx="40" cy="13" r="4.5" className="fill-unread" />
+      {/* On its way to Cloudflare. */}
+      <path d="M58 26h40" className={drift} strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" />
+      <path d="M95 21l6 5-6 5" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* The zone: a cloud, dashed because it isn't connected yet. */}
+      <path d="M118 40h25a9 9 0 0 0 1-18 13 13 0 0 0-25-4 11 11 0 0 0-1 22z" className="stroke-current" strokeWidth="1.5" strokeDasharray="4 4" strokeLinejoin="round" />
+      <path d="M116 56h36M124 64h20" className="stroke-current opacity-40" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Mailboxes: an address, with no inbox to land in yet. */
+export function NoMailboxArt() {
+  return (
+    <svg viewBox="0 0 160 72" className={art} fill="none" aria-hidden="true">
+      {/* The address: a tag with a lime eyelet. */}
+      <path d="M8 16a6 6 0 0 1 6-6h28l12 16-12 16H14a6 6 0 0 1-6-6z" className="fill-card stroke-current" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="42" cy="26" r="4" className="fill-unread" />
+      <path d="M17 22h16M17 30h10" className="stroke-current opacity-60" strokeWidth="1.5" strokeLinecap="round" />
+      {/* On its way to an inbox. */}
+      <path d="M62 26h36" className={drift} strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" />
+      <path d="M95 21l6 5-6 5" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* The inbox: a tray, dashed because it doesn't exist yet. */}
+      <rect x="110" y="6" width="42" height="40" rx="7" className="stroke-current" strokeWidth="1.5" strokeDasharray="4 4" />
+      <path d="M110 30h11l3 6h14l3-6h11" className="stroke-current" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M118 56h34M126 64h18" className="stroke-current opacity-40" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

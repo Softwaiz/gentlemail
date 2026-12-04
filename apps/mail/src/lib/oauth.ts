@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { sha256 } from "./auth";
-import { CONNECTION_USABLE_SQL, type Grant } from "./apikeys";
+import { CONNECTION_USABLE_SQL, type Grant, type ListGrant } from "./apikeys";
 import { ACCESS_PREFIX, CODE_PREFIX, REFRESH_PREFIX } from "./token-prefixes";
 import { b64url, newId, now } from "./util";
 
@@ -172,12 +172,24 @@ export async function authenticateClient(request: Request, form: FormData): Prom
 
 /** The person allowed it: a single-use code for the app to trade for tokens. */
 /** `redirectUri`: as the app sent it to /oauth/authorize, or null if it left it out (it then needn't repeat it). */
-export async function createCode(input: { clientId: string; userId: string; redirectUri: string | null; challenge: string; grants: Grant[] }) {
+/**
+ * `listGrants`: lists given too, by someone who may manage them. Stored with the mail grants as
+ * {"mail": [...], "lists": [...]}; a code made before lists existed holds the mail grants alone, as an array.
+ */
+export async function createCode(input: { clientId: string; userId: string; redirectUri: string | null; challenge: string; grants: Grant[]; listGrants?: ListGrant[] }) {
   const code = randomToken(CODE_PREFIX);
   await env.DB.prepare(
     "INSERT INTO oauth_codes (id, client_id, user_id, redirect_uri, code_challenge, grants, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
   )
-    .bind(await sha256(code), input.clientId, input.userId, input.redirectUri, input.challenge, JSON.stringify(input.grants), now() + CODE_TTL)
+    .bind(
+      await sha256(code),
+      input.clientId,
+      input.userId,
+      input.redirectUri,
+      input.challenge,
+      JSON.stringify({ mail: input.grants, lists: input.listGrants ?? [] }),
+      now() + CODE_TTL,
+    )
     .run();
   return code;
 }
@@ -222,7 +234,9 @@ export async function exchangeCode(client: OAuthClient, form: FormData): Promise
     return oauthError("invalid_grant", "redirect_uri doesn't match the one used to sign in.");
   if ((await s256(verifier)) !== row.code_challenge) return oauthError("invalid_grant", "code_verifier doesn't match the code_challenge.");
 
-  const grants: Grant[] = JSON.parse(row.grants);
+  const stored = JSON.parse(row.grants) as Grant[] | { mail: Grant[]; lists: ListGrant[] };
+  const grants: Grant[] = Array.isArray(stored) ? stored : stored.mail;
+  const listGrants: ListGrant[] = Array.isArray(stored) ? [] : stored.lists;
   const family = newId();
   const { set, accessId, refreshId } = await newPair();
   // One batch (a transaction), each step only while the code is still there: a
@@ -253,6 +267,18 @@ export async function exchangeCode(client: OAuthClient, form: FormData): Promise
       env.DB.prepare(
         `INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize, can_send) SELECT ${keyOf}, ?, ?, ?, ?, ? WHERE ${codeLive}`,
       ).bind(...of, g.target_type, g.target_id, g.can_read, g.can_organize ?? 0, g.can_send, codeId),
+    ),
+    env.DB.prepare(`DELETE FROM api_key_list_grants WHERE key_id = ${keyOf} AND ${codeLive}`).bind(...of, codeId),
+    ...listGrants.map((g) =>
+      env.DB.prepare(`INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write)
+        SELECT ${keyOf}, ?3, ?4, ?5 WHERE ${codeLive.replace("?", "?6")}
+          AND (?3 = '' OR EXISTS (SELECT 1 FROM lists WHERE id = ?3))`).bind(
+        ...of,
+        g.list_id,
+        g.can_read,
+        g.can_write,
+        codeId,
+      ),
     ),
     token(accessId, "access", ACCESS_TTL),
     token(refreshId, "refresh", REFRESH_TTL),

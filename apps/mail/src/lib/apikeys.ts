@@ -91,6 +91,7 @@ export type ListPerm = "read" | "write";
  * "list:<id>". Lists that no longer exist are dropped.
  */
 export async function listGrantsFromForm(form: FormData): Promise<ListGrant[]> {
+  if (!form.has("list_read") && !form.has("list_write")) return [];
   const read = new Set(form.getAll("list_read").map(String));
   const write = new Set(form.getAll("list_write").map(String));
   const { results } = await env.DB.prepare("SELECT id FROM lists").all<{ id: string }>();
@@ -110,11 +111,20 @@ const listGrantStatements = (keyId: string, grants: ListGrant[]) => [
   ),
 ];
 
-/** The Lists grants of every live API key (one query). */
-export async function listActiveListGrants(): Promise<(ListGrant & { key_id: string })[]> {
+/** A grant names all lists, including future ones, or a list that still exists. */
+const liveListGrantSql = (alias: string) => `(${alias}.list_id = '' OR EXISTS (SELECT 1 FROM lists l WHERE l.id = ${alias}.list_id))`;
+
+/** The Lists grants of every live API key, or of every live assistant connection, or of one person's (one query). */
+export async function listActiveListGrants(kind: "keys" | "connections" = "keys", userId?: string): Promise<(ListGrant & { key_id: string })[]> {
   const { results } = await env.DB.prepare(
-    "SELECT g.* FROM api_key_list_grants g JOIN api_keys k ON k.id = g.key_id WHERE k.revoked_at IS NULL AND k.user_id IS NULL",
-  ).all<ListGrant & { key_id: string }>();
+    `SELECT g.* FROM api_key_list_grants g JOIN api_keys k ON k.id = g.key_id
+     WHERE k.revoked_at IS NULL AND k.user_id IS ${kind === "keys" ? "NULL" : "NOT NULL"}
+       AND ${liveListGrantSql("g")}
+       ${kind === "connections" ? "AND EXISTS (SELECT 1 FROM users u WHERE u.id = k.user_id AND (u.role = 'admin' OR u.can_campaign = 1))" : ""}
+       ${userId ? "AND k.user_id = ?" : ""}`,
+  )
+    .bind(...(userId ? [userId] : []))
+    .all<ListGrant & { key_id: string }>();
   return results;
 }
 
@@ -190,6 +200,11 @@ export const GRANT_COVERS_SQL = `(g.target_type = 'all'
 export type ApiAuth = {
   key: ApiKeyRow;
   grants: ResolvedGrant[];
+  /**
+   * Its Lists grants that count now: an API key's, or an assistant's while its person may manage lists (an admin, or
+   * the Lists and campaigns right). Checked with canList().
+   */
+  lists: ListGrant[];
   limit: Set<string> | null;
   /** Whether it may read, organize and send on at least one mailbox it can reach now (decides which MCP tools it sees). */
   can: Perm;
@@ -206,20 +221,20 @@ export const apiJson = (body: unknown, status = 200) => json(body, status);
  * An assistant's token: its connection, and whether it acts for an admin.
  * Access lost and given back again counts at once, since nothing is deleted.
  */
-async function connectionFor(token: string): Promise<{ key: ApiKeyRow; admin: boolean } | Response> {
+async function connectionFor(token: string): Promise<{ key: ApiKeyRow; admin: boolean; campaigns: boolean } | Response> {
   const row = await env.DB.prepare(
-    `SELECT k.*, u.role AS user_role,
+    `SELECT k.*, u.role AS user_role, u.can_campaign AS user_campaigns,
        u.mfa_enabled_at IS NULL AND EXISTS (SELECT 1 FROM settings WHERE key = 'require_mfa' AND value = '1') AS needs_mfa
      FROM oauth_tokens t JOIN api_keys k ON k.id = t.key_id JOIN users u ON u.id = k.user_id
      WHERE t.id = ? AND t.kind = 'access' AND t.expires_at > ? AND k.revoked_at IS NULL`,
   )
     .bind(await sha256(token), now())
-    .first<ApiKeyRow & { user_role: string; needs_mfa: number }>();
+    .first<ApiKeyRow & { user_role: string; user_campaigns: number; needs_mfa: number }>();
   if (!row) return apiError(401, "invalid_token", "This token is unknown, expired or disconnected. Sign in again.");
   if (row.needs_mfa)
     return apiError(403, "mfa_required", "Your admin requires two-step verification. Set it up in the webmail, then try again.");
-  const { needs_mfa: _, user_role, ...key } = row;
-  return { key, admin: user_role === "admin" };
+  const { needs_mfa: _, user_role, user_campaigns, ...key } = row;
+  return { key, admin: user_role === "admin", campaigns: user_role === "admin" || !!user_campaigns };
 }
 
 /** The mailboxes a person can open (SQL; `user` is a bind or a column). */
@@ -244,9 +259,11 @@ export function coveredMailboxes(auth: Pick<ApiAuth, "limit" | "key">): { sql: s
  * can open (any, for an admin). The same rule authenticate() applies; a
  * connection without it can't refresh its tokens, so its app signs in again.
  */
-export const CONNECTION_REACHES_SQL = `CASE WHEN (SELECT role FROM users WHERE id = k.user_id) = 'admin'
+export const CONNECTION_REACHES_SQL = `(CASE WHEN (SELECT role FROM users WHERE id = k.user_id) = 'admin'
   THEN EXISTS (SELECT 1 FROM api_key_grants g WHERE g.key_id = k.id AND ${GRANT_ALLOWS_SQL})
-  ELSE EXISTS (SELECT 1 FROM ${coveredSql("k.id", "k.user_id")} WHERE ${GRANT_ALLOWS_SQL}) END`;
+  ELSE EXISTS (SELECT 1 FROM ${coveredSql("k.id", "k.user_id")} WHERE ${GRANT_ALLOWS_SQL}) END
+  OR (EXISTS (SELECT 1 FROM api_key_list_grants lg WHERE lg.key_id = k.id AND ${liveListGrantSql("lg")} AND (lg.can_read = 1 OR lg.can_write = 1))
+    AND EXISTS (SELECT 1 FROM users u WHERE u.id = k.user_id AND (u.role = 'admin' OR u.can_campaign = 1))))`;
 
 /**
  * SQL condition: connection `k` may be used now: it reaches a mailbox, and its
@@ -280,12 +297,14 @@ export async function authenticate(request: Request, scope: Scope | null, opts: 
   if (!token) return apiError(401, "unauthorized", "Send your API key as: Authorization: Bearer <key>");
   let key: ApiKeyRow | null;
   let limited = false;
+  let listsAllowed = true;
   if (token.startsWith(ACCESS_PREFIX)) {
     if (!opts.oauth) return apiError(401, "unauthorized", "Tokens from signing in work on /mcp only. Use an API key here.");
     const found = await connectionFor(token);
     if (found instanceof Response) return found;
     key = found.key;
     limited = !found.admin;
+    listsAllowed = found.campaigns;
   } else {
     key = await env.DB.prepare("SELECT * FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL AND user_id IS NULL")
       .bind(await sha256(token))
@@ -297,17 +316,19 @@ export async function authenticate(request: Request, scope: Scope | null, opts: 
      LEFT JOIN domains d ON g.target_type = 'domain' AND d.id = g.target_id
      WHERE g.key_id = ?`,
   ).bind(key.id);
-  const [grantRows, memberRows, reachRows] = await env.DB.batch(
+  const listQuery = env.DB.prepare(`SELECT g.list_id, g.can_read, g.can_write FROM api_key_list_grants g WHERE g.key_id = ? AND ${liveListGrantSql("g")}`).bind(key.id);
+  const [grantRows, listRows, memberRows, reachRows] = await env.DB.batch(
     limited
       ? [
           grantsQuery,
+          listQuery,
           env.DB.prepare(memberMailboxesSql()).bind(key.user_id),
           // An assistant: what its grants allow on the mailboxes its person can still open.
           env.DB.prepare(
             `SELECT MAX(g.can_read) AS r, MAX(g.can_organize) AS o, MAX(g.can_send) AS s FROM ${coveredSql("?", "?")}`,
           ).bind(key.id, key.user_id),
         ]
-      : [grantsQuery],
+      : [grantsQuery, listQuery],
   );
   const grants = grantRows.results as ResolvedGrant[];
   const limit = memberRows ? new Set((memberRows.results as { mailbox_id: string }[]).map((r) => r.mailbox_id)) : null;
@@ -320,12 +341,14 @@ export async function authenticate(request: Request, scope: Scope | null, opts: 
     const reach = reachRows?.results[0] as { r: number | null; o: number | null; s: number | null } | undefined;
     can = { read: !!reach?.r, organize: !!reach?.o, send: !!reach?.s };
   }
-  const anything = can.read || can.organize || can.send;
+  const lists = listsAllowed ? (listRows.results as ListGrant[]) : [];
+  // Lists count as "something" only on /mcp: the mail API's /mailboxes still refuses a key without mail.
+  const anything = can.read || can.organize || can.send || (!!opts.oauth && lists.some((g) => g.can_read || g.can_write));
   // An assistant (an admin's too) with nothing left: signing in again lets the person pick
   // from the mailboxes they have now (refreshing fails too), so it's a 401, not a 403.
   if (key.user_id && !anything)
-    return apiError(401, "invalid_token", "None of the mailboxes this assistant was given can be opened by you any more. Sign in again to choose others.");
-  const auth: ApiAuth = { key, grants, limit, can };
+    return apiError(401, "invalid_token", "None of the mailboxes or lists this assistant was given can be opened by you any more. Sign in again to choose others.");
+  const auth: ApiAuth = { key, grants, lists, limit, can };
   if (!(scope ? can[scope] : anything))
     return apiError(403, "forbidden", scope ? `This key has no "${scope}" permission on any mailbox.` : "This key has no permission on any mailbox.");
   waitUntil(
@@ -353,7 +376,7 @@ export async function authenticateLists(request: Request, perm: ListPerm): Promi
     .bind(await sha256(token))
     .first<ApiKeyRow>();
   if (!key) return apiError(401, "unauthorized", "Unknown or revoked API key.");
-  const { results: grants } = await env.DB.prepare("SELECT list_id, can_read, can_write FROM api_key_list_grants WHERE key_id = ?")
+  const { results: grants } = await env.DB.prepare(`SELECT g.list_id, g.can_read, g.can_write FROM api_key_list_grants g WHERE g.key_id = ? AND ${liveListGrantSql("g")}`)
     .bind(key.id)
     .all<ListGrant>();
   if (!grants.some((g) => (perm === "read" ? g.can_read : g.can_write)))

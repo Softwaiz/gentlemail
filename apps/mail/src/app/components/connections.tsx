@@ -5,7 +5,7 @@ import { Code } from "@/app/components/code-samples";
 import { Section, cardRow, cardTable, cardTableHeader } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
-import type { Connection, Grant } from "@/lib/apikeys";
+import type { Connection, Grant, ListGrant } from "@/lib/apikeys";
 import { formatDate } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
@@ -18,12 +18,17 @@ export function Connections({
   connections,
   grants,
   names,
+  listGrants = [],
+  lists,
   mcpUrl,
   showOwner = false,
 }: {
   connections: Connection[];
   grants: (Grant & { key_id: string })[];
   names: Map<string, string>;
+  /** Lists given to assistants, and the lists' names by id. */
+  listGrants?: (ListGrant & { key_id: string })[];
+  lists?: Map<string, string>;
   mcpUrl: string;
   showOwner?: boolean;
 }) {
@@ -33,6 +38,12 @@ export function Connections({
     if (list) list.push(g);
     else byKey.set(g.key_id, [g]);
   }
+  const listsByKey = new Map<string, ListGrant[]>();
+  for (const g of listGrants) {
+    const list = listsByKey.get(g.key_id);
+    if (list) list.push(g);
+    else listsByKey.set(g.key_id, [g]);
+  }
   return (
     <Section
       title={t({ id: "connections.title", message: "Connected assistants" })}
@@ -41,7 +52,7 @@ export function Connections({
           {t({
             id: "connections.intro",
             message:
-              "AI assistants such as Claude or ChatGPT, connected by signing in. Each reaches only the mailboxes chosen when it connected. To connect one, add this server address to it as an MCP server or custom connector:",
+              "AI assistants such as Claude or ChatGPT, connected by signing in. Each reaches only the mailboxes and lists chosen when it connected. To connect one, add this server address to it as an MCP server or custom connector:",
           })}
         </>
       }
@@ -68,7 +79,7 @@ export function Connections({
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-normal max-lg:col-span-2 max-lg:row-start-2">
-                  <AccessSummary grants={byKey.get(c.id) ?? []} names={names} />
+                  <AccessSummary grants={byKey.get(c.id) ?? []} names={names} listGrants={listsByKey.get(c.id)} lists={lists} />
                 </TableCell>
                 <TableCell className="text-muted-foreground lg:min-w-28 lg:whitespace-normal max-lg:col-span-2 max-lg:row-start-3 max-lg:text-xs">
                   {c.last_used_at ? (

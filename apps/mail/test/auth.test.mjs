@@ -54,7 +54,7 @@ describe("messages come from the server, not the link", () => {
       too_many_codes: "Too many wrong codes",
       recovery_used: "Signed in with a recovery code",
       recovery_last: "That was your last recovery code",
-      nothing_ticked: "Tick Read, Organize or Send on at least one line, or choose Cancel",
+      nothing_ticked: "Tick at least one permission, or choose Cancel",
     };
     const ACCEPTED = {
       "/login": ["err=signin_timeout", "err=too_many_codes"],

@@ -1,5 +1,8 @@
 import type {
+  List,
   ListMessagesOptions,
+  ListSubscribersOptions,
+  ListWithFields,
   Mailbox,
   Message,
   MessageAction,
@@ -7,6 +10,10 @@ import type {
   OutgoingAttachment,
   SendOptions,
   SendResult,
+  SubscribeResult,
+  Subscriber,
+  SubscriberInput,
+  SubscriberPage,
 } from "./types.js";
 
 export type GentleMailOptions = {
@@ -116,6 +123,50 @@ export class GentleMail {
     },
   };
 
+  /** Lists, with a key that has the Lists permission (GentleMail 0.11.0 and later). */
+  readonly lists = {
+    /** The lists this key can read, with their counts. Needs Read. */
+    list: async (): Promise<List[]> => (await this.#json<{ data: List[] }>("GET", "/lists")).data,
+
+    /** One list, with its counts and fields. Needs Read. */
+    get: (id: string): Promise<ListWithFields> => this.#json("GET", `/lists/${encodeURIComponent(id)}`),
+  };
+
+  /** The people on a list, with a key that has the Lists permission (GentleMail 0.11.0 and later). */
+  readonly subscribers = {
+    /** A page of a list's subscribers, newest first. Needs Read. */
+    list: (listId: string, options: ListSubscribersOptions = {}): Promise<SubscriberPage> => {
+      const q = new URLSearchParams();
+      if (options.status) q.set("status", options.status);
+      if (options.q) q.set("q", options.q);
+      if (options.page != null) q.set("page", String(options.page));
+      if (options.limit != null) q.set("limit", String(options.limit));
+      const qs = q.toString();
+      return this.#json("GET", `${subscribersPath(listId)}${qs ? `?${qs}` : ""}`);
+    },
+
+    /**
+     * Adds someone who agreed to receive the list, or updates them if they're on it. Someone who left stays off it:
+     * `result` is then "not_resubscribed". Needs Write. Throws `erased` (409) for someone who asked to be erased.
+     */
+    add: (listId: string, person: SubscriberInput): Promise<{ result: SubscribeResult; subscriber: Subscriber }> =>
+      this.#json("PUT", subscribersPath(listId), person),
+
+    /** add() for up to 100 people: one result per person, in order. A mistake in one refuses them all. Needs Write. */
+    addMany: async (listId: string, people: SubscriberInput[]): Promise<{ email: string; result: SubscribeResult; subscriber: Subscriber | null }[]> =>
+      (await this.#json<{ data: { email: string; result: SubscribeResult; subscriber: Subscriber | null }[] }>("PUT", subscribersPath(listId), { subscribers: people })).data,
+
+    /** One person on a list, by id or email address. Needs Read. */
+    get: (listId: string, idOrEmail: string): Promise<Subscriber> => this.#json("GET", subscriberPath(listId, idOrEmail)),
+
+    /** Changes someone's details (never whether they're subscribed). Anything left out stays. Needs Write. */
+    update: (listId: string, idOrEmail: string, changes: Partial<SubscriberInput>): Promise<Subscriber> =>
+      this.#json("PATCH", subscriberPath(listId, idOrEmail), changes),
+
+    /** Takes someone off a list. A later add() won't put them back. Needs Write. */
+    unsubscribe: (listId: string, idOrEmail: string): Promise<Subscriber> => this.#json("DELETE", subscriberPath(listId, idOrEmail)),
+  };
+
   #request(method: string, path: string, body?: unknown): Promise<Response> {
     return this.#fetch(this.#base + path, {
       method,
@@ -134,6 +185,9 @@ export class GentleMail {
     return (await res.json()) as T;
   }
 }
+
+const subscribersPath = (listId: string) => `/lists/${encodeURIComponent(listId)}/subscribers`;
+const subscriberPath = (listId: string, idOrEmail: string) => `${subscribersPath(listId)}/${encodeURIComponent(idOrEmail)}`;
 
 async function errorFrom(res: Response): Promise<GentleMailError> {
   let code = "http_error";

@@ -25,6 +25,7 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 ### Fixed
 - In **New key** and **Edit access**, the mailbox and list grids keep the names pinned on the left (about 40% of the width) and their header at the top, and scroll both ways: on a phone, addresses no longer break letter by letter. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
 - A dialog taller than the screen (**New key** and **Edit access** on a phone, with many mailboxes or lists) was cut off and couldn't scroll. Dialogs now scroll, and their buttons stay at the bottom. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
+- On a phone, text fields were 16px, bigger than everything around them (as in **New webhook**). They are 14px like the rest of the app on every screen, and Safari on iPhone no longer zooms in when you tap one. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
 
 ### Upgrading
 - Migration `0014_list_grants.sql` (the Lists permission on API keys), applied with `0013_lists.sql`. ([#66](https://github.com/Softwaiz/gentlemail/pull/66))

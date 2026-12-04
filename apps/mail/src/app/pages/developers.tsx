@@ -257,6 +257,7 @@ export async function DevelopersPage(ri: RequestInfo) {
           <TabHeading
             title={t({ id: "developers.api_keys", message: "API keys" })}
             description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
+            action={<NewKeyDialog targets={targets} lists={lists} />}
           />
           {keys.length === 0 ? (
             <EmptyState
@@ -264,7 +265,7 @@ export async function DevelopersPage(ri: RequestInfo) {
               title={t({ id: "developers.no_keys_title", message: "No API keys yet." })}
               hint={t({
                 id: "developers.no_keys_hint",
-                message: "Create one with New key below for each program that sends or reads mail. It's shown only once, so keep it in that program's secrets.",
+                message: "Create one with New key for each program that sends or reads mail. It's shown only once, so keep it in that program's secrets.",
               })}
             />
           ) : (
@@ -331,7 +332,7 @@ export async function DevelopersPage(ri: RequestInfo) {
           )}
           {pager("keys", w)}
         </div>
-        <BottomBar className="justify-end max-md:*:w-full">
+        <BottomBar className="*:w-full">
           <NewKeyDialog targets={targets} lists={lists} />
         </BottomBar>
       </>
@@ -366,14 +367,30 @@ export async function DevelopersPage(ri: RequestInfo) {
     )
       .bind(w.size, w.offset)
       .all<WebhookRow & { last_status: string | null; failed: number }>();
-    // Experiment: no card around the tab. The list sits on the page, each webhook its own card, and New webhook is in
-    // a bar pinned to the bottom of the screen.
+    // Experiment: no card around the tab. The list sits on the page, each webhook its own card. New webhook is right of
+    // the headline from md up, and in a bar pinned to the bottom of the screen on phones.
+    const newWebhook = (
+      <FormDialog
+        trigger={
+          <Button>
+            <Plus /> {t({ id: "developers.new_webhook", message: "New webhook" })}
+          </Button>
+        }
+        title={t({ id: "developers.new_webhook", message: "New webhook" })}
+        description={t({ id: "developers.youll_get_signing_secret", message: "You'll get its signing secret on the next screen." })}
+        action={createWebhookAction}
+        submitLabel={t({ id: "developers.add_webhook", message: "Add webhook" })}
+      >
+        <HookFields mailboxes={mailboxes} />
+      </FormDialog>
+    );
     body = (
       <>
         <div id="webhooks" className="min-w-0 scroll-mt-4">
           <TabHeading
             title={t({ id: "developers.webhooks", message: "Webhooks" })}
             description={t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
+            action={newWebhook}
           />
           {hooks.length === 0 ? (
             <EmptyState
@@ -381,7 +398,7 @@ export async function DevelopersPage(ri: RequestInfo) {
               title={t({ id: "developers.no_webhooks_title", message: "No webhooks yet." })}
               hint={t({
                 id: "developers.no_webhooks_hint",
-                message: "Add one with New webhook below: when mail arrives or is sent, we POST a signed event to your URL, ready to start a workflow.",
+                message: "Add one with New webhook: when mail arrives or is sent, we POST a signed event to your URL, ready to start a workflow.",
               })}
             />
           ) : (
@@ -408,20 +425,8 @@ export async function DevelopersPage(ri: RequestInfo) {
           )}
           {pager("webhooks", w)}
         </div>
-        <BottomBar className="justify-end max-md:*:w-full">
-          <FormDialog
-            trigger={
-              <Button>
-                <Plus /> {t({ id: "developers.new_webhook", message: "New webhook" })}
-              </Button>
-            }
-            title={t({ id: "developers.new_webhook", message: "New webhook" })}
-            description={t({ id: "developers.youll_get_signing_secret", message: "You'll get its signing secret on the next screen." })}
-            action={createWebhookAction}
-            submitLabel={t({ id: "developers.add_webhook", message: "Add webhook" })}
-          >
-            <HookFields mailboxes={mailboxes} />
-          </FormDialog>
+        <BottomBar className="*:w-full">
+          {newWebhook}
         </BottomBar>
       </>
     );

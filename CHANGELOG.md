@@ -22,6 +22,9 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 - The code examples on **API & webhooks** (the SDK, `curl`, the webhook request) are in color, like in an editor. The colors are worked out on the server, so the page loads no highlighter. ([#73](https://github.com/Softwaiz/gentlemail/pull/73))
 - Tables stay tables on a phone: they scroll sideways, with the first column (the person, mailbox, user, key or assistant) pinned on the left, instead of turning into a stack of cards. In Lists, Admin, API & webhooks and connected assistants. ([#70](https://github.com/Softwaiz/gentlemail/pull/70))
 
+### Fixed
+- A dialog taller than the screen (**New key** and **Edit access** on a phone, with many mailboxes or lists) was cut off and couldn't scroll. Dialogs now scroll, and their buttons stay at the bottom. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
+
 ### Upgrading
 - Migration `0014_list_grants.sql` (the Lists permission on API keys), applied with `0013_lists.sql`. ([#66](https://github.com/Softwaiz/gentlemail/pull/66))
 - Migration `0013_lists.sql` (lists, subscribers and the Lists and campaigns right). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying, or signing in fails. ([#65](https://github.com/Softwaiz/gentlemail/pull/65))

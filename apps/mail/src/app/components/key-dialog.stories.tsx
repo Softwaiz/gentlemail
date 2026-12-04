@@ -67,3 +67,17 @@ export const Summary: StoryObj<typeof AccessSummary> = {
     await expect(canvas.getByText("+1 more")).toBeVisible();
   },
 };
+
+/** On a small phone the dialog is taller than the screen: it scrolls, and Create key stays at the bottom edge. */
+export const NewKeyOnSmallPhone: Story = {
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: /New key/ }));
+    const content = document.querySelector<HTMLElement>("[data-slot=dialog-content]")!;
+    await expect(content.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    const create = within(content).getByRole("button", { name: "Create key" });
+    await expect(create.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    content.scrollTop = content.scrollHeight;
+    await expect(create.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  },
+};

@@ -354,36 +354,26 @@ export async function DevelopersPage(ri: RequestInfo) {
     )
       .bind(w.size, w.offset)
       .all<WebhookRow & { last_status: string | null; failed: number }>();
+    // Experiment: this tab has no card. The list sits on the page, and New webhook is in a bar pinned to the
+    // bottom of the screen (fixed on phones; on wider screens sticky at the foot of the page).
     body = (
-      <Section
-        id="webhooks"
-        title={t({ id: "developers.webhooks", message: "Webhooks" })}
-        description={t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
-        action={
-            <FormDialog
-              trigger={
-                <Button>
-                  <Plus /> {t({ id: "developers.new_webhook", message: "New webhook" })}
-                </Button>
-              }
-              title={t({ id: "developers.new_webhook", message: "New webhook" })}
-              description={t({ id: "developers.youll_get_signing_secret", message: "You'll get its signing secret on the next screen." })}
-              action={createWebhookAction}
-              submitLabel={t({ id: "developers.add_webhook", message: "Add webhook" })}
-            >
-              <HookFields mailboxes={mailboxes} />
-            </FormDialog>
-        }
-      >
+      <>
+        <div id="webhooks" className="min-w-0 scroll-mt-4">
+          <p className="mb-5 max-w-prose text-sm text-muted-foreground">
+            {t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
+          </p>
           {hooks.length === 0 ? (
-            <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+            <p className="py-10 text-center text-sm text-muted-foreground">
               {t({ id: "developers.no_webhooks_yet_add", message: "No webhooks yet. Add one to start a workflow when mail arrives." })}
             </p>
           ) : (
-            <ul className="divide-y rounded-md border">
+            <ul className="divide-y border-y">
               {hooks.map((h) => (
                 <li key={h.id}>
-                  <a href={`/admin/webhooks/${h.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-accent/40">
+                  <a
+                    href={`/admin/webhooks/${h.id}`}
+                    className="-mx-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-3 py-3 transition-colors hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
                     {/* Phones: name and status, then the URL on its own line, then mailbox and failures. */}
                     <span className="min-w-0 font-medium max-sm:flex-auto sm:min-w-40">{h.name}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground max-sm:order-2 max-sm:basis-full">{h.url}</span>
@@ -397,8 +387,27 @@ export async function DevelopersPage(ri: RequestInfo) {
               ))}
             </ul>
           )}
-        {pager("webhooks", w)}
-      </Section>
+          {pager("webhooks", w)}
+        </div>
+        <div
+          data-slot="bottom-bar"
+          className="z-20 flex justify-end border-t bg-background/85 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:*:w-full md:sticky md:bottom-0 md:-mx-8 md:mt-auto md:-mb-20 md:px-8"
+        >
+          <FormDialog
+            trigger={
+              <Button>
+                <Plus /> {t({ id: "developers.new_webhook", message: "New webhook" })}
+              </Button>
+            }
+            title={t({ id: "developers.new_webhook", message: "New webhook" })}
+            description={t({ id: "developers.youll_get_signing_secret", message: "You'll get its signing secret on the next screen." })}
+            action={createWebhookAction}
+            submitLabel={t({ id: "developers.add_webhook", message: "Add webhook" })}
+          >
+            <HookFields mailboxes={mailboxes} />
+          </FormDialog>
+        </div>
+      </>
     );
   } else {
     body = (

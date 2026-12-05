@@ -1,6 +1,6 @@
 /*
- * Admin is seven tabs, each its own address: Domains (/admin/domains, also /admin), Users, Mailboxes, then API keys
- * (/admin/api/keys, also /admin/api), Connected assistants, Webhooks and Quick reference. Only the open tab's rows are read, 50 at a time with a pager; each tab
+ * Admin is eight tabs, each its own address: Domains (/admin/domains, also /admin), Users, Mailboxes, then API keys
+ * (/admin/api/keys, also /admin/api), Connected assistants, Webhooks, Quick reference, and Updates (/admin/updates). Only the open tab's rows are read, 50 at a time with a pager; each tab
  * shows its count. Admins only.
  */
 import assert from 'node:assert/strict';
@@ -63,15 +63,16 @@ describe('tabs', () => {
   test('the other tabs are fetched ahead, never the open one', async () => {
     const { html } = await get('/admin/api/webhooks');
     const ahead = [...html.matchAll(/<link rel="x-prefetch" href="([^"]+)"/g)].map((m) => m[1]).sort();
-    assert.deepEqual(ahead, ['/admin/api/assistants', '/admin/api/keys', '/admin/api/reference', '/admin/domains', '/admin/mailboxes', '/admin/users']);
+    assert.deepEqual(ahead, ['/admin/api/assistants', '/admin/api/keys', '/admin/api/reference', '/admin/domains', '/admin/mailboxes', '/admin/updates', '/admin/users']);
   });
 
-  test('Admin opens on Domains; Users and Mailboxes are tabs of their own', async () => {
+  test('Admin opens on Domains; Users, Mailboxes and Updates are tabs of their own', async () => {
     for (const [path, tab, has, lacks] of [
       ['/admin', 'Domains', 'New domain', ['New user', 'New mailbox', 'member@alpha.test']],
-      ['/admin/domains', 'Domains', 'New domain', ['New user', 'New mailbox', 'member@alpha.test']],
+      ['/admin/domains', 'Domains', 'New domain', ['New user', 'New mailbox', 'member@alpha.test', 'Check for new versions']],
       ['/admin/users', 'Users', 'member@alpha.test', ['New domain', 'New mailbox']],
       ['/admin/mailboxes', 'Mailboxes', 'New mailbox', ['New domain', 'New user']],
+      ['/admin/updates', 'Updates', 'Check for new versions', ['New domain', 'New user', 'New mailbox']],
     ]) {
       const { status, html } = await get(path);
       assert.equal(status, 200, path);
@@ -127,7 +128,7 @@ describe('paging', () => {
 
 describe('access', () => {
   test('a member is refused every tab, and sees none of it', async () => {
-    for (const path of ['/admin', '/admin/domains', '/admin/users', '/admin/mailboxes', '/admin/api', '/admin/api/keys', '/admin/api/assistants', '/admin/api/webhooks', '/admin/api/reference']) {
+    for (const path of ['/admin', '/admin/domains', '/admin/users', '/admin/mailboxes', '/admin/updates', '/admin/api', '/admin/api/keys', '/admin/api/assistants', '/admin/api/webhooks', '/admin/api/reference']) {
       const { status, html } = await get(path, MEMBER);
       assert.equal(status, 403, path);
       assert.ok(!html.includes('Key 52') && !html.includes('Hook 0'), path);

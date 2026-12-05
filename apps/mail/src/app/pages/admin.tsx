@@ -74,8 +74,8 @@ function CheckList({
 
 /* ---------- Overview: domains, mailboxes, users ---------- */
 
-/** Admin's first three tabs: Domains (/admin and /admin/domains), Users, Mailboxes. The API tabs are in developers.tsx. */
-export type AdminSection = "domains" | "users" | "mailboxes";
+/** Admin's tabs Domains (/admin and /admin/domains), Users, Mailboxes, and the last one, Updates. The API tabs are in developers.tsx. */
+export type AdminSection = "domains" | "users" | "mailboxes" | "updates";
 
 export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "domains") {
   const user = ctx.user!;
@@ -399,7 +399,15 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
             <BottomBar className="*:w-full">{newMailbox}</BottomBar>
           </div>
         )}
-        {section === "domains" && <UpdateCheck on={updateCheck} />}
+        {section === "updates" && (
+          <div id="updates" className="min-w-0">
+            <TabHeading
+              title={t({ id: "updates.tab", message: "Updates" })}
+              description={t({ id: "updates.tab_sub", message: `This app runs GentleMail ${__APP_VERSION__}. When a newer one is out, admins see it next to the version at the bottom of the sidebar.` })}
+            />
+            <UpdateCheck on={updateCheck} />
+          </div>
+        )}
       </div>
     </Shell>
   );

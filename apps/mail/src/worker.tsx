@@ -136,11 +136,12 @@ const app = defineApp([
 
     // Pages. Their forms call server functions (src/app/actions), which rwsdk
     // posts to the page URL itself; each function checks access on its own too.
-    // Admin's tabs: Domains (also /admin), Users, Mailboxes, then the API tabs.
+    // Admin's tabs: Domains (also /admin), Users, Mailboxes, then the API tabs, and Updates last.
     route("/admin", [requireAdmin, (ri) => AdminPage(ri, "domains")]),
     route("/admin/domains", [requireAdmin, (ri) => AdminPage(ri, "domains")]),
     route("/admin/users", [requireAdmin, (ri) => AdminPage(ri, "users")]),
     route("/admin/mailboxes", [requireAdmin, (ri) => AdminPage(ri, "mailboxes")]),
+    route("/admin/updates", [requireAdmin, (ri) => AdminPage(ri, "updates")]),
     route("/admin/api", [requireAdmin, DevelopersPage]),
     route("/admin/api/:tab", [requireAdmin, DevelopersPage]),
     route("/admin/webhooks/:id", [requireAdmin, requireRecord("webhooks", "webhook"), WebhookPage]),

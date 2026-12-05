@@ -203,7 +203,7 @@ export const apiTabHref = (tab: ApiTab) => `/admin/api/${tab}`;
  * Admin's tabs: Domains (/admin/domains, also /admin), Users, Mailboxes, then API keys, Connected assistants, Webhooks
  * and Quick reference. Each shows how many it holds; `counts` is returned for the API tabs' paging.
  */
-export async function adminTabs(active: "domains" | "users" | "mailboxes" | ApiTab) {
+export async function adminTabs(active: "domains" | "users" | "mailboxes" | "updates" | ApiTab) {
   const counts = (await env.DB.prepare(
     `SELECT (SELECT COUNT(*) FROM domains) AS domains,
             (SELECT COUNT(*) FROM users) AS users,
@@ -220,6 +220,7 @@ export async function adminTabs(active: "domains" | "users" | "mailboxes" | ApiT
     { href: apiTabHref("assistants"), label: t({ id: "connections.title", message: "Connected assistants" }), count: counts.assistants, active: active === "assistants" },
     { href: apiTabHref("webhooks"), label: t({ id: "developers.webhooks", message: "Webhooks" }), count: counts.webhooks, active: active === "webhooks" },
     { href: apiTabHref("reference"), label: t({ id: "developers.quick_reference", message: "Quick reference" }), active: active === "reference" },
+    { href: "/admin/updates", label: t({ id: "updates.tab", message: "Updates" }), active: active === "updates" },
   ];
   return { tabs, counts };
 }

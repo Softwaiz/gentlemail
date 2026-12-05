@@ -28,7 +28,7 @@ import { ComposePage, SettingsPage } from "@/app/pages/compose";
 import { DraftsPage } from "@/app/pages/drafts";
 import { ListPage, ListsPage } from "@/app/pages/lists";
 import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
-import { ConfirmPage, SubscribePage, ThanksPage, UnsubscribePage, subscribePost, unsubscribePost } from "@/app/pages/list-pages";
+import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, subscribePost, unsubscribePost } from "@/app/pages/list-pages";
 import { purgeOldRequests } from "@/lib/list-pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
 import { sesHookHandler } from "@/app/ses-hook";
@@ -131,7 +131,7 @@ const app = defineApp([
     route("/login/verify", { get: LoginVerifyPage, post: loginVerifyAction }),
     route("/oauth/authorize", { get: AuthorizePage, post: authorizeAction }),
     // Public list pages, for anyone (no sign-in): subscribe, confirm, unsubscribe. See src/app/pages/list-pages.tsx.
-    route("/l/confirm/:token", { get: ConfirmPage }),
+    route("/l/confirm/:token", { get: ConfirmPage, post: confirmPost }),
     route("/l/:id/thanks", { get: ThanksPage }),
     route("/l/:id", { get: SubscribePage, post: subscribePost }),
     route("/u/:token", { get: UnsubscribePage, post: unsubscribePost }),

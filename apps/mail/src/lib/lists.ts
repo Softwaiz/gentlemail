@@ -434,7 +434,7 @@ export async function unsubscribe(listId: string, subscriberId: string, via: "li
     env.DB.prepare(
       "UPDATE list_members SET status = 'unsubscribed', left_at = ?, left_via = ?, updated_at = ? WHERE list_id = ? AND subscriber_id = ? AND status IN ('pending', 'subscribed')",
     ).bind(t, via, t, listId, subscriberId),
-    env.DB.prepare("DELETE FROM subscribe_requests WHERE list_id = ? AND subscriber_id = ?").bind(listId, subscriberId),
+    env.DB.prepare("DELETE FROM subscribe_requests WHERE list_id = ? AND email = (SELECT email FROM subscribers WHERE id = ?)").bind(listId, subscriberId),
   ]);
   return r.meta.changes > 0;
 }
@@ -449,6 +449,8 @@ export async function eraseSubscriber(subscriberId: string) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM webhook_deliveries WHERE event LIKE 'subscriber.%' AND json_extract(payload, '$.data.id') = ?").bind(subscriberId),
     env.DB.prepare("INSERT OR IGNORE INTO erased_subscribers (email_hash, erased_at) VALUES (?, ?)").bind(await erasedHash(row.email), now()),
+    // A confirmation link waiting for them stops working too.
+    env.DB.prepare("DELETE FROM subscribe_requests WHERE email = ?").bind(row.email),
     env.DB.prepare("DELETE FROM subscribers WHERE id = ?").bind(subscriberId),
   ]);
   return true;

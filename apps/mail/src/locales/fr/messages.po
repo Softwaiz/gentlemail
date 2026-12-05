@@ -236,13 +236,13 @@ msgstr "{drafts, plural, one {# brouillon} other {# brouillons}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:320
+#: src/app/pages/list-pages-views.tsx:345
 msgid "list_page.not_on_body"
 msgstr "L'adresse {email} n'est pas abonnée à {0} : elle s'est déjà désabonnée, ou n'a jamais confirmé."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:319
+#: src/app/pages/list-pages-views.tsx:344
 msgid "list_page.leave_body"
 msgstr "L'adresse {email} ne recevra plus {0}. Aucun e-mail n'est envoyé pour confirmer."
 
@@ -745,7 +745,7 @@ msgstr "Déjà sur la liste. Ses informations ont été mises à jour."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: others.map((o) => o.name).join(", ")
-#: src/app/pages/list-pages-views.tsx:346
+#: src/app/pages/list-pages-views.tsx:371
 msgid "list_page.leave_sender_hint"
 msgstr "Aussi : {0}."
 
@@ -1051,7 +1051,7 @@ msgid "ses.change_keys"
 msgstr "Changer les clés"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:305
+#: src/app/pages/list-pages-views.tsx:330
 msgid "list_page.changed_mind"
 msgstr "Vous avez changé d'avis ?"
 
@@ -1093,7 +1093,7 @@ msgid "developers.webhook_http_note"
 msgstr "Vérifiez la signature et refusez les horodatages de plus de cinq minutes. Répondez par un statut 2xx dans les 10 secondes ; sinon l'envoi est retenté après 1 min, 5 min, 30 min, 2 h, 6 h et 12 h. Les URL des pièces jointes demandent une clé avec l'autorisation Lire."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:174
+#: src/app/pages/list-pages-views.tsx:175
 msgid "list_page.check_inbox"
 msgstr "Consultez votre boîte de réception"
 
@@ -1233,8 +1233,13 @@ msgid "do_not_send.reason_complaint"
 msgstr "Plainte"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:72
+#: src/lib/list-pages.ts:76
 msgid "list_mail.button"
+msgstr "Confirmer mon abonnement"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:216
+msgid "list_page.confirm_button"
 msgstr "Confirmer mon abonnement"
 
 #. js-lingui-explicit-id
@@ -1243,7 +1248,12 @@ msgid "csv.consent_needed"
 msgstr "Confirmez que ces personnes ont accepté de recevoir cette liste avant de les importer."
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:69
+#: src/app/pages/list-pages-views.tsx:213
+msgid "list_page.confirm_ask"
+msgstr "Confirmez votre abonnement"
+
+#. js-lingui-explicit-id
+#: src/lib/list-pages.ts:72
 msgid "list_mail.confirm_subject"
 msgstr "Confirmez votre abonnement à {list}"
 
@@ -1254,7 +1264,7 @@ msgstr "Les e-mails de confirmation partent de cette adresse, via Amazon SES. Le
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:201
+#: src/app/pages/list-pages-views.tsx:226
 msgid "list_page.expired_body"
 msgstr "Les liens de confirmation fonctionnent 7 jours. Abonnez-vous de nouveau à {0} pour en recevoir un nouveau."
 
@@ -1712,8 +1722,8 @@ msgstr "Adresse e-mail"
 #. js-lingui-explicit-id
 #: src/app/pages/list-pages-views.tsx:153
 #: src/app/pages/list-pages-views.tsx:154
-#: src/app/pages/list-pages-views.tsx:269
-#: src/app/pages/list-pages-views.tsx:270
+#: src/app/pages/list-pages-views.tsx:294
+#: src/app/pages/list-pages-views.tsx:295
 msgid "list_page.language"
 msgstr "E-mails en"
 
@@ -1724,7 +1734,7 @@ msgid "admin.enter_name"
 msgstr "Saisissez un nom."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages.tsx:103
+#: src/app/pages/list-pages.tsx:108
 msgid "list_page.invalid_email"
 msgstr "Saisissez une adresse e-mail valide."
 
@@ -2059,12 +2069,7 @@ msgid "admin.hello"
 msgstr "bonjour"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:70
-msgid "list_mail.hello_name"
-msgstr "Bonjour {name},"
-
-#. js-lingui-explicit-id
-#: src/lib/list-pages.ts:70
+#: src/lib/list-pages.ts:74
 msgid "list_mail.hello"
 msgstr "Bonjour,"
 
@@ -2120,7 +2125,7 @@ msgid "oauth.given_to"
 msgstr "Si vous l'autorisez, l'accès est donné à"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:73
+#: src/lib/list-pages.ts:77
 msgid "list_mail.ignore"
 msgstr "Si vous n'avez rien demandé, ignorez cet e-mail : vous ne serez pas ajouté."
 
@@ -2216,17 +2221,17 @@ msgid "connections.disconnect_body"
 msgstr "Il est refusé dès sa prochaine requête. Pour l'utiliser de nouveau, connectez-le à nouveau et connectez-vous."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:232
+#: src/app/pages/list-pages-views.tsx:257
 msgid "list_page.not_found_body"
 msgstr "Elle a peut-être été fermée. Vérifiez l'adresse que vous avez suivie."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:224
+#: src/app/pages/list-pages-views.tsx:249
 msgid "list_page.invalid_body"
 msgstr "Il a peut-être été coupé lors d'un copier-coller. Ouvrez-le de nouveau depuis l'e-mail."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:291
+#: src/app/pages/list-pages-views.tsx:316
 msgid "list_page.left_body"
 msgstr "C'est immédiat : vous ne recevrez plus leurs e-mails. Vous n'avez rien d'autre à faire."
 
@@ -2308,13 +2313,13 @@ msgstr "Plus tard"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:330
+#: src/app/pages/list-pages-views.tsx:355
 msgid "list_page.leave_list"
 msgstr "Quitter {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:323
+#: src/app/pages/list-pages-views.tsx:348
 msgid "list_page.leave_title"
 msgstr "Quitter {0} ?"
 
@@ -2329,7 +2334,7 @@ msgid "lists.field_variable_hint"
 msgstr "Laissez vide pour la tirer du nom (Taille entreprise → taille_entreprise)."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:343
+#: src/app/pages/list-pages-views.tsx:368
 msgid "list_page.leave_sender"
 msgstr "Quitter toutes les listes de cet expéditeur"
 
@@ -3391,7 +3396,7 @@ msgid "admin.pick_least_one_event"
 msgstr "Choisissez au moins un événement."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:241
+#: src/app/pages/list-pages-views.tsx:266
 msgid "list_page.too_many_body"
 msgstr "Patientez une heure, puis réessayez."
 
@@ -3409,6 +3414,12 @@ msgstr "Position"
 #: src/app/components/mfa-panel.tsx:145
 msgid "mfa.preparing"
 msgstr "Préparation…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:212
+msgid "list_page.confirm_ask_body"
+msgstr "Appuyez sur le bouton pour commencer à recevoir {0}. Si vous ne l'avez pas demandé, fermez cette page : rien ne se passe."
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:209
@@ -3833,7 +3844,7 @@ msgid "common.save"
 msgstr "Enregistrer"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:273
+#: src/app/pages/list-pages-views.tsx:298
 msgid "list_page.save"
 msgstr "Enregistrer"
 
@@ -3894,7 +3905,7 @@ msgid "csv.saved_as_for"
 msgstr "Enregistrée comme, pour {header}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:278
+#: src/app/pages/list-pages-views.tsx:303
 msgid "list_page.language_saved"
 msgstr "Enregistré. Les e-mails que vous recevez encore arrivent dans cette langue."
 
@@ -4483,8 +4494,8 @@ msgid "list_page.subscribe"
 msgstr "S'abonner"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:202
-#: src/app/pages/list-pages-views.tsx:307
+#: src/app/pages/list-pages-views.tsx:227
+#: src/app/pages/list-pages-views.tsx:332
 msgid "list_page.subscribe_again"
 msgstr "Se réabonner"
 
@@ -4559,7 +4570,7 @@ msgid "lists.type_text"
 msgstr "Texte"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:184
+#: src/app/pages/list-pages-views.tsx:185
 msgid "list_page.thanks"
 msgstr "Merci"
 
@@ -4884,12 +4895,12 @@ msgid "admin.key_no_longer_exists"
 msgstr "Cette clé n'existe plus ou a été révoquée."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:223
+#: src/app/pages/list-pages-views.tsx:248
 msgid "list_page.invalid"
 msgstr "Ce lien ne fonctionne pas"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:200
+#: src/app/pages/list-pages-views.tsx:225
 msgid "list_page.expired"
 msgstr "Ce lien a expiré"
 
@@ -4899,7 +4910,7 @@ msgid "lists.field_exists"
 msgstr "Cette liste a déjà un champ nommé {key}."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:231
+#: src/app/pages/list-pages-views.tsx:256
 msgid "list_page.not_found"
 msgstr "Cette liste n'existe pas"
 
@@ -5054,7 +5065,7 @@ msgid "list.to"
 msgstr "À {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:240
+#: src/app/pages/list-pages-views.tsx:265
 msgid "list_page.too_many"
 msgstr "Trop de tentatives"
 
@@ -5390,7 +5401,7 @@ msgid "senders.status_pending"
 msgstr "En attente du DNS"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages.tsx:90
+#: src/app/pages/list-pages.tsx:95
 msgid "list_page.turnstile_failed"
 msgstr "Nous n'avons pas pu vérifier que vous êtes une personne. Réessayez."
 
@@ -5401,7 +5412,7 @@ msgstr "Nous envoyons (POST) un événement JSON signé à votre URL quand un me
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:175
+#: src/app/pages/list-pages-views.tsx:176
 msgid "list_page.check_inbox_body"
 msgstr "Nous vous avons envoyé un lien pour confirmer votre abonnement à {0}. Il fonctionne 7 jours. Rien reçu ? Regardez dans vos spams."
 
@@ -5435,7 +5446,7 @@ msgstr "Webhooks"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:214
+#: src/app/pages/list-pages-views.tsx:239
 msgid "list_page.confirmed_body"
 msgstr "Bienvenue dans {0}. Vous pouvez partir à tout moment, avec le lien en bas de chaque e-mail."
 
@@ -5531,7 +5542,7 @@ msgid "signin.wrong_credentials"
 msgstr "E-mail ou mot de passe incorrect."
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:71
+#: src/lib/list-pages.ts:75
 msgid "list_mail.asked"
 msgstr "Vous avez demandé à recevoir {list}. Confirmez que c'est bien vous avec ce lien :"
 
@@ -5603,13 +5614,13 @@ msgid "admin.youll_get_steps_connect"
 msgstr "Vous verrez ensuite les étapes pour le connecter à Cloudflare Email."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:212
+#: src/app/pages/list-pages-views.tsx:237
 msgid "list_page.already"
 msgstr "Vous êtes déjà abonné"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:323
+#: src/app/pages/list-pages-views.tsx:348
 msgid "list_page.not_on"
 msgstr "Vous n'êtes pas abonné à {0}"
 
@@ -5620,24 +5631,30 @@ msgid "errors.signed_in_as"
 msgstr "Vous êtes connecté en tant que <0>{0}</0>."
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:211
+#: src/app/pages/list-pages-views.tsx:236
 msgid "list_page.confirmed"
 msgstr "Vous êtes abonné"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:185
+#: src/app/pages/list-pages-views.tsx:188
 msgid "list_page.thanks_body"
 msgstr "Vous êtes abonné à {0}. Si cette adresse avait quitté la liste, consultez votre boîte de réception : revenir demande un clic pour confirmer."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/list-pages-views.tsx:295
+#: src/app/pages/list-pages-views.tsx:192
+msgid "list_page.thanks_body_no_email"
+msgstr "Vous êtes abonné à {0}. Si cette adresse avait quitté la liste, elle ne peut pas revenir depuis cette page pour l'instant : demandez à qui gère la liste."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:320
 msgid "list_page.left_one"
 msgstr "Vous avez quitté {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/list-pages-views.tsx:294
+#: src/app/pages/list-pages-views.tsx:319
 msgid "list_page.left_all"
 msgstr "Vous avez quitté toutes les listes de cet expéditeur"
 

@@ -166,7 +166,8 @@ export function SubscribeView({ list, state, values, error, turnstile, verify, l
 }
 
 /** After subscribing. The same words whatever happened, so nobody learns whether an address was on the list. */
-export function ThanksView({ list, confirm }: { list: { id: string; name: string }; confirm: boolean }) {
+/** `canEmail`: the list can send confirmation emails (someone who left it comes back through one). */
+export function ThanksView({ list, confirm, canEmail = true }: { list: { id: string; name: string }; confirm: boolean; canEmail?: boolean }) {
   return confirm ? (
     <NoticeView
       icon={MailCheck}
@@ -182,17 +183,41 @@ export function ThanksView({ list, confirm }: { list: { id: string; name: string
       icon={CircleCheck}
       tone="good"
       title={t({ id: "list_page.thanks", message: "Thank you" })}
-      body={t({
-        id: "list_page.thanks_body",
-        message: `You're subscribed to ${list.name}. If this address had left the list before, check your inbox: coming back needs a click to confirm.`,
-      })}
+      body={
+        canEmail
+          ? t({
+              id: "list_page.thanks_body",
+              message: `You're subscribed to ${list.name}. If this address had left the list before, check your inbox: coming back needs a click to confirm.`,
+            })
+          : t({
+              id: "list_page.thanks_body_no_email",
+              message: `You're subscribed to ${list.name}. If this address had left the list before, it can't come back from this page yet: ask whoever runs the list.`,
+            })
+      }
     />
   );
 }
 
 /* ---------- Confirm ---------- */
 
-export function ConfirmView({ state, list }: { state: "confirmed" | "already" | "expired"; list: { id: string; name: string } }) {
+export function ConfirmView({ state, list }: { state: "ask" | "confirmed" | "already" | "expired"; list: { id: string; name: string } }) {
+  // Opening the link changes nothing (mail scanners open every link): the button confirms, posting to this address.
+  if (state === "ask")
+    return (
+      <PublicCard>
+        <div className="text-center">
+          <div className="mx-auto mb-5 grid size-12 place-items-center rounded-full bg-lime/25 text-foreground dark:bg-lime/15 dark:text-lime">
+            <MailCheck className="size-6" />
+          </div>
+          <Title sub={t({ id: "list_page.confirm_ask_body", message: `Press the button to start receiving ${list.name}. If you didn't ask for it, close this page: nothing happens.` })}>
+            {t({ id: "list_page.confirm_ask", message: "Confirm your subscription" })}
+          </Title>
+          <form method="post" className="mt-6">
+            <Button type="submit">{t({ id: "list_page.confirm_button", message: "Confirm my subscription" })}</Button>
+          </form>
+        </div>
+      </PublicCard>
+    );
   if (state === "expired")
     return (
       <NoticeView

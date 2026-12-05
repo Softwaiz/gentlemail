@@ -2,7 +2,7 @@ import type { RequestInfo } from "rwsdk/worker";
 import { field, redirect } from "@/app/http";
 import { LOCALES, LOCALE_NAMES, type Locale, createI18n, isLocale } from "@/lib/i18n";
 import { readLink } from "@/lib/list-links";
-import { confirmSubscription, leave, leavePage, sendingProblem, setLanguage, subscribeFromPage } from "@/lib/list-pages";
+import { confirmSubscription, leave, leavePage, pageIpAllowed, sendingProblem, setLanguage, subscribeFromPage } from "@/lib/list-pages";
 import { getList } from "@/lib/lists";
 import { allowTurnstile, turnstileSiteKey, verifyTurnstile } from "@/lib/turnstile";
 import { publicUrl } from "@/lib/webhooks";
@@ -81,6 +81,11 @@ export async function subscribePost(ri: RequestInfo) {
     language: isLocale(language) ? language : ri.ctx.i18n.locale,
   };
 
+  // Every post from an IP address counts, before Turnstile is asked: failed checks are limited too.
+  if (!(await pageIpAllowed(ipOf(request)))) {
+    response.status = 429;
+    return <TooManyView />;
+  }
   if (turnstileSiteKey()) {
     const token = field(form, "cf-turnstile-response");
     // From another site, without the widget: the same form here, filled in, with the widget.
@@ -91,7 +96,7 @@ export async function subscribePost(ri: RequestInfo) {
     }
   }
 
-  const outcome = await subscribeFromPage(list, { email: values.email, firstName: values.firstName, lastName: values.lastName, language: values.language }, { base: baseOf(request), ip: ipOf(request) });
+  const outcome = await subscribeFromPage(list, { email: values.email, firstName: values.firstName, lastName: values.lastName, language: values.language }, { base: baseOf(request) });
   switch (outcome) {
     case "rate_limited":
       response.status = 429;
@@ -113,14 +118,18 @@ export async function ThanksPage(ri: RequestInfo) {
     ri.response.status = 404;
     return <ListNotFoundView />;
   }
-  return <ThanksView list={list} confirm={!!list.confirm} />;
+  return <ThanksView list={list} confirm={!!list.confirm} canEmail={!(await sendingProblem(list))} />;
 }
 
 /* ---------- /l/confirm/<token> ---------- */
 
-export async function ConfirmPage(ri: RequestInfo) {
+/** GET shows the Confirm button (changing nothing); its POST confirms. The link's id is the request's. */
+export const ConfirmPage = (ri: RequestInfo) => confirmView(ri, false);
+export const confirmPost = (ri: RequestInfo) => confirmView(ri, true);
+
+async function confirmView(ri: RequestInfo, confirm: boolean) {
   const claim = await readLink(ri.params.token, "confirm");
-  const outcome = claim && (await confirmSubscription(claim.subscriberId, claim.listId));
+  const outcome = claim && (await confirmSubscription(claim.subscriberId, claim.listId, confirm));
   if (!outcome) {
     publicPage(ri);
     ri.response.status = 404;

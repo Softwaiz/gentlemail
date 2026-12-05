@@ -17,7 +17,7 @@ Lists belong to the whole GentleMail, not to a mailbox.
 
 - **Name**: people see it on the subscribe page and in the footer of every campaign.
 - **Description**: what subscribers get, and how often.
-- **Ask people who subscribe on the page to confirm by email**: off by default, so people who subscribe on the list's public page are subscribed at once. Turn it on to have them click a link in an email first (**Waiting for confirmation** until they do): it keeps typos, bots and addresses typed by someone else off the list. People you add yourself (or through the API) are never asked.
+- **Ask people who subscribe on the page to confirm by email**: off by default, so people who subscribe on the list's public page are subscribed at once. Turn it on to have them confirm from a link in an email first (they appear on the list once they have): it keeps typos, bots and addresses typed by someone else off the list. People you add yourself (or through the API) are never asked.
 
 On a list's page, **⋮ → Settings** changes these later. Admins also choose the list's **Sender** there: the verified address its confirmation emails come from (see [Subscribe pages](/docs/guides/subscribe-pages/)).
 

@@ -18,14 +18,17 @@ import { escapeHtml, isEmail, newId, now } from "./util";
  * The rules:
  * - A list without confirmation subscribes a new address at once, with no email.
  * - Otherwise (the list asks for confirmation; or the address left the list, bounced, or was erased) the person is
- *   sent a confirmation email from the list's sender through Amazon SES, and nothing about them changes until they
- *   click it. Only that click can bring back someone who left. It also clears an erasure: they asked to come back.
- * - An address on the do-not-send list gets nothing.
+ *   sent a confirmation email from the list's sender through Amazon SES. Until they confirm, only the request is
+ *   kept (subscribe_requests): no subscriber or member is created or changed. The link opens a page with a Confirm
+ *   button, and only pressing it subscribes them, so mail scanners that open every link confirm nothing. Only that
+ *   can bring back someone who left. It also clears an erasure: they asked to come back.
+ * - An address on the do-not-send list gets nothing, and can't be confirmed later.
+ * - The email never repeats what was typed (only the list's name), so the form can't carry a stranger's text.
  */
 
 /** How long a confirmation link works after it was sent. */
 export const CONFIRM_TTL = 7 * 86_400_000;
-/** Subscriptions an IP address may send per hour, and a list may receive per hour, from the page. */
+/** Posts an IP address may send per hour (counted before anything else, Turnstile included), and valid subscriptions a list may receive per hour. */
 export const IP_LIMIT = 10;
 export const LIST_LIMIT = 300;
 /** Confirmation emails one address may be sent per list per day, so the page can't be used to flood someone. */
@@ -63,11 +66,12 @@ export function pageSend(): Send {
 
 /* ---------- The confirmation email, in the subscriber's language ---------- */
 
-export function confirmationMail(locale: Locale, opts: { list: string; firstName: string; url: string }) {
+export function confirmationMail(locale: Locale, opts: { list: string; url: string }) {
   const i18n = createI18n(locale);
-  const { list, firstName: name, url } = opts;
+  const { list, url } = opts;
   const subject = i18n._(msg({ id: "list_mail.confirm_subject", message: `Confirm your subscription to ${list}` }));
-  const hello = name ? i18n._(msg({ id: "list_mail.hello_name", message: `Hello ${name},` })) : i18n._(msg({ id: "list_mail.hello", message: "Hello," }));
+  // Never the name typed on the form: anyone can type anything there, and this goes to the address they typed.
+  const hello = i18n._(msg({ id: "list_mail.hello", message: "Hello," }));
   const asked = i18n._(msg({ id: "list_mail.asked", message: `You asked to receive ${list}. Confirm it's you with this link:` }));
   const button = i18n._(msg({ id: "list_mail.button", message: "Confirm my subscription" }));
   const ignore = i18n._(msg({ id: "list_mail.ignore", message: "If you didn't ask for this, ignore this email: you won't be added." }));
@@ -94,17 +98,17 @@ export type SubscribeOutcome =
   | "closed"
   | "rate_limited";
 
-/** The same in every case where an address was given: what changed is never told. */
-export async function subscribeFromPage(
-  list: ListRow,
-  input: PageInput,
-  opts: { base: string; ip: string; send?: Send },
-): Promise<SubscribeOutcome> {
-  const ipKey = await hashed(`ip:${opts.ip}`);
-  if (!(await hit(`subscribe:ip:${ipKey}`, IP_LIMIT, HOUR)) || !(await hit(`subscribe:list:${list.id}`, LIST_LIMIT, HOUR))) return "rate_limited";
+/** Counts a post from this IP address; false once it sent too many this hour. Before Turnstile, so failed checks count. */
+export async function pageIpAllowed(ip: string) {
+  return hit(`subscribe:ip:${await hashed(`ip:${ip}`)}`, IP_LIMIT, HOUR);
+}
 
+/** The same in every case where an address was given: what changed is never told. The IP was counted (pageIpAllowed). */
+export async function subscribeFromPage(list: ListRow, input: PageInput, opts: { base: string; send?: Send }): Promise<SubscribeOutcome> {
   const email = normalizeEmail(input.email).slice(0, 254);
   if (!isEmail(email)) return "invalid_email";
+  // Only valid subscriptions count against the list.
+  if (!(await hit(`subscribe:list:${list.id}`, LIST_LIMIT, HOUR))) return "rate_limited";
   const problem = await sendingProblem(list);
   if (list.confirm && problem) return "closed";
   if ((await blockedAmong([email])).size) return "done";
@@ -116,16 +120,17 @@ export async function subscribeFromPage(
   };
   const hash = await erasedHash(email);
   const [existing, erased] = await Promise.all([
-    env.DB.prepare("SELECT s.id, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email = ?")
+    env.DB.prepare("SELECT s.id, s.language, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email = ?")
       .bind(list.id, email)
-      .first<{ id: string; status: MemberStatus | null }>(),
+      .first<{ id: string; language: string | null; status: MemberStatus | null }>(),
     env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(hash).first(),
   ]);
   if (existing?.status === "subscribed") return "done";
 
   const t = now();
-  // Straight in: a list without confirmation, someone new to it who never left it nor asked to be erased.
-  if (!list.confirm && !existing?.status && !erased) {
+  // Straight in: a list without confirmation, someone new to it (or only waiting, added by an import or the API)
+  // who never left it nor asked to be erased.
+  if (!list.confirm && (!existing?.status || existing.status === "pending") && !erased) {
     const id = await ensureSubscriber(email, details, t);
     // Details only fill what's empty: a stranger typing an address mustn't rewrite what's known about its owner.
     await env.DB.batch([
@@ -134,7 +139,8 @@ export async function subscribeFromPage(
            last_name = CASE WHEN last_name = '' THEN ? ELSE last_name END, language = COALESCE(language, ?), updated_at = ? WHERE id = ?`,
       ).bind(details.first_name, details.last_name, details.language, t, id),
       env.DB.prepare(
-        "INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES (?, ?, 'subscribed', 'page', ?, ?, ?) ON CONFLICT (list_id, subscriber_id) DO NOTHING",
+        `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES (?, ?, 'subscribed', 'page', ?, ?, ?)
+         ON CONFLICT (list_id, subscriber_id) DO UPDATE SET status = 'subscribed', joined_at = excluded.joined_at, updated_at = excluded.updated_at WHERE list_members.status = 'pending'`,
       ).bind(list.id, id, t, t, t),
     ]);
     waitUntil(emitMemberEvents("subscriber.subscribed", list.id, [id]).catch((e) => console.error("list webhook failed", e)));
@@ -144,23 +150,24 @@ export async function subscribeFromPage(
   // Everyone else confirms by email first. A list without confirmation and without a way to send it: nothing to do.
   if (problem) return "done";
   if (!(await hit(`confirm:${list.id}:${hash}`, ADDRESS_LIMIT, DAY))) return "done";
-  const id = existing?.id ?? (await ensureSubscriber(email, details, t));
-  await env.DB.batch([
-    // New to the list: waiting for confirmation. Someone who left stays as they are until they click.
-    env.DB.prepare(
-      "INSERT INTO list_members (list_id, subscriber_id, status, source, created_at, updated_at) VALUES (?, ?, 'pending', 'page', ?, ?) ON CONFLICT (list_id, subscriber_id) DO NOTHING",
-    ).bind(list.id, id, t, t),
-    env.DB.prepare(
-      `INSERT INTO subscribe_requests (list_id, subscriber_id, first_name, last_name, language, created_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (list_id, subscriber_id) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, language = excluded.language, created_at = excluded.created_at`,
-    ).bind(list.id, id, details.first_name, details.last_name, details.language, t),
-  ]);
-  const row = await env.DB.prepare("SELECT language FROM subscribers WHERE id = ?").bind(id).first<{ language: string | null }>();
-  const locale: Locale = details.language ?? (isLocale(row?.language) ? row.language : "en");
+  // The request keeps its id (a link sent earlier keeps working); it's saved only once the email has gone out.
+  const earlier = await env.DB.prepare("SELECT id FROM subscribe_requests WHERE list_id = ? AND email = ?").bind(list.id, email).first<{ id: string }>();
+  const requestId = earlier?.id ?? newId();
+  const locale: Locale = details.language ?? (isLocale(existing?.language) ? existing.language : "en");
   const sender = (await senderOf(list))!;
-  const mail = confirmationMail(locale, { list: list.name, firstName: details.first_name, url: await confirmUrl(opts.base, { subscriberId: id, listId: list.id }) });
+  const mail = confirmationMail(locale, { list: list.name, url: await confirmUrl(opts.base, { subscriberId: requestId, listId: list.id }) });
   const result = await (opts.send ?? pageSend())({ from: { address: sender.email, name: sender.name || list.name }, to: email, ...mail });
-  if (!result.ok) console.error("confirmation email not sent", result.kind, result.message);
+  if (!result.ok) {
+    console.error("confirmation email not sent", result.kind, result.message);
+    return "done";
+  }
+  await env.DB.prepare(
+    `INSERT INTO subscribe_requests (id, list_id, email, first_name, last_name, language, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (list_id, email) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, language = excluded.language,
+       created_at = excluded.created_at, confirmed_at = NULL`,
+  )
+    .bind(requestId, list.id, email, details.first_name, details.last_name, details.language, t)
+    .run();
   return "done";
 }
 
@@ -182,38 +189,53 @@ const hashed = async (s: string) => {
 
 /* ---------- Confirming ---------- */
 
-export type ConfirmOutcome = { state: "confirmed" | "already" | "expired"; list: { id: string; name: string }; language: string | null };
+/** "ask": the link works and a button confirms it. Opening the link changes nothing. */
+export type ConfirmState = "ask" | "confirmed" | "already" | "expired";
+export type ConfirmOutcome = { state: ConfirmState; list: { id: string; name: string }; language: string | null };
 
-/** The person clicked their confirmation link (already checked: subscriberId and listId come from it). */
-export async function confirmSubscription(subscriberId: string, listId: string): Promise<ConfirmOutcome | null> {
-  const [list, person, request] = await Promise.all([
+type Request = { id: string; email: string; first_name: string; last_name: string; language: string | null; created_at: number; confirmed_at: number | null };
+
+/**
+ * The confirmation link (already checked: requestId and listId come from it). Opened, it only says what pressing
+ * Confirm would do; with `confirm` (the button's POST), it subscribes them. A request older than a week, withdrawn
+ * (they left or were erased since), or for an address that bounced or is on the do-not-send list has expired.
+ */
+export async function confirmSubscription(requestId: string, listId: string, confirm: boolean): Promise<ConfirmOutcome | null> {
+  const [list, request] = await Promise.all([
     getList(listId),
-    env.DB.prepare("SELECT s.email, s.language, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.id = ?")
-      .bind(listId, subscriberId)
-      .first<{ email: string; language: string | null; status: MemberStatus | null }>(),
-    env.DB.prepare("SELECT first_name, last_name, language, created_at FROM subscribe_requests WHERE list_id = ? AND subscriber_id = ?")
-      .bind(listId, subscriberId)
-      .first<{ first_name: string; last_name: string; language: string | null; created_at: number }>(),
+    env.DB.prepare("SELECT id, email, first_name, last_name, language, created_at, confirmed_at FROM subscribe_requests WHERE id = ? AND list_id = ?")
+      .bind(requestId, listId)
+      .first<Request>(),
   ]);
-  if (!list || !person) return null;
-  const about = { list: { id: list.id, name: list.name }, language: request?.language ?? person.language };
-  if (!request || request.created_at < now() - CONFIRM_TTL) return { state: person.status === "subscribed" ? "already" : "expired", ...about };
+  if (!list) return null;
+  const about = (state: ConfirmState) => ({ state, list: { id: list.id, name: list.name }, language: request?.language ?? null });
+  if (!request || request.created_at < now() - CONFIRM_TTL) return about("expired");
+  if (request.confirmed_at) return about("already");
+  // What happened to the address since the email: on the do-not-send list, or bounced on this list.
+  const member = await env.DB.prepare("SELECT s.id, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email = ?")
+    .bind(listId, request.email)
+    .first<{ id: string; status: MemberStatus | null }>();
+  if ((await blockedAmong([request.email])).size || member?.status === "bounced") return about("expired");
+  if (member?.status === "subscribed") return about("already");
+  if (!confirm) return about("ask");
+
   const t = now();
+  const id = await ensureSubscriber(request.email, request, t);
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE subscribers SET first_name = CASE WHEN ? != '' THEN ? ELSE first_name END, last_name = CASE WHEN ? != '' THEN ? ELSE last_name END,
          language = COALESCE(?, language), updated_at = ? WHERE id = ?`,
-    ).bind(request.first_name, request.first_name, request.last_name, request.last_name, request.language, t, subscriberId),
+    ).bind(request.first_name, request.first_name, request.last_name, request.last_name, request.language, t, id),
     env.DB.prepare(
       `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES (?, ?, 'subscribed', 'page', ?, ?, ?)
        ON CONFLICT (list_id, subscriber_id) DO UPDATE SET status = 'subscribed', joined_at = excluded.joined_at, left_at = NULL, left_via = NULL, updated_at = excluded.updated_at`,
-    ).bind(listId, subscriberId, t, t, t),
+    ).bind(listId, id, t, t, t),
     // They proved the address is theirs and asked to come back: an erasure they asked for before no longer holds.
-    env.DB.prepare("DELETE FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(person.email)),
-    env.DB.prepare("DELETE FROM subscribe_requests WHERE list_id = ? AND subscriber_id = ?").bind(listId, subscriberId),
+    env.DB.prepare("DELETE FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(request.email)),
+    env.DB.prepare("UPDATE subscribe_requests SET confirmed_at = ? WHERE id = ?").bind(t, request.id),
   ]);
-  if (person.status !== "subscribed") waitUntil(emitMemberEvents("subscriber.subscribed", listId, [subscriberId]).catch((e) => console.error("list webhook failed", e)));
-  return { state: "confirmed", ...about };
+  waitUntil(emitMemberEvents("subscriber.subscribed", listId, [id]).catch((e) => console.error("list webhook failed", e)));
+  return about("confirmed");
 }
 
 /* ---------- Leaving ---------- */

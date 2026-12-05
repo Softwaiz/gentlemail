@@ -12,6 +12,7 @@ import { BASE, q, sha256, startWorker } from "./harness.mjs";
 const SETTINGS_KEY = "k".repeat(64);
 let mf, db, request;
 const sent = []; // what the fake Send was given
+let sendFails = false; // the fake Send answers as SES refusing it
 const ADMIN = "session-pages-admin";
 const CAMPAIGNER = "session-pages-campaigner";
 
@@ -41,6 +42,7 @@ before(async () => {
       bindings: { SETTINGS_KEY },
       serviceBindings: {
         TEST_SEND: async (req) => {
+          if (sendFails) return Response.json({ ok: false, kind: "rejected", message: "refused" });
           sent.push(await req.json());
           return Response.json({ ok: true, providerId: `fake-${sent.length}` });
         },
@@ -68,6 +70,9 @@ const member = (email, list) =>
 const count = async (sql, ...binds) => (await db.prepare(sql).bind(...binds).first()).n;
 const linkIn = (mail) => mail.text.match(/https?:\/\/\S+\/l\/confirm\/\S+/)[0];
 const pathOf = (url) => new URL(url).pathname;
+/** Presses Confirm on the page the link opens (a POST to the same address). */
+const confirmLink = (link) => request(pathOf(link), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "" });
+const requestOf = (email, list) => db.prepare("SELECT * FROM subscribe_requests WHERE email = ? AND list_id = ?").bind(email, list).first();
 
 /* The signed links, made here as the Worker makes them (list-links.ts). */
 const enc = new TextEncoder();
@@ -115,12 +120,13 @@ describe("subscribing", () => {
     assert.equal(sent.length, before);
   });
 
-  test("a list with confirmation: pending, and exactly one email through the list's sender, in their language", async () => {
+  test("a list with confirmation: only a request is kept, and exactly one email through the list's sender, in their language", async () => {
     const before = sent.length;
-    const res = await subscribe("conf", { email: "bea@example.com" }, { headers: { "Accept-Language": "fr-FR,fr;q=0.9" } });
+    const res = await subscribe("conf", { email: "bea@example.com", first_name: "Bea" }, { headers: { "Accept-Language": "fr-FR,fr;q=0.9" } });
     assert.equal(res.status, 303);
-    assert.equal((await member("bea@example.com", "conf")).status, "pending");
-    assert.equal((await member("bea@example.com", "conf")).language, "fr");
+    // Nobody is created until they confirm.
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'bea@example.com'"), 0);
+    assert.equal((await requestOf("bea@example.com", "conf")).language, "fr");
     assert.equal(sent.length, before + 1);
     const mail = sent.at(-1);
     assert.equal(mail.to, "bea@example.com");
@@ -129,17 +135,73 @@ describe("subscribing", () => {
     assert.match(mail.text, /\/l\/confirm\//);
   });
 
-  test("the confirmation link subscribes them", async () => {
-    await subscribe("conf", { email: "cleo@example.com", language: "en" });
+  test("opening the link changes nothing (mail scanners open every link); pressing Confirm subscribes them", async () => {
+    await subscribe("conf", { email: "cleo@example.com", language: "en", first_name: "Cleo" });
     const mail = sent.at(-1);
     assert.equal(mail.subject, "Confirm your subscription to Confirmed list");
-    const res = await request(pathOf(linkIn(mail)));
+    const opened = await request(pathOf(linkIn(mail)));
+    assert.equal(opened.status, 200);
+    assert.match(await opened.text(), /Confirm my subscription/);
+    assert.equal(await member("cleo@example.com", "conf"), null, "opened, not confirmed");
+    const res = await confirmLink(linkIn(mail));
     assert.equal(res.status, 200);
     assert.match(await res.text(), /You(&#x27;|')re subscribed/);
-    assert.equal((await member("cleo@example.com", "conf")).status, "subscribed");
-    // Clicked again: already subscribed, still fine.
-    assert.equal((await request(pathOf(linkIn(mail)))).status, 200);
-    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribe_requests"), 1); // only bea's is still waiting
+    const m = await member("cleo@example.com", "conf");
+    assert.equal(m.status, "subscribed");
+    assert.equal(m.first_name, "Cleo", "what they typed is applied once they confirm");
+    // Opened or pressed again: already subscribed, still fine.
+    assert.match(await (await request(pathOf(linkIn(mail)))).text(), /already subscribed/);
+    assert.equal((await confirmLink(linkIn(mail))).status, 200);
+  });
+
+  test("the email never repeats what was typed on the form", async () => {
+    await subscribe("conf", { email: "target@example.com", first_name: "Claim your prize at evil.example", last_name: "now" });
+    const mail = sent.at(-1);
+    assert.equal(mail.to, "target@example.com");
+    assert.doesNotMatch(`${mail.subject} ${mail.text} ${mail.html}`, /prize|evil\.example/);
+    assert.match(mail.text, /^Hello,/);
+  });
+
+  test("when the email can't be sent, nothing is saved", async () => {
+    sendFails = true;
+    try {
+      assert.equal((await subscribe("conf", { email: "unsent@example.com" })).status, 303);
+    } finally {
+      sendFails = false;
+    }
+    assert.equal(await requestOf("unsent@example.com", "conf"), null);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'unsent@example.com'"), 0);
+  });
+
+  test("an address put on the do-not-send list, or bounced, after the email can't be confirmed", async () => {
+    await subscribe("conf", { email: "later-blocked@example.com" });
+    const link = linkIn(sent.at(-1));
+    await db.prepare("INSERT INTO do_not_send (email, reason, created_at) VALUES ('later-blocked@example.com', 'complaint', 1)").run();
+    assert.match(await (await confirmLink(link)).text(), /expired/);
+    assert.equal(await member("later-blocked@example.com", "conf"), null);
+    // Bounced on this list since.
+    await db.prepare("INSERT INTO subscribers (id, email, created_at, updated_at) VALUES ('s-bnc', 'bnc@example.com', 1, 1)").run();
+    await db.prepare("INSERT INTO list_members (list_id, subscriber_id, status, source, created_at, updated_at) VALUES ('conf', 's-bnc', 'unsubscribed', 'api', 1, 1)").run();
+    await subscribe("conf", { email: "bnc@example.com" });
+    const bounced = linkIn(sent.at(-1));
+    await db.prepare("UPDATE list_members SET status = 'bounced' WHERE subscriber_id = 's-bnc'").run();
+    assert.match(await (await confirmLink(bounced)).text(), /expired/);
+    assert.equal((await member("bnc@example.com", "conf")).status, "bounced");
+  });
+
+  test("on a list without confirmation, someone only waiting (added as pending by an import or the API) is subscribed at once", async () => {
+    await db.prepare("INSERT INTO subscribers (id, email, created_at, updated_at) VALUES ('s-wait', 'waiting@example.com', 1, 1)").run();
+    await db.prepare("INSERT INTO list_members (list_id, subscriber_id, status, source, created_at, updated_at) VALUES ('open', 's-wait', 'pending', 'api', 1, 1)").run();
+    const before = sent.length;
+    await subscribe("open", { email: "waiting@example.com" });
+    assert.equal((await member("waiting@example.com", "open")).status, "subscribed");
+    assert.equal(sent.length, before);
+  });
+
+  test("without a way to send emails, the thank-you page doesn't tell someone who left to check their inbox", async () => {
+    const html = await (await request("/l/else/thanks")).text();
+    assert.match(html, /ask whoever runs the list/);
+    assert.doesNotMatch(html, /check your inbox/);
   });
 
   test("a changed or wrong-purpose token changes nothing", async () => {
@@ -148,16 +210,14 @@ describe("subscribing", () => {
     const tok = link.split("/").pop();
     const [body, sig] = tok.split(".");
     const flipped = `${body}.${sig.slice(0, -2)}${sig.at(-2) === "A" ? "B" : "A"}${sig.at(-1)}`;
-    assert.equal((await request(`/l/confirm/${flipped}`)).status, 404);
-    const m = await member("dora@example.com", "conf");
-    assert.equal(m.status, "pending");
+    assert.equal((await request(`/l/confirm/${flipped}`, { method: "POST" })).status, 404);
+    const r = await requestOf("dora@example.com", "conf");
     // An unsubscribe link can't confirm, and a confirm link can't unsubscribe.
-    assert.equal((await request(`/l/confirm/${await token("unsubscribe", m.id, "conf")}`)).status, 404);
+    assert.equal((await request(`/l/confirm/${await token("unsubscribe", r.id, "conf")}`, { method: "POST" })).status, 404);
     assert.equal((await request(`/u/${tok}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" })).status, 404);
-    assert.equal((await member("dora@example.com", "conf")).status, "pending");
     // A link for another list.
-    assert.equal((await request(`/l/confirm/${await token("confirm", m.id, "open")}`)).status, 200); // valid link, nothing waiting: "expired"
-    assert.equal(await member("dora@example.com", "open"), null);
+    assert.equal((await request(`/l/confirm/${await token("confirm", r.id, "open")}`, { method: "POST" })).status, 200); // valid link, nothing waiting: "expired"
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'dora@example.com'"), 0);
   });
 
   test("the same answer whether or not the address was already there, and no email to someone subscribed", async () => {
@@ -195,6 +255,12 @@ describe("subscribing", () => {
     assert.equal((await request("/l/missing-list")).status, 404);
   });
 
+  test("every post from an address counts, even one refused", async () => {
+    for (let i = 0; i < 10; i++) assert.equal((await subscribe("open", { email: "not-an-address" }, { ip: "198.51.100.9" })).status, 400);
+    assert.equal((await subscribe("open", { email: "fine@example.com" }, { ip: "198.51.100.9" })).status, 429);
+    assert.equal(await member("fine@example.com", "open"), null);
+  });
+
   test("the rate limit stops the eleventh try from one address in an hour", async () => {
     for (let i = 0; i < 10; i++) assert.equal((await subscribe("open", { email: `burst${i}@example.com` }, { ip: "198.51.100.7" })).status, 303, `try ${i + 1}`);
     const res = await subscribe("open", { email: "burst10@example.com" }, { ip: "198.51.100.7" });
@@ -212,11 +278,12 @@ describe("subscribing", () => {
 });
 
 describe("leaving", () => {
-  let id;
+  let id, oldLink;
   before(async () => {
     for (const list of ["open", "sib", "else"]) await subscribe(list, { email: "leaver@example.com" });
     await subscribe("conf", { email: "leaver@example.com" });
-    await request(pathOf(linkIn(sent.at(-1))));
+    oldLink = linkIn(sent.at(-1));
+    await confirmLink(oldLink);
     id = (await member("leaver@example.com", "open")).id;
     for (const list of ["open", "sib", "else", "conf"]) assert.equal((await member("leaver@example.com", list)).status, "subscribed", list);
   });
@@ -269,7 +336,7 @@ describe("leaving", () => {
     const r = await call("addSubscriberAction", [form({ list_id: "open", consent: "on", email: "leaver@example.com" })], CAMPAIGNER);
     assert.equal(r.ok, true);
     assert.equal((await member("leaver@example.com", "open")).status, "unsubscribed");
-    assert.equal((await request(`/l/confirm/${await token("confirm", id, "conf")}`)).status, 200); // "expired"
+    assert.match(await (await confirmLink(oldLink)).text(), /expired/);
     assert.equal((await member("leaver@example.com", "conf")).status, "unsubscribed");
   });
 
@@ -278,7 +345,7 @@ describe("leaving", () => {
     await subscribe("open", { email: "leaver@example.com" });
     assert.equal((await member("leaver@example.com", "open")).status, "unsubscribed");
     assert.equal(sent.length, before + 1);
-    await request(pathOf(linkIn(sent.at(-1))));
+    await confirmLink(linkIn(sent.at(-1)));
     const m = await member("leaver@example.com", "open");
     assert.equal(m.status, "subscribed");
     assert.equal(m.left_via, null);
@@ -298,15 +365,32 @@ describe("erased people", () => {
     assert.equal((await call("eraseSubscriberAction", ["open", id, "gone@example.com"], CAMPAIGNER)).ok, true);
     assert.equal(await count("SELECT COUNT(*) AS n FROM erased_subscribers"), 1);
     const before = sent.length;
-    await subscribe("open", { email: "gone@example.com" });
+    // A stranger typing their address, with a name: an email goes to the address, and nothing comes back into the database.
+    await subscribe("open", { email: "gone@example.com", first_name: "Spam" });
     assert.equal(sent.length, before + 1); // erased: they confirm first, even here
-    assert.equal((await member("gone@example.com", "open")).status, "pending");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'gone@example.com'"), 0);
     // Not confirmed yet: an import still can't touch them.
     await call("addSubscriberAction", [form({ list_id: "open", consent: "on", email: "gone@example.com" })], CAMPAIGNER);
-    assert.equal((await member("gone@example.com", "open")).status, "pending");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'gone@example.com'"), 0);
+    // Opening the link (a scanner) doesn't undo the erasure; pressing Confirm does.
     await request(pathOf(linkIn(sent.at(-1))));
+    assert.equal(await count("SELECT COUNT(*) AS n FROM erased_subscribers"), 1);
+    await confirmLink(linkIn(sent.at(-1)));
     assert.equal((await member("gone@example.com", "open")).status, "subscribed");
     assert.equal(await count("SELECT COUNT(*) AS n FROM erased_subscribers"), 0);
+  });
+});
+
+describe("erasing", () => {
+  test("erasing someone withdraws a confirmation link waiting for them", async () => {
+    await subscribe("open", { email: "twice@example.com" });
+    const { id } = await member("twice@example.com", "open");
+    await subscribe("conf", { email: "twice@example.com" });
+    const link = linkIn(sent.at(-1));
+    assert.equal((await call("eraseSubscriberAction", ["open", id, "twice@example.com"], CAMPAIGNER)).ok, true);
+    assert.equal(await requestOf("twice@example.com", "conf"), null);
+    assert.match(await (await confirmLink(link)).text(), /expired/);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subscribers WHERE email = 'twice@example.com'"), 0);
   });
 });
 

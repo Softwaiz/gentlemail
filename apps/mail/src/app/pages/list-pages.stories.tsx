@@ -72,6 +72,24 @@ export const ThanksNoConfirm: StoryObj<typeof ThanksView> = {
   },
 };
 
+/** Without a way to send confirmation emails: someone who left is told to ask, not to check their inbox. */
+export const ThanksNoConfirmNoEmail: StoryObj<typeof ThanksView> = {
+  render: () => <ThanksView list={list} confirm={false} canEmail={false} />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/ask whoever runs the list/)).toBeVisible();
+  },
+};
+
+/** The link from the email: nothing changes until the button is pressed. */
+export const ConfirmAsk: StoryObj<typeof ConfirmView> = {
+  render: () => <ConfirmView state="ask" list={list} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("heading", { name: "Confirm your subscription" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Confirm my subscription" })).toBeVisible();
+  },
+};
+
 export const Confirmed: StoryObj<typeof ConfirmView> = {
   render: () => <ConfirmView state="confirmed" list={list} />,
   play: async ({ canvasElement }) => {

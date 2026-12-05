@@ -1,17 +1,21 @@
 -- Public list pages (PRD 16): subscribe, confirm and unsubscribe without signing in.
 
--- Someone asked on the subscribe page to join a list and hasn't clicked the confirmation link yet. The link only
--- works while this row exists (a week), so an old link can't put back someone who left since. What they typed is
--- kept here and applied once they confirm: an unconfirmed request never changes a subscriber's details.
+-- Someone asked on the subscribe page to join a list, and was sent a confirmation link. The link only works while
+-- this row exists (a week), so an old link can't put back someone who left since. Until they confirm, the address
+-- and what they typed are kept here only: no subscriber or list member is created or changed, so a stranger typing
+-- an address (even an erased one) adds nobody.
 CREATE TABLE subscribe_requests (
+  id            TEXT PRIMARY KEY,                -- in the signed confirmation link
   list_id       TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
-  subscriber_id TEXT NOT NULL REFERENCES subscribers(id) ON DELETE CASCADE,
+  email         TEXT NOT NULL,
   first_name    TEXT NOT NULL DEFAULT '',
   last_name     TEXT NOT NULL DEFAULT '',
   language      TEXT,
   created_at    INTEGER NOT NULL,
-  PRIMARY KEY (list_id, subscriber_id)
+  confirmed_at  INTEGER,                         -- clicked: the link then says "already subscribed"
+  UNIQUE (list_id, email)
 );
+CREATE INDEX subscribe_requests_by_email ON subscribe_requests(email);
 
 -- Counters for rate limits on the public pages, one row per key and time window. Old windows are purged hourly.
 CREATE TABLE rate_counts (

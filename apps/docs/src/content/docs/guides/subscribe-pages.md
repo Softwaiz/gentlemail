@@ -19,18 +19,20 @@ The page answers the same way whatever happened: someone typing an address never
 
 What happens next depends on the list's setting **Ask people who subscribe on the page to confirm by email** (**⋮ → Settings**):
 
-- **On**: the person is **Waiting for confirmation** and gets an email, in their language, with a link. Clicking it subscribes them. The link works for 7 days; after that, they subscribe again for a new one.
+- **On**: the person gets an email, in their language, with a link. The link opens a page with a **Confirm my subscription** button, and pressing it subscribes them: opening the link alone changes nothing, so the mail filters that open every link in incoming email can't subscribe anyone. Until they confirm, they don't appear on the list and nothing about them is saved but the request. The link works for 7 days; after that, they subscribe again for a new one. If the email can't be sent, nothing is kept.
+- The email says only which list it's for. It never repeats the name typed on the form, so the form can't be used to send someone a stranger's words.
 - **Off**: they're subscribed at once, with no email.
 
 Confirmation emails are sent through [Amazon SES](/docs/guides/sending/), from the list's **sender**, never through Cloudflare. An admin chooses the sender in the list's settings, among the verified senders added in **Campaigns → Settings → Senders**. Until the list has a verified sender and SES is connected, a list that asks for confirmation says it **isn't accepting subscriptions yet**, and its page in GentleMail says why.
 
 A few rules keep the page from being misused:
 
-- Someone who [unsubscribed](#unsubscribing), bounced or was [erased](/docs/guides/lists/#erasing) can come back only by confirming by email, even on a list without confirmation. Confirming clears an erasure: they asked to come back.
+- Someone who [unsubscribed](#unsubscribing), bounced or was [erased](/docs/guides/lists/#erasing) can come back only by confirming by email, even on a list without confirmation. Confirming clears an erasure: they asked to come back. Until then, an erased address typed on the page puts nothing back in GentleMail. On a list without confirmation and without a sender, they can't come back from the page, and the thank-you page says so.
+- Someone **Waiting for confirmation** (added that way by an import or the API) who subscribes on the page of a list without confirmation is subscribed at once.
 - Nothing typed on the page changes what's known about someone already on a list until they confirm; on a list without confirmation, it only fills a name or language that was empty.
-- An address on the do-not-send list (bounced or complained) gets no email.
+- An address on the do-not-send list (bounced or complained) gets no email, and a link sent before it was put there, or before it bounced on the list, no longer works.
 - One address is sent at most 3 confirmation emails a day per list.
-- One IP address can subscribe 10 times an hour, and a list takes 300 subscriptions an hour from its page. Past that, the page says to wait.
+- One IP address can post the form 10 times an hour, whatever the outcome (a failed Turnstile challenge or a mistyped address counts too), and a list takes 300 valid subscriptions an hour from its page. Past that, the page says to wait.
 
 New subscribers, from the page or by confirming, send the `subscriber.subscribed` [webhook](/docs/webhooks/).
 

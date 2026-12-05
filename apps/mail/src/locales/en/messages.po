@@ -37,13 +37,13 @@ msgid "common.no_subject"
 msgstr "(no subject)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:301
+#: src/app/pages/admin.tsx:277
 msgid "admin.you"
 msgstr "(you)"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: d.attempts
-#: src/app/pages/developers.tsx:474
+#: src/app/pages/developers.tsx:596
 msgid "developers.attempts"
 msgstr "{0, plural, one {# attempt} other {# attempts}}"
 
@@ -60,32 +60,22 @@ msgid "mailbox.count"
 msgstr "{0, plural, one {# conversation} other {# conversations}}"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: domains.length
-#: src/app/pages/admin.tsx:127
-msgid "admin.count_domains"
-msgstr "{0, plural, one {# domain} other {# domains}}"
-
-#. js-lingui-explicit-id
 #. placeholder {0}: items.length
 #: src/app/pages/drafts-views.tsx:26
 msgid "drafts.count"
 msgstr "{0, plural, one {# draft, only you see it} other {# drafts, only you see them}}"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: access.size
-#. placeholder {0}: d.mailboxes
-#. placeholder {0}: mailboxes.length
-#: src/app/pages/admin.tsx:128
-#: src/app/pages/admin.tsx:315
-#: src/app/pages/domains.tsx:51
-msgid "admin.count_mailboxes"
-msgstr "{0, plural, one {# mailbox} other {# mailboxes}}"
+#. placeholder {0}: l.counts.unsubscribed
+#: src/app/pages/lists-views.tsx:202
+msgid "lists.count_unsubscribed"
+msgstr "{0, plural, one {# left} other {# left}}"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: m.total
-#: src/app/pages/admin.tsx:227
-msgid "admin.count_messages"
-msgstr "{0, plural, one {# message} other {# messages}}"
+#. placeholder {0}: d.mailboxes
+#: src/app/pages/domains.tsx:47
+msgid "admin.count_mailboxes"
+msgstr "{0, plural, one {# mailbox} other {# mailboxes}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: msgs.length
@@ -101,10 +91,10 @@ msgid "list.selected"
 msgstr "{0, plural, one {# selected} other {# selected}}"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: users.length
-#: src/app/pages/admin.tsx:129
-msgid "admin.count_users"
-msgstr "{0, plural, one {# user} other {# users}}"
+#. placeholder {0}: l.counts.pending
+#: src/app/pages/lists-views.tsx:198
+msgid "lists.count_pending"
+msgstr "{0, plural, one {# waiting} other {# waiting}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
@@ -120,7 +110,7 @@ msgstr "{0, plural, one {#+ conversation} other {#+ conversations}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailboxes.length
-#: src/app/pages/domains.tsx:233
+#: src/app/pages/domains.tsx:229
 msgid "domains.delete_mailboxes_first"
 msgstr "{0, plural, one {Delete its # mailbox first.} other {Delete its # mailboxes first.}}"
 
@@ -131,14 +121,27 @@ msgid "drafts.deleted"
 msgstr "{0, plural, one {Draft deleted} other {# drafts deleted}}"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: l.counts.subscribed
+#: src/app/pages/lists-views.tsx:196
+msgid "lists.subscribed_lower"
+msgstr "{0, plural, one {subscriber} other {subscribers}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: num(account.max24h)
+#. placeholder {1}: num(account.maxPerSecond)
+#: src/app/components/sending-section.tsx:113
+msgid "ses.quota_value"
+msgstr "{0} a day · {1} a second"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: text(form, "name")
-#: src/app/actions/admin.ts:180
+#: src/app/actions/admin.ts:183
 msgid "admin.user_added"
 msgstr "{0} added."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mono("verifyWebhook")
-#: src/app/pages/developers.tsx:162
+#: src/app/pages/developers.tsx:177
 msgid "developers.webhook_sdk_note"
 msgstr "{0} checks the signature and refuses events older than five minutes. Answer with any 2xx within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h."
 
@@ -146,6 +149,12 @@ msgstr "{0} checks the signature and refuses events older than five minutes. Ans
 #. placeholder {0}: mailbox.address
 #: src/app/actions/admin.ts:162
 msgid "admin.mailbox_deleted"
+msgstr "{0} deleted."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/actions/lists.ts:104
+msgid "lists.deleted"
 msgstr "{0} deleted."
 
 #. js-lingui-explicit-id
@@ -179,8 +188,15 @@ msgid "admin.domain_removed"
 msgstr "{0} removed."
 
 #. js-lingui-explicit-id
+#. placeholder {0}: num(account.sent24h)
+#. placeholder {1}: formatDate(account.checkedAt, true)
+#: src/app/components/sending-section.tsx:124
+msgid "ses.sent_checked"
+msgstr "{0} sent in the last 24 hours · checked {1}"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: u.email
-#: src/app/pages/admin.tsx:429
+#: src/app/pages/admin.tsx:471
 msgid "admin.email_admin"
 msgstr "{0}, admin"
 
@@ -195,24 +211,34 @@ msgid "admin.mailbox_created"
 msgstr "{address} created."
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:577
+msgid "lists.delete_confirm_body"
+msgstr "{all, plural, one {# person is on it. This can't be undone.} other {# people are on it. This can't be undone.}}"
+
+#. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:120
 msgid "dock.made_room"
 msgstr "{closed, plural, one {An older message closed to make room. It's kept in Drafts.} other {# older messages closed to make room. They're kept in Drafts.}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:94
+#: src/app/components/shell-view.tsx:98
 msgid "shell.unread_count"
 msgstr "{count, plural, one {# unread} other {# unread}}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:162
+#: src/app/pages/domains.tsx:158
 msgid "domains.active_label"
 msgstr "{d} active"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:167
+#: src/app/components/shell-view.tsx:171
 msgid "shell.drafts_count"
 msgstr "{drafts, plural, one {# draft} other {# drafts}}"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:121
+msgid "lists.field_reserved"
+msgstr "{key} is already a variable every subscriber has. Choose another name."
 
 #. js-lingui-explicit-id
 #: src/app/pages/mailbox.tsx:141
@@ -220,7 +246,13 @@ msgid "mailbox.empty"
 msgstr "{label} is empty"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:100
+#: src/app/actions/lists.ts:65
+msgid "lists.field_invalid"
+msgstr "{label} isn't valid: a number, or a date such as 2026-12-31."
+
+#. js-lingui-explicit-id
+#: src/app/components/key-dialog.tsx:114
+#: src/app/components/key-dialog.tsx:242
 msgid "keys.included"
 msgstr "{label}: included by a broader line"
 
@@ -228,6 +260,21 @@ msgstr "{label}: included by a broader line"
 #: src/app/pages/auth.tsx:76
 msgid "verify.code_wrong"
 msgstr "{left, plural, one {That code didn't work. # try left.} other {That code didn't work. # tries left.}}"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-menu.tsx:77
+msgid "lists.settings_title"
+msgstr "{listName} settings"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:82
+msgid "lists.count_people"
+msgstr "{n, plural, one {# person} other {# people}}"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:83
+msgid "lists.count_subscribed"
+msgstr "{n, plural, one {# subscriber} other {# subscribers}}"
 
 #. js-lingui-explicit-id
 #: src/lib/util.ts:82
@@ -250,20 +297,35 @@ msgid "thread.people"
 msgstr "{people, plural, one {# person} other {# people}}"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:185
+msgid "csv.progress"
+msgstr "{total, plural, one {{completed} of # row processed.} other {{completed} of # rows processed.}}"
+
+#. js-lingui-explicit-id
 #: src/app/components/mailbox-switcher.tsx:58
 msgid "switcher.available"
 msgstr "{total, plural, one {# available} other {# available}}"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: sorted.length - shown.length
-#: src/app/components/access-summary.tsx:49
+#: src/app/components/list-csv.tsx:212
+msgid "csv.start_n"
+msgstr "{total, plural, one {Import # person} other {Import # people}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: lines.length - shown.length
+#: src/app/components/access-summary.tsx:83
 msgid "access.more"
 msgstr "+{0} more"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:194
+#: src/app/components/key-dialog.tsx:205
 msgid "keys.perms_help"
 msgstr "<0>Read</0>: search and read messages and attachments. <1>Organize</1>: mark read or unread, star, archive, move to spam or trash. <2>Send</2>: send from the mailbox."
+
+#. js-lingui-explicit-id
+#: src/app/components/key-dialog.tsx:270
+msgid "keys.list_perms_help"
+msgstr "<0>Read</0>: see lists and their subscribers. <1>Write</1>: add, change and unsubscribe people, for example from your product's sign-up."
 
 #. js-lingui-explicit-id
 #: src/app/components/mfa-panel.tsx:163
@@ -276,7 +338,12 @@ msgid "mfa.step_code"
 msgstr "2. Enter the 6-digit code the app shows"
 
 #. js-lingui-explicit-id
-#: src/app/components/access-summary.tsx:28
+#: src/app/components/access-summary.tsx:64
+msgid "access.deleted_list"
+msgstr "a deleted list"
+
+#. js-lingui-explicit-id
+#: src/app/components/access-summary.tsx:45
 msgid "access.deleted_mailbox"
 msgstr "a deleted mailbox"
 
@@ -292,9 +359,14 @@ msgid "errors.max_files"
 msgstr "A message can carry at most 32 files, images inside it included."
 
 #. js-lingui-explicit-id
-#: src/app/components/access-summary.tsx:27
+#: src/app/components/access-summary.tsx:44
 msgid "access.removed_domain"
 msgstr "a removed domain"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:62
+msgid "ses.no_key_title"
+msgstr "A secret is missing"
 
 #. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:176
@@ -302,7 +374,7 @@ msgid "signature.line_hint"
 msgstr "A thin line between your message and the signature."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:227
+#: src/app/pages/oauth.tsx:230
 msgid "oauth.dest_site"
 msgstr "A website."
 
@@ -312,28 +384,39 @@ msgid "signature.logo_above"
 msgstr "Above the text"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:210
+#: src/app/pages/admin.tsx:368
 msgid "admin.access"
 msgstr "Access"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:229
+#: src/app/pages/developers.tsx:302
 msgid "developers.access"
 msgstr "Access"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:55
+#: src/app/components/connections.tsx:179
 msgid "connections.access"
 msgstr "Access"
 
 #. js-lingui-explicit-id
-#: src/app/pages/errors.tsx:47
+#: src/app/components/sending-section.tsx:98
+msgid "ses.access_key"
+msgstr "Access key"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:24
+msgid "ses.access_key_id"
+msgstr "Access key ID"
+
+#. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:52
+#: src/app/pages/errors.tsx:57
+#: src/app/pages/errors.tsx:62
 msgid "errors.restricted_title"
 msgstr "Access restricted"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:149
+#: src/app/components/key-dialog.tsx:160
 msgid "keys.access"
 msgstr "Access to"
 
@@ -343,30 +426,35 @@ msgid "admin.access_updated"
 msgstr "Access updated."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:188
+#: src/app/pages/admin.tsx:199
 msgid "admin.acme_support"
 msgstr "Acme Support"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:150
+#: src/app/pages/admin.tsx:152
 msgid "admin.acme_com"
 msgstr "acme.com"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:414
+#: src/app/pages/admin.tsx:456
 msgid "admin.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:45
-#: src/app/pages/domains.tsx:163
+#: src/app/pages/domains.tsx:41
+#: src/app/pages/domains.tsx:159
 msgid "domains.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
-#: src/app/components/section.tsx:54
+#: src/app/components/section.tsx:55
 msgid "common.active"
 msgstr "Active"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:388
+msgid "lists.add"
+msgstr "Add"
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:738
@@ -374,14 +462,19 @@ msgid "editor.add"
 msgstr "Add"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:144
+#: src/app/pages/admin.tsx:146
 msgid "admin.add_domain"
 msgstr "Add a domain"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:203
+#: src/app/pages/admin.tsx:359
 msgid "admin.add_active_domain_before"
 msgstr "Add an active domain before creating mailboxes."
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:354
+msgid "admin.no_mailboxes_need_domain"
+msgstr "Add an active domain in the Domains tab first, then create mailboxes on it here."
 
 #. js-lingui-explicit-id
 #: src/app/actions/mail.ts:31
@@ -390,9 +483,16 @@ msgid "errors.no_recipient"
 msgstr "Add at least one recipient."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:147
+#: src/app/pages/admin.tsx:149
 msgid "admin.add_domain_2"
 msgstr "Add domain"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:295
+#: src/app/pages/lists-views.tsx:298
+#: src/app/pages/lists-views.tsx:300
+msgid "lists.add_field"
+msgstr "Add field"
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:445
@@ -406,19 +506,45 @@ msgid "signature.logo_add"
 msgstr "Add logo"
 
 #. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:231
+msgid "admin.no_domains_hint"
+msgstr "Add one with New domain. It must be a zone in this Cloudflare account; you'll get the steps that connect it to Cloudflare Email next."
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:423
+msgid "developers.no_webhooks_hint"
+msgstr "Add one with New webhook: when mail arrives or is sent, we POST a signed event to your URL, ready to start a workflow."
+
+#. js-lingui-explicit-id
 #: src/app/components/composer.tsx:112
 msgid "composer.add_signature"
 msgstr "Add signature"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:264
+#: src/app/pages/lists-views.tsx:382
+#: src/app/pages/lists-views.tsx:385
+msgid "lists.add_subscriber"
+msgstr "Add subscriber"
+
+#. js-lingui-explicit-id
+#: src/app/components/connections.tsx:98
+msgid "connections.none_hint"
+msgstr "Add the address above to Claude, ChatGPT or another assistant, then sign in from it. It shows up here, with what it can reach."
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:166
 msgid "admin.add_user"
 msgstr "Add user"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:315
+#: src/app/pages/developers.tsx:406
 msgid "developers.add_webhook"
 msgstr "Add webhook"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:475
+msgid "lists.added"
+msgstr "Added"
 
 #. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:101
@@ -426,36 +552,36 @@ msgid "signature.hint"
 msgstr "Added below new messages, replies and forwards, logo included. You can leave it out of any single message."
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:65
+msgid "lists.source_manual"
+msgstr "Added by hand"
+
+#. js-lingui-explicit-id
 #: src/app/components/compose-form.tsx:545
 msgid "drafts.uploading"
 msgstr "Adding…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:175
-#: src/app/pages/admin.tsx:208
+#: src/app/pages/admin.tsx:186
+#: src/app/pages/admin.tsx:366
 msgid "admin.address"
 msgstr "Address"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:160
+#: src/app/pages/admin.tsx:344
 msgid "admin.addresses_receive_send_mail"
 msgstr "Addresses that receive and send mail. Each one can be shared with several users."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:41
-#: src/app/pages/admin.tsx:125
-#: src/app/pages/admin.tsx:305
-#: src/app/pages/admin.tsx:392
+#: src/app/pages/admin.tsx:44
+#: src/app/pages/admin.tsx:216
+#: src/app/pages/admin.tsx:281
+#: src/app/pages/developers.tsx:507
 msgid "admin.admin"
 msgstr "Admin"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:160
-msgid "domains.admin"
-msgstr "Admin"
-
-#. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:189
+#: src/app/components/shell-view.tsx:214
 msgid "shell.admin"
 msgstr "Admin"
 
@@ -465,22 +591,27 @@ msgid "menu.admin"
 msgstr "Admin"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:192
+#: src/app/pages/developers.tsx:234
+msgid "admin.sections"
+msgstr "Admin sections"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:203
 msgid "admin.admins_always_can"
 msgstr "Admins always can."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:421
+#: src/app/pages/admin.tsx:463
 msgid "admin.admins_always_have_access"
 msgstr "Admins always have access."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:110
+#: src/app/pages/admin.tsx:117
 msgid "admin.role_hint"
 msgstr "Admins manage everything."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:225
+#: src/app/pages/admin.tsx:383
 msgid "admin.admins_only"
 msgstr "Admins only"
 
@@ -490,33 +621,39 @@ msgid "mfa.intro"
 msgstr "After your password, signing in also asks for a 6-digit code from an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden or Authy. Someone who learns your password still can't get in."
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:41
+#: src/app/components/connections.tsx:78
+#: src/app/components/connections.tsx:165
 msgid "connections.intro"
-msgstr "AI assistants such as Claude or ChatGPT, connected by signing in. Each reaches only the mailboxes chosen when it connected. To connect one, add this server address to it as an MCP server or custom connector:"
+msgstr "AI assistants such as Claude or ChatGPT, connected by signing in. Each reaches only the mailboxes and lists chosen when it connected. To connect one, add this server address to it as an MCP server or custom connector:"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:311
+#: src/app/pages/admin.tsx:286
 msgid "admin.all"
 msgstr "All"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:314
-msgid "admin.all_mailboxes"
-msgstr "All mailboxes"
+#: src/app/components/access-summary.tsx:65
+msgid "access.all_lists"
+msgstr "All lists"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:39
-#: src/app/pages/developers.tsx:189
+#: src/app/components/key-dialog.tsx:265
+msgid "keys.all_lists"
+msgstr "All lists"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:46
+#: src/app/pages/developers.tsx:250
 msgid "developers.all_mailboxes"
 msgstr "All mailboxes"
 
 #. js-lingui-explicit-id
-#: src/app/components/access-summary.tsx:24
+#: src/app/components/access-summary.tsx:41
 msgid "access.all"
 msgstr "All mailboxes"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:158
+#: src/app/components/key-dialog.tsx:169
 msgid "keys.all_mailboxes"
 msgstr "All mailboxes"
 
@@ -524,50 +661,103 @@ msgstr "All mailboxes"
 #. placeholder {0}: d.name
 #. placeholder {0}: g.domain.name
 #: src/app/components/access-summary.tsx:15
-#: src/app/components/key-dialog.tsx:173
+#: src/app/components/key-dialog.tsx:184
 msgid "access.all_of"
 msgstr "All of {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:304
+#: src/app/pages/oauth-views.tsx:61
 msgid "oauth.allow"
 msgstr "Allow"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:142
+#: src/app/pages/domains.tsx:138
 msgid "domains.allow_sending"
 msgstr "Allow sending from *@{d}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:226
+#: src/app/actions/lists.ts:165
+msgid "lists.already_there"
+msgstr "Already on the list. Their details were updated."
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:54
+msgid "ses.title"
+msgstr "Amazon SES"
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:24
+msgid "ses.err_unreachable"
+msgstr "Amazon SES couldn't be reached. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:47
+msgid "ses.connected_sandbox"
+msgstr "Amazon SES is connected, in the sandbox: ask AWS for production access before sending campaigns."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:46
+msgid "ses.connected"
+msgstr "Amazon SES is connected."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:75
+msgid "ses.disconnected"
+msgstr "Amazon SES is disconnected. The keys are deleted from GentleMail; they still exist at AWS."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:61
+msgid "ses.not_connected"
+msgstr "Amazon SES isn't connected."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:26
+msgid "ses.err_other"
+msgstr "Amazon SES refused the request. Check the region and the keys' permissions."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:38
+msgid "ses.bad_key_id"
+msgstr "An access key ID is letters and digits, such as AKIA…"
+
+#. js-lingui-explicit-id
+#: src/app/pages/oauth.tsx:229
 msgid "oauth.dest_local"
 msgstr "An app on this computer, not a website."
 
 #. js-lingui-explicit-id
-#. placeholder {0}: req.client.name
-#. placeholder {1}: user.email
-#: src/app/pages/oauth.tsx:270
+#: src/app/pages/oauth-views.tsx:20
 msgid "oauth.intro"
-msgstr "An app that calls itself <0>“{0}”</0> wants to use mail as <1>{1}</1>. Choose what it may read, organize and send. You can disconnect it at any time under Security."
+msgstr "An app that calls itself <0>“{clientName}”</0> wants to use mail as <1>{userEmail}</1>. Choose what it may read, organize and send. You can disconnect it at any time under Security."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:214
-#: src/app/pages/developers.tsx:420
-msgid "developers.api_webhooks"
-msgstr "API & webhooks"
+#: src/app/pages/oauth-views.tsx:26
+msgid "oauth.intro_lists"
+msgstr "An app that calls itself <0>“{clientName}”</0> wants to use your lists as <1>{userEmail}</1>. Choose which lists it may read and add people to. You can disconnect it at any time under Security."
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:192
-msgid "shell.api"
-msgstr "API & webhooks"
+#: src/app/components/list-csv.tsx:204
+msgid "csv.another_file"
+msgstr "Another file"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:220
+#: src/app/actions/lists.ts:186
+msgid "lists.email_taken"
+msgstr "Another subscriber already has this address."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:63
+msgid "lists.source_api"
+msgstr "API"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:219
+#: src/app/pages/developers.tsx:282
 msgid "developers.api_keys"
 msgstr "API keys"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:378
+#: src/app/pages/developers.tsx:493
 msgid "developers.api_reference"
 msgstr "API reference"
 
@@ -589,17 +779,22 @@ msgid "done.archive"
 msgstr "Archived."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:111
+#: src/worker.tsx:128
 msgid "nomailbox.body"
 msgstr "Ask an admin to give you access to a mailbox, then sign in again."
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:54
+#: src/app/pages/lists-views.tsx:130
+msgid "lists.confirm_label"
+msgstr "Ask people who subscribe on the page to confirm by email"
+
+#. js-lingui-explicit-id
+#: src/app/components/connections.tsx:178
 msgid "connections.assistant"
 msgstr "Assistant"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:106
+#: src/app/pages/admin.tsx:113
 msgid "admin.password_min"
 msgstr "At least 10 characters."
 
@@ -622,13 +817,23 @@ msgid "errors.attachments_limit"
 msgstr "Attachments are limited to 25 MB in total."
 
 #. js-lingui-explicit-id
-#: src/app/pages/errors.tsx:97
-#: src/app/pages/oauth.tsx:247
+#: src/app/actions/sending.ts:21
+msgid "ses.err_keys"
+msgstr "AWS didn't accept these keys. Check the access key ID and the secret."
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:76
+msgid "ses.paused_title"
+msgstr "AWS paused sending on this account"
+
+#. js-lingui-explicit-id
+#: src/app/pages/errors.tsx:107
+#: src/app/pages/oauth.tsx:250
 msgid "oauth.back"
 msgstr "Back to your mail"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:364
+#: src/app/pages/developers.tsx:479
 msgid "developers.http_intro"
 msgstr "Base URL <0>{base}/api/v1</0>. Send the key as a Bearer token."
 
@@ -653,12 +858,37 @@ msgid "editor.bold"
 msgstr "Bold"
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:57
+msgid "lists.status_bounced"
+msgstr "Bounced"
+
+#. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:446
 msgid "editor.bullets"
 msgstr "Bulleted list"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:245
+#: src/app/pages/campaign-settings.tsx:13
+msgid "campaign_settings.title"
+msgstr "Campaign settings"
+
+#. js-lingui-explicit-id
+#: src/app/components/shell-view.tsx:199
+msgid "shell.campaigns"
+msgstr "Campaigns"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:55
+msgid "ses.description"
+msgstr "Campaigns and confirmation emails go out through your Amazon SES account, never through Cloudflare. Mailbox mail isn't affected."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:249
+msgid "lists.language_hint"
+msgstr "Campaigns written in this language reach them in it; otherwise they get the default version."
+
+#. js-lingui-explicit-id
+#: src/app/pages/oauth.tsx:248
 msgid "oauth.cant_connect"
 msgstr "Can't connect this app"
 
@@ -668,18 +898,19 @@ msgid "mfa.no_scan"
 msgstr "Can't scan it? Choose “Enter a setup key” in the app and type:"
 
 #. js-lingui-explicit-id
-#: src/app/components/action-form.tsx:166
-#: src/app/components/action-form.tsx:245
+#: src/app/components/action-form.tsx:176
+#: src/app/components/action-form.tsx:255
 #: src/app/components/compose-dock.tsx:202
 #: src/app/components/compose-form.tsx:616
+#: src/app/components/list-csv.tsx:208
 #: src/app/components/mfa-panel.tsx:188
-#: src/app/pages/oauth.tsx:307
+#: src/app/pages/oauth-views.tsx:64
 msgid "common.cancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:276
-#: src/app/components/key-dialog.tsx:335
+#: src/app/components/key-dialog.tsx:352
+#: src/app/components/key-dialog.tsx:416
 msgid "keys.cancel"
 msgstr "Cancel"
 
@@ -694,14 +925,31 @@ msgid "composer.cc_bcc"
 msgstr "Cc Bcc"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:326
+#: src/app/components/sending-section.tsx:134
+#: src/app/components/sending-section.tsx:137
+msgid "ses.change_keys"
+msgstr "Change keys"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:295
 msgid "admin.changing_password_signs_them"
 msgstr "Changing the password signs them out on other devices."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:122
+#: src/app/pages/domains.tsx:118
 msgid "domains.state_warn"
 msgstr "Check"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:129
+msgid "ses.check_again"
+msgstr "Check again"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:46
+#: src/app/components/sending-section.tsx:140
+msgid "ses.connect_submit"
+msgstr "Check and connect"
 
 #. js-lingui-explicit-id
 #: src/app/components/update-check.tsx:11
@@ -710,9 +958,19 @@ msgid "updates.check"
 msgstr "Check for new versions"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:169
+#: src/app/pages/developers.tsx:184
 msgid "developers.webhook_http_note"
 msgstr "Check the signature and reject timestamps older than five minutes. Answer with any 2xx status within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h. Attachment URLs need a key with the Read permission."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:63
+msgid "ses.checked"
+msgstr "Checked with Amazon SES."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:209
+msgid "csv.checking"
+msgstr "Checking rows…"
 
 #. js-lingui-explicit-id
 #: src/app/components/mfa-panel.tsx:185
@@ -720,9 +978,30 @@ msgid "mfa.checking"
 msgstr "Checking…"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:319
+msgid "csv.file_limit"
+msgstr "Choose a CSV file no larger than 5 MiB."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:114
+msgid "csv.drop"
+msgstr "Choose a CSV file, or drop it here"
+
+#. js-lingui-explicit-id
 #: src/app/components/mailbox-switcher.tsx:55
 msgid "switcher.choose"
 msgstr "Choose a mailbox"
+
+#. js-lingui-explicit-id
+#: src/app/actions/list-csv.ts:19
+#: src/app/actions/list-csv.ts:29
+msgid "csv.invalid_mapping"
+msgstr "Choose each column once, including one email column, then preview again."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:40
+msgid "ses.bad_region"
+msgstr "Choose the region your SES account is in."
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:451
@@ -772,28 +1051,78 @@ msgid "dock.collapse"
 msgstr "Collapse"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:268
+#. placeholder {0}: i + 1
+#: src/app/components/list-csv.tsx:141
+msgid "csv.column_n"
+msgstr "Column {0}"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:135
+msgid "csv.your_column"
+msgstr "Column in your file"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:65
+msgid "csv.step_columns"
+msgstr "Columns"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:205
+msgid "csv.back_columns"
+msgstr "Columns"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:123
+msgid "csv.comma"
+msgstr "Comma (,)"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:304
+msgid "lists.field_name_example"
+msgstr "Company"
+
+#. js-lingui-explicit-id
+#: src/app/actions/list-csv.ts:63
+msgid "csv.consent_needed"
+msgstr "Confirm these people agreed to receive this list before importing."
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:42
+#: src/app/components/sending-section.tsx:43
+msgid "ses.connect"
+msgstr "Connect Amazon SES"
+
+#. js-lingui-explicit-id
+#: src/app/pages/oauth-views.tsx:17
 msgid "oauth.title"
 msgstr "Connect an assistant"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:181
+#: src/app/pages/domains.tsx:177
 msgid "domains.connect_domain"
 msgstr "Connect this domain"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: formatDate(c.created_at)
-#: src/app/components/connections.tsx:67
+#: src/app/components/connections.tsx:111
+#: src/app/components/connections.tsx:191
 msgid "connections.connected"
 msgstr "connected {0}"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:38
+#: src/app/components/connections.tsx:77
+#: src/app/components/connections.tsx:162
+#: src/app/pages/developers.tsx:220
 msgid "connections.title"
 msgstr "Connected assistants"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:59
+#: src/app/components/list-csv.tsx:35
+msgid "csv.connection_retry"
+msgstr "Connection interrupted. Completed batches are kept. Retry the remaining rows."
+
+#. js-lingui-explicit-id
+#: src/app/pages/security.tsx:61
 msgid "security.continue"
 msgstr "Continue where you were"
 
@@ -808,21 +1137,33 @@ msgid "mailbox.empty_hint"
 msgstr "Conversations you move here show up in this list."
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:246
+#: src/app/components/copy-button.tsx:23
+#: src/app/components/key-dialog.tsx:321
 #: src/app/components/mfa-panel.tsx:248
 msgid "common.copied"
 msgstr "Copied"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:246
+#: src/app/components/copy-button.tsx:22
+#: src/app/components/key-dialog.tsx:321
 #: src/app/components/mfa-panel.tsx:248
 msgid "common.copy"
 msgstr "Copy"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:234
+#: src/app/components/key-dialog.tsx:309
 msgid "keys.copy_key"
 msgstr "Copy your key"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:250
+msgid "csv.parse_error"
+msgstr "Could not read this CSV. Use UTF-8, the correct separator, matching columns and closed quotes; maximum 100 columns, 10,000 rows and 5 MiB."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:179
+msgid "lists.empty_hint"
+msgstr "Create a list, then add the people who agreed to receive it, by hand or from your product through the API."
 
 #. js-lingui-explicit-id
 #: src/app/pages/auth-views.tsx:221
@@ -830,14 +1171,29 @@ msgid "setup.submit"
 msgstr "Create admin account"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:280
+#: src/app/components/key-dialog.tsx:356
 msgid "keys.create"
 msgstr "Create key"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:171
+#: src/app/pages/lists-views.tsx:155
+msgid "lists.create"
+msgstr "Create list"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:182
 msgid "admin.create_mailbox"
 msgstr "Create mailbox"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:290
+msgid "developers.no_keys_hint"
+msgstr "Create one with New key for each program that sends or reads mail. It's shown only once, so keep it in that program's secrets."
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:353
+msgid "admin.no_mailboxes_hint"
+msgstr "Create one with New mailbox, then choose who can use it. Mail to its address shows up as soon as it's created."
 
 #. js-lingui-explicit-id
 #: src/app/pages/auth-views.tsx:206
@@ -845,14 +1201,24 @@ msgid "setup.title"
 msgstr "Create the admin account"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:280
+#: src/app/components/key-dialog.tsx:356
 msgid "keys.creating"
 msgstr "Creating…"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:116
+msgid "csv.file"
+msgstr "CSV file"
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:22
 msgid "menu.theme_dark"
 msgstr "Dark"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:72
+msgid "lists.type_date"
+msgstr "Date"
 
 #. js-lingui-explicit-id
 #: src/app/components/drafts-list.tsx:129
@@ -862,15 +1228,21 @@ msgstr "Delete"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/pages/admin.tsx:445
+#: src/app/pages/admin.tsx:487
 msgid "admin.delete_address"
 msgstr "Delete {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/pages/admin.tsx:446
+#: src/app/pages/admin.tsx:488
 msgid "admin.delete_title"
 msgstr "Delete {0} forever?"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/lists-views.tsx:576
+msgid "lists.delete_confirm_title"
+msgstr "Delete {0}?"
 
 #. js-lingui-explicit-id
 #: src/app/components/drafts-list.tsx:211
@@ -878,7 +1250,7 @@ msgid "drafts.delete"
 msgstr "Delete draft"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:448
+#: src/app/pages/admin.tsx:490
 msgid "admin.delete_forever"
 msgstr "Delete forever"
 
@@ -890,7 +1262,13 @@ msgid "action.delete_forever"
 msgstr "Delete forever"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:439
+#: src/app/pages/lists-views.tsx:573
+#: src/app/pages/lists-views.tsx:578
+msgid "lists.delete"
+msgstr "Delete list"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:481
 msgid "admin.delete_mailbox"
 msgstr "Delete mailbox"
 
@@ -900,8 +1278,13 @@ msgid "admin.delete_mailboxes_domain_first"
 msgstr "Delete the mailboxes on this domain first."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:493
-#: src/app/pages/developers.tsx:498
+#: src/app/pages/lists-views.tsx:564
+msgid "lists.delete_title"
+msgstr "Delete this list"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:615
+#: src/app/pages/developers.tsx:620
 msgid "developers.delete_webhook"
 msgstr "Delete webhook"
 
@@ -911,32 +1294,37 @@ msgid "done.delete"
 msgstr "Deleted forever."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:188
+#: src/app/pages/developers.tsx:249
 msgid "developers.deleted_mailbox"
 msgstr "deleted mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:145
+#: src/app/pages/domains.tsx:141
 msgid "domains.deliver_every_address_app"
 msgstr "Deliver every address to this app"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:327
+#: src/app/actions/admin.ts:333
 msgid "admin.delivered"
 msgstr "Delivered."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:404
+#: src/app/pages/lists-views.tsx:126
+msgid "lists.description"
+msgstr "Description"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:446
 msgid "admin.details"
 msgstr "Details"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:46
+#: src/app/pages/domains.tsx:42
 msgid "domains.disabled"
 msgstr "Disabled"
 
 #. js-lingui-explicit-id
-#: src/app/components/section.tsx:54
+#: src/app/components/section.tsx:55
 msgid "common.disabled"
 msgstr "Disabled"
 
@@ -954,16 +1342,27 @@ msgid "drafts.discard_title"
 msgstr "Discard this message?"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:90
-#: src/app/components/connections.tsx:95
+#: src/app/components/connections.tsx:36
+#: src/app/components/connections.tsx:41
 msgid "connections.disconnect"
 msgstr "Disconnect"
 
 #. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:147
+#: src/app/components/sending-section.tsx:152
+msgid "ses.disconnect"
+msgstr "Disconnect"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/components/connections.tsx:93
+#: src/app/components/connections.tsx:39
 msgid "connections.disconnect_title"
 msgstr "Disconnect “{0}”?"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:150
+msgid "ses.disconnect_title"
+msgstr "Disconnect Amazon SES?"
 
 #. js-lingui-explicit-id
 #: src/app/actions/connections.ts:23
@@ -971,17 +1370,17 @@ msgid "connections.done"
 msgstr "Disconnected. The assistant is refused from its next request."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:168
+#: src/app/pages/domains.tsx:164
 msgid "domains.dns_status"
 msgstr "DNS status"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:181
+#: src/app/pages/admin.tsx:192
 msgid "admin.domain"
 msgstr "Domain"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:149
+#: src/app/pages/admin.tsx:151
 msgid "admin.domain_name"
 msgstr "Domain name"
 
@@ -1001,13 +1400,20 @@ msgid "admin.domain_turned"
 msgstr "Domain turned on."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:135
+#: src/app/pages/admin.tsx:223
+#: src/app/pages/developers.tsx:216
+#: src/app/pages/domains.tsx:156
 msgid "admin.domains"
 msgstr "Domains"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:251
+#: src/app/components/key-dialog.tsx:326
 msgid "keys.done"
+msgstr "Done"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:214
+msgid "csv.close"
 msgstr "Done"
 
 #. js-lingui-explicit-id
@@ -1026,30 +1432,46 @@ msgid "mfa.save_first"
 msgstr "Download or copy them first"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:182
+msgid "csv.report"
+msgstr "Download row results"
+
+#. js-lingui-explicit-id
 #: src/app/components/drafts-list.tsx:180
 #: src/app/components/drafts-list.tsx:263
 msgid "drafts.label"
 msgstr "Draft"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:170
+#: src/app/components/shell-view.tsx:174
 #: src/app/pages/drafts-views.tsx:23
 msgid "folder.drafts"
 msgstr "Drafts"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:322
+#: src/app/pages/admin.tsx:291
 msgid "admin.edit"
 msgstr "Edit"
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:500
+msgid "lists.edit"
+msgstr "Edit"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: u.name
-#: src/app/pages/admin.tsx:325
+#: src/app/pages/admin.tsx:294
 msgid "admin.edit_user"
 msgstr "Edit {0}"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:314
+#. placeholder {0}: name || m.email
+#: src/app/pages/lists-views.tsx:503
+msgid "lists.edit_subscriber"
+msgstr "Edit {0}"
+
+#. js-lingui-explicit-id
+#: src/app/components/key-dialog.tsx:394
 msgid "keys.edit_access"
 msgstr "Edit access"
 
@@ -1067,14 +1489,27 @@ msgid "signin.email"
 msgstr "Email"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:69
+#: src/app/components/list-csv.tsx:168
+#: src/app/pages/lists-views.tsx:236
+msgid "lists.email"
+msgstr "Email"
+
+#. js-lingui-explicit-id
 #: src/app/actions/admin.ts:174
-#: src/app/actions/admin.ts:193
+#: src/app/actions/admin.ts:196
 msgid "admin.enter_name"
 msgstr "Enter a name."
 
 #. js-lingui-explicit-id
+#: src/app/actions/lists.ts:159
+#: src/app/actions/lists.ts:184
+msgid "lists.enter_email"
+msgstr "Enter a valid email address."
+
+#. js-lingui-explicit-id
 #: src/app/actions/admin.ts:175
-#: src/app/actions/admin.ts:194
+#: src/app/actions/admin.ts:197
 msgid "admin.enter_valid_login_email"
 msgstr "Enter a valid login email."
 
@@ -1084,39 +1519,96 @@ msgid "verify.intro"
 msgstr "Enter the 6-digit code from your authenticator app for <0>{email}</0>."
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:530
+#: src/app/pages/lists-views.tsx:538
+msgid "lists.erase"
+msgstr "Erase"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: m.email
+#: src/app/pages/lists-views.tsx:533
+msgid "lists.erase_title"
+msgstr "Erase {0}?"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:217
+msgid "lists.subscriber_erased"
+msgstr "Erased from every list. Only a fingerprint of the address is kept, so they aren't added again."
+
+#. js-lingui-explicit-id
 #. placeholder {0}: e.status
-#: src/app/pages/errors.tsx:82
+#: src/app/pages/errors.tsx:92
 msgid "errors.code"
 msgstr "Error {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:59
+#: src/app/pages/developers.tsx:69
 msgid "developers.events"
 msgstr "Events"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:136
+#: src/app/pages/admin.tsx:224
 msgid "admin.every_domain_app_receives"
 msgstr "Every domain this app receives and sends mail for. Each must be a zone in the same Cloudflare account."
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:158
+#: src/app/components/key-dialog.tsx:265
+msgid "keys.every_list_now_later"
+msgstr "Every list, now and later"
+
+#. js-lingui-explicit-id
+#: src/app/components/key-dialog.tsx:169
 msgid "keys.every_mailbox_now_later"
 msgstr "Every mailbox, now and later"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:447
+#: src/app/pages/admin.tsx:489
 msgid "admin.every_message_attachment_deleted"
 msgstr "Every message and attachment in it is deleted. Mail sent to the address afterwards is rejected."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:397
+#: src/app/pages/lists-views.tsx:457
+msgid "lists.filter_all"
+msgstr "Everyone"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-menu.tsx:62
+msgid "csv.export_menu"
+msgstr "Export CSV"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:519
 msgid "developers.status_failed"
 msgstr "failed"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:144
-#: src/app/components/key-dialog.tsx:144
+#: src/app/actions/lists.ts:131
+msgid "lists.field_added"
+msgstr "Field added."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:140
+msgid "lists.field_removed"
+msgstr "Field removed."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:286
+msgid "lists.fields"
+msgstr "Fields"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:64
+msgid "csv.step_file"
+msgstr "File"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:445
+msgid "lists.filter"
+msgstr "Filter by status"
+
+#. js-lingui-explicit-id
+#: src/app/components/key-dialog.tsx:155
+#: src/app/components/key-dialog.tsx:155
 msgid "keys.filter_mailboxes"
 msgstr "Filter mailboxes"
 
@@ -1126,17 +1618,43 @@ msgid "switcher.find"
 msgstr "Find a mailbox…"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:70
+#: src/app/pages/lists-views.tsx:240
+msgid "lists.first_name"
+msgstr "First name"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:136
+msgid "csv.example"
+msgstr "First row"
+
+#. js-lingui-explicit-id
 #: src/lib/spam.ts:96
 msgid "spam.flagged"
 msgstr "Flagged as spam before it reached us."
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:146
+#: src/app/components/shell-view.tsx:150
 msgid "shell.folders"
 msgstr "Folders"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:341
+#: src/app/pages/lists-views.tsx:395
+msgid "lists.consent_hint"
+msgstr "For example by signing up in your product. Mailing people who never agreed gets your domain filtered as spam."
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:64
+msgid "developers.mailbox_hint_lists"
+msgstr "For message events. Subscriber events are sent whatever the mailbox."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:534
+msgid "lists.erase_body"
+msgstr "For someone who asked you to delete their data. They're removed from every list with all their details. Only a fingerprint of the address is kept, so an import or the API can't add them again."
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:310
 msgid "admin.someone_who_lost_their"
 msgstr "For someone who lost their phone and their recovery codes. Two-step is turned off and they're signed out everywhere; they sign in with their password and set it up again."
 
@@ -1185,17 +1703,17 @@ msgid "dock.expand"
 msgstr "Full screen"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:436
+#: src/app/pages/developers.tsx:558
 msgid "developers.generate_new_secret_2"
 msgstr "Generate a new secret"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:439
+#: src/app/pages/developers.tsx:561
 msgid "developers.generate_new_secret"
 msgstr "Generate a new secret?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:441
+#: src/app/pages/developers.tsx:563
 msgid "developers.generate_secret"
 msgstr "Generate secret"
 
@@ -1211,32 +1729,48 @@ msgid "updates.on_done"
 msgstr "GentleMail checks for new versions."
 
 #. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:44
+msgid "ses.connect_hint"
+msgstr "GentleMail checks the keys with SES before saving them."
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:151
+msgid "ses.disconnect_body"
+msgstr "GentleMail deletes the keys and can't send campaigns or confirmation emails until SES is connected again. Nothing changes at AWS: delete the keys there too if you won't use them."
+
+#. js-lingui-explicit-id
 #: src/app/actions/updates.ts:24
 msgid "updates.off_done"
 msgstr "GentleMail no longer checks for new versions."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:221
+#: src/app/pages/developers.tsx:283
 msgid "developers.give_each_key_read"
 msgstr "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick."
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:265
+#: src/app/components/key-dialog.tsx:340
 msgid "keys.give_each_program_own"
 msgstr "Give each program its own key and only the access it needs. You can change it later."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:232
+#: src/app/actions/admin.ts:237
 msgid "admin.give_key_name_such"
 msgstr "Give the key a name, such as the program that uses it."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:271
+#: src/app/actions/lists.ts:73
+#: src/app/actions/lists.ts:89
+msgid "lists.enter_name"
+msgstr "Give the list a name, such as Product updates."
+
+#. js-lingui-explicit-id
+#: src/app/actions/admin.ts:277
 msgid "admin.give_webhook_name"
 msgstr "Give the webhook a name."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:372
+#: src/app/pages/developers.tsx:487
 msgid "developers.docs_more"
 msgstr "Go further in the docs:"
 
@@ -1247,7 +1781,7 @@ msgid "list.has_attachments"
 msgstr "Has attachments"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:177
+#: src/app/pages/admin.tsx:188
 msgid "admin.hello"
 msgstr "hello"
 
@@ -1268,6 +1802,11 @@ msgid "spam.score"
 msgstr "High spam score ({0})."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings.tsx:14
+msgid "campaign_settings.sub"
+msgstr "How campaigns and confirmation emails are sent. Only admins see this page."
+
+#. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:181
 msgid "settings.preview"
 msgstr "How it looks"
@@ -1283,7 +1822,7 @@ msgid "editor.link_placeholder"
 msgstr "https://… or name@example.com"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:53
+#: src/app/pages/developers.tsx:60
 msgid "developers.https_agents_example_com"
 msgstr "https://agents.example.com/hooks/mail"
 
@@ -1293,7 +1832,7 @@ msgid "mfa.saved"
 msgstr "I've saved them"
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:278
+#: src/app/pages/oauth-views.tsx:35
 msgid "oauth.given_to"
 msgstr "If you allow it, access is given to"
 
@@ -1303,15 +1842,55 @@ msgid "mfa.save_codes_body"
 msgstr "If you lose your phone, each of these codes lets you sign in once. Keep them somewhere safe, like your password manager. This is the only time they're shown."
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:69
+msgid "csv.ignore"
+msgstr "Ignore column"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:64
+msgid "lists.source_import"
+msgstr "Import"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:83
+msgid "csv.import"
+msgstr "Import CSV"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-menu.tsx:57
+msgid "csv.import_menu"
+msgstr "Import CSV…"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:190
+msgid "csv.done"
+msgstr "Import finished. These are the actual results; statuses may have changed since preview."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:156
+msgid "csv.summary"
+msgstr "Import summary"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:211
+msgid "csv.running"
+msgstr "Importing…"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: spamReason(m.spam_reason)
 #: src/app/pages/mailbox.tsx:308
 msgid "thread.in_spam"
 msgstr "In spam: {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:149
+#: src/app/pages/domains.tsx:145
 msgid "domains.catch_all_steps"
 msgstr "In the Cloudflare dashboard, open {d}, then Email, then Email Routing, then Routing rules. Edit the catch-all: action <0>Send to a Worker</0>, Worker <1>{worker}</1>, enabled."
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:83
+msgid "ses.sandbox_title"
+msgstr "In the SES sandbox"
 
 #. js-lingui-explicit-id
 #: src/lib/folders.ts:9
@@ -1319,12 +1898,12 @@ msgid "folder.inbox"
 msgstr "Inbox"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:174
+#: src/app/components/key-dialog.tsx:185
 msgid "keys.includes_mailboxes_added_domain"
 msgstr "Includes mailboxes added to this domain later"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:353
+#: src/app/pages/developers.tsx:468
 msgid "developers.sdk_intro"
 msgstr "Install <0>gentlemail</0> from npm: typed, no dependencies, runs on Workers, Node 20+, Deno and Bun. It also checks webhook signatures for you."
 
@@ -1334,17 +1913,17 @@ msgid "setup.token_wrong"
 msgstr "Invalid setup token."
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:269
+#: src/app/components/key-dialog.tsx:344
 msgid "keys.invoice_agent"
 msgstr "Invoice agent"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:50
+#: src/app/pages/developers.tsx:57
 msgid "developers.invoice_processor"
 msgstr "Invoice processor"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:94
+#: src/app/components/connections.tsx:40
 msgid "connections.disconnect_body"
 msgstr "It is refused from its next request. To use it again, connect it again and sign in."
 
@@ -1354,7 +1933,7 @@ msgid "editor.italic"
 msgstr "Italic"
 
 #. js-lingui-explicit-id
-#: src/app/components/code-samples.tsx:52
+#: src/app/components/code-samples.tsx:82
 msgid "code.sdk"
 msgstr "JavaScript SDK"
 
@@ -1370,19 +1949,27 @@ msgid "dock.kept"
 msgstr "Kept in Drafts"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:250
+#: src/app/actions/admin.ts:256
 msgid "admin.key_access_updated_applies"
 msgstr "Key access updated. It applies from the next request."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:237
+#: src/app/actions/admin.ts:242
 msgid "admin.key_created"
 msgstr "Key created."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:258
+#: src/app/actions/admin.ts:264
 msgid "admin.key_revoked_programs_using"
 msgstr "Key revoked. Programs using it are refused from now on."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:71
+#: src/app/pages/lists-views.tsx:248
+#: src/app/pages/lists-views.tsx:253
+#: src/app/pages/lists-views.tsx:474
+msgid "lists.language"
+msgstr "Language"
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:108
@@ -1390,14 +1977,19 @@ msgid "menu.language"
 msgstr "Language"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:230
+#: src/app/components/list-csv.tsx:70
+#: src/app/pages/lists-views.tsx:243
+msgid "lists.last_name"
+msgstr "Last name"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:303
 msgid "developers.last_used"
 msgstr "Last used"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:56
-#: src/app/components/connections.tsx:76
-#: src/app/pages/developers.tsx:250
+#: src/app/components/connections.tsx:120
+#: src/app/components/connections.tsx:180
 msgid "connections.last_used"
 msgstr "Last used"
 
@@ -1407,9 +1999,14 @@ msgid "updates.later"
 msgstr "Later"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:106
+#: src/app/pages/admin.tsx:113
 msgid "admin.password_keep"
 msgstr "Leave empty to keep the current one."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:308
+msgid "lists.field_variable_hint"
+msgstr "Leave empty to make it from the name (Company size → company_size)."
 
 #. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:158
@@ -1417,14 +2014,14 @@ msgid "signature.logo_left"
 msgstr "Left of the text"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:215
-msgid "developers.let_other_programs_send"
-msgstr "Let other programs send and read mail, and get notified the moment mail arrives."
-
-#. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:23
 msgid "menu.theme_light"
 msgstr "Light"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:111
+msgid "ses.quota"
+msgstr "Limits"
 
 #. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:175
@@ -1437,7 +2034,48 @@ msgid "editor.link_address"
 msgstr "Link address"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:168
+#: src/app/actions/lists.ts:79
+msgid "lists.created"
+msgstr "List created."
+
+#. js-lingui-explicit-id
+#: src/app/pages/errors.tsx:47
+msgid "errors.list_title"
+msgstr "List not found"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:93
+msgid "lists.saved"
+msgstr "List saved."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:168
+#: src/app/pages/lists-views.tsx:376
+msgid "lists.title"
+msgstr "Lists"
+
+#. js-lingui-explicit-id
+#: src/app/components/key-dialog.tsx:257
+msgid "keys.lists_access"
+msgstr "Lists"
+
+#. js-lingui-explicit-id
+#: src/app/components/shell-view.tsx:202
+msgid "shell.lists"
+msgstr "Lists"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:129
+msgid "admin.campaigns_right"
+msgstr "Lists and campaigns"
+
+#. js-lingui-explicit-id
+#: src/app/pages/errors.tsx:63
+msgid "errors.lists_restricted_body"
+msgstr "Lists and campaigns are open to admins and to people an admin allows. Ask an admin for access."
+
+#. js-lingui-explicit-id
+#: src/app/pages/domains.tsx:164
 msgid "domains.live_lookup_public_dns"
 msgstr "Live lookup of public DNS. Refresh the page after a change."
 
@@ -1448,13 +2086,13 @@ msgstr "Locally, put <0>SETUP_TOKEN=…</0> in <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:114
+#: src/worker.tsx:131
 msgid "menu.logout"
 msgstr "Log out"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:101
-#: src/app/pages/admin.tsx:287
+#: src/app/pages/admin.tsx:108
+#: src/app/pages/admin.tsx:263
 msgid "admin.login_email"
 msgstr "Login email"
 
@@ -1475,7 +2113,7 @@ msgid "signature.logo_link"
 msgstr "Logo link (optional)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:84
+#: src/app/pages/domains.tsx:80
 msgid "domains.lookup_failed"
 msgstr "Lookup failed"
 
@@ -1491,18 +2129,18 @@ msgid "auth.tagline"
 msgstr "Mail for every domain you run"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:169
+#: src/app/pages/admin.tsx:180
 msgid "admin.mail_address_shows_up"
 msgstr "Mail to this address shows up here as soon as it's created."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:247
+#: src/app/pages/domains.tsx:243
 msgid "domains.mail_domain_rejected_from"
 msgstr "Mail to this domain is rejected from now on. You can add it again later."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:55
-#: src/app/pages/developers.tsx:56
+#: src/app/pages/developers.tsx:63
+#: src/app/pages/developers.tsx:66
 msgid "developers.mailbox"
 msgstr "Mailbox"
 
@@ -1522,28 +2160,30 @@ msgid "settings.title"
 msgstr "Mailbox settings"
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:175
+#: src/app/components/shell-view.tsx:179
 msgid "shell.mailbox_settings"
 msgstr "Mailbox settings"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:159
-#: src/app/pages/admin.tsx:290
+#: src/app/pages/admin.tsx:266
+#: src/app/pages/admin.tsx:343
+#: src/app/pages/admin.tsx:434
+#: src/app/pages/developers.tsx:218
 msgid "admin.mailboxes"
 msgstr "Mailboxes"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:182
+#: src/app/components/key-dialog.tsx:193
 msgid "keys.mailboxes"
 msgstr "Mailboxes"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:213
+#: src/app/pages/domains.tsx:209
 msgid "domains.mailboxes_on"
 msgstr "Mailboxes on {d}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:115
+#: src/app/pages/admin.tsx:122
 msgid "admin.mailboxes_they_can_open"
 msgstr "Mailboxes they can open"
 
@@ -1553,7 +2193,7 @@ msgid "mfa.make_codes"
 msgstr "Make new codes"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:235
+#: src/app/pages/admin.tsx:390
 msgid "admin.manage"
 msgstr "Manage"
 
@@ -1581,13 +2221,13 @@ msgid "errors.max_recipients"
 msgstr "Maximum 50 recipients per email."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:40
-#: src/app/pages/admin.tsx:305
+#: src/app/pages/admin.tsx:43
+#: src/app/pages/admin.tsx:281
 msgid "admin.member"
 msgstr "Member"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:253
+#: src/app/pages/admin.tsx:243
 msgid "admin.members_only_see_mailboxes"
 msgstr "Members only see the mailboxes you give them. Admins see every mailbox."
 
@@ -1608,13 +2248,23 @@ msgid "errors.message_title"
 msgstr "Message not found"
 
 #. js-lingui-explicit-id
+#: src/lib/webhooks.ts:10
+msgid "webhooks.event_received"
+msgstr "Message received"
+
+#. js-lingui-explicit-id
+#: src/lib/webhooks.ts:11
+msgid "webhooks.event_sent"
+msgstr "Message sent"
+
+#. js-lingui-explicit-id
 #: src/app/actions/mail.ts:221
 #: src/app/components/compose-dock.tsx:417
 msgid "done.sent"
 msgstr "Message sent."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:211
+#: src/app/pages/admin.tsx:369
 msgid "admin.messages"
 msgstr "Messages"
 
@@ -1624,15 +2274,20 @@ msgid "dock.label"
 msgstr "Messages being written"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:123
+#: src/app/pages/domains.tsx:119
 msgid "domains.state_missing"
 msgstr "Missing"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: hosts.join(", ")
-#: src/app/pages/domains.tsx:93
+#: src/app/pages/domains.tsx:89
 msgid "domains.mixed_mx"
 msgstr "Mixed MX records: {0}"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-menu.tsx:36
+msgid "lists.more_actions"
+msgstr "More actions"
 
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:94
@@ -1652,30 +2307,40 @@ msgid "done.trash"
 msgstr "Moved to trash."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:52
+#: src/app/pages/developers.tsx:59
 msgid "developers.must_https_we_post"
 msgstr "Must be https. We POST each event here."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: hosts.join(", ")
-#: src/app/pages/domains.tsx:94
+#: src/app/pages/domains.tsx:90
 msgid "domains.mx_elsewhere"
 msgstr "MX points elsewhere: {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:98
-#: src/app/pages/admin.tsx:286
+#: src/app/pages/admin.tsx:105
+#: src/app/pages/admin.tsx:262
 msgid "admin.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:49
-#: src/app/pages/developers.tsx:228
+#: src/app/pages/developers.tsx:56
+#: src/app/pages/developers.tsx:301
 msgid "developers.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:268
+#: src/app/pages/lists-views.tsx:123
+msgid "lists.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:303
+msgid "lists.field_name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/app/components/key-dialog.tsx:343
 msgid "keys.name"
 msgstr "Name"
 
@@ -1685,9 +2350,14 @@ msgid "settings.name_signature"
 msgstr "Name and signature"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:177
+#: src/app/pages/admin.tsx:188
 msgid "admin.name_before"
 msgstr "Name before the @"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:116
+msgid "lists.field_label"
+msgstr "Name the field, such as Company."
 
 #. js-lingui-explicit-id
 #: src/app/components/composer.tsx:80
@@ -1695,32 +2365,33 @@ msgid "composer.to_placeholder"
 msgstr "name@example.com, …"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:81
-#: src/app/pages/developers.tsx:255
+#: src/app/components/connections.tsx:121
+#: src/app/components/connections.tsx:198
+#: src/app/pages/developers.tsx:321
 msgid "connections.never"
 msgstr "Never"
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:82
-#: src/app/pages/developers.tsx:256
-msgid "connections.never_used"
-msgstr "Never used"
-
-#. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:240
-#: src/app/components/key-dialog.tsx:264
+#: src/app/components/key-dialog.tsx:315
+#: src/app/components/key-dialog.tsx:339
 msgid "keys.new_api_key"
 msgstr "New API key"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:141
+#: src/app/pages/admin.tsx:143
 msgid "admin.new_domain"
 msgstr "New domain"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:227
+#: src/app/components/key-dialog.tsx:302
 msgid "keys.new_key"
 msgstr "New key"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:149
+#: src/app/pages/lists-views.tsx:152
+msgid "lists.new"
+msgstr "New list"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
@@ -1729,8 +2400,8 @@ msgid "mailbox.empty_inbox_hint"
 msgstr "New mail to {0} shows up here."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:165
-#: src/app/pages/admin.tsx:168
+#: src/app/pages/admin.tsx:176
+#: src/app/pages/admin.tsx:179
 msgid "admin.new_mailbox"
 msgstr "New mailbox"
 
@@ -1742,12 +2413,12 @@ msgstr "New message"
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:542
-#: src/app/components/shell-view.tsx:144
+#: src/app/components/shell-view.tsx:148
 msgid "shell.new_message"
 msgstr "New message"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:105
+#: src/app/pages/admin.tsx:112
 msgid "admin.new_password"
 msgstr "New password"
 
@@ -1758,24 +2429,29 @@ msgid "mfa.new_codes"
 msgstr "New recovery codes"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:335
+#: src/app/actions/admin.ts:341
 msgid "admin.new_secret_generated_update"
 msgstr "New secret generated. Update your receiver."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:258
-#: src/app/pages/admin.tsx:261
+#: src/app/components/sending-section.tsx:85
+msgid "ses.sandbox_body"
+msgstr "New SES accounts only deliver to addresses verified in AWS, 200 a day. Ask AWS for production access before sending campaigns; it's usually granted quickly."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:24
+msgid "csv.added"
+msgstr "New subscription"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:160
+#: src/app/pages/admin.tsx:163
 msgid "admin.new_user"
 msgstr "New user"
 
 #. js-lingui-explicit-id
-#: src/app/components/update-check.tsx:9
-msgid "updates.title"
-msgstr "New versions"
-
-#. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:309
-#: src/app/pages/developers.tsx:312
+#: src/app/pages/developers.tsx:400
+#: src/app/pages/developers.tsx:403
 msgid "developers.new_webhook"
 msgstr "New webhook"
 
@@ -1785,7 +2461,12 @@ msgid "mailbox.newer"
 msgstr "Newer"
 
 #. js-lingui-explicit-id
-#: src/app/components/access-summary.tsx:30
+#: src/app/components/pager.tsx:65
+msgid "pager.next"
+msgstr "Next page"
+
+#. js-lingui-explicit-id
+#: src/app/components/access-summary.tsx:70
 msgid "access.none"
 msgstr "No access"
 
@@ -1795,19 +2476,25 @@ msgid "verify.recovery_hint"
 msgstr "No access to your app? Type one of your recovery codes (like <0>abcde-23456</0>) in the same box. Each one works once."
 
 #. js-lingui-explicit-id
-#: src/app/components/connections.tsx:105
+#: src/app/pages/developers.tsx:289
+msgid "developers.no_keys_title"
+msgstr "No API keys yet."
+
+#. js-lingui-explicit-id
+#: src/app/components/connections.tsx:97
+#: src/app/components/connections.tsx:208
 msgid "connections.none"
 msgstr "No assistant connected yet."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:107
+#: src/app/pages/domains.tsx:103
 msgid "domains.no_dmarc"
 msgstr "No DMARC record. Recommended for deliverability."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:30
-msgid "domains.no_domains_yet_use"
-msgstr "No domains yet. Use “New domain” to add the first one."
+#: src/app/pages/admin.tsx:230
+msgid "admin.no_domains_title"
+msgstr "No domains yet."
 
 #. js-lingui-explicit-id
 #: src/app/pages/drafts-views.tsx:33
@@ -1815,9 +2502,17 @@ msgid "drafts.empty"
 msgstr "No drafts"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:286
-msgid "developers.no_keys_yet_create"
-msgstr "No keys yet. Create one for each program that sends or reads mail."
+#. placeholder {0}: variable("email")
+#. placeholder {1}: variable("first_name")
+#. placeholder {2}: variable("last_name")
+#: src/app/pages/lists-views.tsx:325
+msgid "lists.no_fields"
+msgstr "No extra fields. Every subscriber has {0}, {1} and {2}."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:177
+msgid "lists.empty"
+msgstr "No lists yet"
 
 #. js-lingui-explicit-id
 #: src/app/components/mailbox-switcher.tsx:70
@@ -1825,38 +2520,42 @@ msgid "switcher.none"
 msgstr "No mailbox matches."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:110
+#: src/worker.tsx:127
 msgid "nomailbox.title"
 msgstr "No mailbox yet"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:117
-#: src/app/pages/admin.tsx:243
+#: src/app/pages/admin.tsx:124
 msgid "admin.no_mailboxes_yet"
 msgstr "No mailboxes yet."
 
 #. js-lingui-explicit-id
-#: src/app/components/shell-view.tsx:180
+#: src/app/pages/admin.tsx:350
+msgid "admin.no_mailboxes_title"
+msgstr "No mailboxes yet."
+
+#. js-lingui-explicit-id
+#: src/app/components/shell-view.tsx:184
 msgid "shell.no_mailboxes"
 msgstr "No mailboxes yet."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:197
+#: src/app/pages/admin.tsx:208
 msgid "admin.no_members_yet_only"
 msgstr "No members yet. Only admins will see it."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:497
+#: src/app/pages/developers.tsx:619
 msgid "developers.no_more_events_are"
 msgstr "No more events are sent to this URL, and the delivery history is removed."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:91
+#: src/app/pages/domains.tsx:87
 msgid "domains.no_mx"
 msgstr "No MX records. Enable Email Routing."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:472
+#: src/app/pages/developers.tsx:594
 msgid "developers.no_response"
 msgstr "no response"
 
@@ -1866,19 +2565,19 @@ msgid "settings.no_signature"
 msgstr "No signature yet"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:98
+#: src/app/pages/domains.tsx:94
 msgid "domains.no_spf"
 msgstr "No SPF record."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:433
+#: src/app/pages/admin.tsx:475
 msgid "admin.no_users_yet"
 msgstr "No users yet."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:323
-msgid "developers.no_webhooks_yet_add"
-msgstr "No webhooks yet. Add one to start a workflow when mail arrives."
+#: src/app/pages/developers.tsx:422
+msgid "developers.no_webhooks_title"
+msgstr "No webhooks yet."
 
 #. js-lingui-explicit-id
 #: src/app/pages/mailbox.tsx:93
@@ -1892,25 +2591,40 @@ msgid "settings.blocked_none"
 msgstr "Nobody blocked."
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:466
+msgid "lists.no_match"
+msgstr "Nobody matches."
+
+#. js-lingui-explicit-id
 #: src/app/pages/compose.tsx:77
 msgid "settings.trusted_none"
 msgstr "Nobody trusted yet."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:245
+#: src/app/pages/lists-views.tsx:427
+msgid "lists.no_subscribers_hint"
+msgstr "Nobody yet. Add people who agreed to receive this list, or send them from your product through the API."
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:318
 msgid "developers.none"
 msgstr "None"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:215
+#: src/app/pages/domains.tsx:211
 msgid "domains.none_yet_create_one"
 msgstr "None yet. Create one from Admin, then Mailboxes."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: u.protocol
-#: src/app/pages/oauth.tsx:231
+#: src/app/pages/oauth.tsx:234
 msgid "oauth.dest_app"
 msgstr "Not a website: an app installed on this device, which opens links starting with {0}"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:70
+msgid "ses.not_connected_body"
+msgstr "Not connected. You'll need an AWS account with SES, an access key for GentleMail, and its region."
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-form.tsx:644
@@ -1921,6 +2635,11 @@ msgstr "Not saved"
 #: src/app/components/compose-form.tsx:642
 msgid "drafts.not_saved"
 msgstr "Not saved, trying again"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:255
+msgid "lists.language_none"
+msgstr "Not set"
 
 #. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:95
@@ -1940,7 +2659,7 @@ msgid "mailbox.nothing_found"
 msgstr "Nothing found"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:460
+#: src/app/pages/developers.tsx:582
 msgid "developers.nothing_sent_yet_use"
 msgstr "Nothing sent yet. Use “Send test event” to try your receiver."
 
@@ -1950,22 +2669,27 @@ msgid "drafts.nothing_written"
 msgstr "Nothing written yet."
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:71
+msgid "lists.type_number"
+msgstr "Number"
+
+#. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:447
 msgid "editor.numbers"
 msgstr "Numbered list"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:308
+#: src/app/pages/admin.tsx:284
 msgid "admin.off"
 msgstr "Off"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:336
+#: src/app/pages/developers.tsx:443
 msgid "developers.off"
 msgstr "Off"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:278
+#: src/app/pages/admin.tsx:253
 msgid "admin.require_off"
 msgstr "Off: each person can still turn it on for themselves in Security."
 
@@ -1975,7 +2699,7 @@ msgid "updates.check_off"
 msgstr "Off: GentleMail doesn't contact gentlemail.dev, and admins aren't told about new versions, security fixes included."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:121
+#: src/app/pages/domains.tsx:117
 msgid "domains.state_ok"
 msgstr "OK"
 
@@ -1985,13 +2709,13 @@ msgid "mailbox.older"
 msgstr "Older"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:308
+#: src/app/pages/admin.tsx:284
 msgid "admin.on"
 msgstr "On"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:336
-#: src/app/pages/developers.tsx:453
+#: src/app/pages/developers.tsx:443
+#: src/app/pages/developers.tsx:575
 msgid "developers.on"
 msgstr "On"
 
@@ -2011,17 +2735,22 @@ msgid "updates.check_on"
 msgstr "On: once a day, GentleMail reads the list of releases on gentlemail.dev and tells admins about a newer one. Nothing is installed by itself."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:277
+#: src/app/pages/admin.tsx:252
 msgid "admin.require_on"
 msgstr "On: people without it must set it up before they can open their mail."
 
 #. js-lingui-explicit-id
-#: src/app/pages/errors.tsx:53
+#: src/app/actions/lists.ts:152
+msgid "lists.consent_needed"
+msgstr "Only add people who agreed to receive this list. Tick the box to confirm they did."
+
+#. js-lingui-explicit-id
+#: src/app/pages/errors.tsx:58
 msgid "errors.admin_restricted_body"
 msgstr "Only admins can open this page."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:116
+#: src/app/pages/admin.tsx:123
 msgid "admin.only_applies_members_admins"
 msgstr "Only applies to members. Admins open every mailbox."
 
@@ -2043,7 +2772,7 @@ msgid "dock.to_panel"
 msgstr "Open in a panel"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:399
+#: src/app/pages/admin.tsx:441
 msgid "admin.open_inbox"
 msgstr "Open inbox"
 
@@ -2073,7 +2802,7 @@ msgstr "Opening…"
 #. placeholder {2}: mono("bcc")
 #. placeholder {3}: mono("signature: true")
 #. placeholder {4}: mono("reply_to_message_id")
-#: src/app/pages/developers.tsx:116
+#: src/app/pages/developers.tsx:131
 msgid "developers.send_http_note"
 msgstr "Optional: {0}, {1}, {2}, {3}, and {4} to answer in the same thread."
 
@@ -2083,17 +2812,17 @@ msgstr "Optional: {0}, {1}, {2}, {3}, and {4} to answer in the same thread."
 #. placeholder {2}: mono("bcc")
 #. placeholder {3}: mono("signature: true")
 #. placeholder {4}: mono("mail.messages.reply(message, { text })")
-#: src/app/pages/developers.tsx:110
+#: src/app/pages/developers.tsx:125
 msgid "developers.send_sdk_note"
 msgstr "Optional: {0}, {1}, {2}, {3}. To answer in the same thread, use {4}."
 
 #. js-lingui-explicit-id
-#: src/app/components/access-summary.tsx:41
+#: src/app/components/access-summary.tsx:55
 msgid "access.organize"
 msgstr "organize"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:39
+#: src/app/components/key-dialog.tsx:42
 msgid "keys.organize"
 msgstr "Organize"
 
@@ -2103,9 +2832,14 @@ msgid "thread.original"
 msgstr "Original .eml"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:180
+#: src/app/components/key-dialog.tsx:191
 msgid "keys.other_mailboxes"
 msgstr "Other mailboxes"
+
+#. js-lingui-explicit-id
+#: src/app/components/pager.tsx:56
+msgid "pager.page"
+msgstr "Page {item}"
 
 #. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:22
@@ -2113,7 +2847,12 @@ msgid "errors.page_title"
 msgstr "Page not found"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:105
+#: src/app/components/pager.tsx:41
+msgid "pager.label"
+msgstr "Pages"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:112
 msgid "admin.password"
 msgstr "Password"
 
@@ -2133,14 +2872,34 @@ msgid "setup.password_short"
 msgstr "Password too short: use 10 characters or more."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:398
+#: src/app/actions/sending.ts:39
+msgid "ses.bad_secret"
+msgstr "Paste the secret access key that goes with it."
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:104
+msgid "ses.status_paused"
+msgstr "Paused by AWS"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:520
 msgid "developers.status_pending"
 msgstr "pending"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:441
+#: src/app/pages/lists-views.tsx:123
+msgid "lists.name_hint"
+msgstr "People see it on the subscribe page and in every campaign's footer."
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:483
 msgid "admin.permanently_deletes_mailbox_all"
 msgstr "Permanently deletes the mailbox with all its messages and attachments. This can't be undone."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:472
+msgid "lists.person"
+msgstr "Person"
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:95
@@ -2148,13 +2907,13 @@ msgid "admin.pick_domain"
 msgstr "Pick a domain."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:283
-#: src/app/actions/admin.ts:300
+#: src/app/actions/admin.ts:289
+#: src/app/actions/admin.ts:306
 msgid "admin.pick_mailbox"
 msgstr "Pick a mailbox."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:273
+#: src/app/actions/admin.ts:279
 msgid "admin.pick_least_one_event"
 msgstr "Pick at least one event."
 
@@ -2174,12 +2933,27 @@ msgid "mfa.preparing"
 msgstr "Preparing…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:273
+#: src/app/components/list-csv.tsx:209
+msgid "csv.preview"
+msgstr "Preview import"
+
+#. js-lingui-explicit-id
+#: src/app/components/pager.tsx:42
+msgid "pager.previous"
+msgstr "Previous page"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:106
+msgid "ses.status_production"
+msgstr "Production"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:343
 msgid "developers.programs_using_key_are"
 msgstr "Programs using this key are refused from the next request. This can't be undone."
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:327
+#: src/app/components/key-dialog.tsx:407
 msgid "keys.programs_using_key_keep"
 msgstr "Programs using this key keep the same key; the new access applies from their next request."
 
@@ -2194,12 +2968,13 @@ msgid "mfa.qr_alt"
 msgstr "QR code for your authenticator app"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:473
+#: src/app/pages/developers.tsx:595
 msgid "developers.queued"
 msgstr "queued"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:346
+#: src/app/pages/developers.tsx:222
+#: src/app/pages/developers.tsx:461
 msgid "developers.quick_reference"
 msgstr "Quick reference"
 
@@ -2209,33 +2984,40 @@ msgid "editor.quote"
 msgstr "Quote"
 
 #. js-lingui-explicit-id
-#: src/app/components/access-summary.tsx:40
+#: src/app/components/access-summary.tsx:54
+#: src/app/components/access-summary.tsx:67
 msgid "access.read"
 msgstr "read"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:38
+#: src/app/components/key-dialog.tsx:41
+#: src/app/components/key-dialog.tsx:227
 msgid "keys.read"
 msgstr "Read"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:123
+#: src/app/pages/developers.tsx:138
 msgid "developers.read_mail"
 msgstr "Read mail"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:135
-#: src/app/pages/developers.tsx:136
+#: src/app/pages/developers.tsx:150
+#: src/app/pages/developers.tsx:151
 msgid "developers.reading_needs_key_read"
 msgstr "Reading needs a key with the Read permission on that mailbox, marking and moving needs Organize, and sending needs Send."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:143
+#: src/app/components/list-csv.tsx:114
+msgid "csv.reading"
+msgstr "Reading the file…"
+
+#. js-lingui-explicit-id
+#: src/app/pages/domains.tsx:139
 msgid "domains.receive_mail_adds_mx"
 msgstr "Receive mail (adds MX and SPF records)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:139
+#: src/app/pages/developers.tsx:154
 msgid "developers.receive_webhooks"
 msgstr "Receive webhooks"
 
@@ -2245,21 +3027,21 @@ msgid "auth.pitch"
 msgstr "Receive, read and answer mail for all your domains in one place. Your messages stay on your own Cloudflare account."
 
 #. js-lingui-explicit-id
+#: src/app/pages/domains.tsx:84
+#: src/app/pages/domains.tsx:87
 #: src/app/pages/domains.tsx:88
-#: src/app/pages/domains.tsx:91
-#: src/app/pages/domains.tsx:92
-#: src/app/pages/domains.tsx:93
-#: src/app/pages/domains.tsx:94
+#: src/app/pages/domains.tsx:89
+#: src/app/pages/domains.tsx:90
 msgid "domains.receiving_mx"
 msgstr "Receiving (MX)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:458
+#: src/app/pages/developers.tsx:580
 msgid "developers.recent_deliveries"
 msgstr "Recent deliveries"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:187
+#: src/app/pages/admin.tsx:198
 msgid "admin.recipients_see_next_address"
 msgstr "Recipients see it next to the address."
 
@@ -2269,7 +3051,7 @@ msgid "settings.sender_name_hint"
 msgstr "Recipients see this next to the address."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:68
+#: src/app/pages/security.tsx:70
 msgid "security.mfa_recommended"
 msgstr "Recommended. Your admin may also require it."
 
@@ -2279,12 +3061,19 @@ msgid "mfa.file_title"
 msgstr "Recovery codes for {email} on {host}"
 
 #. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:21
+#: src/app/components/sending-section.tsx:22
+#: src/app/components/sending-section.tsx:97
+msgid "ses.region"
+msgstr "Region"
+
+#. js-lingui-explicit-id
 #: src/app/pages/mailbox.tsx:315
 msgid "thread.images_blocked"
 msgstr "Remote images are blocked to protect your privacy."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:351
+#: src/app/pages/admin.tsx:320
 msgid "admin.remove"
 msgstr "Remove"
 
@@ -2294,6 +3083,12 @@ msgid "common.remove"
 msgstr "Remove"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: f.label
+#: src/app/pages/lists-views.tsx:340
+msgid "lists.remove_field"
+msgstr "Remove {0}"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: f.filename
 #: src/app/components/compose-form.tsx:534
 msgid "drafts.remove_file"
@@ -2301,23 +3096,23 @@ msgstr "Remove {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: u.name
-#: src/app/pages/admin.tsx:354
+#: src/app/pages/admin.tsx:323
 msgid "admin.remove_title"
 msgstr "Remove {0}?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:245
+#: src/app/pages/domains.tsx:241
 msgid "domains.remove_named"
 msgstr "Remove {d}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:246
+#: src/app/pages/domains.tsx:242
 msgid "domains.remove_title"
 msgstr "Remove {d}?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:230
-#: src/app/pages/domains.tsx:248
+#: src/app/pages/domains.tsx:226
+#: src/app/pages/domains.tsx:244
 msgid "domains.remove_domain"
 msgstr "Remove domain"
 
@@ -2340,14 +3135,19 @@ msgid "action.unstar"
 msgstr "Remove star"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:356
+#: src/app/pages/admin.tsx:325
 msgid "admin.remove_user"
 msgstr "Remove user"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:238
+#: src/app/pages/domains.tsx:234
 msgid "domains.remove_body"
 msgstr "Removes {d} from this app. Cloudflare settings stay as they are, so turn off the catch-all too if mail shouldn't reach this app anymore."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:565
+msgid "lists.delete_hint"
+msgstr "Removes the list and who is on it. People on no other list are removed too. Campaigns already sent keep their numbers."
 
 #. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:109
@@ -2384,27 +3184,37 @@ msgid "done.reply_sent"
 msgstr "Reply sent."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:272
-#: src/app/pages/admin.tsx:274
+#: src/app/components/sending-section.tsx:87
+msgid "ses.sandbox_link"
+msgstr "Request production access"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:247
+#: src/app/pages/admin.tsx:249
 msgid "admin.require_two_step_verification"
 msgstr "Require two-step verification for everyone"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:67
+#: src/app/pages/security.tsx:69
 msgid "security.mfa_required"
 msgstr "Required for everyone on this server."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:337
-#: src/app/pages/admin.tsx:342
+#: src/app/pages/admin.tsx:306
+#: src/app/pages/admin.tsx:311
 msgid "admin.reset_two_step"
 msgstr "Reset two-step"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: u.name
-#: src/app/pages/admin.tsx:340
+#: src/app/pages/admin.tsx:309
 msgid "admin.reset_title"
 msgstr "Reset two-step verification for {0}?"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:169
+msgid "csv.result"
+msgstr "Result"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
@@ -2413,39 +3223,69 @@ msgid "mailbox.search_results"
 msgstr "Results for “{q}” in {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:484
+#: src/app/pages/developers.tsx:606
 msgid "developers.retry_now"
 msgstr "Retry now"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:269
+#: src/app/components/list-csv.tsx:211
+msgid "csv.retry"
+msgstr "Retry remaining rows"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:66
+msgid "csv.step_review"
+msgstr "Review and import"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:339
 msgid "developers.revoke"
 msgstr "Revoke"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:274
+#: src/app/pages/developers.tsx:344
 msgid "developers.revoke_key"
 msgstr "Revoke key"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:262
+#: src/app/pages/developers.tsx:325
 msgid "developers.revoked"
 msgstr "Revoked"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:110
-#: src/app/pages/admin.tsx:111
-#: src/app/pages/admin.tsx:288
+#: src/app/pages/admin.tsx:117
+#: src/app/pages/admin.tsx:118
+#: src/app/pages/admin.tsx:264
 msgid "admin.role"
 msgstr "Role"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:205
+#: src/app/components/list-csv.tsx:167
+msgid "csv.row"
+msgstr "Row"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:243
+msgid "csv.columns_row"
+msgstr "Row {row} doesn't have as many cells as the header row. Check the separator, and quotes around cells that contain it."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:246
+msgid "csv.quotes_row"
+msgstr "Row {row} has a quote that isn't closed, or one in the middle of a cell. Put quotes around the whole cell, and double the quotes inside it."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:248
+msgid "csv.version_row"
+msgstr "Row {row}: leave the _gentlemail_csv column as escaped-v1, or empty on rows you added."
+
+#. js-lingui-explicit-id
+#: src/app/pages/domains.tsx:201
 msgid "domains.rules_priority"
 msgstr "Rules for a specific address, such as a forward to Gmail, still take priority over the catch-all. Mail to an address with no mailbox here is rejected."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:182
+#: src/app/pages/domains.tsx:178
 msgid "domains.run_once_from_apps"
 msgstr "Run once, from apps/mail, logged in to the Cloudflare account that owns the zone."
 
@@ -2460,33 +3300,49 @@ msgid "menu.theme_system"
 msgstr "Same as device"
 
 #. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:107
+msgid "ses.status_sandbox"
+msgstr "Sandbox"
+
+#. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:738
 #: src/app/pages/compose.tsx:86
 msgid "common.save"
 msgstr "Save"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:422
+#: src/app/components/list-menu.tsx:79
+#: src/app/pages/lists-views.tsx:505
+msgid "lists.save"
+msgstr "Save"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:464
 msgid "admin.save_access"
 msgstr "Save access"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:339
+#: src/app/components/key-dialog.tsx:420
 msgid "keys.save_access"
 msgstr "Save access"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:328
+#: src/app/pages/admin.tsx:297
 msgid "admin.save_changes"
 msgstr "Save changes"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:405
+#: src/app/pages/admin.tsx:447
 msgid "admin.save_details"
 msgstr "Save details"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:449
+#: src/app/components/list-csv.tsx:320
+msgid "csv.encoding"
+msgstr "Save the CSV as UTF-8, then upload it again."
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:571
 msgid "developers.save_webhook"
 msgstr "Save webhook"
 
@@ -2501,9 +3357,19 @@ msgid "drafts.saved"
 msgstr "Saved"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:137
+msgid "csv.saved_as"
+msgstr "Saved as"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:145
+msgid "csv.saved_as_for"
+msgstr "Saved as, for {header}"
+
+#. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:110
-#: src/app/components/action-form.tsx:170
-#: src/app/components/key-dialog.tsx:339
+#: src/app/components/action-form.tsx:180
+#: src/app/components/key-dialog.tsx:420
 msgid "common.saving"
 msgstr "Saving…"
 
@@ -2513,7 +3379,12 @@ msgid "drafts.saving"
 msgstr "Saving…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:374
+#: src/app/components/list-csv.tsx:131
+msgid "csv.columns_help"
+msgstr "Say what each column of your file is. One of them must be the email; the others can be ignored."
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:489
 msgid "developers.sdk_guide"
 msgstr "SDK guide"
 
@@ -2523,9 +3394,19 @@ msgid "mailbox.search_title"
 msgstr "Search"
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:442
+msgid "lists.search_placeholder"
+msgstr "Search by email or name"
+
+#. js-lingui-explicit-id
 #: src/app/pages/mailbox.tsx:125
 msgid "mailbox.search_label"
 msgstr "Search mail"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:441
+msgid "lists.search"
+msgstr "Search subscribers"
 
 #. js-lingui-explicit-id
 #: src/app/pages/mailbox.tsx:125
@@ -2533,7 +3414,12 @@ msgid "mailbox.search_placeholder"
 msgstr "Search this mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:45
+#: src/app/components/sending-section.tsx:27
+msgid "ses.secret_access_key"
+msgstr "Secret access key"
+
+#. js-lingui-explicit-id
+#: src/app/pages/security.tsx:47
 msgid "security.title"
 msgstr "Security"
 
@@ -2541,6 +3427,11 @@ msgstr "Security"
 #: src/app/components/user-menu.tsx:85
 msgid "menu.security"
 msgstr "Security"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:131
+msgid "admin.campaigns_right_hint"
+msgstr "See and manage every list and its subscribers' details. Admins always can."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: i.subject
@@ -2580,7 +3471,12 @@ msgid "drafts.select_hint"
 msgstr "Select drafts to delete several at once"
 
 #. js-lingui-explicit-id
-#: src/app/components/access-summary.tsx:42
+#: src/app/components/list-csv.tsx:124
+msgid "csv.semicolon"
+msgstr "Semicolon (;)"
+
+#. js-lingui-explicit-id
+#: src/app/components/access-summary.tsx:56
 msgid "access.send"
 msgstr "send"
 
@@ -2590,24 +3486,24 @@ msgid "composer.send"
 msgstr "Send"
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:40
+#: src/app/components/key-dialog.tsx:43
 msgid "keys.send"
 msgstr "Send"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:87
+#: src/app/pages/developers.tsx:101
 msgid "developers.send_email"
 msgstr "Send an email"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:422
+#: src/app/pages/developers.tsx:544
 msgid "developers.send_test_event"
 msgstr "Send test event"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:187
-#: src/app/pages/admin.tsx:209
-#: src/app/pages/admin.tsx:407
+#: src/app/pages/admin.tsx:198
+#: src/app/pages/admin.tsx:367
+#: src/app/pages/admin.tsx:449
 msgid "admin.sender_name"
 msgstr "Sender name"
 
@@ -2644,17 +3540,32 @@ msgid "folder.sent"
 msgstr "Sent"
 
 #. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:119
+msgid "csv.delimiter"
+msgstr "Separator"
+
+#. js-lingui-explicit-id
+#: src/app/components/connections.tsx:87
+msgid "connections.server_address"
+msgstr "Server address"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:64
+msgid "ses.no_key_body"
+msgstr "SES keys are stored encrypted with the SETTINGS_KEY secret, which this GentleMail doesn't have. Whoever runs it adds one, then SES can be connected."
+
+#. js-lingui-explicit-id
 #: src/app/pages/auth-views.tsx:193
 msgid "setup.no_token"
 msgstr "Set a one-time setup token first, then reload this page:"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:52
+#: src/app/pages/security.tsx:54
 msgid "security.required_mail"
 msgstr "Set it up below to open your mail."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:51
+#: src/app/pages/security.tsx:53
 msgid "security.required_back"
 msgstr "Set it up below; then you go back to where you were."
 
@@ -2664,8 +3575,13 @@ msgid "mfa.set_up"
 msgstr "Set up two-step verification"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:448
+#: src/app/pages/developers.tsx:570
 msgid "developers.settings"
+msgstr "Settings"
+
+#. js-lingui-explicit-id
+#: src/app/components/shell-view.tsx:206
+msgid "shell.campaign_settings"
 msgstr "Settings"
 
 #. js-lingui-explicit-id
@@ -2674,12 +3590,17 @@ msgid "done.settings_saved"
 msgstr "Settings saved."
 
 #. js-lingui-explicit-id
+#: src/app/components/list-menu.tsx:68
+msgid "lists.settings_menu"
+msgstr "Settings…"
+
+#. js-lingui-explicit-id
 #: src/app/pages/auth-views.tsx:191
 msgid "setup.title_no_token"
 msgstr "Setup"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:53
+#: src/app/pages/domains.tsx:49
 msgid "domains.setup_status"
 msgstr "Setup and status"
 
@@ -2689,7 +3610,7 @@ msgid "setup.token"
 msgstr "Setup token"
 
 #. js-lingui-explicit-id
-#: src/app/components/code-samples.tsx:59
+#: src/app/components/code-samples.tsx:89
 msgid "code.show_for"
 msgstr "Show examples for"
 
@@ -2699,7 +3620,7 @@ msgid "password.show"
 msgstr "Show password"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:429
+#: src/app/pages/developers.tsx:551
 msgid "developers.show_secret"
 msgstr "Show secret"
 
@@ -2719,12 +3640,12 @@ msgid "signin.submit"
 msgstr "Sign in"
 
 #. js-lingui-explicit-id
-#: src/app/pages/errors.tsx:68
+#: src/app/pages/errors.tsx:78
 msgid "errors.sign_in"
 msgstr "Sign in"
 
 #. js-lingui-explicit-id
-#: src/app/pages/errors.tsx:101
+#: src/app/pages/errors.tsx:111
 msgid "errors.switch_user"
 msgstr "Sign in as someone else"
 
@@ -2755,10 +3676,35 @@ msgid "mfa.turn_off_body"
 msgstr "Signing in will only need your password."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:427
-#: src/app/pages/developers.tsx:430
+#: src/app/pages/developers.tsx:549
+#: src/app/pages/developers.tsx:552
 msgid "developers.signing_secret"
 msgstr "Signing secret"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:31
+msgid "csv.duplicate"
+msgstr "Skip: duplicate address"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:27
+msgid "csv.erased"
+msgstr "Skip: erased address"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:28
+msgid "csv.invalid_email"
+msgstr "Skip: invalid email"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:29
+msgid "csv.invalid_field"
+msgstr "Skip: invalid field"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:30
+msgid "csv.invalid_language"
+msgstr "Skip: language must be en or fr"
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:177
@@ -2766,13 +3712,29 @@ msgid "admin.someone_already_signs_email"
 msgstr "Someone already signs in with that email."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:211
+#: src/app/actions/admin.ts:216
 msgid "admin.someone_else_already_signs"
 msgstr "Someone else already signs in with that email."
 
 #. js-lingui-explicit-id
+#: src/lib/webhooks.ts:12
+msgid "webhooks.event_subscribed"
+msgstr "Someone joined a list"
+
+#. js-lingui-explicit-id
+#: src/lib/webhooks.ts:13
+msgid "webhooks.event_unsubscribed"
+msgstr "Someone left a list"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:153
+msgid "lists.new_hint"
+msgstr "Something people subscribe to, such as Product updates or a monthly newsletter."
+
+#. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:57
 #: src/app/components/compose-form.tsx:190
+#: src/app/components/list-csv.tsx:36
 msgid "common.failed_connection_generic"
 msgstr "Something went wrong. Check your connection and try again."
 
@@ -2794,7 +3756,7 @@ msgid "mailbox.spam_note"
 msgstr "Spam is deleted automatically after {SPAM_RETENTION_DAYS} days. Marking a conversation “Not spam” keeps that sender in your inbox from now on."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:101
+#: src/app/pages/domains.tsx:97
 msgid "domains.spf_no_cf"
 msgstr "SPF doesn't include Cloudflare: {spf}"
 
@@ -2820,19 +3782,39 @@ msgid "dock.replace_title"
 msgstr "Start another message?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:212
+#: src/app/pages/admin.tsx:370
 msgid "admin.status"
 msgstr "Status"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:327
+#: src/app/pages/lists-views.tsx:473
+msgid "lists.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:100
+msgid "ses.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:85
+msgid "csv.steps"
+msgstr "Steps"
+
+#. js-lingui-explicit-id
+#: src/app/actions/admin.ts:333
 msgid "admin.still_failing_retried_automatically"
 msgstr "Still failing. It's retried automatically."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:493
+#: src/app/pages/developers.tsx:615
 msgid "developers.stops_all_deliveries_removes"
 msgstr "Stops all deliveries and removes their history."
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:27
+msgid "ses.secret_hint"
+msgstr "Stored encrypted. Use keys made for GentleMail only, with the policy in the docs."
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:438
@@ -2845,12 +3827,37 @@ msgid "composer.subject"
 msgstr "Subject"
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:62
+msgid "lists.source_page"
+msgstr "Subscribe page"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:54
+msgid "lists.status_subscribed"
+msgstr "Subscribed"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:167
+msgid "lists.subscriber_added"
+msgstr "Subscriber added."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:190
+msgid "lists.subscriber_saved"
+msgstr "Subscriber saved."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:424
+msgid "lists.subscribers"
+msgstr "Subscribers"
+
+#. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:441
 msgid "editor.subscript"
 msgstr "Subscript"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:396
+#: src/app/pages/developers.tsx:518
 msgid "developers.status_success"
 msgstr "success"
 
@@ -2865,14 +3872,19 @@ msgid "switcher.label"
 msgstr "Switch mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:315
+#: src/app/actions/admin.ts:321
 msgid "admin.test_event_delivered"
 msgstr "Test event delivered."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:315
+#: src/app/actions/admin.ts:321
 msgid "admin.test_event_failed_see"
 msgstr "Test event failed. See the delivery log."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:70
+msgid "lists.type_text"
+msgstr "Text"
 
 #. js-lingui-explicit-id
 #: src/app/actions/security.ts:47
@@ -2916,24 +3928,29 @@ msgid "flash.recovery_last"
 msgstr "That was your last recovery code. Make new ones now."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:175
+#: src/app/pages/oauth.tsx:174
 msgid "oauth.bad_redirect"
 msgstr "The app asked to send you back to an address it didn't register. Nothing was shared."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:283
+#: src/app/pages/oauth-views.tsx:40
 msgid "oauth.check_site"
 msgstr "The app picks its own name, so check this address instead: for Claude it is the website claude.ai. If you didn't just start connecting an assistant yourself, choose Cancel."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:287
+#: src/app/pages/oauth-views.tsx:44
 msgid "oauth.check"
 msgstr "The app picks its own name, so check this address instead. If you didn't just start connecting an assistant yourself, choose Cancel."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:182
+#: src/app/pages/oauth.tsx:181
 msgid "oauth.broken"
 msgstr "The app's sign-in request is broken ({detail}). Nothing was shared. Tell the app's makers, or try another app."
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:230
+msgid "admin.sub"
+msgstr "The domains, people and mailboxes of this app, and the programs and assistants that use it."
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-form.tsx:428
@@ -2956,7 +3973,12 @@ msgid "drafts.remove_failed"
 msgstr "The file couldn't be removed. Try again."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:458
+#: src/app/components/list-csv.tsx:181
+msgid "csv.first_100"
+msgstr "The first 100 rows. Download the results for all of them."
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:580
 msgid "developers.last_30_attempts_newest"
 msgstr "The last 30 attempts, newest first."
 
@@ -2977,12 +3999,17 @@ msgid "errors.message_limit"
 msgstr "The message and its attachments exceed the 25 MB limit."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:195
+#: src/app/components/sending-section.tsx:138
+msgid "ses.change_keys_hint"
+msgstr "The new keys are checked with SES before they replace the saved ones."
+
+#. js-lingui-explicit-id
+#: src/app/actions/admin.ts:198
 msgid "admin.new_password_needs_least"
 msgstr "The new password needs at least 10 characters."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:440
+#: src/app/pages/developers.tsx:562
 msgid "developers.old_one_stops_working"
 msgstr "The old one stops working right away, so deliveries fail until your receiver uses the new one."
 
@@ -3002,14 +4029,24 @@ msgid "admin.password_needs_least_10"
 msgstr "The password needs at least 10 characters."
 
 #. js-lingui-explicit-id
+#: src/app/actions/sending.ts:28
+msgid "ses.err_sealed"
+msgstr "The saved keys can't be read with this SETTINGS_KEY (it changed). Connect SES again."
+
+#. js-lingui-explicit-id
 #: src/lib/spam.ts:97
 msgid "spam.dmarc"
 msgstr "The sender's domain didn't confirm it sent this (DMARC failed)."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:272
+#: src/app/actions/admin.ts:278
 msgid "admin.url_must_start_https"
 msgstr "The URL must start with https://."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:122
+msgid "lists.field_key_format"
+msgstr "The variable name uses lowercase letters, digits and _, and starts with a letter."
 
 #. js-lingui-explicit-id
 #: src/app/pages/compose.tsx:76
@@ -3032,19 +4069,49 @@ msgid "errors.page_body"
 msgstr "There's nothing at this address. The link may be mistyped or out of date."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:355
+#: src/app/actions/sending.ts:23
+msgid "ses.err_permission"
+msgstr "These keys work, but aren't allowed to read the SES account. Give them the policy in the docs (it includes ses:GetAccount)."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:194
+msgid "csv.consent"
+msgstr "These people agreed to receive this list."
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:324
 msgid "admin.they_lose_access_straight"
 msgstr "They lose access straight away. Mailboxes and mail are kept."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:262
+#: src/app/pages/admin.tsx:164
 msgid "admin.they_sign_email_password"
 msgstr "They sign in with this email and password."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:167
+#: src/app/pages/lists-views.tsx:518
+msgid "lists.unsubscribe_body"
+msgstr "They stop getting this list's campaigns. You can't subscribe them again: only they can, from the subscribe page."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:386
+msgid "lists.add_subscriber_hint"
+msgstr "They're subscribed at once, with no confirmation email."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:132
+msgid "lists.confirm_hint"
+msgstr "They're subscribed once they click the link, which keeps typos and bots off the list. Turn it off for a list your product fills, whose people already agreed. People you add yourself or through the API are never asked."
+
+#. js-lingui-explicit-id
+#: src/app/pages/oauth.tsx:166
 msgid "oauth.not_registered"
 msgstr "This app isn't registered on this server, or its registration expired. Remove the server in the app and add it again."
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:407
+msgid "updates.tab_sub"
+msgstr "This app runs GentleMail {__APP_VERSION__}. When a newer one is out, admins see it next to the version at the bottom of the sidebar."
 
 #. js-lingui-explicit-id
 #: src/app/actions/connections.ts:22
@@ -3057,7 +4124,22 @@ msgid "errors.message_body"
 msgstr "This conversation isn't in this mailbox. It may have been deleted for good, or the link is wrong."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:326
+#: src/app/components/list-csv.tsx:244
+msgid "csv.columns"
+msgstr "This CSV has more than 100 columns."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:240
+msgid "csv.empty"
+msgstr "This CSV has no rows under its header row."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:238
+msgid "csv.too_big"
+msgstr "This CSV is too big: at most 10,000 rows and 5 MiB. Split it into several files."
+
+#. js-lingui-explicit-id
+#: src/app/actions/admin.ts:332
 msgid "admin.delivery_no_longer_exists"
 msgstr "This delivery no longer exists."
 
@@ -3089,9 +4171,35 @@ msgid "drafts.gone"
 msgstr "This draft was sent or discarded in another window."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:246
+#: src/app/actions/sending.ts:14
+msgid "ses.no_settings_key"
+msgstr "This GentleMail has no SETTINGS_KEY secret, which the SES keys are encrypted with. Whoever runs it sets one (see the docs), then you can connect SES."
+
+#. js-lingui-explicit-id
+#: src/app/actions/admin.ts:251
 msgid "admin.key_no_longer_exists"
 msgstr "This key no longer exists or was revoked."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:130
+msgid "lists.field_exists"
+msgstr "This list already has a field called {key}."
+
+#. js-lingui-explicit-id
+#: src/app/pages/errors.tsx:48
+msgid "errors.list_body"
+msgstr "This list doesn't exist. It may have been deleted, or the link is wrong."
+
+#. js-lingui-explicit-id
+#: src/app/actions/list-csv.ts:16
+#: src/app/actions/lists.ts:31
+msgid "lists.list_gone"
+msgstr "This list no longer exists."
+
+#. js-lingui-explicit-id
+#: src/app/actions/list-csv.ts:22
+msgid "csv.fields_changed"
+msgstr "This list's fields changed. Review the column mapping and preview again. Completed batches stay saved."
 
 #. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:28
@@ -3127,12 +4235,39 @@ msgid "drafts.keep_mine"
 msgstr "This one"
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:393
+msgid "lists.consent"
+msgstr "This person agreed to receive this list"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:161
+#: src/app/actions/lists.ts:188
+msgid "lists.erased"
+msgstr "This person asked to be erased. They can only come back by subscribing again themselves."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:182
+#: src/app/actions/lists.ts:214
+msgid "lists.subscriber_gone"
+msgstr "This person is no longer on the list."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:199
+msgid "lists.not_subscribed"
+msgstr "This person isn't subscribed to this list."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:163
+msgid "lists.left_kept"
+msgstr "This person unsubscribed from this list, so they stay off it. Their details were updated."
+
+#. js-lingui-explicit-id
 #: src/app/actions/signature-errors.ts:7
 msgid "errors.signature_long"
 msgstr "This signature is too long."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:189
+#: src/app/actions/admin.ts:192
 msgid "admin.user_no_longer_exists"
 msgstr "This user no longer exists."
 
@@ -3147,24 +4282,24 @@ msgid "errors.webhook_body"
 msgstr "This webhook doesn't exist. It may have been deleted, or the link is wrong."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:314
+#: src/app/actions/admin.ts:320
 msgid "admin.webhook_no_longer_exists"
 msgstr "This webhook no longer exists."
 
 #. js-lingui-explicit-id
 #: src/app/http.ts:21
 msgid "flash.nothing_ticked"
-msgstr "Tick Read, Organize or Send on at least one line, or choose Cancel."
+msgstr "Tick at least one permission, or choose Cancel."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:248
+#: src/app/actions/admin.ts:254
 msgid "admin.tick_read_organize_send_2"
-msgstr "Tick Read, Organize or Send on at least one line, or revoke the key instead."
+msgstr "Tick Read, Organize or Send on at least one line, or Read or Write on a list, or revoke the key instead."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:234
+#: src/app/actions/admin.ts:239
 msgid "admin.tick_read_organize_send"
-msgstr "Tick Read, Organize or Send on at least one line."
+msgstr "Tick Read, Organize or Send on at least one line, or Read or Write on a list."
 
 #. js-lingui-explicit-id
 #: src/app/components/mfa-panel.tsx:170
@@ -3237,13 +4372,12 @@ msgid "mfa.turn_on_first"
 msgstr "Turn on two-step verification first."
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:163
+#: src/app/pages/domains.tsx:159
 msgid "domains.turned_off"
 msgstr "Turned off"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:289
-#: src/app/pages/admin.tsx:308
+#: src/app/pages/admin.tsx:265
 msgid "admin.two_step"
 msgstr "Two-step"
 
@@ -3253,7 +4387,7 @@ msgid "verify.title"
 msgstr "Two-step verification"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:64
+#: src/app/pages/security.tsx:66
 msgid "security.mfa_title"
 msgstr "Two-step verification"
 
@@ -3284,7 +4418,7 @@ msgid "mfa.off_done"
 msgstr "Two-step verification is off."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:57
+#: src/app/pages/security.tsx:59
 msgid "security.on"
 msgstr "Two-step verification is on."
 
@@ -3295,14 +4429,35 @@ msgid "mfa.reset_done"
 msgstr "Two-step verification reset for {0}. They sign in with their password and set it up again; their assistants are disconnected."
 
 #. js-lingui-explicit-id
-#: src/app/components/action-form.tsx:234
+#: src/app/pages/lists-views.tsx:312
+#: src/app/pages/lists-views.tsx:315
+msgid "lists.field_type"
+msgstr "Type"
+
+#. js-lingui-explicit-id
+#: src/app/components/action-form.tsx:244
 msgid "common.type_to_confirm"
 msgstr "Type {confirmText} to confirm"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:119
+msgid "lists.field_key_needed"
+msgstr "Type a variable for this field, such as company: its name has no letters a variable can use."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:148
 msgid "admin.type_exact_address_confirm"
 msgstr "Type the exact address to confirm."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:102
+msgid "lists.type_name"
+msgstr "Type the list's name to delete it."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:215
+msgid "lists.type_email"
+msgstr "Type their address to erase them."
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:437
@@ -3315,7 +4470,7 @@ msgid "common.undo"
 msgstr "Undo"
 
 #. js-lingui-explicit-id
-#: src/app/pages/domains.tsx:124
+#: src/app/pages/domains.tsx:120
 msgid "domains.state_error"
 msgstr "Unknown"
 
@@ -3330,12 +4485,60 @@ msgid "errors.unknown_language"
 msgstr "Unknown language."
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:514
+#: src/app/pages/lists-views.tsx:522
+msgid "lists.unsubscribe"
+msgstr "Unsubscribe"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: m.email
+#: src/app/pages/lists-views.tsx:517
+msgid "lists.unsubscribe_title"
+msgstr "Unsubscribe {0}?"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:56
+msgid "lists.status_unsubscribed"
+msgstr "Unsubscribed"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:162
+msgid "csv.kept_off"
+msgstr "Unsubscribed and bounced people stay off the list, even when their details are updated. Erased addresses are skipped."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:201
+msgid "lists.unsubscribed"
+msgstr "Unsubscribed. They won't get this list's campaigns any more."
+
+#. js-lingui-explicit-id
 #: src/app/components/compose-form.tsx:587
 msgid "composer.files_limit"
 msgstr "Up to 25 MB in total"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:52
+#: src/app/components/list-csv.tsx:25
+msgid "csv.updated"
+msgstr "Update details"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:26
+msgid "csv.left"
+msgstr "Update details; stays off the list"
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:406
+#: src/app/pages/developers.tsx:223
+msgid "updates.tab"
+msgstr "Updates"
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:84
+msgid "csv.help"
+msgstr "Upload up to 10,000 people (5 MiB), map the columns, then review before importing. Nothing is saved until you confirm."
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:59
 msgid "developers.url"
 msgstr "URL"
 
@@ -3356,9 +4559,9 @@ msgid "admin.use_letters_numbers_dots"
 msgstr "Use letters, numbers, dots, dashes or + before the @."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:347
-msgid "developers.use_javascript_sdk_call"
-msgstr "Use the JavaScript SDK, or call the HTTP API from any language. Each example runs as is with a key from above."
+#: src/app/pages/developers.tsx:462
+msgid "developers.use_sdk_or_http"
+msgstr "Use the JavaScript SDK, or call the HTTP API from any language. Each example runs as is with one of your API keys."
 
 #. js-lingui-explicit-id
 #: src/app/actions/security.ts:101
@@ -3366,19 +4569,35 @@ msgid "mfa.reset_self"
 msgstr "Use your own Security page to change your two-step verification."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:222
+#: src/app/actions/admin.ts:227
 msgid "admin.user_removed_their_mailboxes"
 msgstr "User removed. Their mailboxes and mail are kept."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:213
+#: src/app/actions/admin.ts:218
 msgid "admin.user_saved"
 msgstr "User saved."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:252
+#: src/app/pages/admin.tsx:242
+#: src/app/pages/developers.tsx:217
 msgid "admin.users"
 msgstr "Users"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:77
+msgid "ses.paused_body"
+msgstr "Usually after too many bounces or complaints. Nothing can be sent until it's resumed in the AWS console."
+
+#. js-lingui-explicit-id
+#: src/app/components/list-csv.tsx:115
+msgid "csv.drop_hint"
+msgstr "UTF-8, with a header row. A file exported from a list works as it is."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:307
+msgid "lists.field_variable"
+msgstr "Variable"
 
 #. js-lingui-explicit-id
 #: src/app/pages/auth-views.tsx:161
@@ -3396,17 +4615,22 @@ msgid "dock.view"
 msgstr "View message"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:304
+#: src/app/pages/lists-views.tsx:55
+msgid "lists.status_pending"
+msgstr "Waiting for confirmation"
+
+#. js-lingui-explicit-id
+#: src/app/pages/developers.tsx:416
 msgid "developers.we_post_signed_json"
 msgstr "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:290
+#: src/app/actions/admin.ts:296
 msgid "admin.webhook_added_copy_signing"
 msgstr "Webhook added. Copy the signing secret into your receiver."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:343
+#: src/app/actions/admin.ts:349
 msgid "admin.webhook_deleted"
 msgstr "Webhook deleted."
 
@@ -3416,13 +4640,15 @@ msgid "errors.webhook_title"
 msgstr "Webhook not found"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:304
+#: src/app/actions/admin.ts:310
 msgid "admin.webhook_saved"
 msgstr "Webhook saved."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:303
-#: src/app/pages/developers.tsx:382
+#: src/app/pages/developers.tsx:221
+#: src/app/pages/developers.tsx:415
+#: src/app/pages/developers.tsx:497
+#: src/app/pages/developers.tsx:542
 msgid "developers.webhooks"
 msgstr "Webhooks"
 
@@ -3430,6 +4656,22 @@ msgstr "Webhooks"
 #: src/app/components/update-notice.tsx:76
 msgid "updates.changes"
 msgstr "What changed"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: variable("company")
+#: src/app/pages/lists-views.tsx:287
+msgid "lists.fields_hint"
+msgstr "What else you keep about subscribers, beyond their email, name and language. Each field is a variable in campaigns, such as {0}."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:169
+msgid "lists.sub"
+msgstr "What people subscribe to. Campaigns are sent to one or more lists."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:126
+msgid "lists.description_hint"
+msgstr "What subscribers get, and how often. Shown on the subscribe page."
 
 #. js-lingui-explicit-id
 #: src/app/pages/drafts-views.tsx:35
@@ -3442,17 +4684,22 @@ msgid "drafts.discard_body"
 msgstr "What you wrote and the files you added are deleted. This can't be undone."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:415
+#: src/app/pages/admin.tsx:457
 msgid "admin.when_off_mail_rejected"
 msgstr "When off, mail to it is rejected and it can't send."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:191
+#: src/app/components/sending-section.tsx:21
+msgid "ses.region_hint"
+msgstr "Where your SES account is, as in the AWS console (eu-west-1, us-east-1…)."
+
+#. js-lingui-explicit-id
+#: src/app/pages/admin.tsx:202
 msgid "admin.who_can_use"
 msgstr "Who can use it"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:421
+#: src/app/pages/admin.tsx:463
 msgid "admin.who_can_use_mailbox"
 msgstr "Who can use this mailbox"
 
@@ -3462,9 +4709,19 @@ msgid "signature.logo_width"
 msgstr "Width: {width} px"
 
 #. js-lingui-explicit-id
-#: src/app/components/action-form.tsx:254
+#: src/app/components/action-form.tsx:264
 msgid "common.working"
 msgstr "Working…"
+
+#. js-lingui-explicit-id
+#: src/app/components/access-summary.tsx:67
+msgid "access.write"
+msgstr "write"
+
+#. js-lingui-explicit-id
+#: src/app/components/key-dialog.tsx:228
+msgid "keys.write"
+msgstr "Write"
 
 #. js-lingui-explicit-id
 #: src/app/actions/mail.ts:196
@@ -3482,17 +4739,17 @@ msgid "signin.wrong_credentials"
 msgstr "Wrong email or password."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:110
+#: src/app/pages/admin.tsx:117
 msgid "admin.role_own"
 msgstr "You can't change your own role."
 
 #. js-lingui-explicit-id
-#: src/app/pages/oauth.tsx:300
+#: src/app/pages/oauth-views.tsx:57
 msgid "oauth.nothing"
 msgstr "You can't open any mailbox yet, so there is nothing to share. Ask an admin."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:220
+#: src/app/actions/admin.ts:225
 msgid "admin.cant_remove_yourself"
 msgstr "You can't remove yourself."
 
@@ -3507,7 +4764,7 @@ msgid "errors.no_mailbox_access"
 msgstr "You don't have access to this mailbox."
 
 #. js-lingui-explicit-id
-#: src/app/pages/errors.tsx:48
+#: src/app/pages/errors.tsx:53
 msgid "errors.mailbox_restricted_body"
 msgstr "You don't have permission to view this mailbox. Ask an admin to give you access."
 
@@ -3534,18 +4791,18 @@ msgid "spam.sender_blocked"
 msgstr "You marked this sender as spam."
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:313
+#: src/app/pages/developers.tsx:404
 msgid "developers.youll_get_signing_secret"
 msgstr "You'll get its signing secret on the next screen."
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:145
+#: src/app/pages/admin.tsx:147
 msgid "admin.youll_get_steps_connect"
 msgstr "You'll get the steps that connect it to Cloudflare Email next."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: user.email
-#: src/app/pages/errors.tsx:90
+#: src/app/pages/errors.tsx:100
 msgid "errors.signed_in_as"
 msgstr "You're signed in as <0>{0}</0>."
 
@@ -3555,7 +4812,7 @@ msgid "mfa.turn_off_required"
 msgstr "Your admin requires two-step verification, so you'll be asked to set it up again straight away. Use this to move it to a new phone."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:49
+#: src/app/pages/security.tsx:51
 msgid "security.required"
 msgstr "Your admin requires two-step verification."
 
@@ -3565,7 +4822,7 @@ msgid "mfa.new_codes_body"
 msgstr "Your current recovery codes stop working, and you get 10 new ones."
 
 #. js-lingui-explicit-id
-#: src/app/components/key-dialog.tsx:183
+#: src/app/components/key-dialog.tsx:194
 msgid "keys.your_mailboxes"
 msgstr "Your mailboxes"
 
@@ -3580,7 +4837,7 @@ msgid "signature.placeholder"
 msgstr "Your name, what you do, your website…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/developers.tsx:427
+#: src/app/pages/developers.tsx:549
 msgid "developers.receiver_uses_check_request"
 msgstr "Your receiver uses it to check that a request really comes from this app."
 

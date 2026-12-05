@@ -1,3 +1,13 @@
+import { exportListCsv } from "@/app/pages/list-csv";
+import {
+  deleteSubscriberHandler,
+  listHandler as listApiHandler,
+  listsHandler,
+  patchSubscriberHandler,
+  putSubscribersHandler,
+  subscriberHandler,
+  subscribersHandler,
+} from "@/app/api-lists";
 import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { render, route } from "rwsdk/router";
@@ -8,7 +18,7 @@ import { chooseLocale, createI18n, followRequestI18n, isLocale, localeCookie, lo
 import { Document } from "@/app/document";
 import { setCommonHeaders } from "@/app/headers";
 import { checkOrigin, cors, redirect, requireSignedIn, requireUser } from "@/app/http";
-import { pageNotFound, requireAdmin, requireFolder, requireMailbox, requireRecord, requireThread } from "@/app/access";
+import { pageNotFound, requireAdmin, requireCampaigns, requireFolder, requireMailbox, requireRecord, requireThread } from "@/app/access";
 import { AdminMailboxPage, AdminPage } from "@/app/pages/admin";
 import { AdminDomainPage } from "@/app/pages/domains";
 import { Button } from "@/app/components/ui/button";
@@ -16,6 +26,8 @@ import { AuthCard, LoginPage, LoginVerifyPage, SetupPage, loginAction, loginVeri
 import { SecurityPage } from "@/app/pages/security";
 import { ComposePage, SettingsPage } from "@/app/pages/compose";
 import { DraftsPage } from "@/app/pages/drafts";
+import { ListPage, ListsPage } from "@/app/pages/lists";
+import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
 import { attachmentHandler, bodyHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
@@ -76,6 +88,7 @@ const app = defineApp([
   // Raw (non-HTML-document) endpoints
   route("/logout", { post: logoutAction }),
   route("/attachments/:id", [requireUser, attachmentHandler]),
+  route("/lists/:id/export.csv", [requireUser, requireCampaigns, exportListCsv]),
   route("/raw/:id", [requireUser, rawHandler]),
   route("/signature-logo/:mailboxId", [requireUser, signatureLogoHandler]),
   route("/body/:id", [requireUser, bodyHandler]),
@@ -85,6 +98,10 @@ const app = defineApp([
   route("/api/v1/messages", { get: listHandler }),
   route("/api/v1/messages/:id", { get: messageHandler, post: messageActionHandler }),
   route("/api/v1/attachments/:id", { get: attachmentApiHandler }),
+  route("/api/v1/lists", { get: listsHandler }),
+  route("/api/v1/lists/:id", { get: listApiHandler }),
+  route("/api/v1/lists/:id/subscribers", { get: subscribersHandler, put: putSubscribersHandler }),
+  route("/api/v1/lists/:id/subscribers/:subscriber", { get: subscriberHandler, patch: patchSubscriberHandler, delete: deleteSubscriberHandler }),
   route("/api/*", apiNotFound),
   // MCP for AI assistants (src/app/mcp.ts), and OAuth so they connect by signing in (src/app/pages/oauth.tsx).
   // These answer browser-based assistants too (CORS); they read tokens, never cookies.
@@ -120,12 +137,24 @@ const app = defineApp([
 
     // Pages. Their forms call server functions (src/app/actions), which rwsdk
     // posts to the page URL itself; each function checks access on its own too.
-    route("/admin", [requireAdmin, AdminPage]),
+    // Admin's tabs: Domains (also /admin), Users, Mailboxes, then the API tabs, and Updates last.
+    route("/admin", [requireAdmin, (ri) => AdminPage(ri, "domains")]),
+    route("/admin/domains", [requireAdmin, (ri) => AdminPage(ri, "domains")]),
+    route("/admin/users", [requireAdmin, (ri) => AdminPage(ri, "users")]),
+    route("/admin/mailboxes", [requireAdmin, (ri) => AdminPage(ri, "mailboxes")]),
+    route("/admin/updates", [requireAdmin, (ri) => AdminPage(ri, "updates")]),
     route("/admin/api", [requireAdmin, DevelopersPage]),
+    route("/admin/api/:tab", [requireAdmin, DevelopersPage]),
     route("/admin/webhooks/:id", [requireAdmin, requireRecord("webhooks", "webhook"), WebhookPage]),
     route("/admin/domains/:id", [requireAdmin, requireRecord("domains", "domain"), AdminDomainPage]),
     route("/admin/mailboxes/:id", [requireAdmin, requireRecord("mailboxes", "mailbox"), AdminMailboxPage]),
-    route("/admin/users/:id", [requireAdmin, () => redirect("/admin")]),
+    route("/admin/users/:id", [requireAdmin, () => redirect("/admin/users")]),
+
+    // Lists people subscribe to: admins, and people an admin gave the Campaigns right.
+    route("/lists", [requireCampaigns, ListsPage]),
+    route("/lists/:id", [requireCampaigns, requireRecord("lists", "list"), ListPage]),
+    // Campaign settings (Amazon SES): admins only, as the keys are.
+    route("/campaigns/settings", [requireAdmin, CampaignSettingsPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),

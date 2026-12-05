@@ -18,7 +18,7 @@ const FLASH = {
   too_many_codes: msg({ id: "flash.too_many_codes", message: "Too many wrong codes. Enter your password again." }),
   recovery_used: msg({ id: "flash.recovery_used", message: "Signed in with a recovery code. Each code works only once." }),
   recovery_last: msg({ id: "flash.recovery_last", message: "That was your last recovery code. Make new ones now." }),
-  nothing_ticked: msg({ id: "flash.nothing_ticked", message: "Tick Read, Organize or Send on at least one line, or choose Cancel." }),
+  nothing_ticked: msg({ id: "flash.nothing_ticked", message: "Tick at least one permission, or choose Cancel." }),
 } as const;
 export type FlashCode = keyof typeof FLASH;
 

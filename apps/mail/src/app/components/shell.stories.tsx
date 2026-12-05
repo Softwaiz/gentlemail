@@ -44,7 +44,7 @@ const meta = {
     children: <Placeholder />,
   },
   argTypes: {
-    folder: { control: "select", options: ["inbox", "sent", "drafts", "archive", "spam", "trash", "settings", "admin", "api", "security"] },
+    folder: { control: "select", options: ["inbox", "sent", "drafts", "archive", "spam", "trash", "settings", "admin", "security"] },
     children: { control: false },
   },
 } satisfies Meta<typeof ShellView>;
@@ -72,8 +72,23 @@ export const NoUnread: Story = { args: { unread: {} } };
 /** A lot of unread mail: the badge shows the full number, there is no "99+" today. */
 export const ManyUnread: Story = { args: { unread: { inbox: 1234, spam: 87, archive: 99 } } };
 
-/** A member: no Admin, no API & webhooks, no version. */
-export const Member: Story = { args: { user: member, groups: [groups[0]] } };
+/** A member: no Admin, no API & webhooks, no version, and no Lists. */
+export const Member: Story = {
+  args: { user: member, groups: [groups[0]] },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("link", { name: "Lists" })).toBeNull();
+  },
+};
+
+/** A member an admin gave the Campaigns right: Lists, and still no Admin. */
+export const MemberWithLists: Story = {
+  args: { user: { ...member, campaigns: true }, groups: [groups[0]], folder: "lists", mailboxId: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("link", { name: "Lists" })).toHaveAttribute("aria-current", "page");
+    await expect(canvas.queryByRole("link", { name: "Admin" })).toBeNull();
+  },
+};
 
 /** Signed in, but no mailbox to open yet. */
 export const NoMailbox: Story = { args: { user: member, groups: [], mailboxId: undefined, folder: undefined } };

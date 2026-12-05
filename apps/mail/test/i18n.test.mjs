@@ -33,7 +33,7 @@ function catalog(locale) {
 const screens = files(join(root, "app")).filter((f) => f.endsWith(".tsx") && !f.endsWith(".stories.tsx") && !f.includes("/components/ui/"));
 
 // Text that is the same in every language: names, code and examples of code.
-const ALLOWED = new Set(["SPF", "DMARC", "HTTP", "GentleMail", "npm install gentlemail", "English", "Français"]);
+const ALLOWED = new Set(["SPF", "DMARC", "HTTP", "GentleMail", "npm install gentlemail", "English", "Français", "AKIA…"]);
 
 test("no text is written straight in a page or component", () => {
   const found = [];
@@ -82,7 +82,31 @@ test("the English catalog has exactly the keys and words in the code", async () 
 test("every English key is translated into French, with the same placeholders", () => {
   const en = catalog("en");
   const fr = catalog("fr");
-  const placeholders = (s) => [...new Set([...s.matchAll(/\{(\w+)[,}]|<\/?(\d+)>/g)].map((m) => m[1] ?? `<${m[2]}>`))].sort();
+  // The arguments ({name}, {n, plural, …}) and tags (<0>) of a message. Inside a plural or select, the branches'
+  // braces ("one {subscriber}") hold words, and placeholders within them still count.
+  const placeholders = (s) => {
+    const found = new Set([...s.matchAll(/<\/?(\d+)>/g)].map((m) => `<${m[1]}>`));
+    const stack = []; // "branches" right inside a plural/select, "text" in a branch or at the top
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === "}") stack.pop();
+      if (s[i] !== "{") continue;
+      if (stack.at(-1) === "branches") {
+        stack.push("text");
+        continue;
+      }
+      const m = /^\{\s*(\w+)\s*(?:,\s*(\w+))?/.exec(s.slice(i));
+      if (!m) continue;
+      found.add(m[1]);
+      if (m[2]) stack.push("branches");
+      else {
+        i = s.indexOf("}", i); // a plain {name}
+        if (i < 0) break;
+      }
+    }
+    return [...found].sort();
+  };
+  assert.deepEqual(placeholders("{n, plural, =0 {nobody} one {# {name}} other {all}}"), ["n", "name"]);
+  assert.deepEqual(placeholders("Sent to one {count} person <0>here</0>"), ["<0>", "count"]);
   const problems = [];
   for (const [key, text] of en) {
     const french = fr.get(key);

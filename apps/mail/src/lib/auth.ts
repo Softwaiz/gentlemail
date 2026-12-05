@@ -12,6 +12,8 @@ export type User = {
   mustSetUpMfa: boolean;
   /** The language they picked (lib/i18n.ts), or null to follow their browser. */
   language: string | null;
+  /** May see and manage lists, subscribers and campaigns. Admins always may. */
+  campaigns: boolean;
 };
 
 const COOKIE = "kb_session";
@@ -102,17 +104,17 @@ export async function getUserFromRequest(request: Request): Promise<User | null>
   const token = readCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.role, u.language, u.mfa_enabled_at IS NOT NULL AS mfa,
+    `SELECT u.id, u.email, u.name, u.role, u.language, u.can_campaign AS campaigns, u.mfa_enabled_at IS NOT NULL AS mfa,
        EXISTS (SELECT 1 FROM settings WHERE key = 'require_mfa' AND value = '1') AS required
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.id = ? AND s.expires_at > ?`,
   )
     .bind(await sha256(token), now())
-    .first<Omit<User, "mfa" | "mustSetUpMfa"> & { mfa: number; required: number }>();
+    .first<Omit<User, "mfa" | "mustSetUpMfa" | "campaigns"> & { mfa: number; required: number; campaigns: number }>();
   if (!row) return null;
   const { required, ...user } = row;
-  return { ...user, mfa: !!row.mfa, mustSetUpMfa: !!required && !row.mfa };
+  return { ...user, mfa: !!row.mfa, mustSetUpMfa: !!required && !row.mfa, campaigns: row.role === "admin" || !!row.campaigns };
 }
 
 /* ---------- Second step of a sign-in ---------- */

@@ -5,7 +5,7 @@ import { signatureProblemText } from "@/app/actions/signature-errors";
 import { readSignature } from "@/lib/signature";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
-import { createApiKey, endConnections, grantsFromForm, setApiKeyGrants } from "@/lib/apikeys";
+import { createApiKey, endConnections, grantsFromForm, listGrantsFromForm, setApiKeyGrants } from "@/lib/apikeys";
 import { createUser, currentSessionId, hashPassword } from "@/lib/auth";
 import { type Domain, type Mailbox, isDomainActive } from "@/lib/db";
 import { forgetUpdateNews } from "@/lib/updates";
@@ -81,7 +81,7 @@ export const deleteDomain = serverAction([
       env.DB.prepare("DELETE FROM domains WHERE id = ?").bind(id),
       env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'domain' AND target_id = ?").bind(id),
     ]);
-    return ok(t({ id: "admin.domain_removed", message: `${domain.name} removed.` }), { redirect: "/admin" });
+    return ok(t({ id: "admin.domain_removed", message: `${domain.name} removed.` }), { redirect: "/admin/domains" });
   },
 ]);
 
@@ -159,7 +159,7 @@ export const deleteMailbox = serverAction([
       env.DB.prepare("DELETE FROM mailboxes WHERE id = ?").bind(id),
       env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'mailbox' AND target_id = ?").bind(id),
     ]);
-    return ok(t({ id: "admin.mailbox_deleted", message: `${mailbox.address} deleted.` }), { redirect: "/admin" });
+    return ok(t({ id: "admin.mailbox_deleted", message: `${mailbox.address} deleted.` }), { redirect: "/admin/mailboxes" });
   },
 ]);
 
@@ -176,7 +176,10 @@ export const createUserAction = serverAction([
     if (password.length < 10) return fail(t({ id: "admin.password_needs_least_10", message: "The password needs at least 10 characters." }));
     if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first()) return fail(t({ id: "admin.someone_already_signs_email", message: "Someone already signs in with that email." }));
     const id = await createUser({ email, name: text(form, "name"), password, role });
-    if (role === "member") await env.DB.batch(accessStatements(id, form.getAll("mailboxes").map(String)));
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET can_campaign = ? WHERE id = ?").bind(form.get("can_campaign") ? 1 : 0, id),
+      ...(role === "member" ? accessStatements(id, form.getAll("mailboxes").map(String)) : []),
+    ]);
     return ok(t({ id: "admin.user_added", message: `${text(form, "name")} added.` }));
   },
 ]);
@@ -195,7 +198,9 @@ export const updateUserAction = serverAction([
     if (password && password.length < 10) return fail(t({ id: "admin.new_password_needs_least", message: "The new password needs at least 10 characters." }));
     const role = isSelf ? user.role : text(form, "role") === "admin" ? "admin" : "member";
 
-    const stmts = [env.DB.prepare("UPDATE users SET name = ?, email = ?, role = ? WHERE id = ?").bind(text(form, "name"), email, role, id)];
+    const stmts = [
+      env.DB.prepare("UPDATE users SET name = ?, email = ?, role = ?, can_campaign = ? WHERE id = ?").bind(text(form, "name"), email, role, form.get("can_campaign") ? 1 : 0, id),
+    ];
     if (password) {
       stmts.push(env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), id));
       // Whoever knew the old password may be signed in or have connected an assistant: both end.
@@ -230,10 +235,10 @@ export const createKeyAction = serverAction([
   async (form: FormData): Promise<ActionResult<{ name: string; key: string }>> => {
     const name = text(form, "name").slice(0, 80);
     if (!name) return fail(t({ id: "admin.give_key_name_such", message: "Give the key a name, such as the program that uses it." }));
-    const grants = await grantsFromForm(form);
-    if (!grants.length) return fail(t({ id: "admin.tick_read_organize_send", message: "Tick Read, Organize or Send on at least one line." }));
+    const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
+    if (!grants.length && !listGrants.length) return fail(t({ id: "admin.tick_read_organize_send", message: "Tick Read, Organize or Send on at least one line, or Read or Write on a list." }));
     // The key goes back in the action result only, never into a URL or the page.
-    const { key } = await createApiKey({ name, grants, userId: me().id });
+    const { key } = await createApiKey({ name, grants, listGrants, userId: me().id });
     return ok(t({ id: "admin.key_created", message: "Key created." }), { data: { name, key } });
   },
 ]);
@@ -244,9 +249,10 @@ export const updateKeyAccessAction = serverAction([
   async (id: string, form: FormData): Promise<ActionResult> => {
     const key = await env.DB.prepare("SELECT id FROM api_keys WHERE id = ? AND revoked_at IS NULL AND user_id IS NULL").bind(id).first();
     if (!key) return fail(t({ id: "admin.key_no_longer_exists", message: "This key no longer exists or was revoked." }));
-    const grants = await grantsFromForm(form);
-    if (!grants.length) return fail(t({ id: "admin.tick_read_organize_send_2", message: "Tick Read, Organize or Send on at least one line, or revoke the key instead." }));
-    await setApiKeyGrants(id, grants);
+    const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
+    if (!grants.length && !listGrants.length)
+      return fail(t({ id: "admin.tick_read_organize_send_2", message: "Tick Read, Organize or Send on at least one line, or Read or Write on a list, or revoke the key instead." }));
+    await setApiKeyGrants(id, grants, listGrants);
     return ok(t({ id: "admin.key_access_updated_applies", message: "Key access updated. It applies from the next request." }));
   },
 ]);
@@ -340,6 +346,6 @@ export const deleteWebhookAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
     await env.DB.prepare("DELETE FROM webhooks WHERE id = ?").bind(id).run();
-    return ok(t({ id: "admin.webhook_deleted", message: "Webhook deleted." }), { redirect: "/admin/api" });
+    return ok(t({ id: "admin.webhook_deleted", message: "Webhook deleted." }), { redirect: "/admin/api/webhooks" });
   },
 ]);

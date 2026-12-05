@@ -112,3 +112,44 @@ test("API errors become GentleMailError with status and code", async () => {
   await assert.rejects(mail.mailboxes.list(), (e) => e.status === 502 && e.code === "http_error");
   await assert.rejects(mail.attachments.download("a"), (e) => e.code === "not_found");
 });
+
+test("lists and subscribers: paths, methods, bodies and query", async () => {
+  const sub = { id: "s1", email: "ana@x.test", status: "subscribed" };
+  const f = fake(
+    { body: { data: [{ id: "l1" }] } },
+    { body: { id: "l1", fields: [] } },
+    { body: { data: [sub], total: 1, page: 2, limit: 10, has_more: false } },
+    { status: 201, body: { result: "added", subscriber: sub } },
+    { body: { data: [{ email: "ana@x.test", result: "not_resubscribed", subscriber: sub }] } },
+    { body: sub },
+    { body: sub },
+    { body: { ...sub, status: "unsubscribed" } },
+  );
+  const mail = new GentleMail({ url: "https://m.test", apiKey: "gm_key", fetch: f.fetch });
+  assert.deepEqual(await mail.lists.list(), [{ id: "l1" }]);
+  assert.equal((await mail.lists.get("l1")).id, "l1");
+  assert.equal((await mail.subscribers.list("l1", { status: "subscribed", q: "ana", page: 2, limit: 10 })).total, 1);
+  assert.equal((await mail.subscribers.add("l1", { email: "ana@x.test", fields: { company: "Acme" } })).result, "added");
+  assert.equal((await mail.subscribers.addMany("l1", [{ email: "ana@x.test" }]))[0].result, "not_resubscribed");
+  await mail.subscribers.get("l1", "ana@x.test");
+  await mail.subscribers.update("l1", "s1", { first_name: "Ana" });
+  assert.equal((await mail.subscribers.unsubscribe("l 1", "ana+news@x.test")).status, "unsubscribed");
+
+  const seen = f.calls.map((c) => [c.method, c.url, c.json]);
+  assert.deepEqual(seen, [
+    ["GET", "https://m.test/api/v1/lists", undefined],
+    ["GET", "https://m.test/api/v1/lists/l1", undefined],
+    ["GET", "https://m.test/api/v1/lists/l1/subscribers?status=subscribed&q=ana&page=2&limit=10", undefined],
+    ["PUT", "https://m.test/api/v1/lists/l1/subscribers", { email: "ana@x.test", fields: { company: "Acme" } }],
+    ["PUT", "https://m.test/api/v1/lists/l1/subscribers", { subscribers: [{ email: "ana@x.test" }] }],
+    ["GET", "https://m.test/api/v1/lists/l1/subscribers/ana%40x.test", undefined],
+    ["PATCH", "https://m.test/api/v1/lists/l1/subscribers/s1", { first_name: "Ana" }],
+    ["DELETE", "https://m.test/api/v1/lists/l%201/subscribers/ana%2Bnews%40x.test", undefined],
+  ]);
+});
+
+test("subscribers.add: an erased person is an error with its code", async () => {
+  const f = fake({ status: 409, body: { error: { code: "erased", message: "This person asked to be erased." } } });
+  const mail = new GentleMail({ url: "https://m.test", apiKey: "gm_key", fetch: f.fetch });
+  await assert.rejects(mail.subscribers.add("l1", { email: "gone@x.test" }), (e) => e instanceof GentleMailError && e.status === 409 && e.code === "erased");
+});

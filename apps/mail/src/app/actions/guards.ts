@@ -27,6 +27,14 @@ export const adminOnly = ({ ctx }: Ctx) => {
   if (user.role !== "admin") return new Response("Admins only", { status: 403 });
 };
 
+/** Lists, subscribers and campaigns: admins, and people an admin gave the Campaigns right. */
+export const campaignsOnly = ({ ctx }: Ctx) => {
+  const user = (ctx as AppContext).user;
+  if (!user) return new Response("Sign in first", { status: 401 });
+  if (user.mustSetUpMfa) return mfaFirst();
+  if (!user.campaigns) return new Response("Lists and campaigns are restricted", { status: 403 });
+};
+
 /** What every form action returns: a message for a toast, or an error to show in the form. */
 export type ActionResult<T = undefined> =
   | { ok: true; message?: string; redirect?: string; data?: T }

@@ -5,7 +5,8 @@ import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, adminOnly, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
 import { checkCampaignPace, checkPaceSettings } from "@/lib/campaign-pace";
 import { countRecipients } from "@/lib/campaign-recipients";
-import { type Person, type Rendered, renderCampaign } from "@/lib/campaign-render";
+import { HEADER_IMAGE_LIMIT, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaign-image";
+import { type Person, type Rendered, headerImageUrl, renderCampaign } from "@/lib/campaign-render";
 import { campaignFooter } from "@/lib/campaign-footer";
 import {
   type VersionInput,
@@ -17,6 +18,7 @@ import {
   isEditable,
   saveCampaign,
   saveCampaignSettings,
+  setHeaderImage,
 } from "@/lib/campaigns";
 import { COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
 import { getMailboxForUser } from "@/lib/db";
@@ -107,9 +109,6 @@ export const saveCampaignAction = serverAction([
       senderId = sender;
     }
 
-    const headerImage = cleanUrl(text(form, "header_image"));
-    if (headerImage === null) return fail(t({ id: "campaigns.image_invalid", message: "The header image must be a web address starting with https://." }));
-
     const settings = await campaignSettings();
     const pace = checkCampaignPace(text(form, "batch_size"), text(form, "interval_minutes"), settings.pace.limits);
     if (!pace.ok) {
@@ -128,8 +127,49 @@ export const saveCampaignAction = serverAction([
       if ("error" in v) return fail(v.error);
       versions.push(v);
     }
-    if (!(await saveCampaign(id, { name, senderId, replyMailboxId, defaultLanguage, headerImage, pace: pace.pace, listIds, versions }))) return started();
+    if (!(await saveCampaign(id, { name, senderId, replyMailboxId, defaultLanguage, pace: pace.pace, listIds, versions }))) return started();
     return ok(t({ id: "campaigns.saved", message: "Campaign saved." }));
+  },
+]);
+
+/**
+ * A draft's header image, picked in the editor: PNG, JPEG, GIF or WebP (read from its bytes, not its name), up to
+ * 2 MB. Stored at once (the rest of the editor is saved with Save); the image it replaces is deleted.
+ */
+export const uploadHeaderImageAction = serverAction([
+  campaignsOnly,
+  async (form: FormData): Promise<ActionResult<{ image: string }>> => {
+    const id = text(form, "id");
+    const c = await getCampaign(id);
+    if (!c) return gone();
+    if (!isEditable(c.status)) return started();
+    const file = form.get("image");
+    if (!file || typeof file === "string" || !file.size) return fail(t({ id: "campaigns.image_none", message: "Choose an image first." }));
+    if (file.size > HEADER_IMAGE_LIMIT) return fail(t({ id: "campaigns.image_size", message: "The header image can be at most 2 MB." }));
+    const bytes = await file.arrayBuffer();
+    const type = headerImageType(bytes);
+    if (!type) return fail(t({ id: "campaigns.image_type", message: "Use a PNG, JPEG, GIF or WebP image." }));
+    const image = await storeHeaderImage(id, bytes, type);
+    if (!(await setHeaderImage(id, c.header_image, image))) {
+      await deleteHeaderImage(id, image);
+      return fail(t({ id: "campaigns.image_changed", message: "This campaign changed meanwhile. Reload the page and try again." }));
+    }
+    await deleteHeaderImage(id, c.header_image);
+    return ok(t({ id: "campaigns.image_added", message: "Header image added." }), { data: { image } });
+  },
+]);
+
+/** Takes a draft's header image away, and deletes it. */
+export const removeHeaderImageAction = serverAction([
+  campaignsOnly,
+  async (id: string): Promise<ActionResult> => {
+    const c = await getCampaign(String(id));
+    if (!c) return gone();
+    if (!isEditable(c.status)) return started();
+    if (!c.header_image) return ok();
+    if (!(await setHeaderImage(c.id, c.header_image, ""))) return fail(t({ id: "campaigns.image_changed", message: "This campaign changed meanwhile. Reload the page and try again." }));
+    await deleteHeaderImage(c.id, c.header_image);
+    return ok(t({ id: "campaigns.image_removed", message: "Header image removed." }));
   },
 ]);
 
@@ -149,6 +189,8 @@ export const deleteCampaignAction = serverAction([
     const c = await getCampaign(id);
     if (!c) return gone();
     if (!(await deleteCampaign(id))) return fail(t({ id: "campaigns.delete_sending", message: "Cancel the campaign before deleting it." }));
+    // A draft's image goes with it. One that started keeps it: emails already delivered still show it.
+    if (c.status === "draft") await deleteHeaderImage(id, c.header_image);
     return ok(t({ id: "campaigns.deleted", message: `${c.name} deleted.` }), { redirect: "/campaigns" });
   },
 ]);
@@ -172,7 +214,6 @@ export const previewCampaignQuery = serverQuery(
       subscriberId: string | null;
       listName: string;
       senderName: string;
-      headerImage: string;
       subject: string;
       preview: string;
       html: string;
@@ -196,6 +237,8 @@ export const previewCampaignQuery = serverQuery(
           language = s.language ?? language;
         }
       }
+      // The image is the one recorded (uploads are saved at once), from this app, as the page loads it.
+      const c = await getCampaign(String(input.campaignId));
       const settings = await campaignSettings();
       const str = (v: unknown, max = 2000) => String(v ?? "").slice(0, max);
       return renderCampaign(
@@ -206,7 +249,7 @@ export const previewCampaignQuery = serverQuery(
           text: composerText(html),
           buttonLabel: str(input.buttonLabel, 80),
           buttonUrl: cleanUrl(str(input.buttonUrl), true) ?? "",
-          headerImage: cleanUrl(str(input.headerImage)) ?? "",
+          headerImage: c ? headerImageUrl(new URL(requestInfo.request.url).origin, c.id, c.header_image) : "",
         },
         person,
         campaignFooter(language, { listName: str(input.listName, 200), senderName: str(input.senderName, 200), postalAddress: settings.postalAddress, unsubscribeUrl: "#" }),

@@ -33,7 +33,7 @@ export const testSendAction = serverAction([
     const to = [...new Set(String(addresses ?? "").split(/[\s,;]+/).map(normalizeEmail).filter(Boolean))];
     if (!to.length || to.some((a) => !isEmail(a))) return fail(t({ id: "campaigns.test_invalid", message: "Enter one or more valid email addresses." }));
     if (to.length > TEST_MAX) return fail(t({ id: "campaigns.test_too_many", message: `A test goes to ${TEST_MAX} addresses at most.` }));
-    const r = await testSend({ db: env.DB, send: sendWithSes, footer: campaignFooter }, id, to, `${publicUrl()}/campaigns/${id}`);
+    const r = await testSend({ db: env.DB, send: sendWithSes, footer: campaignFooter, base: publicUrl() }, id, to, `${publicUrl()}/campaigns/${id}`);
     if (!r.ok)
       return fail(
         r.reason === "no_sender"

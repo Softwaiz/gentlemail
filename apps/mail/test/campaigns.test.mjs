@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { fill, renderCampaign, variablesIn, versionFor } from "../src/lib/campaign-render.ts";
+import { fill, headerImageUrl, renderCampaign, variablesIn, versionFor } from "../src/lib/campaign-render.ts";
 import { checkCampaignPace, checkPaceSettings, clampPace, effectivePace, readPaceSettings } from "../src/lib/campaign-pace.ts";
 import { countRecipients } from "../src/lib/campaign-recipients.ts";
 
@@ -121,7 +121,6 @@ const editorForm = (id, over = {}) =>
     default_language: "en",
     sender_id: "s1",
     reply_mailbox_id: "mb1",
-    header_image: "",
     batch_size: "",
     interval_minutes: "",
     list_ids: ["l1", "l2"],
@@ -132,6 +131,16 @@ const editorForm = (id, over = {}) =>
     button_url_en: "",
     ...over,
   });
+
+/* Images made of their first bytes, enough to tell what they are. */
+const png = (extra = 0) => {
+  const b = new Uint8Array(33 + extra);
+  b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 2, 88, 0, 0, 0, 200]);
+  return new File([b], "header.png", { type: "image/png" });
+};
+const webp = () => new File([new TextEncoder().encode("RIFF\x10\x00\x00\x00WEBPVP8 rest-of-it")], "header.webp", { type: "image/webp" });
+const imageForm = (id, file) => form({ id, image: file });
+const headerOf = async (id) => (await db.prepare("SELECT header_image FROM campaigns WHERE id = ?").bind(id).first()).header_image;
 
 async function newCampaign(name = "Test campaign", template = "blank", session = CAMPAIGNER) {
   const r = await call("createCampaignAction", [form({ name, template })], session);
@@ -249,6 +258,8 @@ describe("who may write campaigns", () => {
       ["saveCampaignAction", [editorForm(id, { name: "Changed" })]],
       ["duplicateCampaignAction", [id]],
       ["deleteCampaignAction", [id]],
+      ["uploadHeaderImageAction", [imageForm(id, png())]],
+      ["removeHeaderImageAction", [id]],
       ["saveCampaignSettingsAction", [form({ postal_address: "x", batch_size: "1", interval_minutes: "1", max_batch: "1", min_interval: "1", language: "en" })]],
     ];
     for (const [fn, args] of attempts) {
@@ -332,7 +343,6 @@ describe("writing", () => {
     assert.equal((await call("saveCampaignAction", [editorForm(id, { default_language: "fr" })])).ok, false);
     // Only verified senders, https images and links.
     assert.equal((await call("saveCampaignAction", [editorForm(id, { sender_id: "s2" })])).ok, false);
-    assert.equal((await call("saveCampaignAction", [editorForm(id, { header_image: "javascript:alert(1)" })])).ok, false);
     assert.equal((await call("saveCampaignAction", [editorForm(id, { button_url_en: "javascript:alert(1)" })])).ok, false);
   });
 
@@ -422,5 +432,105 @@ describe("writing", () => {
     // Someone on no list of this campaign is never read.
     const other = await call("previewCampaignQuery", [{ campaignId: id, language: "en", subscriberId: "p9", listName: "", senderName: "", headerImage: "", subject: "Hi {{first_name | \"there\"}}", preview: "", html: "", buttonLabel: "", buttonUrl: "" }]);
     assert.equal(other.subject, "Hi there");
+  });
+});
+
+describe("header image", () => {
+  test("a PNG, JPEG, GIF or WebP up to 2 MB is kept and served to anyone, with a long cache and nothing else", async () => {
+    const id = await newCampaign("Pictured");
+    const r = await call("uploadHeaderImageAction", [imageForm(id, png())]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.match(r.data.image, /^[0-9a-f-]{36}$/);
+    assert.equal(await headerOf(id), r.data.image);
+    // Signed out, as a mail app or its proxy fetches it.
+    const res = await request(`/campaign-image/${id}/${r.data.image}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "image/png");
+    assert.match(res.headers.get("cache-control"), /public, max-age=31536000/);
+    assert.equal(res.headers.get("set-cookie"), null);
+    assert.equal((await res.arrayBuffer()).byteLength, 33);
+    // The editor's preview loads it from the app.
+    const preview = await call("previewCampaignQuery", [{ campaignId: id, language: "en", subscriberId: null, listName: "", senderName: "", subject: "Hi", preview: "", html: "<p>x</p>", buttonLabel: "", buttonUrl: "" }]);
+    assert.ok(preview.html.includes(`src="${BASE}/campaign-image/${id}/${r.data.image}"`), preview.html);
+    // Replacing it (a WebP) deletes the one before.
+    const again = await call("uploadHeaderImageAction", [imageForm(id, webp())]);
+    assert.equal(again.ok, true, JSON.stringify(again));
+    assert.equal((await request(`/campaign-image/${id}/${r.data.image}`)).status, 404);
+    assert.equal((await request(`/campaign-image/${id}/${again.data.image}`)).headers.get("content-type"), "image/webp");
+  });
+
+  test("anything else is refused, by its bytes and its size, and nothing changes", async () => {
+    const id = await newCampaign("Refused");
+    const kept = (await call("uploadHeaderImageAction", [imageForm(id, png())])).data.image;
+    const fake = new File([new TextEncoder().encode("<svg onload=alert(1)>")], "header.png", { type: "image/png" });
+    assert.equal((await call("uploadHeaderImageAction", [imageForm(id, fake)])).ok, false, "named .png, but not one");
+    assert.equal((await call("uploadHeaderImageAction", [imageForm(id, png(2 * 1024 * 1024))])).ok, false, "over 2 MB");
+    assert.equal((await call("uploadHeaderImageAction", [form({ id })])).ok, false, "no file");
+    assert.equal(await headerOf(id), kept);
+    assert.equal((await request(`/campaign-image/${id}/${kept}`)).status, 200);
+  });
+
+  test("only people with the Campaigns right change it, only on a draft; everyone with the right shares it", async () => {
+    const id = await newCampaign("Guarded image");
+    const kept = (await call("uploadHeaderImageAction", [imageForm(id, png())])).data.image;
+    for (const [session, statuses] of [[MEMBER, [403]], [null, [303, 401]]]) {
+      assert.ok(statuses.includes((await call("uploadHeaderImageAction", [imageForm(id, webp())], session)).status));
+      assert.ok(statuses.includes((await call("removeHeaderImageAction", [id], session)).status));
+    }
+    assert.ok([303, 401].includes((await call("removeHeaderImageAction", [id], null, "/campaigns", { Authorization: `Bearer ${API_KEY}` })).status));
+    assert.equal(await headerOf(id), kept);
+    assert.equal((await request(`/campaign-image/${id}/${kept}`)).status, 200);
+    // Campaigns belong to everyone with the right: an admin may replace another person's image.
+    assert.equal((await call("uploadHeaderImageAction", [imageForm(id, png())], ADMIN)).ok, true);
+    // Once it has started, nobody does.
+    const now = await headerOf(id);
+    await db.prepare("UPDATE campaigns SET status = 'sending' WHERE id = ?").bind(id).run();
+    assert.equal((await call("uploadHeaderImageAction", [imageForm(id, webp())])).ok, false);
+    assert.equal((await call("removeHeaderImageAction", [id])).ok, false);
+    assert.equal(await headerOf(id), now);
+    assert.equal((await request(`/campaign-image/${id}/${now}`)).status, 200);
+  });
+
+  test("Remove deletes it; Duplicate gets its own copy; deleting a draft deletes its image", async () => {
+    const id = await newCampaign("Copied");
+    await call("saveCampaignAction", [editorForm(id)]);
+    const image = (await call("uploadHeaderImageAction", [imageForm(id, png())])).data.image;
+    const copy = (await call("duplicateCampaignAction", [id])).redirect.split("/").pop();
+    const copied = await headerOf(copy);
+    assert.match(copied, /^[0-9a-f-]{36}$/);
+    assert.notEqual(copied, image);
+    assert.equal((await request(`/campaign-image/${copy}/${copied}`)).status, 200);
+    // Saving the editor leaves the image alone.
+    assert.equal((await call("saveCampaignAction", [editorForm(copy)])).ok, true);
+    assert.equal(await headerOf(copy), copied);
+    // Removing the copy's leaves the original's.
+    assert.equal((await call("removeHeaderImageAction", [copy])).ok, true);
+    assert.equal(await headerOf(copy), "");
+    assert.equal((await request(`/campaign-image/${copy}/${copied}`)).status, 404);
+    assert.equal((await request(`/campaign-image/${id}/${image}`)).status, 200);
+    assert.equal((await call("deleteCampaignAction", [id])).ok, true);
+    assert.equal((await request(`/campaign-image/${id}/${image}`)).status, 404);
+  });
+
+  test("the public address finds nothing but header images, and says nothing more", async () => {
+    const id = await newCampaign("Nothing else");
+    for (const path of [
+      `/campaign-image/${id}/00000000-0000-4000-8000-000000000000`,
+      `/campaign-image/${id}/..%2F..%2Fatt`,
+      "/campaign-image/nope/nope",
+      `/campaign-image/${id}/`,
+    ]) {
+      const res = await request(path);
+      assert.equal(res.status, 404, path);
+      assert.doesNotMatch(await res.text(), /campaign|Nothing else/i);
+    }
+  });
+
+  test("a campaign saved with an image address before uploads still goes out with it", () => {
+    assert.equal(headerImageUrl("https://mail.example.com", "c1", "https://example.com/header.png"), "https://example.com/header.png");
+    assert.equal(headerImageUrl("https://mail.example.com", "c1", "f1"), "https://mail.example.com/campaign-image/c1/f1");
+    assert.equal(headerImageUrl("https://mail.example.com", "c1", ""), "");
+    const r = renderCampaign({ subject: "s", preview: "", html: "<p>x</p>", text: "x", buttonLabel: "", buttonUrl: "", headerImage: "https://example.com/header.png" }, { email: "a@example.com" });
+    assert.match(r.html, /<img src="https:\/\/example.com\/header.png"/);
   });
 });

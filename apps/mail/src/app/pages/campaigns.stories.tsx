@@ -51,7 +51,7 @@ export const NoCampaigns: Story = {
 export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };
 
 const editor: CampaignEditorProps = {
-  campaign: { id: "c3", name: "December newsletter", senderId: "s1", replyMailboxId: null, defaultLanguage: "en", headerImage: "", batchSize: null, intervalMinutes: null },
+  campaign: { id: "c3", name: "December newsletter", senderId: "s1", replyMailboxId: null, defaultLanguage: "en", headerImage: "", headerImageSrc: "", batchSize: null, intervalMinutes: null },
   versions: [
     { language: "en", subject: "What's new this month", preview: "Three things we think you'll like.", html: '<p>Hi {{first_name | "there"}},</p><p>Here\'s what happened this month.</p>', buttonLabel: "Read more", buttonUrl: "https://example.com/blog" },
     { language: "fr", subject: "Les nouveautés du mois", preview: "", html: '<p>Bonjour {{first_name | "à vous"}},</p>', buttonLabel: "", buttonUrl: "" },

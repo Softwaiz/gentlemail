@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useState, useTransition } from "react";
 import { countRecipientsQuery, previewCampaignQuery, saveCampaignAction } from "@/app/actions/campaigns";
 import { FormError, useServerAction } from "@/app/components/action-form";
+import { CampaignHeaderImage } from "@/app/components/campaign-header-image";
 import { FormSelect, type Option } from "@/app/components/form-select";
 import { Field } from "@/app/components/section";
 import { RichEditor } from "@/app/components/rich-editor";
@@ -37,7 +38,10 @@ export type CampaignEditorProps = {
     senderId: string | null;
     replyMailboxId: string | null;
     defaultLanguage: string;
+    /** An uploaded image's id, an https address from before uploads, or ''. */
     headerImage: string;
+    /** Where the page shows it from. */
+    headerImageSrc: string;
     batchSize: number | null;
     intervalMinutes: number | null;
   };
@@ -173,7 +177,6 @@ export function CampaignEditor(p: CampaignEditorProps) {
         subscriberId: person === "sample" ? null : person,
         listName: p.listName,
         senderName: p.senderName,
-        headerImage: s("header_image"),
         subject: s(`subject_${lang}`),
         preview: s(`preview_${lang}`),
         html: s(`html_${lang}`),
@@ -342,9 +345,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
                   aria-label={t({ id: "campaigns.default_language", message: "Default language" })}
                 />
               </Field>
-              <Field label={t({ id: "campaigns.header_image", message: "Header image" })} hint={t({ id: "campaigns.header_image_hint", message: "Optional: the https address of an image shown above the message." })}>
-                <Input name="header_image" type="url" defaultValue={p.campaign.headerImage} disabled={ro} placeholder={"https://"} />
-              </Field>
+              <CampaignHeaderImage campaignId={p.campaign.id} image={p.campaign.headerImage} src={p.campaign.headerImageSrc} editable={!ro} />
             </div>
             <fieldset className="grid gap-2" disabled={ro}>
               <legend className="mb-1.5 text-sm font-medium">{t({ id: "campaigns.pace", message: "Pace" })}</legend>

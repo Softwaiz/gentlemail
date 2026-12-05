@@ -1,6 +1,6 @@
 import { type Pace, effectivePace, readPaceSettings } from "./campaign-pace.ts";
 import { RECIPIENT_WHERE } from "./campaign-recipients.ts";
-import { type Footer, renderCampaign, versionFor } from "./campaign-render.ts";
+import { type Footer, headerImageUrl, renderCampaign, versionFor } from "./campaign-render.ts";
 import type { OutgoingMail, Send } from "./send";
 
 /*
@@ -21,6 +21,8 @@ export type EngineDeps = {
   send: Send;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
+  /** The instance's public address, which header images are loaded from (/campaign-image/…). */
+  base: string;
   /** The signed unsubscribe link for one person (list-links.ts). */
   unsubscribeUrl: (c: { subscriberId: string; listId: string; campaignId: string }) => Promise<string>;
   /** The footer in the person's language (campaign-footer.ts). */
@@ -259,7 +261,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
       unsubscribeUrl = await deps.unsubscribeUrl({ subscriberId: p.subscriber_id, listId: p.list_id, campaignId: id });
       const footer = deps.footer(p.language, { listName: p.list_name, senderName: sender.name || sender.email, postalAddress: postal, unsubscribeUrl });
       mail = renderCampaign(
-        { subject: v.subject, preview: v.preview, html: v.html, text: v.text, buttonLabel: v.button_label, buttonUrl: v.button_url, headerImage: c.header_image },
+        { subject: v.subject, preview: v.preview, html: v.html, text: v.text, buttonLabel: v.button_label, buttonUrl: v.button_url, headerImage: headerImageUrl(deps.base, c.id, c.header_image) },
         { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) },
         footer,
       );
@@ -338,7 +340,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
 }
 
 /** A test send to a few addresses (item 21): the default version, with no one's details, marked as a test. */
-export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer">, id: string, to: string[], unsubscribeUrl: string) {
+export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" | "base">, id: string, to: string[], unsubscribeUrl: string) {
   const { db } = deps;
   const c = await db.prepare("SELECT * FROM campaigns WHERE id = ?").bind(id).first<Campaign>();
   if (!c) return { ok: false as const, reason: "missing" as const };
@@ -355,7 +357,7 @@ export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer">,
   for (const address of to) {
     const footer = deps.footer(c.default_language, { listName: list?.name ?? "", senderName: sender.name || sender.email, postalAddress: postal ?? "", unsubscribeUrl });
     const mail = renderCampaign(
-      { subject: v.subject, preview: v.preview, html: v.html, text: v.text, buttonLabel: v.button_label, buttonUrl: v.button_url, headerImage: c.header_image },
+      { subject: v.subject, preview: v.preview, html: v.html, text: v.text, buttonLabel: v.button_label, buttonUrl: v.button_url, headerImage: headerImageUrl(deps.base, c.id, c.header_image) },
       { email: address },
       footer,
     );

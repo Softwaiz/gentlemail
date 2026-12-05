@@ -105,6 +105,7 @@ function world({ answer = () => ({ ok: true }), ses = { maxPerSecond: 14, remain
       }
       return a;
     },
+    base: BASE,
     unsubscribeUrl: async (c) => `${BASE}/u/${c.subscriberId}.${c.listId}.${c.campaignId}`,
     footer: (language, info) => ({
       reason: `${language === "fr" ? "FR" : "EN"}: you subscribed to ${info.listName}.`,
@@ -181,6 +182,22 @@ describe("the engine", () => {
       assert.ok(!/\{\{|\}\}/.test(m.subject + m.html + m.text));
     }
     assert.equal(taggedReplyTo("hello@alpha.test", 7), "hello+c7@alpha.test");
+  });
+
+  test("the header image is loaded from the app's public address (or the address a campaign saved before uploads)", async () => {
+    const id = await draft({ lists: ["small"], fr: false });
+    await db.prepare("UPDATE campaigns SET header_image = 'f0000000-0000-4000-8000-000000000001' WHERE id = ?").bind(id).run();
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+    assert.ok(w.sent.length > 0);
+    for (const m of w.sent) assert.ok(m.html.includes(`<img src="${BASE}/campaign-image/${id}/f0000000-0000-4000-8000-000000000001"`));
+    const old = await draft({ lists: ["small"], fr: false });
+    await db.prepare("UPDATE campaigns SET header_image = 'https://example.com/header.png' WHERE id = ?").bind(old).run();
+    await startCampaign(db, old, { at: T0, now: T0 });
+    const w2 = world();
+    for (let next = T0; next !== null; ) next = (await runBatch(w2.deps, old)).next;
+    assert.ok(w2.sent.every((m) => m.html.includes('<img src="https://example.com/header.png"')));
   });
 
   test("a crash between the claim and the record never sends anyone twice: they're counted apart as unknown", async () => {

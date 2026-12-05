@@ -21,6 +21,7 @@ export function engineDeps(): EngineDeps {
     send: sendWithSes,
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    base: publicUrl(),
     unsubscribeUrl: (c) => unsubscribeUrl(publicUrl(), c),
     footer: campaignFooter,
     ses: async () => {

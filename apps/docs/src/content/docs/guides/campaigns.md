@@ -13,7 +13,7 @@ A **campaign** is one email, written once and sent to one or more [lists](/docs/
 
 - **Subject** and **Preview text** (the line most inboxes show after the subject).
 - **Message**, written in the same editor as mail, and an optional **Button** (its text and link) after it.
-- **Header image**: optional, the `https://` address of an image shown above the message.
+- **Header image**: optional, an image shown above the message, full width. **Choose an image** picks a PNG, JPEG, GIF or WebP file of up to 2 MB from your computer; it's saved at once and shown in the editor, with **Replace** and **Remove**. GentleMail keeps it in its own storage (the R2 bucket) and serves it at a public address (`/campaign-image/…`), since people read your email without signing in to GentleMail; that address shows only the image. **Duplicate** gives the new draft its own copy. Once a campaign has started its image can't change, and it stays available even if the campaign is deleted later, so emails already delivered keep it.
 - **Lists**: one or more. The editor shows how many people that is (see [Who gets it](#who-gets-it)).
 - **From**: a sender verified in Amazon SES.
 - **Replies go to**: a mailbox. There's no default, and only mailboxes you can open are offered. Replies land there, whatever address the campaign is sent from.

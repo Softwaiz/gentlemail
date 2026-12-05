@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { type Pace, type PaceSettings, readPaceSettings } from "./campaign-pace";
 import { countRecipients } from "./campaign-recipients";
+import { copyHeaderImage, isUploadedImage } from "./campaign-image";
 import { readyTemplate } from "./campaign-templates";
 import { type Locale, isLocale } from "./i18n";
 import { sesAccount } from "./ses";
@@ -133,7 +134,8 @@ export async function createCampaign(input: { name: string; userId: string; lang
     env.DB.prepare(
       `INSERT INTO campaigns (id, number, name, default_language, header_image, created_by, created_at, updated_at)
        SELECT ?, COALESCE(MAX(number), 0) + 1, ?, ?, ?, ?, ?, ? FROM campaigns`,
-    ).bind(id, input.name, input.language, v.header_image, input.userId, t, t),
+    // A saved template can only hold an address: uploaded images belong to one campaign.
+    ).bind(id, input.name, input.language, isUploadedImage(v.header_image) ? "" : v.header_image, input.userId, t, t),
     env.DB.prepare(
       "INSERT INTO campaign_versions (campaign_id, language, subject, preview, html, text, button_label, button_url, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).bind(id, input.language, v.subject, v.preview, v.html, v.text || htmlTextGuess(v.html), v.button_label, v.button_url, t),
@@ -152,7 +154,7 @@ const htmlTextGuess = (html: string) =>
     .replace(/&gt;/g, ">")
     .trim();
 
-/** A new draft with the same content, lists and settings as this campaign. Returns its id. */
+/** A new draft with the same content, lists and settings as this campaign, and its own copy of the header image. Returns its id. */
 export async function duplicateCampaign(id: string, userId: string, name: string): Promise<string> {
   const copy = newId();
   const t = now();
@@ -168,6 +170,8 @@ export async function duplicateCampaign(id: string, userId: string, name: string
     ).bind(copy, t, id),
     env.DB.prepare("INSERT INTO campaign_lists (campaign_id, list_id) SELECT ?, list_id FROM campaign_lists WHERE campaign_id = ?").bind(copy, id),
   ]);
+  const image = (await env.DB.prepare("SELECT header_image FROM campaigns WHERE id = ?").bind(copy).first<{ header_image: string }>())?.header_image ?? "";
+  if (isUploadedImage(image)) await env.DB.prepare("UPDATE campaigns SET header_image = ? WHERE id = ?").bind(await copyHeaderImage(id, copy, image), copy).run();
   return copy;
 }
 
@@ -176,21 +180,23 @@ export type CampaignInput = {
   senderId: string | null;
   replyMailboxId: string | null;
   defaultLanguage: string;
-  headerImage: string;
   pace: Pace | null;
   listIds: string[];
   versions: VersionInput[];
 };
 
-/** Saves a draft as a whole: its settings, lists and versions (a language left out is removed). Only drafts change. */
+/**
+ * Saves a draft as a whole: its settings, lists and versions (a language left out is removed). Only drafts change.
+ * The header image isn't part of it: it's uploaded and removed on its own (setHeaderImage).
+ */
 export async function saveCampaign(id: string, c: CampaignInput): Promise<boolean> {
   const t = now();
   const langs = JSON.stringify(c.versions.map((v) => v.language));
   const r = await env.DB.batch([
     env.DB.prepare(
-      `UPDATE campaigns SET name = ?, sender_id = ?, reply_mailbox_id = ?, default_language = ?, header_image = ?, batch_size = ?, interval_minutes = ?, updated_at = ?
+      `UPDATE campaigns SET name = ?, sender_id = ?, reply_mailbox_id = ?, default_language = ?, batch_size = ?, interval_minutes = ?, updated_at = ?
        WHERE id = ? AND status = 'draft'`,
-    ).bind(c.name, c.senderId, c.replyMailboxId, c.defaultLanguage, c.headerImage, c.pace?.batchSize ?? null, c.pace?.intervalMinutes ?? null, t, id),
+    ).bind(c.name, c.senderId, c.replyMailboxId, c.defaultLanguage, c.pace?.batchSize ?? null, c.pace?.intervalMinutes ?? null, t, id),
     // The rest only if that draft is still a draft (the first statement changed it).
     env.DB.prepare("DELETE FROM campaign_lists WHERE campaign_id = ? AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'").bind(id, id),
     env.DB.prepare(
@@ -210,6 +216,15 @@ export async function saveCampaign(id: string, c: CampaignInput): Promise<boolea
     ),
   ]);
   return r[0].meta.changes > 0;
+}
+
+/**
+ * Records a draft's new header image (an uploaded image's id, or '' for none), if the image is still the one the
+ * caller saw. False when the campaign started meanwhile or someone else changed its image.
+ */
+export async function setHeaderImage(id: string, from: string, to: string): Promise<boolean> {
+  const r = await env.DB.prepare("UPDATE campaigns SET header_image = ?, updated_at = ? WHERE id = ? AND status = 'draft' AND header_image = ?").bind(to, now(), id, from).run();
+  return r.meta.changes > 0;
 }
 
 /** Deletes a campaign that isn't going out. Replies already received stay in their mailbox, unlabelled. */

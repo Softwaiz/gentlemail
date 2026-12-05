@@ -500,7 +500,7 @@ msgid "lists.add"
 msgstr "Add"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:738
+#: src/app/components/rich-editor.tsx:773
 msgid "editor.add"
 msgstr "Add"
 
@@ -538,8 +538,8 @@ msgid "lists.add_field"
 msgstr "Add field"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:445
-#: src/app/components/rich-editor.tsx:697
+#: src/app/components/rich-editor.tsx:480
+#: src/app/components/rich-editor.tsx:732
 msgid "editor.add_link"
 msgstr "Add link"
 
@@ -936,7 +936,7 @@ msgid "settings.blocked"
 msgstr "Blocked senders"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:435
+#: src/app/components/rich-editor.tsx:470
 msgid "editor.bold"
 msgstr "Bold"
 
@@ -946,7 +946,7 @@ msgid "lists.status_bounced"
 msgstr "Bounced"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:446
+#: src/app/components/rich-editor.tsx:481
 msgid "editor.bullets"
 msgstr "Bulleted list"
 
@@ -1196,7 +1196,7 @@ msgid "campaigns.preview_empty"
 msgstr "Choose who to preview as, then show the preview: variables are filled with their details."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:451
+#: src/app/components/rich-editor.tsx:486
 msgid "editor.clear"
 msgstr "Clear formatting"
 
@@ -1223,7 +1223,7 @@ msgid "verify.code"
 msgstr "Code"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:449
+#: src/app/components/rich-editor.tsx:484
 msgid "editor.code"
 msgstr "Code"
 
@@ -1740,10 +1740,10 @@ msgid "keys.edit_access"
 msgstr "Edit access"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:445
-#: src/app/components/rich-editor.tsx:697
-#: src/app/components/rich-editor.tsx:762
-#: src/app/components/rich-editor.tsx:770
+#: src/app/components/rich-editor.tsx:480
+#: src/app/components/rich-editor.tsx:732
+#: src/app/components/rich-editor.tsx:797
+#: src/app/components/rich-editor.tsx:805
 msgid "editor.edit_link"
 msgstr "Edit link"
 
@@ -1958,7 +1958,7 @@ msgid "campaigns.name_hint"
 msgstr "For your team only: subscribers never see it."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:458
+#: src/app/components/rich-editor.tsx:493
 msgid "editor.formatting"
 msgstr "Formatting"
 
@@ -2112,6 +2112,21 @@ msgid "campaigns.image_removed"
 msgstr "Header image removed."
 
 #. js-lingui-explicit-id
+#: src/app/components/rich-editor.tsx:463
+msgid "editor.heading1"
+msgstr "Heading 1"
+
+#. js-lingui-explicit-id
+#: src/app/components/rich-editor.tsx:464
+msgid "editor.heading2"
+msgstr "Heading 2"
+
+#. js-lingui-explicit-id
+#: src/app/components/rich-editor.tsx:465
+msgid "editor.heading3"
+msgstr "Heading 3"
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:188
 msgid "admin.hello"
 msgstr "hello"
@@ -2149,7 +2164,7 @@ msgid "updates.how"
 msgstr "How to update"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:729
+#: src/app/components/rich-editor.tsx:764
 msgid "editor.link_placeholder"
 msgstr "https://… or name@example.com"
 
@@ -2271,7 +2286,7 @@ msgid "connections.disconnect_body"
 msgstr "It is refused from its next request. To use it again, connect it again and sign in."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:436
+#: src/app/components/rich-editor.tsx:471
 msgid "editor.italic"
 msgstr "Italic"
 
@@ -2397,7 +2412,7 @@ msgid "signature.line"
 msgstr "Line above the signature"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:730
+#: src/app/components/rich-editor.tsx:765
 msgid "editor.link_address"
 msgstr "Link address"
 
@@ -2618,7 +2633,7 @@ msgstr "Message"
 
 #. js-lingui-explicit-id
 #: src/app/components/editor-safety-net.tsx:36
-#: src/app/components/rich-editor.tsx:164
+#: src/app/components/rich-editor.tsx:173
 msgid "editor.message"
 msgstr "Message"
 
@@ -3132,7 +3147,7 @@ msgid "lists.type_number"
 msgstr "Number"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:447
+#: src/app/components/rich-editor.tsx:482
 msgid "editor.numbers"
 msgstr "Numbered list"
 
@@ -3225,7 +3240,7 @@ msgstr "Open"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: shownUrl(view.url)
-#: src/app/components/rich-editor.tsx:755
+#: src/app/components/rich-editor.tsx:790
 msgid "editor.open_link"
 msgstr "Open {0}"
 
@@ -3503,7 +3518,7 @@ msgid "developers.quick_reference"
 msgstr "Quick reference"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:448
+#: src/app/components/rich-editor.tsx:483
 msgid "editor.quote"
 msgstr "Quote"
 
@@ -3657,10 +3672,10 @@ msgid "domains.remove_domain"
 msgstr "Remove domain"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:741
-#: src/app/components/rich-editor.tsx:742
 #: src/app/components/rich-editor.tsx:776
-#: src/app/components/rich-editor.tsx:780
+#: src/app/components/rich-editor.tsx:777
+#: src/app/components/rich-editor.tsx:811
+#: src/app/components/rich-editor.tsx:815
 msgid "editor.remove_link"
 msgstr "Remove link"
 
@@ -3874,7 +3889,7 @@ msgid "campaigns.save"
 msgstr "Save"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:738
+#: src/app/components/rich-editor.tsx:773
 #: src/app/pages/compose.tsx:86
 msgid "common.save"
 msgstr "Save"
@@ -4453,7 +4468,7 @@ msgid "ses.secret_hint"
 msgstr "Stored encrypted. Use keys made for GentleMail only, with the policy in the docs."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:438
+#: src/app/components/rich-editor.tsx:473
 msgid "editor.strikethrough"
 msgstr "Strikethrough"
 
@@ -4499,7 +4514,7 @@ msgid "lists.subscribers"
 msgstr "Subscribers"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:441
+#: src/app/components/rich-editor.tsx:476
 msgid "editor.subscript"
 msgstr "Subscript"
 
@@ -4509,7 +4524,7 @@ msgid "developers.status_success"
 msgstr "success"
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:442
+#: src/app/components/rich-editor.tsx:477
 msgid "editor.superscript"
 msgstr "Superscript"
 
@@ -5194,7 +5209,7 @@ msgid "lists.type_email"
 msgstr "Type their address to erase them."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:437
+#: src/app/components/rich-editor.tsx:472
 msgid "editor.underline"
 msgstr "Underline"
 
@@ -5505,7 +5520,7 @@ msgid "campaigns.problem_content"
 msgstr "Write the message of every language version."
 
 #. js-lingui-explicit-id
-#: src/app/components/rich-editor.tsx:169
+#: src/app/components/rich-editor.tsx:178
 msgid "editor.placeholder"
 msgstr "Write your message…"
 

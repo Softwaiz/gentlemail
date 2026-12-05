@@ -336,6 +336,16 @@ describe("writing", () => {
     assert.equal(fr.html, '<p style="margin:0">Salut <strong>toi</strong></p>', "cleaned like the composer");
     assert.equal(fr.text, "Salut toi");
     assert.equal(fr.button_url, "https://example.com/fr");
+    // Headings 1 to 3 are kept, styled for mail clients; a deeper one becomes a heading 3. Each is a line of its own.
+    const h = await call("saveCampaignAction", [
+      editorForm(id, { languages: ["en", "fr"], default_language: "en", subject_fr: "Titres", html_fr: '<h1 class="x" onclick="y()">Grand</h1><h2>Moyen</h2><p>Texte</p><h5>Petit</h5>' }),
+    ]);
+    assert.equal(h.ok, true, JSON.stringify(h));
+    const hv = await db.prepare("SELECT html, text FROM campaign_versions WHERE campaign_id = ? AND language = 'fr'").bind(id).first();
+    assert.match(hv.html, /^<h1 style="margin:0 0 8px;font-size:28px;[^"]*">Grand<\/h1><h2 style="[^"]*font-size:22px[^"]*">Moyen<\/h2>/);
+    assert.match(hv.html, /<h3 style="[^"]*font-size:18px[^"]*">Petit<\/h3>$/);
+    assert.doesNotMatch(hv.html, /onclick|class=|<h5/);
+    assert.equal(hv.text, "Grand\nMoyen\nTexte\nPetit");
     // A version left out goes.
     assert.equal((await call("saveCampaignAction", [editorForm(id)])).ok, true);
     assert.equal(await count("SELECT COUNT(*) AS n FROM campaign_versions WHERE campaign_id = ?", id), 1);

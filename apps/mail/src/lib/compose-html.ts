@@ -3,7 +3,8 @@
  *
  * The browser can post anything, so this keeps only what the composer's toolbar
  * makes: paragraphs and line breaks, bold, italic, underline, strikethrough,
- * subscript, superscript, links, lists, quotes and inline code. Every attribute
+ * subscript, superscript, links, lists, quotes and inline code, and in campaigns
+ * headings 1 to 3 (4 to 6 become 3). Every attribute
  * goes, except a link's address when it is http, https or mailto. Script-like
  * elements go with their content; any other element is replaced by its content.
  * Quotes and code get inline styles, the only styling mail clients keep.
@@ -16,6 +17,9 @@ import { isSendableUrl } from "@/lib/links";
 /** Tags kept, after renaming (b → strong, i → em, strike and del → s). */
 const KEEP = new Set(["p", "br", "strong", "em", "u", "s", "sub", "sup", "a", "ul", "ol", "li", "blockquote", "code"]);
 const RENAME: Record<string, string> = { b: "strong", i: "em", strike: "s", del: "s" };
+/** Campaigns also keep headings, the editor's Heading 1 to 3; a deeper one (pasted) becomes the smallest. */
+const HEADINGS = new Set(["h1", "h2", "h3"]);
+const DEEP_HEADINGS: Record<string, string> = { h4: "h3", h5: "h3", h6: "h3" };
 /**
  * Removed with everything inside them. Some (xmp, noembed, noframes, plaintext, listing,
  * textarea, title…) hold their content as text: unwrapped, that text would turn back into
@@ -32,6 +36,9 @@ const STYLE: Record<string, string> = {
   p: "margin:0",
   blockquote: "margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555",
   code: "font-family:Menlo,Consolas,monospace;font-size:90%;background:#f2f2f2;padding:0 3px;border-radius:3px",
+  h1: "margin:0 0 8px;font-size:28px;line-height:1.25;font-weight:700",
+  h2: "margin:0 0 6px;font-size:22px;line-height:1.3;font-weight:700",
+  h3: "margin:0 0 4px;font-size:18px;line-height:1.35;font-weight:700",
 };
 
 /**
@@ -46,8 +53,10 @@ export const COMPOSER_HTML_LIMIT = 500_000;
  */
 export const COMPOSER_RAW_LIMIT = 10 * COMPOSER_HTML_LIMIT;
 
-/** Keeps only the composer's own formatting. */
-export async function cleanComposerHtml(html: string): Promise<string> {
+/** Keeps only the composer's own formatting. `headings`: the campaign editor's, kept (elsewhere, only their text). */
+export async function cleanComposerHtml(html: string, { headings = false }: { headings?: boolean } = {}): Promise<string> {
+  const rename: Record<string, string> = headings ? { ...RENAME, ...DEEP_HEADINGS } : RENAME;
+  const keep = (tag: string) => KEEP.has(tag) || (headings && HEADINGS.has(tag));
   const rewriter = new HTMLRewriter()
     .on(DROP.join(", "), {
       element: (el) => {
@@ -58,14 +67,15 @@ export async function cleanComposerHtml(html: string): Promise<string> {
       element: (el) => {
         if (el.removed) return;
         const tag = el.tagName.toLowerCase();
-        if (RENAME[tag]) {
+        if (rename[tag]) {
           // Same meaning, one spelling: the content, wrapped in the kept tag.
-          el.before(`<${RENAME[tag]}>`, { html: true });
-          el.after(`</${RENAME[tag]}>`, { html: true });
+          const to = rename[tag];
+          el.before(`<${to}${STYLE[to] ? ` style="${STYLE[to]}"` : ""}>`, { html: true });
+          el.after(`</${to}>`, { html: true });
           el.removeAndKeepContent();
           return;
         }
-        if (!KEEP.has(tag)) {
+        if (!keep(tag)) {
           el.removeAndKeepContent();
           return;
         }
@@ -103,10 +113,10 @@ export async function cleanComposerHtml(html: string): Promise<string> {
 }
 
 /** Tags after which only another block can follow: a list's start, or a block's end. */
-const BETWEEN_BLOCKS = /^<(\/(p|li|ul|ol|blockquote)|ul|ol)\b/i;
+const BETWEEN_BLOCKS = /^<(\/(p|li|ul|ol|blockquote|h[1-3])|ul|ol)\b/i;
 
 /** Tags after which a space starts a line, where mail clients would drop it. */
-const LINE_START = /^<\/?(p|br|li|ul|ol|blockquote)\b/i;
+const LINE_START = /^<\/?(p|br|li|ul|ol|blockquote|h[1-3])\b/i;
 
 /**
  * The editor keeps repeated spaces and tabs with a white-space style, which goes: keep
@@ -142,7 +152,7 @@ function keepSpaces(html: string): string {
 }
 
 /** Opening one of these ends a paragraph left open, as browsers read HTML. */
-const ENDS_P = new Set(["p", "ul", "ol", "li", "blockquote"]);
+const ENDS_P = new Set(["p", "ul", "ol", "li", "blockquote", "h1", "h2", "h3"]);
 
 /**
  * Closes what was left open and drops end tags that close nothing, so an unclosed link
@@ -153,7 +163,7 @@ const ENDS_P = new Set(["p", "ul", "ol", "li", "blockquote"]);
 function balance(html: string): string {
   const open: string[] = [];
   const close = (from: number) => open.splice(from).reverse().map((t) => `</${t}>`).join("");
-  const out = html.replace(/<(\/?)([a-z]+)\b[^>]*>/gi, (tag, slash: string, name: string) => {
+  const out = html.replace(/<(\/?)([a-z][a-z0-9]*)\b[^>]*>/gi, (tag, slash: string, name: string) => {
     const n = name.toLowerCase();
     if (n === "br") return tag;
     if (!slash) {
@@ -190,8 +200,8 @@ const decode = (s: string) =>
   });
 
 /**
- * The plain-text version of cleaned composer HTML: a paragraph per line, "- " and
- * "1. " for list items, "> " for quotes and "text (address)" for links.
+ * The plain-text version of cleaned composer HTML: a paragraph per line, a heading on a line of its own,
+ * "- " and "1. " for list items, "> " for quotes and "text (address)" for links.
  */
 export function composerText(clean: string): string {
   const out: string[] = [];
@@ -236,6 +246,11 @@ export function composerText(clean: string): string {
         if (!closing && line.trim() && !/^\s*(- |\d+\. )$/.test(line)) endLine();
         // <p><br></p> is one empty line, not two.
         if (closing && !(justBr && !line)) endLine();
+        break;
+      case "h1":
+      case "h2":
+      case "h3":
+        if (line) endLine();
         break;
       case "blockquote":
         if (line) endLine();

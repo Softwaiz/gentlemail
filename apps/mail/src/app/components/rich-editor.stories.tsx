@@ -20,6 +20,35 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = {};
 
+/** The mail composer has no headings; the campaign editor's has Heading 1 to 3. */
+export const NoHeadingsInMail: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("button", { name: "Heading 1" })).toBeNull();
+  },
+};
+
+/** Campaigns: Heading 2 turns the line into a heading, pressed while the cursor is in it; again, back to text. */
+export const Headings: Story = {
+  args: { headings: true, initialHtml: "<p>What's new</p>" },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const body = canvas.getByRole("textbox");
+    const h2 = canvas.getByRole("button", { name: "Heading 2" });
+    await waitFor(() => expect(body.textContent).toContain("What's new"));
+    await step("Heading 2 makes the line a heading", async () => {
+      await userEvent.click(within(body).getByText("What's new"));
+      await userEvent.click(h2);
+      await waitFor(() => expect(body.querySelector("h2")?.textContent).toBe("What's new"));
+      await expect(h2).toHaveAttribute("aria-pressed", "true");
+    });
+    await step("pressed again, it's text again", async () => {
+      await userEvent.click(h2);
+      await waitFor(() => expect(body.querySelector("h2")).toBeNull());
+      await expect(h2).toHaveAttribute("aria-pressed", "false");
+    });
+  },
+};
+
 /** Keeps typing with the pointer over a typed address, in and after it: the editor stays, and so does the text. */
 export const TypingOverALink: Story = {
   play: async ({ canvasElement, step }) => {

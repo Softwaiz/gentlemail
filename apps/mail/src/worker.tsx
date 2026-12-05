@@ -28,7 +28,9 @@ import { ComposePage, SettingsPage } from "@/app/pages/compose";
 import { DraftsPage } from "@/app/pages/drafts";
 import { ListPage, ListsPage } from "@/app/pages/lists";
 import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
-import { attachmentHandler, bodyHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
+import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
+import { CampaignSendingSettingsPage } from "@/app/pages/campaign-sending-settings";
+import { attachmentHandler, bodyHandler, campaignImageHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
 import { listMailboxesForUser } from "@/lib/db";
@@ -72,6 +74,8 @@ async function home({ ctx }: RequestInfo) {
 
 const app = defineApp([
   setCommonHeaders(),
+  // Public images in campaign emails: answered before anyone is looked up, so they never read or set a cookie.
+  route("/campaign-image/:campaignId/:fileId", { get: campaignImageHandler, head: campaignImageHandler }),
   checkOrigin,
   async ({ ctx, request, response }) => {
     ctx.user = await getUserFromRequest(request);
@@ -155,6 +159,10 @@ const app = defineApp([
     route("/lists/:id", [requireCampaigns, requireRecord("lists", "list"), ListPage]),
     // Campaign settings (Amazon SES): admins only, as the keys are.
     route("/campaigns/settings", [requireAdmin, CampaignSettingsPage]),
+    route("/campaigns/settings/sending", [requireAdmin, CampaignSendingSettingsPage]),
+    // Campaigns: the same people as lists.
+    route("/campaigns", [requireCampaigns, CampaignsPage]),
+    route("/campaigns/:id", [requireCampaigns, requireRecord("campaigns", "campaign"), CampaignPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),

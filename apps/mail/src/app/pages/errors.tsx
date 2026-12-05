@@ -14,7 +14,7 @@ import { i18n } from "@/lib/i18n";
  * the sidebar) for signed-in people, so switching mailbox is one click away.
  */
 
-export type ErrorKind = "page" | "mailbox" | "message" | "domain" | "webhook" | "list" | "mailbox-restricted" | "admin-restricted" | "lists-restricted";
+export type ErrorKind = "page" | "mailbox" | "message" | "domain" | "webhook" | "list" | "campaign" | "mailbox-restricted" | "admin-restricted" | "lists-restricted";
 
 const ERRORS: Record<ErrorKind, { status: 404 | 403; title: MessageDescriptor; body: MessageDescriptor }> = {
   page: {
@@ -46,6 +46,11 @@ const ERRORS: Record<ErrorKind, { status: 404 | 403; title: MessageDescriptor; b
     status: 404,
     title: msg({ id: "errors.list_title", message: "List not found" }),
     body: msg({ id: "errors.list_body", message: "This list doesn't exist. It may have been deleted, or the link is wrong." }),
+  },
+  campaign: {
+    status: 404,
+    title: msg({ id: "errors.campaign_title", message: "Campaign not found" }),
+    body: msg({ id: "errors.campaign_body", message: "This campaign doesn't exist. It may have been deleted, or the link is wrong." }),
   },
   "mailbox-restricted": {
     status: 403,

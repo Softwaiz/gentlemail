@@ -113,3 +113,24 @@ export function NoMailboxArt() {
     </svg>
   );
 }
+
+/** Campaigns: one email, written once, on its way to the people on a list, who aren't reached yet. */
+export function NoCampaignArt() {
+  return (
+    <svg viewBox="0 0 160 72" className={art} fill="none" aria-hidden="true">
+      {/* The campaign: a page of writing, with a lime button. */}
+      <rect x="8" y="6" width="40" height="44" rx="6" className="fill-card stroke-current" strokeWidth="1.5" />
+      <path d="M16 16h24M16 23h18M16 30h22" className="stroke-current opacity-60" strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="16" y="36" width="16" height="7" rx="2" className="fill-unread" />
+      {/* On its way, a few at a time. */}
+      <path d="M56 26h40" className={drift} strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" />
+      <path d="M93 21l6 5-6 5" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* The people on the list, dashed because nobody has it yet. */}
+      <circle cx="116" cy="16" r="6" className="stroke-current" strokeWidth="1.5" strokeDasharray="3 3" />
+      <path d="M106 36a10 10 0 0 1 20 0" className="stroke-current" strokeWidth="1.5" strokeDasharray="3 3" strokeLinecap="round" />
+      <circle cx="140" cy="16" r="6" className="stroke-current" strokeWidth="1.5" strokeDasharray="3 3" />
+      <path d="M130 36a10 10 0 0 1 20 0" className="stroke-current" strokeWidth="1.5" strokeDasharray="3 3" strokeLinecap="round" />
+      <path d="M110 56h40M118 64h24" className="stroke-current opacity-40" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

@@ -3,7 +3,7 @@ import { type EngineDeps, runBatch } from "./campaign-engine";
 import { campaignFooter } from "./campaign-footer";
 import { unsubscribeUrl } from "./list-links";
 import { sendWithSes } from "./send";
-import { sesAccount } from "./ses";
+import { sesLimits } from "./ses";
 import { publicUrl } from "./webhooks";
 
 /*
@@ -25,11 +25,12 @@ export function engineDeps(): EngineDeps {
     unsubscribeUrl: (c) => unsubscribeUrl(publicUrl(), c),
     footer: campaignFooter,
     ses: async () => {
-      const a = await sesAccount();
-      if (!a || !a.sendingEnabled) return null;
-      // What's left of the 24-hour quota when SES was last asked (Max24HourSend of -1 means no limit).
-      const remaining24h = a.max24h < 0 ? Number.MAX_SAFE_INTEGER : Math.max(0, a.max24h - a.sent24h);
-      return { maxPerSecond: a.maxPerSecond || 1, remaining24h };
+      // Asked fresh before each batch (falls back to the last answer when SES can't be reached).
+      const l = await sesLimits({ fresh: true });
+      if (!l || !l.sendingEnabled) return null;
+      // Max24HourSend of -1 means no limit.
+      const remaining24h = l.max24h < 0 ? Number.MAX_SAFE_INTEGER : Math.max(0, l.left24h);
+      return { maxPerSecond: l.maxPerSecond || 1, remaining24h };
     },
   };
 }

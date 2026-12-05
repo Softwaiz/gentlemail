@@ -2652,6 +2652,11 @@ msgid "mailbox.newer"
 msgstr "Plus récents"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:129
+msgid "senders.email_placeholder"
+msgstr "news@news.example.com"
+
+#. js-lingui-explicit-id
 #: src/app/components/pager.tsx:65
 msgid "pager.next"
 msgstr "Page suivante"
@@ -4118,6 +4123,11 @@ msgstr "Quelqu'un s'est abonné à une liste"
 #: src/lib/webhooks.ts:13
 msgid "webhooks.event_unsubscribed"
 msgstr "Quelqu'un a quitté une liste"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:314
+msgid "do_not_send.email_placeholder"
+msgstr "someone@example.com"
 
 #. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:153

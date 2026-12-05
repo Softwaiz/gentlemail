@@ -126,7 +126,7 @@ function NewSenderDialog({ disabled }: { disabled?: boolean }) {
       submitLabel={t({ id: "senders.add", message: "Add sender" })}
     >
       <Field label={t({ id: "senders.email", message: "From address" })} hint={t({ id: "senders.email_hint", message: "Replies go to the mailbox each campaign names, not to this address." })}>
-        <Input name="email" type="email" required autoFocus autoComplete="off" spellCheck={false} placeholder="news@news.example.com" />
+        <Input name="email" type="email" required autoFocus autoComplete="off" spellCheck={false} placeholder={t({ id: "senders.email_placeholder", message: "news@news.example.com" })} />
       </Field>
       <Field label={t({ id: "senders.name", message: "From name" })}>
         <Input name="name" maxLength={100} placeholder={t({ id: "senders.name_placeholder", message: "Example updates" })} />
@@ -311,7 +311,7 @@ function AddAddressDialog() {
       submitLabel={t({ id: "do_not_send.add", message: "Add to the list" })}
     >
       <Field label={t({ id: "do_not_send.email", message: "Email address" })}>
-        <Input name="email" type="email" required autoFocus autoComplete="off" spellCheck={false} placeholder="someone@example.com" />
+        <Input name="email" type="email" required autoFocus autoComplete="off" spellCheck={false} placeholder={t({ id: "do_not_send.email_placeholder", message: "someone@example.com" })} />
       </Field>
       <Field label={t({ id: "do_not_send.note", message: "Note" })} hint={t({ id: "do_not_send.note_hint", message: "Optional: why, for the other admins." })}>
         <Input name="detail" maxLength={500} />

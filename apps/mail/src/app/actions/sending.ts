@@ -2,32 +2,14 @@
 
 import { serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
-import { fetchAccount, forgetSes, hasSettingsKey, saveSes, saveSesAccount, SecretBoxError, sesCredentials, SES_REGIONS, SesError } from "@/lib/ses";
+import { noSettingsKey, sesMessage } from "@/app/actions/ses-errors";
+import { fetchAccount, forgetSes, hasSettingsKey, saveSes, saveSesAccount, sesCredentials, SES_REGIONS } from "@/lib/ses";
 import { t } from "@lingui/core/macro";
 
 /*
  * Connecting Amazon SES, which campaigns are sent through. Admins only. The keys are checked with SES before
  * anything is saved, and saved sealed with SETTINGS_KEY; they're never sent back to the browser.
  */
-
-const noSettingsKey = () =>
-  t({
-    id: "ses.no_settings_key",
-    message: "This GentleMail has no SETTINGS_KEY secret, which the SES keys are encrypted with. Whoever runs it sets one (see the docs), then you can connect SES.",
-  });
-
-function sesMessage(e: unknown) {
-  if (e instanceof SesError) {
-    if (e.kind === "keys") return t({ id: "ses.err_keys", message: "AWS didn't accept these keys. Check the access key ID and the secret." });
-    if (e.kind === "permission")
-      return t({ id: "ses.err_permission", message: "These keys work, but aren't allowed to read the SES account. Give them the policy in the docs (it includes ses:GetAccount)." });
-    if (e.kind === "unreachable") return t({ id: "ses.err_unreachable", message: "Amazon SES couldn't be reached. Try again in a moment." });
-    console.error("SES", e.status, e.message);
-    return t({ id: "ses.err_other", message: "Amazon SES refused the request. Check the region and the keys' permissions." });
-  }
-  if (e instanceof SecretBoxError) return t({ id: "ses.err_sealed", message: "The saved keys can't be read with this SETTINGS_KEY (it changed). Connect SES again." });
-  throw e;
-}
 
 /** Checks the keys with SES (GetAccount), then saves them sealed with what SES said. Replaces keys saved before. */
 export const connectSesAction = serverAction([

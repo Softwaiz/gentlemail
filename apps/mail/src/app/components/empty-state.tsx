@@ -113,3 +113,38 @@ export function NoMailboxArt() {
     </svg>
   );
 }
+
+/** Senders: a From address, waiting for its domain's DNS records to be verified. */
+export function NoSenderArt() {
+  return (
+    <svg viewBox="0 0 160 72" className={art} fill="none" aria-hidden="true">
+      {/* The campaign: an envelope with a lime "From" line. */}
+      <rect x="8" y="10" width="44" height="32" rx="5" className="fill-card stroke-current" strokeWidth="1.5" />
+      <path d="M9 12l21 15 21-15" className="stroke-current" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M14 37h14" className="stroke-unread" strokeWidth="2.5" strokeLinecap="round" />
+      {/* On its way to be checked. */}
+      <path d="M60 26h40" className={drift} strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" />
+      <path d="M97 21l6 5-6 5" className="stroke-current" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* The domain's DNS: three records, dashed because they aren't there yet. */}
+      <rect x="110" y="6" width="42" height="40" rx="7" className="stroke-current" strokeWidth="1.5" strokeDasharray="4 4" />
+      <path d="M118 17h26M118 26h20M118 35h24" className="stroke-current opacity-60" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M118 56h34M126 64h18" className="stroke-current opacity-40" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** The do-not-send list: mail on its way, and a barrier nothing has hit yet. */
+export function NoBlockedArt() {
+  return (
+    <svg viewBox="0 0 160 72" className={art} fill="none" aria-hidden="true">
+      {/* Mail going out. */}
+      <rect x="8" y="10" width="44" height="32" rx="5" className="fill-card stroke-current" strokeWidth="1.5" />
+      <path d="M9 12l21 15 21-15" className="stroke-current" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M60 26h40" className={drift} strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" />
+      {/* The stop: a round sign with a lime bar, standing in the road, with nobody stopped yet. */}
+      <circle cx="128" cy="26" r="18" className="fill-card stroke-current" strokeWidth="1.5" />
+      <path d="M119 26h18" className="stroke-unread" strokeWidth="3" strokeLinecap="round" />
+      <path d="M118 56h20M110 64h36" className="stroke-current opacity-40" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

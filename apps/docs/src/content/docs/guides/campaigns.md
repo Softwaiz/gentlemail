@@ -16,9 +16,9 @@ A **campaign** is one email, written once and sent to one or more [lists](/docs/
 - **Header image**: optional, an image shown above the message, full width. **Choose an image** picks a PNG, JPEG, GIF or WebP file of up to 2 MB from your computer; it's saved at once and shown in the editor, with **Replace** and **Remove**. GentleMail keeps it in its own storage (the R2 bucket) and serves it at a public address (`/campaign-image/…`), since people read your email without signing in to GentleMail; that address shows only the image. **Duplicate** gives the new draft its own copy. Once a campaign has started its image can't change, and it stays available even if the campaign is deleted later, so emails already delivered keep it.
 - **Track opens**: off by default. See [Opens](#opens).
 - **Lists**: one or more. The editor shows how many people that is (see [Who gets it](#who-gets-it)).
-- **From**: a sender verified in Amazon SES.
+- **From**: a sender verified in Amazon SES, or **None** while you don't know yet. If a chosen sender stops being verified, the draft still saves and shows it as not verified; the campaign can't be sent until you choose another.
 - **Replies go to**: a mailbox. There's no default, and only mailboxes you can open are offered. Replies land there, whatever address the campaign is sent from.
-- **Pace**: leave it empty for the instance's default, or go slower (see [Pace](#pace)).
+- **Pace**: leave it empty for the instance's default, or go slower (see [Pace](#pace)). Each of its two fields can stay empty on its own: that one is the default.
 
 **Save** keeps the draft. Above the editor, **Before it can be sent** lists what's still missing: lists, a sender, the Reply-To mailbox, a subject and a message in every language, and the postal address (set by an admin).
 
@@ -41,7 +41,7 @@ The subject, the message and the button can greet each person by name:
 
 Give a default for people without the value: `{{first_name | "there"}}` writes "there" when someone has no first name. A variable nobody has, or one mistyped, is left out: nobody ever sees `{{…}}` in their email. Values are inserted as text, never as formatting.
 
-The **{ }** button next to the subject and under the message inserts a variable where the cursor is. **Preview** shows the campaign as one of the people on the chosen lists (or as someone with no details, to see the defaults), with their version and footer.
+The **{ }** button next to the subject and under the message inserts a variable where the cursor is. **Preview** shows the campaign as one of the people on the chosen lists (or as someone with no details, to see the defaults), with the version they'd get (its tab opens if it isn't the one you're on) and their footer. Variables work in the button's link too, after the address (`https://example.com/r/{{email}}`), each value encoded so it stays part of the link.
 
 ## Who gets it
 

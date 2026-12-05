@@ -18,6 +18,7 @@ import { Input } from "@/app/components/ui/input";
 import { Switch } from "@/app/components/ui/switch";
 import { Hint } from "@/app/components/ui/tooltip";
 import type { Rendered } from "@/lib/campaign-render";
+import { dateLocale } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { plural, t } from "@lingui/core/macro";
 
@@ -72,7 +73,8 @@ export type CampaignEditorProps = {
 /** How a variable is written. Kept out of messages, where braces mean something. */
 const variable = (key: string) => `{{${key}}}`;
 const EXAMPLE = '{{first_name | "there"}}';
-const num = (n: number) => n.toLocaleString(typeof document !== "undefined" && document.documentElement.lang === "fr" ? "fr-FR" : "en-GB");
+/** In the page's language, the same on the server and in the browser (no flash when the page takes over). */
+const num = (n: number) => n.toLocaleString(dateLocale());
 
 /** The variables menu: picks one, and `onPick` puts it where the cursor is. */
 function VariableMenu({ fields, onPick, label }: { fields: EditorVariable[]; onPick: (token: string) => void; label: string }) {
@@ -177,16 +179,22 @@ export function CampaignEditor(p: CampaignEditorProps) {
       const r = await previewCampaignQuery({
         campaignId: p.campaign.id,
         language: lang,
+        defaultLanguage,
         subscriberId: person === "sample" ? null : person,
         listName: p.listName,
         senderName: p.senderName,
-        subject: s(`subject_${lang}`),
-        preview: s(`preview_${lang}`),
-        html: s(`html_${lang}`),
-        buttonLabel: s(`button_label_${lang}`),
-        buttonUrl: s(`button_url_${lang}`),
+        versions: Object.fromEntries(
+          versions.map((l) => [
+            l,
+            { subject: s(`subject_${l}`), preview: s(`preview_${l}`), html: s(`html_${l}`), buttonLabel: s(`button_label_${l}`), buttonUrl: s(`button_url_${l}`) },
+          ]),
+        ),
       });
-      if (r) setPreview(r);
+      if (r) {
+        setPreview(r);
+        // Previewing as someone who gets another version: that version's tab opens, so what's edited is what's seen.
+        if (r.language !== lang) setLang(r.language);
+      }
     });
   };
 
@@ -328,7 +336,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
             <div className="grid gap-4">
               <Field
                 label={t({ id: "campaigns.sender", message: "From" })}
-                hint={p.senders.length ? undefined : t({ id: "campaigns.no_senders", message: "No verified sender yet: an admin adds one in Campaigns → Settings." })}
+                hint={p.senders.some((o) => o.value !== "none") ? undefined : t({ id: "campaigns.no_senders", message: "No verified sender yet: an admin adds one in Campaigns → Settings." })}
               >
                 <FormSelect name="sender_id" options={p.senders} defaultValue={p.campaign.senderId ?? undefined} required={false} disabled={ro} placeholder={t({ id: "campaigns.choose_sender", message: "Choose a sender" })} aria-label={t({ id: "campaigns.sender", message: "From" })} />
               </Field>

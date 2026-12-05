@@ -156,11 +156,14 @@ const htmlTextGuess = (html: string) =>
     .replace(/&gt;/g, ">")
     .trim();
 
-/** A new draft with the same content, lists and settings as this campaign, and its own copy of the header image. Returns its id. */
-export async function duplicateCampaign(id: string, userId: string, name: string): Promise<string> {
+/**
+ * A new draft with the same content, lists and settings as this campaign, and its own copy of the header image.
+ * Returns its id, or null if the campaign was deleted meanwhile.
+ */
+export async function duplicateCampaign(id: string, userId: string, name: string): Promise<string | null> {
   const copy = newId();
   const t = now();
-  await env.DB.batch([
+  const [made] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO campaigns (id, number, name, sender_id, reply_mailbox_id, default_language, header_image, track_opens, batch_size, interval_minutes, created_by, created_at, updated_at)
        SELECT ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM campaigns), ?, sender_id, reply_mailbox_id, default_language, header_image, track_opens, batch_size, interval_minutes, ?, ?, ?
@@ -168,10 +171,16 @@ export async function duplicateCampaign(id: string, userId: string, name: string
     ).bind(copy, name, userId, t, t, id),
     env.DB.prepare(
       `INSERT INTO campaign_versions (campaign_id, language, subject, preview, html, text, button_label, button_url, updated_at)
-       SELECT ?, language, subject, preview, html, text, button_label, button_url, ? FROM campaign_versions WHERE campaign_id = ?`,
-    ).bind(copy, t, id),
-    env.DB.prepare("INSERT INTO campaign_lists (campaign_id, list_id) SELECT ?, list_id FROM campaign_lists WHERE campaign_id = ?").bind(copy, id),
+       SELECT ?, language, subject, preview, html, text, button_label, button_url, ? FROM campaign_versions
+       WHERE campaign_id = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?)`,
+    ).bind(copy, t, id, copy),
+    env.DB.prepare("INSERT INTO campaign_lists (campaign_id, list_id) SELECT ?, list_id FROM campaign_lists WHERE campaign_id = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?)").bind(
+      copy,
+      id,
+      copy,
+    ),
   ]);
+  if (!made.meta.changes) return null;
   const image = (await env.DB.prepare("SELECT header_image FROM campaigns WHERE id = ?").bind(copy).first<{ header_image: string }>())?.header_image ?? "";
   if (isUploadedImage(image)) await env.DB.prepare("UPDATE campaigns SET header_image = ? WHERE id = ?").bind(await copyHeaderImage(id, copy, image), copy).run();
   return copy;
@@ -183,7 +192,7 @@ export type CampaignInput = {
   replyMailboxId: string | null;
   defaultLanguage: string;
   trackOpens: boolean;
-  pace: Pace | null;
+  pace: Partial<Pace> | null;
   listIds: string[];
   versions: VersionInput[];
 };

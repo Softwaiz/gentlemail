@@ -56,18 +56,31 @@ export function parseVariable(inner: string): { name: string; fallback: string }
   return { name: m[1], fallback: m[2] ?? m[3] ?? m[4] ?? "" };
 }
 
+/** Tags left once those opened and closed inside the same variable are taken out: what keeps the HTML balanced. */
+function unpaired(tags: string): string {
+  let prev;
+  do {
+    prev = tags;
+    tags = tags.replace(/<([a-z][a-z0-9]*)\b[^>]*><\/\1>/gi, "");
+  } while (tags !== prev);
+  return tags;
+}
+
 /**
  * Fills a template's variables for a person. `html`: the template is HTML (the editor's), so what's inside {{…}} is
- * read without its tags and entities, and what's put in is escaped. Otherwise (a subject, the plain text) values go in
- * as they are.
+ * read without its tags and entities, what's put in is escaped, and the tags that were inside stay (bold that began
+ * inside a variable still ends). Something between {{ and }} that isn't a variable keeps its text, without the braces.
+ * `"url"`: a link, values encoded so they stay part of it. Otherwise (a subject, the plain text) values go in as they are.
  */
-export function fill(template: string, person: Person, html: boolean): string {
+export function fill(template: string, person: Person, html: boolean | "url"): string {
   const out = template.replace(TOKEN, (_, inner: string) => {
-    const plain = html ? decode(inner.replace(/<[^>]*>/g, "")).replace(/ /g, " ") : inner;
+    const tags = html === true ? unpaired((inner.match(/<[^>]*>/g) ?? []).join("")) : "";
+    const plain = html === true ? decode(inner.replace(/<[^>]*>/g, "")).replace(/\u00a0/g, " ") : inner;
     const v = parseVariable(plain);
-    if (!v) return "";
+    if (!v) return inner;
     const value = valueOf(person, v.name).trim() || v.fallback;
-    return html ? escapeHtml(value) : value;
+    if (html === "url") return encodeURIComponent(value);
+    return html ? escapeHtml(value) + tags : value;
   });
   // Whatever is left (a lone {{ or }}) goes too: nobody sees template syntax.
   return out.replace(/\{\{|\}\}/g, "");
@@ -124,7 +137,7 @@ export function renderCampaign(c: VersionContent & { headerImage?: string; pixel
   const preview = fill(c.preview, person, false).trim();
   const body = fill(c.html, person, true);
   const label = fill(c.buttonLabel, person, false).trim();
-  const url = safeUrl(fill(c.buttonUrl, person, false));
+  const url = safeUrl(fill(c.buttonUrl, person, "url"));
   const image = safeUrl(c.headerImage ?? "");
 
   const parts: string[] = [];

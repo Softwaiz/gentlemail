@@ -214,6 +214,7 @@ export function ConfirmAction({
   action,
   args,
   confirmText,
+  onDone,
 }: {
   trigger: React.ReactNode;
   title: string;
@@ -224,10 +225,17 @@ export function ConfirmAction({
   args: unknown[];
   /** When set, the user must type this exact text to enable the button; it's passed as the last argument. */
   confirmText?: string;
+  /** Called once the action succeeded, for state the page keeps itself. */
+  onDone?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const { run, pending, error } = useServerAction(action, { onSuccess: () => setOpen(false) });
+  const { run, pending, error } = useServerAction(action, {
+    onSuccess: () => {
+      setOpen(false);
+      onDone?.();
+    },
+  });
   const blocked = confirmText !== undefined && typed.trim().toLowerCase() !== confirmText.toLowerCase();
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>

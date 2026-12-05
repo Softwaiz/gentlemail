@@ -3,6 +3,7 @@ import type { RequestInfo } from "rwsdk/worker";
 import { Shell } from "@/app/components/shell";
 import { missing } from "@/app/pages/errors";
 import { someRecipients } from "@/lib/campaign-recipients";
+import { headerImageUrl } from "@/lib/campaign-render";
 import { READY_TEMPLATES } from "@/lib/campaign-templates";
 import { campaignSettings, getCampaign, isEditable, listCampaigns, listIdsOf, sendProblems, verifiedSenders, versionsOf } from "@/lib/campaigns";
 import { listMailboxAddressesForUser } from "@/lib/db";
@@ -72,6 +73,7 @@ export async function CampaignPage(ri: RequestInfo) {
             replyMailboxId: c.reply_mailbox_id,
             defaultLanguage: c.default_language,
             headerImage: c.header_image,
+            headerImageSrc: headerImageUrl("", c.id, c.header_image),
             batchSize: c.batch_size,
             intervalMinutes: c.interval_minutes,
           },

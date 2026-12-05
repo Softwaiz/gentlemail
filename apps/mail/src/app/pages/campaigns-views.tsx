@@ -205,6 +205,8 @@ export type CampaignProgressProps = {
   unknown: number;
   unsubscribed: number;
   replies: number;
+  /** People whose email's image loaded at least once; null when the campaign doesn't record opens. */
+  opened: number | null;
   languages: { language: string; label: string; sent: number; total: number }[];
   /** Already formatted. */
   nextBatch: string | null;
@@ -227,11 +229,14 @@ export const stoppedText = (reason: string) =>
     no_link_key: t({ id: "campaigns.stopped_link_key", message: "Unsubscribe links can't be signed: the SETTINGS_KEY secret is missing. Resume once it's set." }),
   })[reason] ?? reason;
 
-function Stat({ label, value, tone }: { label: string; value: number; tone?: "danger" | "muted" }) {
+function Stat({ label, value, tone, detail }: { label: string; value: number; tone?: "danger" | "muted"; detail?: string }) {
   return (
     <div className="rounded-md border bg-card px-3 py-2.5">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={cn("text-lg font-semibold tabular-nums", tone === "danger" && value > 0 && "text-destructive", tone === "muted" && "text-muted-foreground")}>{num(value)}</div>
+      <div className={cn("text-lg font-semibold tabular-nums", tone === "danger" && value > 0 && "text-destructive", tone === "muted" && "text-muted-foreground")}>
+        {num(value)}
+        {detail && <span className="ml-1.5 text-sm font-normal text-muted-foreground">{detail}</span>}
+      </div>
     </div>
   );
 }
@@ -274,7 +279,19 @@ export function CampaignProgress({ p, status }: { p: CampaignProgressProps; stat
         <Stat label={t({ id: "campaigns.stat_unknown", message: "Not sure it went" })} value={p.unknown} />
         <Stat label={t({ id: "campaigns.stat_unsubscribed", message: "Unsubscribed since" })} value={p.unsubscribed} />
         <Stat label={t({ id: "campaigns.stat_replies", message: "Replies" })} value={p.replies} />
+        {p.opened !== null && (
+          <Stat
+            label={t({ id: "campaigns.stat_opened", message: "Opened" })}
+            value={p.opened}
+            detail={t({ id: "campaigns.opened_rate", message: `${p.sent ? Math.round((p.opened / p.sent) * 100) : 0}% of sent` })}
+          />
+        )}
       </div>
+      {p.opened !== null && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t({ id: "campaigns.opened_hint", message: "Opens are approximate. Apple Mail loads images in advance, so some count without being read; Gmail loads them once through its own server; many apps block images, so some people read without being counted." })}
+        </p>
+      )}
       {p.unknown > 0 && (
         <p className="mt-2 text-xs text-muted-foreground">
           {t({ id: "campaigns.unknown_hint", message: "Not sure it went: sending was interrupted between handing the email to Amazon SES and recording it. They are never sent it again, so nobody gets it twice." })}

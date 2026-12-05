@@ -51,7 +51,7 @@ export const NoCampaigns: Story = {
 export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };
 
 const editor: CampaignEditorProps = {
-  campaign: { id: "c3", name: "December newsletter", senderId: "s1", replyMailboxId: null, defaultLanguage: "en", headerImage: "", headerImageSrc: "", batchSize: null, intervalMinutes: null },
+  campaign: { id: "c3", name: "December newsletter", senderId: "s1", replyMailboxId: null, defaultLanguage: "en", headerImage: "", headerImageSrc: "", trackOpens: false, batchSize: null, intervalMinutes: null },
   versions: [
     { language: "en", subject: "What's new this month", preview: "Three things we think you'll like.", html: '<p>Hi {{first_name | "there"}},</p><p>Here\'s what happened this month.</p>', buttonLabel: "Read more", buttonUrl: "https://example.com/blog" },
     { language: "fr", subject: "Les nouveautés du mois", preview: "", html: '<p>Bonjour {{first_name | "à vous"}},</p>', buttonLabel: "", buttonUrl: "" },
@@ -89,6 +89,8 @@ export const Editor: StoryObj<typeof CampaignView> = {
     await expect(canvas.getByText("1,240 people")).toBeVisible();
     await userEvent.click(canvas.getByRole("tab", { name: /Français/ }));
     await expect(canvas.getByDisplayValue("Les nouveautés du mois")).toBeVisible();
+    // Opens are off unless turned on.
+    await expect(canvas.getByRole("switch", { name: /Track opens/ })).not.toBeChecked();
   },
 };
 
@@ -132,6 +134,7 @@ const progress: CampaignProgressProps = {
   unknown: 3,
   unsubscribed: 4,
   replies: 7,
+  opened: null,
   languages: [
     { language: "en", label: "English", sent: 170, total: 1100 },
     { language: "fr", label: "Français", sent: 22, total: 135 },
@@ -157,6 +160,20 @@ export const Sending: StoryObj<typeof CampaignView> = {
     await expect(canvas.getByText("192 of 1,240 sent")).toBeVisible();
     await expect(canvas.getByRole("link", { name: /Anna Diallo/ })).toHaveAttribute("href", "/mb/mb1/thread/t1?f=inbox");
     await expect(canvas.getAllByRole("button", { name: /Pause/ })[0]).toBeVisible();
+    // Opens weren't recorded: nothing about them.
+    await expect(canvas.queryByText("Opened")).toBeNull();
+  },
+};
+
+/** A campaign that records opens: how many opened, the rate of those sent, and why it's approximate. */
+export const WithOpens: StoryObj<typeof CampaignView> = {
+  render: (args) => <CampaignView {...args} />,
+  args: { status: "done", problems: [], editor: { ...started, campaign: { ...started.campaign, trackOpens: true } }, progress: { ...progress, waiting: 0, sent: 1232, opened: 517, nextBatch: null, expectedEnd: null } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Opened")).toBeVisible();
+    await expect(canvas.getByText("42% of sent")).toBeVisible();
+    await expect(canvas.getByText(/Opens are approximate/)).toBeVisible();
   },
 };
 

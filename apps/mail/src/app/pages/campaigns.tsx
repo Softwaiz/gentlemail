@@ -3,6 +3,7 @@ import type { RequestInfo } from "rwsdk/worker";
 import { Shell } from "@/app/components/shell";
 import { missing } from "@/app/pages/errors";
 import { someRecipients } from "@/lib/campaign-recipients";
+import { openedCount } from "@/lib/campaign-opens";
 import { headerImageUrl } from "@/lib/campaign-render";
 import { READY_TEMPLATES } from "@/lib/campaign-templates";
 import { expectedEnd } from "@/lib/campaign-pace";
@@ -64,11 +65,16 @@ export async function CampaignPage(ri: RequestInfo) {
   const pace = await paceOf(env.DB, c);
   let progress: CampaignProgressProps | undefined;
   if (c.status !== "draft") {
-    const [p, replies] = await Promise.all([campaignProgress(c), latestReplies(c, mailboxes.map((m) => m.id))]);
+    const [p, replies, opened] = await Promise.all([
+      campaignProgress(c),
+      latestReplies(c, mailboxes.map((m) => m.id)),
+      c.track_opens ? openedCount(env.DB, c.id) : null,
+    ]);
     const from = Math.max(c.next_batch_at ?? Date.now(), Date.now());
     progress = {
       ...p,
       replies: c.replies,
+      opened,
       languages: p.languages.map((l) => ({ ...l, label: isLocale(l.language) ? LOCALE_NAMES[l.language] : l.language })),
       nextBatch: c.next_batch_at ? formatDate(c.next_batch_at, true) : null,
       expectedEnd: p.waiting ? formatDate(expectedEnd(p.waiting, pace, from), true) : null,
@@ -102,6 +108,7 @@ export async function CampaignPage(ri: RequestInfo) {
             defaultLanguage: c.default_language,
             headerImage: c.header_image,
             headerImageSrc: headerImageUrl("", c.id, c.header_image),
+            trackOpens: !!c.track_opens,
             batchSize: c.batch_size,
             intervalMinutes: c.interval_minutes,
           },

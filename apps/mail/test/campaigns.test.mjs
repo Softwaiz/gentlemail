@@ -275,6 +275,8 @@ describe("who may write campaigns", () => {
     // Settings stay admins'.
     assert.equal((await page("/campaigns/settings", CAMPAIGNER)).status, 403);
     assert.equal((await page("/campaigns/settings", ADMIN)).status, 200);
+    assert.equal((await page("/campaigns/settings/sending", CAMPAIGNER)).status, 403);
+    assert.match(await (await page("/campaigns/settings/sending", ADMIN)).text(), /Postal address/);
   });
 
   test("the sidebar shows Campaigns to people with the right, not to others", async () => {

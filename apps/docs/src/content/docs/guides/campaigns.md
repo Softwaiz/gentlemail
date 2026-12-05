@@ -54,11 +54,11 @@ The editor counts them as you choose the lists ("1,240 people").
 
 ## The footer
 
-Every campaign ends with a footer, in the subscriber's language: "You're receiving this because you subscribed to *list*", the sender's name and your **postal address**, and an **Unsubscribe** link. Admins set the postal address in **Campaigns → Settings**; no campaign can be sent without it (US law, among others, asks for it on commercial email).
+Every campaign ends with a footer, in the subscriber's language: "You're receiving this because you subscribed to *list*", the sender's name and your **postal address**, and an **Unsubscribe** link. Admins set the postal address in **Campaigns → Settings → Sending**; no campaign can be sent without it (US law, among others, asks for it on commercial email).
 
 ## Settings (admins)
 
-**Campaigns → Settings → Campaigns** holds:
+**Campaigns → Settings → Sending** (`/campaigns/settings/sending`) holds:
 
 - **Postal address**, shown in every footer.
 - **Default language**: the language a new campaign is written in first.

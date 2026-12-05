@@ -770,7 +770,7 @@ msgstr "Un ID de clé d'accès est fait de lettres et de chiffres, comme AKIA…
 #. js-lingui-explicit-id
 #: src/app/pages/campaigns-views.tsx:193
 msgid "campaigns.problem_address"
-msgstr "Un admin ajoute votre adresse postale dans Campagnes → Réglages : chaque campagne l'affiche."
+msgstr "Un admin ajoute votre adresse postale dans Campagnes → Réglages → Envoi : chaque campagne l'affiche."
 
 #. js-lingui-explicit-id
 #: src/app/pages/oauth.tsx:229
@@ -846,7 +846,7 @@ msgid "done.archive"
 msgstr "Archivé."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:129
+#: src/worker.tsx:130
 msgid "nomailbox.body"
 msgstr "Demandez à un administrateur de vous donner accès à une boîte mail, puis reconnectez-vous."
 
@@ -970,7 +970,8 @@ msgid "campaigns.saved"
 msgstr "Campagne enregistrée."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings.tsx:16
+#: src/app/pages/campaign-sending-settings.tsx:27
+#: src/app/pages/campaign-settings.tsx:13
 msgid "campaign_settings.title"
 msgstr "Réglages des campagnes"
 
@@ -980,14 +981,15 @@ msgid "campaign_settings.saved"
 msgstr "Réglages des campagnes enregistrés."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:124
-#: src/app/pages/campaigns-views.tsx:212
-msgid "campaigns.title"
+#: src/app/components/campaign-defaults.tsx:26
+#: src/app/pages/campaign-sending-settings.tsx:28
+msgid "campaign_settings.defaults_title"
 msgstr "Campagnes"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-defaults.tsx:26
-msgid "campaign_settings.defaults_title"
+#: src/app/pages/campaigns-views.tsx:124
+#: src/app/pages/campaigns-views.tsx:212
+msgid "campaigns.title"
 msgstr "Campagnes"
 
 #. js-lingui-explicit-id
@@ -2105,7 +2107,8 @@ msgid "spam.score"
 msgstr "Score de spam élevé ({0})."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings.tsx:17
+#: src/app/pages/campaign-sending-settings.tsx:29
+#: src/app/pages/campaign-settings.tsx:14
 msgid "campaign_settings.sub"
 msgstr "Comment les campagnes et les e-mails de confirmation sont envoyés. Seuls les administrateurs voient cette page."
 
@@ -2431,7 +2434,7 @@ msgstr "En local, mettez <0>SETUP_TOKEN=…</0> dans <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:132
+#: src/worker.tsx:133
 msgid "menu.logout"
 msgstr "Se déconnecter"
 
@@ -2934,7 +2937,7 @@ msgid "switcher.none"
 msgstr "Aucune boîte mail ne correspond."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:128
+#: src/worker.tsx:129
 msgid "nomailbox.title"
 msgstr "Pas encore de boîte mail"
 

@@ -771,7 +771,7 @@ msgstr "An access key ID is letters and digits, such as AKIA…"
 #. js-lingui-explicit-id
 #: src/app/pages/campaigns-views.tsx:193
 msgid "campaigns.problem_address"
-msgstr "An admin adds your postal address in Campaigns → Settings: every campaign shows it."
+msgstr "An admin adds your postal address in Campaigns → Settings → Sending: every campaign shows it."
 
 #. js-lingui-explicit-id
 #: src/app/pages/oauth.tsx:229
@@ -847,7 +847,7 @@ msgid "done.archive"
 msgstr "Archived."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:129
+#: src/worker.tsx:130
 msgid "nomailbox.body"
 msgstr "Ask an admin to give you access to a mailbox, then sign in again."
 
@@ -971,7 +971,8 @@ msgid "campaigns.saved"
 msgstr "Campaign saved."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings.tsx:16
+#: src/app/pages/campaign-sending-settings.tsx:27
+#: src/app/pages/campaign-settings.tsx:13
 msgid "campaign_settings.title"
 msgstr "Campaign settings"
 
@@ -981,14 +982,15 @@ msgid "campaign_settings.saved"
 msgstr "Campaign settings saved."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:124
-#: src/app/pages/campaigns-views.tsx:212
-msgid "campaigns.title"
+#: src/app/components/campaign-defaults.tsx:26
+#: src/app/pages/campaign-sending-settings.tsx:28
+msgid "campaign_settings.defaults_title"
 msgstr "Campaigns"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-defaults.tsx:26
-msgid "campaign_settings.defaults_title"
+#: src/app/pages/campaigns-views.tsx:124
+#: src/app/pages/campaigns-views.tsx:212
+msgid "campaigns.title"
 msgstr "Campaigns"
 
 #. js-lingui-explicit-id
@@ -2106,7 +2108,8 @@ msgid "spam.score"
 msgstr "High spam score ({0})."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings.tsx:17
+#: src/app/pages/campaign-sending-settings.tsx:29
+#: src/app/pages/campaign-settings.tsx:14
 msgid "campaign_settings.sub"
 msgstr "How campaigns and confirmation emails are sent. Only admins see this page."
 
@@ -2432,7 +2435,7 @@ msgstr "Locally, put <0>SETUP_TOKEN=…</0> in <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:132
+#: src/worker.tsx:133
 msgid "menu.logout"
 msgstr "Log out"
 
@@ -2935,7 +2938,7 @@ msgid "switcher.none"
 msgstr "No mailbox matches."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:128
+#: src/worker.tsx:129
 msgid "nomailbox.title"
 msgstr "No mailbox yet"
 

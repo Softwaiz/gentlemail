@@ -190,7 +190,7 @@ export const problemText = (p: SendProblem) =>
     no_reply: t({ id: "campaigns.problem_reply", message: "Choose the mailbox replies go to." }),
     no_subject: t({ id: "campaigns.problem_subject", message: "Give every language version a subject." }),
     no_content: t({ id: "campaigns.problem_content", message: "Write the message of every language version." }),
-    no_postal_address: t({ id: "campaigns.problem_address", message: "An admin adds your postal address in Campaigns → Settings: every campaign shows it." }),
+    no_postal_address: t({ id: "campaigns.problem_address", message: "An admin adds your postal address in Campaigns → Settings → Sending: every campaign shows it." }),
   })[p];
 
 export type CampaignViewProps = {

@@ -7,8 +7,8 @@ export type PageTab = { href: string; label: string; count?: number; active: boo
 
 /**
  * Tabs that are links: each one is its own address, so Back, bookmarks and sharing a link land on that tab, and the
- * page only loads what the open tab shows. On a narrow screen the row scrolls sideways, with a fade on the side where
- * there's more, and the open tab is brought into view when the page loads.
+ * page only loads what the open tab shows. On a narrow screen the row scrolls sideways, with a fade on both edges (a
+ * hint that there are more tabs), and the open tab is brought into view when the page loads.
  *
  * The other tabs are fetched ahead (`<link rel="x-prefetch">`, rwsdk's navigation cache), so clicking one draws it
  * without waiting for the server. rwsdk drops that cache after every navigation or change and fetches it again, so

@@ -1,5 +1,6 @@
 import { ListMenu } from "@/app/components/list-menu";
-import { Plus, Search, Trash2, Users } from "lucide-react";
+import { CopyButton } from "@/app/components/copy-button";
+import { ExternalLink, Plus, Search, Trash2, TriangleAlert, Users } from "lucide-react";
 import {
   addFieldAction,
   addSubscriberAction,
@@ -21,6 +22,7 @@ import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { Textarea } from "@/app/components/ui/textarea";
+import type { SendingProblem } from "@/lib/list-pages";
 import type { Counts, FieldType, ListField, MemberSource, MemberStatus } from "@/lib/lists";
 import { cn } from "@/lib/utils";
 import { dateLocale } from "@/lib/util";
@@ -117,7 +119,55 @@ function ConfirmBox({ name, defaultChecked, children }: { name: string; defaultC
   );
 }
 
-function listFields(list?: { name: string; description: string; confirm: boolean }) {
+/** Who a list's confirmation emails come from: chosen by admins among verified senders, shown to others. */
+export type SenderChoice = {
+  /** The list's sender now, if it has one. */
+  current: { id: string; label: string } | null;
+  /** Verified senders an admin can choose. */
+  options: { value: string; label: string }[];
+  canChoose: boolean;
+};
+
+function senderField(sender: SenderChoice) {
+  const label = t({ id: "lists.sender", message: "Sender" });
+  const hint = t({ id: "lists.sender_hint", message: "Confirmation emails come from this address, through Amazon SES. Campaigns use it by default." });
+  if (!sender.canChoose)
+    return (
+      <div className="grid gap-1 text-sm">
+        <span className="font-medium">{label}</span>
+        <span className="text-muted-foreground">
+          {sender.current?.label ?? t({ id: "lists.sender_none", message: "None" })} ·{" "}
+          {t({ id: "lists.sender_admins_choose", message: "Only admins choose it." })}
+        </span>
+      </div>
+    );
+  const options = [...sender.options];
+  if (sender.current && !options.some((o) => o.value === sender.current!.id)) options.push({ value: sender.current.id, label: sender.current.label });
+  if (options.length === 0)
+    return (
+      <div className="grid gap-1 text-sm">
+        <span className="font-medium">{label}</span>
+        <span className="text-muted-foreground">
+          {t({ id: "lists.no_senders", message: "No verified sender yet. Add one in Campaigns → Settings, then choose it here." })}{" "}
+          <a href="/campaigns/settings" className="font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-violet">
+            {t({ id: "lists.open_campaign_settings", message: "Open Campaigns → Settings" })}
+          </a>
+        </span>
+      </div>
+    );
+  return (
+    <Field label={label} hint={hint}>
+      <FormSelect
+        name="sender_id"
+        aria-label={label}
+        defaultValue={sender.current?.id ?? "none"}
+        options={[{ value: "none", label: t({ id: "lists.sender_none", message: "None" }) }, ...options]}
+      />
+    </Field>
+  );
+}
+
+function listFields(list?: { name: string; description: string; confirm: boolean }, sender?: SenderChoice) {
   return (
     <>
       <Field label={t({ id: "lists.name", message: "Name" })} hint={t({ id: "lists.name_hint", message: "People see it on the subscribe page and in every campaign's footer." })}>
@@ -135,6 +185,7 @@ function listFields(list?: { name: string; description: string; confirm: boolean
           })}
         </span>
       </ConfirmBox>
+      {sender && senderField(sender)}
     </>
   );
 }
@@ -226,7 +277,79 @@ export type ListViewProps = {
   q: string;
   status: MemberStatus | null;
   languages: LanguageOption[];
+  sender: SenderChoice;
+  /** The public subscribe page, and why it can't take subscriptions if it can't. */
+  subscribe: { url: string; problem: SendingProblem | null };
 };
+
+/** The form to paste on another site: it posts to the list's subscribe page. Code, so not translated. */
+export const embedSnippet = (url: string) => `<form method="post" action="${url}">
+  <input type="email" name="email" required placeholder="you@example.com">
+  <input type="text" name="first_name" placeholder="First name">
+  <button type="submit">Subscribe</button>
+</form>`;
+
+function problemText(p: SendingProblem) {
+  return {
+    no_sender: t({ id: "lists.problem_no_sender", message: "The list has no sender. An admin chooses one in the list's settings." }),
+    sender_unverified: t({ id: "lists.problem_unverified", message: "The list's sender isn't verified yet. Check its records in Campaigns → Settings." }),
+    ses_not_connected: t({ id: "lists.problem_ses", message: "Amazon SES isn't connected. An admin connects it in Campaigns → Settings." }),
+    ses_paused: t({ id: "lists.problem_ses_paused", message: "Amazon SES has paused sending for this account. See Campaigns → Settings." }),
+  }[p];
+}
+
+function SubscribePageSection({ confirm, subscribe }: { confirm: boolean; subscribe: { url: string; problem: SendingProblem | null } }) {
+  const closed = confirm && subscribe.problem;
+  return (
+    <Section
+      id="subscribe-page"
+      title={t({ id: "lists.subscribe_page", message: "Subscribe page" })}
+      description={t({
+        id: "lists.subscribe_page_hint",
+        message: "A public page where people subscribe themselves, protected against bots. Share its link, or paste the form on your own site.",
+      })}
+    >
+      <div className="grid gap-5">
+        {closed && (
+          <div role="status" className="flex gap-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+            <span>
+              <span className="font-medium">{t({ id: "lists.page_closed", message: "Not accepting subscriptions yet: confirmation emails can't be sent." })}</span>{" "}
+              <span className="text-muted-foreground">{problemText(subscribe.problem!)}</span>
+            </span>
+          </div>
+        )}
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">{t({ id: "lists.page_link", message: "Link" })}</span>
+          <div className="flex flex-wrap gap-2">
+            <Input readOnly value={subscribe.url} aria-label={t({ id: "lists.page_link", message: "Link" })} className="min-w-0 flex-1 font-mono text-xs" />
+            <CopyButton text={subscribe.url} />
+            <Button asChild variant="outline">
+              <a href={subscribe.url} target="_blank" rel="noopener">
+                <ExternalLink /> {t({ id: "lists.page_open", message: "Open" })}
+              </a>
+            </Button>
+          </div>
+        </div>
+        <div className="grid gap-1.5">
+          <div className="flex items-end justify-between gap-3">
+            <span className="text-sm font-medium">{t({ id: "lists.embed", message: "Form for your site" })}</span>
+            <CopyButton text={embedSnippet(subscribe.url)} />
+          </div>
+          <pre className="overflow-x-auto rounded-md border bg-muted/50 p-3 text-xs leading-relaxed">
+            <code>{embedSnippet(subscribe.url)}</code>
+          </pre>
+          <span className="text-xs text-muted-foreground">
+            {t({
+              id: "lists.embed_hint",
+              message: "Style it as you like. After subscribing, people see a thank-you page here. last_name and language (en, fr) are accepted too; without language, the browser's is used.",
+            })}
+          </span>
+        </div>
+      </div>
+    </Section>
+  );
+}
 
 function subscriberFields(listId: string, fields: ListField[], languages: LanguageOption[], m?: MemberItem) {
   return (
@@ -350,7 +473,7 @@ function FieldsSection({ listId, fields }: { listId: string; fields: ListField[]
 }
 
 /** A list: its counts, its subscribers (searched, filtered, a page at a time), its fields and settings. */
-export function ListView({ list, counts, fields, members, total, page, pageSize, q, status, languages }: ListViewProps) {
+export function ListView({ list, counts, fields, members, total, page, pageSize, q, status, languages, sender, subscribe }: ListViewProps) {
   const all = counts.subscribed + counts.pending + counts.unsubscribed + counts.bounced;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const href = (p: { q?: string; status?: MemberStatus | null; page?: number }) => {
@@ -403,7 +526,7 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
           settings={
             <>
               <input type="hidden" name="id" value={list.id} />
-              {listFields(list)}
+              {listFields(list, sender)}
             </>
           }
         />
@@ -558,6 +681,8 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
         </Section>
 
         <FieldsSection listId={list.id} fields={fields} />
+
+        <SubscribePageSection confirm={list.confirm} subscribe={subscribe} />
 
         <Section
           tone="danger"

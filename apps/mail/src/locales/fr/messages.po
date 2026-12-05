@@ -66,7 +66,7 @@ msgstr "{0, plural, one {# brouillon, visible par vous seul} other {# brouillons
 
 #. js-lingui-explicit-id
 #. placeholder {0}: l.counts.unsubscribed
-#: src/app/pages/lists-views.tsx:202
+#: src/app/pages/lists-views.tsx:253
 msgid "lists.count_unsubscribed"
 msgstr "{0, plural, one {# parti} other {# partis}}"
 
@@ -91,7 +91,7 @@ msgstr "{0, plural, one {# sélectionnée} other {# sélectionnées}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: l.counts.pending
-#: src/app/pages/lists-views.tsx:198
+#: src/app/pages/lists-views.tsx:249
 msgid "lists.count_pending"
 msgstr "{0, plural, one {# en attente} other {# en attente}}"
 
@@ -121,7 +121,7 @@ msgstr "{0, plural, one {Brouillon supprimé} other {# brouillons supprimés}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: l.counts.subscribed
-#: src/app/pages/lists-views.tsx:196
+#: src/app/pages/lists-views.tsx:247
 msgid "lists.subscribed_lower"
 msgstr "{0, plural, one {abonné} other {abonnés}}"
 
@@ -152,7 +152,7 @@ msgstr "{0} supprimée."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/actions/lists.ts:104
+#: src/app/actions/lists.ts:114
 msgid "lists.deleted"
 msgstr "{0} supprimée."
 
@@ -210,7 +210,7 @@ msgid "admin.mailbox_created"
 msgstr "{address} créée."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:577
+#: src/app/pages/lists-views.tsx:702
 msgid "lists.delete_confirm_body"
 msgstr "{all, plural, one {# personne y est inscrite. C'est définitif.} other {# personnes y sont inscrites. C'est définitif.}}"
 
@@ -235,7 +235,19 @@ msgid "shell.drafts_count"
 msgstr "{drafts, plural, one {# brouillon} other {# brouillons}}"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:121
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:320
+msgid "list_page.not_on_body"
+msgstr "L'adresse {email} n'est pas abonnée à {0} : elle s'est déjà désabonnée, ou n'a jamais confirmé."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:319
+msgid "list_page.leave_body"
+msgstr "L'adresse {email} ne recevra plus {0}. Aucun e-mail n'est envoyé pour confirmer."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:131
 msgid "lists.field_reserved"
 msgstr "{key} est déjà une variable de chaque abonné. Choisissez un autre nom."
 
@@ -266,12 +278,12 @@ msgid "lists.settings_title"
 msgstr "Réglages de {listName}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:82
+#: src/app/pages/lists-views.tsx:84
 msgid "lists.count_people"
 msgstr "{n, plural, one {# personne} other {# personnes}}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:83
+#: src/app/pages/lists-views.tsx:85
 msgid "lists.count_subscribed"
 msgstr "{n, plural, one {# abonné} other {# abonnés}}"
 
@@ -356,6 +368,11 @@ msgstr "Un fichier de ce brouillon est illisible. Retirez-le et ajoutez-le à no
 #: src/app/actions/mail.ts:30
 msgid "errors.max_files"
 msgstr "Un message peut contenir au plus 32 fichiers, images comprises."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:307
+msgid "lists.subscribe_page_hint"
+msgstr "Une page publique où l'on s'abonne soi-même, protégée contre les robots. Partagez son lien, ou collez le formulaire sur votre site."
 
 #. js-lingui-explicit-id
 #: src/app/components/access-summary.tsx:44
@@ -451,7 +468,7 @@ msgid "common.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:388
+#: src/app/pages/lists-views.tsx:511
 msgid "lists.add"
 msgstr "Ajouter"
 
@@ -487,9 +504,9 @@ msgid "admin.add_domain_2"
 msgstr "Ajouter le domaine"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:295
-#: src/app/pages/lists-views.tsx:298
-#: src/app/pages/lists-views.tsx:300
+#: src/app/pages/lists-views.tsx:418
+#: src/app/pages/lists-views.tsx:421
+#: src/app/pages/lists-views.tsx:423
 msgid "lists.add_field"
 msgstr "Ajouter un champ"
 
@@ -520,8 +537,8 @@ msgid "composer.add_signature"
 msgstr "Ajouter la signature"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:382
-#: src/app/pages/lists-views.tsx:385
+#: src/app/pages/lists-views.tsx:505
+#: src/app/pages/lists-views.tsx:508
 msgid "lists.add_subscriber"
 msgstr "Ajouter un abonné"
 
@@ -541,7 +558,7 @@ msgid "developers.add_webhook"
 msgstr "Ajouter le webhook"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:475
+#: src/app/pages/lists-views.tsx:598
 msgid "lists.added"
 msgstr "Ajouté"
 
@@ -551,7 +568,7 @@ msgid "signature.hint"
 msgstr "Ajoutée sous les nouveaux messages, les réponses et les transferts, logo compris. Vous pouvez la retirer de chaque message."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:65
+#: src/app/pages/lists-views.tsx:67
 msgid "lists.source_manual"
 msgstr "Ajouté à la main"
 
@@ -675,9 +692,15 @@ msgid "domains.allow_sending"
 msgstr "Autoriser l'envoi depuis *@{d}"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:165
+#: src/app/actions/lists.ts:175
 msgid "lists.already_there"
 msgstr "Déjà sur la liste. Ses informations ont été mises à jour."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: others.map((o) => o.name).join(", ")
+#: src/app/pages/list-pages-views.tsx:346
+msgid "list_page.leave_sender_hint"
+msgstr "Aussi : {0}."
 
 #. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:54
@@ -688,6 +711,11 @@ msgstr "Amazon SES"
 #: src/app/actions/sending.ts:24
 msgid "ses.err_unreachable"
 msgstr "Impossible de joindre Amazon SES. Réessayez dans un instant."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:297
+msgid "lists.problem_ses_paused"
+msgstr "Amazon SES a suspendu l'envoi pour ce compte. Voir Campagnes → Réglages."
 
 #. js-lingui-explicit-id
 #: src/app/actions/sending.ts:47
@@ -708,6 +736,11 @@ msgstr "Amazon SES est déconnecté. Les clés sont supprimées de GentleMail ; 
 #: src/app/actions/sending.ts:61
 msgid "ses.not_connected"
 msgstr "Amazon SES n'est pas connecté."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:296
+msgid "lists.problem_ses"
+msgstr "Amazon SES n'est pas connecté. Un administrateur le connecte dans Campagnes → Réglages."
 
 #. js-lingui-explicit-id
 #: src/app/actions/sending.ts:26
@@ -740,12 +773,12 @@ msgid "csv.another_file"
 msgstr "Autre fichier"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:186
+#: src/app/actions/lists.ts:196
 msgid "lists.email_taken"
 msgstr "Un autre abonné a déjà cette adresse."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:63
+#: src/app/pages/lists-views.tsx:65
 msgid "lists.source_api"
 msgstr "API"
 
@@ -778,12 +811,12 @@ msgid "done.archive"
 msgstr "Archivé."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:128
+#: src/worker.tsx:142
 msgid "nomailbox.body"
 msgstr "Demandez à un administrateur de vous donner accès à une boîte mail, puis reconnectez-vous."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:130
+#: src/app/pages/lists-views.tsx:180
 msgid "lists.confirm_label"
 msgstr "Demander aux personnes qui s'abonnent sur la page de confirmer par e-mail"
 
@@ -857,7 +890,7 @@ msgid "editor.bold"
 msgstr "Gras"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:57
+#: src/app/pages/lists-views.tsx:59
 msgid "lists.status_bounced"
 msgstr "Rejeté"
 
@@ -882,7 +915,7 @@ msgid "ses.description"
 msgstr "Les campagnes et les e-mails de confirmation partent par votre compte Amazon SES, jamais par Cloudflare. Le courrier des boîtes n'est pas concerné."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:249
+#: src/app/pages/lists-views.tsx:372
 msgid "lists.language_hint"
 msgstr "Les campagnes écrites dans cette langue leur arrivent dans celle-ci ; sinon, ils reçoivent la version par défaut."
 
@@ -930,6 +963,11 @@ msgid "ses.change_keys"
 msgstr "Changer les clés"
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:305
+msgid "list_page.changed_mind"
+msgstr "Vous avez changé d'avis ?"
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:295
 msgid "admin.changing_password_signs_them"
 msgstr "Changer le mot de passe le déconnecte sur ses autres appareils."
@@ -962,6 +1000,11 @@ msgid "developers.webhook_http_note"
 msgstr "Vérifiez la signature et refusez les horodatages de plus de cinq minutes. Répondez par un statut 2xx dans les 10 secondes ; sinon l'envoi est retenté après 1 min, 5 min, 30 min, 2 h, 6 h et 12 h. Les URL des pièces jointes demandent une clé avec l'autorisation Lire."
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:174
+msgid "list_page.check_inbox"
+msgstr "Consultez votre boîte de réception"
+
+#. js-lingui-explicit-id
 #: src/app/actions/sending.ts:63
 msgid "ses.checked"
 msgstr "Vérifié auprès d'Amazon SES."
@@ -990,6 +1033,11 @@ msgstr "Choisissez un fichier CSV, ou déposez-le ici"
 #: src/app/components/mailbox-switcher.tsx:55
 msgid "switcher.choose"
 msgstr "Choisir une boîte mail"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:98
+msgid "lists.sender_unverified"
+msgstr "Choisissez un expéditeur vérifié."
 
 #. js-lingui-explicit-id
 #: src/app/actions/list-csv.ts:19
@@ -1076,14 +1124,35 @@ msgid "csv.comma"
 msgstr "Virgule (,)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:304
+#: src/app/pages/lists-views.tsx:427
 msgid "lists.field_name_example"
 msgstr "Entreprise"
+
+#. js-lingui-explicit-id
+#: src/lib/list-pages.ts:72
+msgid "list_mail.button"
+msgstr "Confirmer mon abonnement"
 
 #. js-lingui-explicit-id
 #: src/app/actions/list-csv.ts:63
 msgid "csv.consent_needed"
 msgstr "Confirmez que ces personnes ont accepté de recevoir cette liste avant de les importer."
+
+#. js-lingui-explicit-id
+#: src/lib/list-pages.ts:69
+msgid "list_mail.confirm_subject"
+msgstr "Confirmez votre abonnement à {list}"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:133
+msgid "lists.sender_hint"
+msgstr "Les e-mails de confirmation partent de cette adresse, via Amazon SES. Les campagnes l'utilisent par défaut."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:201
+msgid "list_page.expired_body"
+msgstr "Les liens de confirmation fonctionnent 7 jours. Abonnez-vous de nouveau à {0} pour en recevoir un nouveau."
 
 #. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:42
@@ -1160,7 +1229,7 @@ msgid "csv.parse_error"
 msgstr "Impossible de lire ce CSV. Utilisez UTF-8, le bon séparateur, des colonnes correspondantes et des guillemets fermés ; maximum 100 colonnes, 10 000 lignes et 5 Mio."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:179
+#: src/app/pages/lists-views.tsx:230
 msgid "lists.empty_hint"
 msgstr "Créez une liste, puis ajoutez les personnes qui ont accepté de la recevoir, à la main ou depuis votre produit via l'API."
 
@@ -1175,7 +1244,7 @@ msgid "keys.create"
 msgstr "Créer la clé"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:155
+#: src/app/pages/lists-views.tsx:206
 msgid "lists.create"
 msgstr "Créer la liste"
 
@@ -1215,7 +1284,7 @@ msgid "menu.theme_dark"
 msgstr "Sombre"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:72
+#: src/app/pages/lists-views.tsx:74
 msgid "lists.type_date"
 msgstr "Date"
 
@@ -1239,7 +1308,7 @@ msgstr "Supprimer {0} définitivement ?"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/lists-views.tsx:576
+#: src/app/pages/lists-views.tsx:701
 msgid "lists.delete_confirm_title"
 msgstr "Supprimer {0} ?"
 
@@ -1261,8 +1330,8 @@ msgid "action.delete_forever"
 msgstr "Supprimer définitivement"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:573
-#: src/app/pages/lists-views.tsx:578
+#: src/app/pages/lists-views.tsx:698
+#: src/app/pages/lists-views.tsx:703
 msgid "lists.delete"
 msgstr "Supprimer la liste"
 
@@ -1277,7 +1346,7 @@ msgid "admin.delete_mailboxes_domain_first"
 msgstr "Supprimez d'abord les boîtes mail de ce domaine."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:564
+#: src/app/pages/lists-views.tsx:689
 msgid "lists.delete_title"
 msgstr "Supprimer cette liste"
 
@@ -1308,7 +1377,7 @@ msgid "admin.delivered"
 msgstr "Livré."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:126
+#: src/app/pages/lists-views.tsx:176
 msgid "lists.description"
 msgstr "Description"
 
@@ -1453,7 +1522,7 @@ msgid "admin.edit"
 msgstr "Modifier"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:500
+#: src/app/pages/lists-views.tsx:623
 msgid "lists.edit"
 msgstr "Modifier"
 
@@ -1465,7 +1534,7 @@ msgstr "Modifier {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: name || m.email
-#: src/app/pages/lists-views.tsx:503
+#: src/app/pages/lists-views.tsx:626
 msgid "lists.edit_subscriber"
 msgstr "Modifier {0}"
 
@@ -1488,11 +1557,24 @@ msgid "signin.email"
 msgstr "E-mail"
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:130
+msgid "list_page.email"
+msgstr "E-mail"
+
+#. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:69
 #: src/app/components/list-csv.tsx:168
-#: src/app/pages/lists-views.tsx:236
+#: src/app/pages/lists-views.tsx:359
 msgid "lists.email"
 msgstr "E-mail"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:153
+#: src/app/pages/list-pages-views.tsx:154
+#: src/app/pages/list-pages-views.tsx:269
+#: src/app/pages/list-pages-views.tsx:270
+msgid "list_page.language"
+msgstr "E-mails en"
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:174
@@ -1501,8 +1583,13 @@ msgid "admin.enter_name"
 msgstr "Saisissez un nom."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:159
-#: src/app/actions/lists.ts:184
+#: src/app/pages/list-pages.tsx:103
+msgid "list_page.invalid_email"
+msgstr "Saisissez une adresse e-mail valide."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:169
+#: src/app/actions/lists.ts:194
 msgid "lists.enter_email"
 msgstr "Saisissez une adresse e-mail valide."
 
@@ -1518,19 +1605,19 @@ msgid "verify.intro"
 msgstr "Saisissez le code à 6 chiffres de votre application d'authentification pour <0>{email}</0>."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:530
-#: src/app/pages/lists-views.tsx:538
+#: src/app/pages/lists-views.tsx:653
+#: src/app/pages/lists-views.tsx:661
 msgid "lists.erase"
 msgstr "Effacer"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: m.email
-#: src/app/pages/lists-views.tsx:533
+#: src/app/pages/lists-views.tsx:656
 msgid "lists.erase_title"
 msgstr "Effacer {0} ?"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:217
+#: src/app/actions/lists.ts:227
 msgid "lists.subscriber_erased"
 msgstr "Effacé de toutes les listes. Seule une empreinte de l'adresse est gardée, pour qu'on ne l'ajoute pas de nouveau."
 
@@ -1566,7 +1653,7 @@ msgid "admin.every_message_attachment_deleted"
 msgstr "Tous ses messages et pièces jointes sont supprimés. Le courrier envoyé ensuite à cette adresse est refusé."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:457
+#: src/app/pages/lists-views.tsx:580
 msgid "lists.filter_all"
 msgstr "Tout le monde"
 
@@ -1581,17 +1668,17 @@ msgid "developers.status_failed"
 msgstr "échoué"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:131
+#: src/app/actions/lists.ts:141
 msgid "lists.field_added"
 msgstr "Champ ajouté."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:140
+#: src/app/actions/lists.ts:150
 msgid "lists.field_removed"
 msgstr "Champ retiré."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:286
+#: src/app/pages/lists-views.tsx:409
 msgid "lists.fields"
 msgstr "Champs"
 
@@ -1601,7 +1688,7 @@ msgid "csv.step_file"
 msgstr "Fichier"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:445
+#: src/app/pages/lists-views.tsx:568
 msgid "lists.filter"
 msgstr "Filtrer par statut"
 
@@ -1617,8 +1704,13 @@ msgid "switcher.find"
 msgstr "Trouver une boîte mail…"
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:146
+msgid "list_page.first_name"
+msgstr "Prénom"
+
+#. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:70
-#: src/app/pages/lists-views.tsx:240
+#: src/app/pages/lists-views.tsx:363
 msgid "lists.first_name"
 msgstr "Prénom"
 
@@ -1638,7 +1730,7 @@ msgid "shell.folders"
 msgstr "Dossiers"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:395
+#: src/app/pages/lists-views.tsx:518
 msgid "lists.consent_hint"
 msgstr "Par exemple en s'inscrivant dans votre produit. Écrire à des gens qui n'ont jamais accepté fait classer votre domaine comme spam."
 
@@ -1648,7 +1740,7 @@ msgid "developers.mailbox_hint_lists"
 msgstr "Pour les événements de messages. Les événements d'abonnés sont envoyés quelle que soit la boîte mail."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:534
+#: src/app/pages/lists-views.tsx:657
 msgid "lists.erase_body"
 msgstr "Pour une personne qui vous a demandé de supprimer ses données. Elle est retirée de toutes les listes avec toutes ses informations. Seule une empreinte de l'adresse est gardée, pour qu'un import ou l'API ne puisse pas l'ajouter de nouveau."
 
@@ -1656,6 +1748,11 @@ msgstr "Pour une personne qui vous a demandé de supprimer ses données. Elle es
 #: src/app/pages/admin.tsx:310
 msgid "admin.someone_who_lost_their"
 msgstr "Pour quelqu'un qui a perdu son téléphone et ses codes de secours. La validation en deux étapes est désactivée et la personne est déconnectée partout ; elle se connecte avec son mot de passe et la configure à nouveau."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:336
+msgid "lists.embed"
+msgstr "Formulaire pour votre site"
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:458
@@ -1759,7 +1856,7 @@ msgstr "Donnez un nom à la clé, par exemple celui du programme qui l'utilise."
 
 #. js-lingui-explicit-id
 #: src/app/actions/lists.ts:73
-#: src/app/actions/lists.ts:89
+#: src/app/actions/lists.ts:90
 msgid "lists.enter_name"
 msgstr "Donnez un nom à la liste, comme Nouveautés du produit."
 
@@ -1783,6 +1880,16 @@ msgstr "Contient des pièces jointes"
 #: src/app/pages/admin.tsx:188
 msgid "admin.hello"
 msgstr "bonjour"
+
+#. js-lingui-explicit-id
+#: src/lib/list-pages.ts:70
+msgid "list_mail.hello_name"
+msgstr "Bonjour {name},"
+
+#. js-lingui-explicit-id
+#: src/lib/list-pages.ts:70
+msgid "list_mail.hello"
+msgstr "Bonjour,"
 
 #. js-lingui-explicit-id
 #: src/app/components/password-input.tsx:55
@@ -1836,6 +1943,11 @@ msgid "oauth.given_to"
 msgstr "Si vous l'autorisez, l'accès est donné à"
 
 #. js-lingui-explicit-id
+#: src/lib/list-pages.ts:73
+msgid "list_mail.ignore"
+msgstr "Si vous n'avez rien demandé, ignorez cet e-mail : vous ne serez pas ajouté."
+
+#. js-lingui-explicit-id
 #: src/app/components/mfa-panel.tsx:222
 msgid "mfa.save_codes_body"
 msgstr "Si vous perdez votre téléphone, chacun de ces codes vous permet de vous connecter une fois. Gardez-les en lieu sûr, par exemple dans votre gestionnaire de mots de passe. C'est la seule fois où ils sont affichés."
@@ -1846,7 +1958,7 @@ msgid "csv.ignore"
 msgstr "Ignorer la colonne"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:64
+#: src/app/pages/lists-views.tsx:66
 msgid "lists.source_import"
 msgstr "Import"
 
@@ -1927,6 +2039,21 @@ msgid "connections.disconnect_body"
 msgstr "Il est refusé dès sa prochaine requête. Pour l'utiliser de nouveau, connectez-le à nouveau et connectez-vous."
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:232
+msgid "list_page.not_found_body"
+msgstr "Elle a peut-être été fermée. Vérifiez l'adresse que vous avez suivie."
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:224
+msgid "list_page.invalid_body"
+msgstr "Il a peut-être été coupé lors d'un copier-coller. Ouvrez-le de nouveau depuis l'e-mail."
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:291
+msgid "list_page.left_body"
+msgstr "C'est immédiat : vous ne recevrez plus leurs e-mails. Vous n'avez rien d'autre à faire."
+
+#. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:436
 msgid "editor.italic"
 msgstr "Italique"
@@ -1964,9 +2091,9 @@ msgstr "Clé révoquée. Les programmes qui l'utilisent sont refusés dès maint
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:71
-#: src/app/pages/lists-views.tsx:248
-#: src/app/pages/lists-views.tsx:253
-#: src/app/pages/lists-views.tsx:474
+#: src/app/pages/lists-views.tsx:371
+#: src/app/pages/lists-views.tsx:376
+#: src/app/pages/lists-views.tsx:597
 msgid "lists.language"
 msgstr "Langue"
 
@@ -1976,8 +2103,13 @@ msgid "menu.language"
 msgstr "Langue"
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:149
+msgid "list_page.last_name"
+msgstr "Nom"
+
+#. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:70
-#: src/app/pages/lists-views.tsx:243
+#: src/app/pages/lists-views.tsx:366
 msgid "lists.last_name"
 msgstr "Nom"
 
@@ -1998,14 +2130,31 @@ msgid "updates.later"
 msgstr "Plus tard"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:330
+msgid "list_page.leave_list"
+msgstr "Quitter {0}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:323
+msgid "list_page.leave_title"
+msgstr "Quitter {0} ?"
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:113
 msgid "admin.password_keep"
 msgstr "Laissez vide pour garder le mot de passe actuel."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:308
+#: src/app/pages/lists-views.tsx:431
 msgid "lists.field_variable_hint"
 msgstr "Laissez vide pour la tirer du nom (Taille entreprise → taille_entreprise)."
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:343
+msgid "list_page.leave_sender"
+msgstr "Quitter toutes les listes de cet expéditeur"
 
 #. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:158
@@ -2028,6 +2177,12 @@ msgid "signature.line"
 msgstr "Ligne au-dessus de la signature"
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:323
+#: src/app/pages/lists-views.tsx:325
+msgid "lists.page_link"
+msgstr "Lien"
+
+#. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:730
 msgid "editor.link_address"
 msgstr "Adresse du lien"
@@ -2043,13 +2198,13 @@ msgid "errors.list_title"
 msgstr "Liste introuvable"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:93
+#: src/app/actions/lists.ts:103
 msgid "lists.saved"
 msgstr "Liste enregistrée."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:168
-#: src/app/pages/lists-views.tsx:376
+#: src/app/pages/lists-views.tsx:219
+#: src/app/pages/lists-views.tsx:499
 msgid "lists.title"
 msgstr "Listes"
 
@@ -2085,7 +2240,7 @@ msgstr "En local, mettez <0>SETUP_TOKEN=…</0> dans <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:131
+#: src/worker.tsx:145
 msgid "menu.logout"
 msgstr "Se déconnecter"
 
@@ -2329,12 +2484,12 @@ msgid "developers.name"
 msgstr "Nom"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:123
+#: src/app/pages/lists-views.tsx:173
 msgid "lists.name"
 msgstr "Nom"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:303
+#: src/app/pages/lists-views.tsx:426
 msgid "lists.field_name"
 msgstr "Nom"
 
@@ -2354,7 +2509,7 @@ msgid "admin.name_before"
 msgstr "Nom avant le @"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:116
+#: src/app/actions/lists.ts:126
 msgid "lists.field_label"
 msgstr "Nommez le champ, par exemple Entreprise."
 
@@ -2387,8 +2542,8 @@ msgid "keys.new_key"
 msgstr "Nouvelle clé"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:149
-#: src/app/pages/lists-views.tsx:152
+#: src/app/pages/lists-views.tsx:200
+#: src/app/pages/lists-views.tsx:203
 msgid "lists.new"
 msgstr "Nouvelle liste"
 
@@ -2504,12 +2659,12 @@ msgstr "Aucun brouillon"
 #. placeholder {0}: variable("email")
 #. placeholder {1}: variable("first_name")
 #. placeholder {2}: variable("last_name")
-#: src/app/pages/lists-views.tsx:325
+#: src/app/pages/lists-views.tsx:448
 msgid "lists.no_fields"
 msgstr "Aucun champ en plus. Chaque abonné a {0}, {1} et {2}."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:177
+#: src/app/pages/lists-views.tsx:228
 msgid "lists.empty"
 msgstr "Aucune liste pour l'instant"
 
@@ -2519,7 +2674,7 @@ msgid "switcher.none"
 msgstr "Aucune boîte mail ne correspond."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:127
+#: src/worker.tsx:141
 msgid "nomailbox.title"
 msgstr "Pas encore de boîte mail"
 
@@ -2574,6 +2729,11 @@ msgid "admin.no_users_yet"
 msgstr "Aucun utilisateur pour l'instant."
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:151
+msgid "lists.no_senders"
+msgstr "Aucun expéditeur vérifié pour l'instant. Ajoutez-en un dans Campagnes → Réglages, puis choisissez-le ici."
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:422
 msgid "developers.no_webhooks_title"
 msgstr "Aucun webhook pour l'instant."
@@ -2590,7 +2750,7 @@ msgid "settings.blocked_none"
 msgstr "Personne n'est bloqué."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:466
+#: src/app/pages/lists-views.tsx:589
 msgid "lists.no_match"
 msgstr "Personne ne correspond."
 
@@ -2600,13 +2760,19 @@ msgid "settings.trusted_none"
 msgstr "Personne n'est encore approuvé."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:427
+#: src/app/pages/lists-views.tsx:550
 msgid "lists.no_subscribers_hint"
 msgstr "Personne pour l'instant. Ajoutez les personnes qui ont accepté de recevoir cette liste, ou envoyez-les depuis votre produit via l'API."
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:318
 msgid "developers.none"
+msgstr "Aucun"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:139
+#: src/app/pages/lists-views.tsx:164
+msgid "lists.sender_none"
 msgstr "Aucun"
 
 #. js-lingui-explicit-id
@@ -2619,6 +2785,11 @@ msgstr "Aucune pour l'instant. Créez-en une depuis Administration, puis Boîtes
 #: src/app/pages/oauth.tsx:234
 msgid "oauth.dest_app"
 msgstr "Pas un site web : une application installée sur cet appareil, qui ouvre les liens commençant par {0}"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:317
+msgid "lists.page_closed"
+msgstr "N'accepte pas encore d'abonnements : les e-mails de confirmation ne peuvent pas être envoyés."
 
 #. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:70
@@ -2636,7 +2807,7 @@ msgid "drafts.not_saved"
 msgstr "Non enregistré, nouvel essai en cours"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:255
+#: src/app/pages/lists-views.tsx:378
 msgid "lists.language_none"
 msgstr "Non définie"
 
@@ -2668,7 +2839,7 @@ msgid "drafts.nothing_written"
 msgstr "Rien d'écrit pour l'instant."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:71
+#: src/app/pages/lists-views.tsx:73
 msgid "lists.type_number"
 msgstr "Nombre"
 
@@ -2739,7 +2910,12 @@ msgid "admin.require_on"
 msgstr "Activé : les personnes qui ne l'ont pas doivent la configurer avant d'ouvrir leur courrier."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:152
+#: src/app/pages/list-pages-views.tsx:121
+msgid "list_page.verify"
+msgstr "Une dernière étape : confirmez que vous êtes une personne, puis abonnez-vous."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:162
 msgid "lists.consent_needed"
 msgstr "N'ajoutez que des personnes qui ont accepté de recevoir cette liste. Cochez la case pour confirmer qu'elles l'ont fait."
 
@@ -2749,9 +2925,24 @@ msgid "errors.admin_restricted_body"
 msgstr "Seuls les administrateurs peuvent ouvrir cette page."
 
 #. js-lingui-explicit-id
+#: src/app/actions/lists.ts:94
+msgid "lists.sender_admins"
+msgstr "Seuls les administrateurs choisissent l'expéditeur d'une liste."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:140
+msgid "lists.sender_admins_choose"
+msgstr "Seuls les administrateurs le choisissent."
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:123
 msgid "admin.only_applies_members_admins"
 msgstr "Ne concerne que les membres. Les administrateurs ouvrent toutes les boîtes mail."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:329
+msgid "lists.page_open"
+msgstr "Ouvrir"
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:278
@@ -2764,6 +2955,11 @@ msgstr "Ouvrir"
 #: src/app/components/rich-editor.tsx:755
 msgid "editor.open_link"
 msgstr "Ouvrir {0}"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:153
+msgid "lists.open_campaign_settings"
+msgstr "Ouvrir Campagnes → Réglages"
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:604
@@ -2794,6 +2990,11 @@ msgstr "Ouvrir avec les images"
 #: src/app/components/compose-dock.tsx:459
 msgid "dock.loading"
 msgstr "Ouverture…"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:48
+msgid "list_page.optional"
+msgstr "facultatif"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mono("html")
@@ -2886,7 +3087,7 @@ msgid "developers.status_pending"
 msgstr "en cours"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:123
+#: src/app/pages/lists-views.tsx:173
 msgid "lists.name_hint"
 msgstr "Visible sur la page d'abonnement et dans le pied de chaque campagne."
 
@@ -2896,7 +3097,7 @@ msgid "admin.permanently_deletes_mailbox_all"
 msgstr "Supprime définitivement la boîte mail avec tous ses messages et pièces jointes. C'est irréversible."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:472
+#: src/app/pages/lists-views.tsx:595
 msgid "lists.person"
 msgstr "Personne"
 
@@ -2915,6 +3116,11 @@ msgstr "Choisissez une boîte mail."
 #: src/app/actions/admin.ts:279
 msgid "admin.pick_least_one_event"
 msgstr "Choisissez au moins un événement."
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:241
+msgid "list_page.too_many_body"
+msgstr "Patientez une heure, puis réessayez."
 
 #. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:125
@@ -3083,7 +3289,7 @@ msgstr "Retirer"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: f.label
-#: src/app/pages/lists-views.tsx:340
+#: src/app/pages/lists-views.tsx:463
 msgid "lists.remove_field"
 msgstr "Retirer {0}"
 
@@ -3144,7 +3350,7 @@ msgid "domains.remove_body"
 msgstr "Retire {d} de cette application. Les réglages Cloudflare restent tels quels : désactivez aussi le catch-all si le courrier ne doit plus arriver ici."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:565
+#: src/app/pages/lists-views.tsx:690
 msgid "lists.delete_hint"
 msgstr "Supprime la liste et ses inscrits. Les personnes qui ne sont sur aucune autre liste sont supprimées aussi. Les campagnes déjà envoyées gardent leurs chiffres."
 
@@ -3310,8 +3516,13 @@ msgid "common.save"
 msgstr "Enregistrer"
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:273
+msgid "list_page.save"
+msgstr "Enregistrer"
+
+#. js-lingui-explicit-id
 #: src/app/components/list-menu.tsx:79
-#: src/app/pages/lists-views.tsx:505
+#: src/app/pages/lists-views.tsx:628
 msgid "lists.save"
 msgstr "Enregistrer"
 
@@ -3366,6 +3577,11 @@ msgid "csv.saved_as_for"
 msgstr "Enregistrée comme, pour {header}"
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:278
+msgid "list_page.language_saved"
+msgstr "Enregistré. Les e-mails que vous recevez encore arrivent dans cette langue."
+
+#. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:110
 #: src/app/components/action-form.tsx:180
 #: src/app/components/key-dialog.tsx:420
@@ -3393,7 +3609,7 @@ msgid "mailbox.search_title"
 msgstr "Recherche"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:442
+#: src/app/pages/lists-views.tsx:565
 msgid "lists.search_placeholder"
 msgstr "Chercher par e-mail ou nom"
 
@@ -3403,7 +3619,7 @@ msgid "mailbox.search_label"
 msgstr "Rechercher dans le courrier"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:441
+#: src/app/pages/lists-views.tsx:564
 msgid "lists.search"
 msgstr "Chercher des abonnés"
 
@@ -3498,6 +3714,11 @@ msgstr "Envoyer un e-mail"
 #: src/app/pages/developers.tsx:544
 msgid "developers.send_test_event"
 msgstr "Envoyer un événement de test"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:132
+msgid "lists.sender"
+msgstr "Expéditeur"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:198
@@ -3726,7 +3947,7 @@ msgid "webhooks.event_unsubscribed"
 msgstr "Quelqu'un a quitté une liste"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:153
+#: src/app/pages/lists-views.tsx:204
 msgid "lists.new_hint"
 msgstr "Quelque chose à quoi on s'abonne, comme Nouveautés du produit ou une newsletter mensuelle."
 
@@ -3786,7 +4007,7 @@ msgid "admin.status"
 msgstr "État"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:473
+#: src/app/pages/lists-views.tsx:596
 msgid "lists.status"
 msgstr "Statut"
 
@@ -3821,32 +4042,53 @@ msgid "editor.strikethrough"
 msgstr "Barré"
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:343
+msgid "lists.embed_hint"
+msgstr "Mettez-le en forme comme vous voulez. Après l'abonnement, une page de remerciement s'affiche ici. last_name et language (en, fr) sont acceptés aussi ; sans language, celle du navigateur est utilisée."
+
+#. js-lingui-explicit-id
 #: src/app/components/composer.tsx:103
 msgid "composer.subject"
 msgstr "Objet"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:62
+#: src/app/pages/list-pages-views.tsx:158
+msgid "list_page.subscribe"
+msgstr "S'abonner"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:202
+#: src/app/pages/list-pages-views.tsx:307
+msgid "list_page.subscribe_again"
+msgstr "Se réabonner"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:64
 msgid "lists.source_page"
 msgstr "Page d'abonnement"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:54
+#: src/app/pages/lists-views.tsx:306
+msgid "lists.subscribe_page"
+msgstr "Page d'abonnement"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:56
 msgid "lists.status_subscribed"
 msgstr "Abonné"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:167
+#: src/app/actions/lists.ts:177
 msgid "lists.subscriber_added"
 msgstr "Abonné ajouté."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:190
+#: src/app/actions/lists.ts:200
 msgid "lists.subscriber_saved"
 msgstr "Abonné enregistré."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:424
+#: src/app/pages/lists-views.tsx:547
 msgid "lists.subscribers"
 msgstr "Abonnés"
 
@@ -3881,9 +4123,14 @@ msgid "admin.test_event_failed_see"
 msgstr "L'événement de test a échoué. Voir le journal des envois."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:70
+#: src/app/pages/lists-views.tsx:72
 msgid "lists.type_text"
 msgstr "Texte"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:184
+msgid "list_page.thanks"
+msgstr "Merci"
 
 #. js-lingui-explicit-id
 #: src/app/actions/security.ts:47
@@ -3982,6 +4229,16 @@ msgid "developers.last_30_attempts_newest"
 msgstr "Les 30 dernières tentatives, les plus récentes d'abord."
 
 #. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:294
+msgid "lists.problem_no_sender"
+msgstr "La liste n'a pas d'expéditeur. Un administrateur en choisit un dans les réglages de la liste."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:295
+msgid "lists.problem_unverified"
+msgstr "L'expéditeur de la liste n'est pas encore vérifié. Vérifiez ses enregistrements dans Campagnes → Réglages."
+
+#. js-lingui-explicit-id
 #: src/app/actions/signature-errors.ts:9
 #: src/app/components/signature-fields.tsx:72
 msgid "errors.logo_size"
@@ -4043,7 +4300,7 @@ msgid "admin.url_must_start_https"
 msgstr "L'URL doit commencer par https://."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:122
+#: src/app/actions/lists.ts:132
 msgid "lists.field_key_format"
 msgstr "Le nom de variable utilise des minuscules, des chiffres et _, et commence par une lettre."
 
@@ -4088,17 +4345,17 @@ msgid "admin.they_sign_email_password"
 msgstr "La personne se connecte avec cet e-mail et ce mot de passe."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:518
+#: src/app/pages/lists-views.tsx:641
 msgid "lists.unsubscribe_body"
 msgstr "Cette personne ne reçoit plus les campagnes de cette liste. Vous ne pourrez pas la réabonner : elle seule le peut, depuis la page d'abonnement."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:386
+#: src/app/pages/lists-views.tsx:509
 msgid "lists.add_subscriber_hint"
 msgstr "Abonné tout de suite, sans e-mail de confirmation."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:132
+#: src/app/pages/lists-views.tsx:182
 msgid "lists.confirm_hint"
 msgstr "La personne est abonnée une fois le lien cliqué, ce qui écarte les fautes de frappe et les robots. Désactivez-le pour une liste que votre produit remplit, dont les personnes ont déjà accepté. Les personnes que vous ajoutez vous-même ou via l'API n'ont jamais à confirmer."
 
@@ -4180,14 +4437,34 @@ msgid "admin.key_no_longer_exists"
 msgstr "Cette clé n'existe plus ou a été révoquée."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:130
+#: src/app/pages/list-pages-views.tsx:223
+msgid "list_page.invalid"
+msgstr "Ce lien ne fonctionne pas"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:200
+msgid "list_page.expired"
+msgstr "Ce lien a expiré"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:140
 msgid "lists.field_exists"
 msgstr "Cette liste a déjà un champ nommé {key}."
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:231
+msgid "list_page.not_found"
+msgstr "Cette liste n'existe pas"
 
 #. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:48
 msgid "errors.list_body"
 msgstr "Cette liste n'existe pas. Elle a peut-être été supprimée, ou le lien est erroné."
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:116
+msgid "list_page.closed"
+msgstr "Cette liste n'accepte pas encore d'abonnements. Revenez un peu plus tard."
 
 #. js-lingui-explicit-id
 #: src/app/actions/list-csv.ts:16
@@ -4234,29 +4511,29 @@ msgid "drafts.keep_mine"
 msgstr "Celle-ci"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:393
+#: src/app/pages/lists-views.tsx:516
 msgid "lists.consent"
 msgstr "Cette personne a accepté de recevoir cette liste"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:161
-#: src/app/actions/lists.ts:188
+#: src/app/actions/lists.ts:171
+#: src/app/actions/lists.ts:198
 msgid "lists.erased"
 msgstr "Cette personne a demandé à être effacée. Elle ne peut revenir qu'en s'abonnant de nouveau elle-même."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:182
-#: src/app/actions/lists.ts:214
+#: src/app/actions/lists.ts:192
+#: src/app/actions/lists.ts:224
 msgid "lists.subscriber_gone"
 msgstr "Cette personne n'est plus sur la liste."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:199
+#: src/app/actions/lists.ts:209
 msgid "lists.not_subscribed"
 msgstr "Cette personne n'est pas abonnée à cette liste."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:163
+#: src/app/actions/lists.ts:173
 msgid "lists.left_kept"
 msgstr "Cette personne s'est désabonnée de cette liste, elle n'y revient donc pas. Ses informations ont été mises à jour."
 
@@ -4321,6 +4598,11 @@ msgstr "à {0}"
 #: src/app/pages/mailbox.tsx:93
 msgid "list.to"
 msgstr "À {0}"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:240
+msgid "list_page.too_many"
+msgstr "Trop de tentatives"
 
 #. js-lingui-explicit-id
 #: src/app/http.ts:18
@@ -4428,8 +4710,8 @@ msgid "mfa.reset_done"
 msgstr "Validation en deux étapes réinitialisée pour {0}. La personne se connecte avec son mot de passe et la configure à nouveau ; ses assistants sont déconnectés."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:312
-#: src/app/pages/lists-views.tsx:315
+#: src/app/pages/lists-views.tsx:435
+#: src/app/pages/lists-views.tsx:438
 msgid "lists.field_type"
 msgstr "Type"
 
@@ -4439,7 +4721,7 @@ msgid "common.type_to_confirm"
 msgstr "Saisissez {confirmText} pour confirmer"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:119
+#: src/app/actions/lists.ts:129
 msgid "lists.field_key_needed"
 msgstr "Saisissez une variable pour ce champ, par exemple company : son nom n'a pas de lettres utilisables dans une variable."
 
@@ -4449,12 +4731,12 @@ msgid "admin.type_exact_address_confirm"
 msgstr "Saisissez l'adresse exacte pour confirmer."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:102
+#: src/app/actions/lists.ts:112
 msgid "lists.type_name"
 msgstr "Saisissez le nom de la liste pour la supprimer."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:215
+#: src/app/actions/lists.ts:225
 msgid "lists.type_email"
 msgstr "Saisissez son adresse pour l'effacer."
 
@@ -4484,19 +4766,19 @@ msgid "errors.unknown_language"
 msgstr "Langue inconnue."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:514
-#: src/app/pages/lists-views.tsx:522
+#: src/app/pages/lists-views.tsx:637
+#: src/app/pages/lists-views.tsx:645
 msgid "lists.unsubscribe"
 msgstr "Désabonner"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: m.email
-#: src/app/pages/lists-views.tsx:517
+#: src/app/pages/lists-views.tsx:640
 msgid "lists.unsubscribe_title"
 msgstr "Désabonner {0} ?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:56
+#: src/app/pages/lists-views.tsx:58
 msgid "lists.status_unsubscribed"
 msgstr "Désabonné"
 
@@ -4506,7 +4788,7 @@ msgid "csv.kept_off"
 msgstr "Les personnes désabonnées ou en erreur de livraison restent exclues, même si leurs informations sont mises à jour. Les adresses effacées sont ignorées."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:201
+#: src/app/actions/lists.ts:211
 msgid "lists.unsubscribed"
 msgstr "Désabonné. Cette personne ne recevra plus les campagnes de cette liste."
 
@@ -4594,7 +4876,7 @@ msgid "csv.drop_hint"
 msgstr "UTF-8, avec une ligne d'en-tête. Un fichier exporté depuis une liste fonctionne tel quel."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:307
+#: src/app/pages/lists-views.tsx:430
 msgid "lists.field_variable"
 msgstr "Variable"
 
@@ -4614,14 +4896,25 @@ msgid "dock.view"
 msgstr "Voir le message"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:55
+#: src/app/pages/lists-views.tsx:57
 msgid "lists.status_pending"
 msgstr "En attente de confirmation"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages.tsx:90
+msgid "list_page.turnstile_failed"
+msgstr "Nous n'avons pas pu vérifier que vous êtes une personne. Réessayez."
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:416
 msgid "developers.we_post_signed_json"
 msgstr "Nous envoyons (POST) un événement JSON signé à votre URL quand un message arrive ou part. Les envois en échec sont retentés pendant environ une journée."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:175
+msgid "list_page.check_inbox_body"
+msgstr "Nous vous avons envoyé un lien pour confirmer votre abonnement à {0}. Il fonctionne 7 jours. Rien reçu ? Regardez dans vos spams."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:296
@@ -4652,23 +4945,29 @@ msgid "developers.webhooks"
 msgstr "Webhooks"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:214
+msgid "list_page.confirmed_body"
+msgstr "Bienvenue dans {0}. Vous pouvez partir à tout moment, avec le lien en bas de chaque e-mail."
+
+#. js-lingui-explicit-id
 #: src/app/components/update-notice.tsx:76
 msgid "updates.changes"
 msgstr "Ce qui change"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: variable("company")
-#: src/app/pages/lists-views.tsx:287
+#: src/app/pages/lists-views.tsx:410
 msgid "lists.fields_hint"
 msgstr "Ce que vous gardez en plus sur les abonnés, au-delà de leur e-mail, nom et langue. Chaque champ est une variable dans les campagnes, comme {0}."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:169
+#: src/app/pages/lists-views.tsx:220
 msgid "lists.sub"
 msgstr "Ce à quoi les gens s'abonnent. Les campagnes sont envoyées à une ou plusieurs listes."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:126
+#: src/app/pages/lists-views.tsx:176
 msgid "lists.description_hint"
 msgstr "Ce que reçoivent les abonnés, et à quelle fréquence. Affichée sur la page d'abonnement."
 
@@ -4738,6 +5037,16 @@ msgid "signin.wrong_credentials"
 msgstr "E-mail ou mot de passe incorrect."
 
 #. js-lingui-explicit-id
+#: src/lib/list-pages.ts:71
+msgid "list_mail.asked"
+msgstr "Vous avez demandé à recevoir {list}. Confirmez que c'est bien vous avec ce lien :"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:161
+msgid "list_page.leave_any_time"
+msgstr "Vous pouvez partir à tout moment, avec le lien en bas de chaque e-mail."
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:117
 msgid "admin.role_own"
 msgstr "Vous ne pouvez pas changer votre propre rôle."
@@ -4800,10 +5109,48 @@ msgid "admin.youll_get_steps_connect"
 msgstr "Vous verrez ensuite les étapes pour le connecter à Cloudflare Email."
 
 #. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:212
+msgid "list_page.already"
+msgstr "Vous êtes déjà abonné"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:323
+msgid "list_page.not_on"
+msgstr "Vous n'êtes pas abonné à {0}"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: user.email
 #: src/app/pages/errors.tsx:100
 msgid "errors.signed_in_as"
 msgstr "Vous êtes connecté en tant que <0>{0}</0>."
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:211
+msgid "list_page.confirmed"
+msgstr "Vous êtes abonné"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:185
+msgid "list_page.thanks_body"
+msgstr "Vous êtes abonné à {0}. Si cette adresse avait quitté la liste, consultez votre boîte de réception : revenir demande un clic pour confirmer."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: list.name
+#: src/app/pages/list-pages-views.tsx:295
+msgid "list_page.left_one"
+msgstr "Vous avez quitté {0}"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:294
+msgid "list_page.left_all"
+msgstr "Vous avez quitté toutes les listes de cet expéditeur"
+
+#. js-lingui-explicit-id
+#: src/app/pages/list-pages-views.tsx:141
+msgid "list_page.email_placeholder"
+msgstr "vous@exemple.com"
 
 #. js-lingui-explicit-id
 #: src/app/components/mfa-panel.tsx:117

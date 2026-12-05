@@ -1,9 +1,12 @@
+import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { Shell } from "@/app/components/shell";
 import { missing } from "@/app/pages/errors";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
 import { PAGE_SIZE, countsOf, fieldsOf, getList, isStatus, listLists, listMembers, parseFields } from "@/lib/lists";
+import { sendingProblem, senderOf } from "@/lib/list-pages";
 import { formatDate } from "@/lib/util";
+import { publicUrl } from "@/lib/webhooks";
 import { ListView, ListsView } from "./lists-views";
 
 const languages = () => LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }));
@@ -25,11 +28,15 @@ export async function ListPage(ri: RequestInfo) {
   const q = (url.searchParams.get("q") ?? "").slice(0, 200);
   const status = url.searchParams.get("status");
   const filter = isStatus(status) ? status : null;
-  const [counts, fields, members] = await Promise.all([
+  const [counts, fields, members, current, verified, problem] = await Promise.all([
     countsOf(list.id),
     fieldsOf(list.id),
     listMembers(list.id, { q, status: filter, page: Number(url.searchParams.get("page")) || 1 }),
+    senderOf(list),
+    env.DB.prepare("SELECT id, email, name FROM senders WHERE status = 'verified' ORDER BY email").all<{ id: string; email: string; name: string }>(),
+    sendingProblem(list),
   ]);
+  const senderLabel = (s: { email: string; name: string }) => (s.name ? `${s.name} <${s.email}>` : s.email);
   return (
     <Shell user={ctx.user!} folder="lists">
       <ListView
@@ -53,6 +60,12 @@ export async function ListPage(ri: RequestInfo) {
         q={q}
         status={filter}
         languages={languages()}
+        sender={{
+          current: current ? { id: current.id, label: senderLabel(current) } : null,
+          options: verified.results.map((s) => ({ value: s.id, label: senderLabel(s) })),
+          canChoose: ctx.user!.role === "admin",
+        }}
+        subscribe={{ url: `${publicUrl() || url.origin}/l/${list.id}`, problem }}
       />
     </Shell>
   );

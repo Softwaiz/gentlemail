@@ -5,7 +5,7 @@ import styles from "./styles.css?url";
 
 export const Document: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   // The theme cookie is read here, so the first paint already has the right colours.
-  <html lang={requestInfo.ctx.i18n?.locale ?? "en"} data-theme={themeFrom(requestInfo.request.headers.get("Cookie"))}>
+  <html lang={requestInfo.ctx.i18n?.locale ?? "en"} data-theme={requestInfo.ctx.theme ?? themeFrom(requestInfo.request.headers.get("Cookie"))}>
     <head>
       <meta charSet="utf-8" />
       {/* Fields are 14px like the rest of the app. Safari on iPhone and iPad zooms into any field under 16px

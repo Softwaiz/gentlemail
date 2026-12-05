@@ -22,3 +22,14 @@ export function pageItems(page: number, pages: number, edge = 1, around = 1): Pa
     ...range(pages - edge + 1, pages),
   ];
 }
+
+/** Rows per page in the app's tables. */
+export const TABLE_PAGE_SIZE = 50;
+
+/** Which page to show of `total` rows: the asked page kept between 1 and the last, its SQL offset and the page count. */
+export function pageWindow(total: number, asked: unknown, size = TABLE_PAGE_SIZE) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  const n = Math.floor(Number(asked));
+  const page = Number.isFinite(n) ? Math.min(Math.max(1, n), pages) : 1;
+  return { page, pages, size, offset: (page - 1) * size };
+}

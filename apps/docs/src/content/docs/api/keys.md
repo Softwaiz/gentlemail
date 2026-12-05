@@ -3,7 +3,7 @@ title: API keys
 description: Give each program a GentleMail API key with Read, Organize and Send access on exactly the mailboxes, domains or all mailboxes it needs, and Read or Write on lists.
 ---
 
-Create keys in **Admin → API & webhooks → New key**. Give each program its own key, with only the access it needs.
+Create keys in **Admin → API & webhooks → API keys → New key**. Give each program its own key, with only the access it needs.
 
 ## Access: Read, Organize and Send, where you choose
 

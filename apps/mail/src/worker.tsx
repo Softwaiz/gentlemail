@@ -138,6 +138,7 @@ const app = defineApp([
     // posts to the page URL itself; each function checks access on its own too.
     route("/admin", [requireAdmin, AdminPage]),
     route("/admin/api", [requireAdmin, DevelopersPage]),
+    route("/admin/api/:tab", [requireAdmin, DevelopersPage]),
     route("/admin/webhooks/:id", [requireAdmin, requireRecord("webhooks", "webhook"), WebhookPage]),
     route("/admin/domains/:id", [requireAdmin, requireRecord("domains", "domain"), AdminDomainPage]),
     route("/admin/mailboxes/:id", [requireAdmin, requireRecord("mailboxes", "mailbox"), AdminMailboxPage]),

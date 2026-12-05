@@ -132,6 +132,13 @@
     scrollbar-width: thin;
     scrollbar-color: var(--sidebar-border) transparent;
   }
+  /* Scrolls without showing a bar (the tab row on API & webhooks: a fade shows there's more). */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* ── Phone menu (components/mobile-nav.tsx) ─────────────────────────────────

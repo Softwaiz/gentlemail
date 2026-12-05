@@ -170,12 +170,13 @@ export async function listActiveGrants(kind: "keys" | "connections" = "keys", us
 export type Connection = ApiKeyRow & { user_email: string };
 
 /** Assistants connected by signing in: one person's, or everyone's (admin). */
-export async function listConnections(userId?: string) {
+export async function listConnections(userId?: string, page?: { limit: number; offset: number }) {
   const { results } = await env.DB.prepare(
     `SELECT k.*, u.email AS user_email FROM api_keys k JOIN users u ON u.id = k.user_id
-     WHERE k.revoked_at IS NULL ${userId ? "AND k.user_id = ?" : ""} ORDER BY k.created_at DESC`,
+     WHERE k.revoked_at IS NULL ${userId ? "AND k.user_id = ?" : ""} ORDER BY k.created_at DESC
+     ${page ? "LIMIT ? OFFSET ?" : ""}`,
   )
-    .bind(...(userId ? [userId] : []))
+    .bind(...(userId ? [userId] : []), ...(page ? [page.limit, page.offset] : []))
     .all<Connection>();
   return results;
 }

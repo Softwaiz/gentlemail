@@ -7,7 +7,7 @@ A webhook sends a signed JSON event to your URL when mail arrives (`message.rece
 
 ## Add one
 
-In **Admin → API & webhooks → New webhook**, enter:
+In **Admin → API & webhooks → Webhooks → New webhook**, enter:
 
 - the **URL** that receives events (https);
 - the **mailbox** to listen to, or all of them. It narrows message events only: subscriber events are sent whatever the mailbox;

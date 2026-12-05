@@ -17,8 +17,15 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 - Assistants and the SDK can use lists: someone with the **Lists and campaigns** right can give an assistant Read and Write on lists when connecting it, and it gets three tools: `list_lists`, `find_subscribers` and `add_subscriber`. If that right is taken away, their assistants lose the lists at once. An API key with the Lists permission gets the same tools on `/mcp`. The SDK has `lists` and `subscribers` (in its next version, 0.2.0). ([#67](https://github.com/Softwaiz/gentlemail/pull/67))
 
 ### Changed
+- A section's button (**New key**, **New webhook**, **New user**…) sits on the right of its title and description; on a phone it goes under them and fills the width. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
+- **API & webhooks** is split into tabs: **API keys**, **Connected assistants**, **Webhooks** and **Quick reference**, each with its own address (`/admin/api/keys`, `/admin/api/webhooks`…) and how many it holds. Long lists come 50 at a time with page numbers, so the page stays quick however many keys, assistants or webhooks there are, and the other tabs are loaded ahead so switching is instant. On a phone the tabs scroll sideways. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
 - The code examples on **API & webhooks** (the SDK, `curl`, the webhook request) are in color, like in an editor. The colors are worked out on the server, so the page loads no highlighter. ([#73](https://github.com/Softwaiz/gentlemail/pull/73))
 - Tables stay tables on a phone: they scroll sideways, with the first column (the person, mailbox, user, key or assistant) pinned on the left, instead of turning into a stack of cards. In Lists, Admin, API & webhooks and connected assistants. ([#70](https://github.com/Softwaiz/gentlemail/pull/70))
+
+### Fixed
+- In **New key** and **Edit access**, the mailbox and list grids keep the names pinned on the left (about 40% of the width) and their header at the top, and scroll both ways: on a phone, addresses no longer break letter by letter. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
+- A dialog taller than the screen (**New key** and **Edit access** on a phone, with many mailboxes or lists) was cut off and couldn't scroll. Dialogs now scroll, and their buttons stay at the bottom. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
+- On a phone, text fields were 16px, bigger than everything around them (as in **New webhook**). They are 14px like the rest of the app on every screen, and Safari on iPhone no longer zooms in when you tap one. ([#74](https://github.com/Softwaiz/gentlemail/pull/74))
 
 ### Upgrading
 - Migration `0014_list_grants.sql` (the Lists permission on API keys), applied with `0013_lists.sql`. ([#66](https://github.com/Softwaiz/gentlemail/pull/66))

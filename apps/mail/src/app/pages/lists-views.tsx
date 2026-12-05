@@ -12,7 +12,7 @@ import {
 } from "@/app/actions/lists";
 import { ActionButton, ConfirmAction, FormDialog } from "@/app/components/action-form";
 import { FormSelect } from "@/app/components/form-select";
-import { Field, Section, pinned } from "@/app/components/section";
+import { Field, Section } from "@/app/components/section";
 import { Pager } from "@/app/components/pager";
 import { SectionLink } from "@/app/components/section-link";
 import { PageHeader } from "@/app/components/shell-view";
@@ -466,10 +466,10 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
             <p className="py-8 text-center text-sm text-muted-foreground">{t({ id: "lists.no_match", message: "Nobody matches." })}</p>
           ) : (
             members.length > 0 && (
-              <Table>
+              <Table pin={1}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className={pinned}>{t({ id: "lists.person", message: "Person" })}</TableHead>
+                    <TableHead>{t({ id: "lists.person", message: "Person" })}</TableHead>
                     <TableHead>{t({ id: "lists.status", message: "Status" })}</TableHead>
                     <TableHead>{t({ id: "lists.language", message: "Language" })}</TableHead>
                     <TableHead>{t({ id: "lists.added", message: "Added" })}</TableHead>
@@ -482,7 +482,7 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
                     const active = m.status === "subscribed" || m.status === "pending";
                     return (
                       <TableRow key={m.id}>
-                        <TableCell className={cn(pinned, "min-w-44 max-w-[60vw] whitespace-normal lg:max-w-none")}>
+                        <TableCell className="min-w-44 max-w-[60vw] whitespace-normal lg:max-w-none">
                           <span className="block font-medium [overflow-wrap:anywhere]">{name || m.email}</span>
                           {name && <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{m.email}</span>}
                         </TableCell>

@@ -18,7 +18,7 @@ import { isUpdateCheckOn } from "@/lib/updates";
 import { UpdateCheck } from "@/app/components/update-check";
 import { FormSelect } from "@/app/components/form-select";
 import { cn } from "@/lib/utils";
-import { Field, Section, StatusBadge, pinned } from "@/app/components/section";
+import { Field, Section, StatusBadge } from "@/app/components/section";
 import { SignatureFields } from "@/app/components/signature-fields";
 import { logoUrl, signatureLook } from "@/lib/signature";
 import { PageHeader, Shell } from "@/app/components/shell";
@@ -256,10 +256,10 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
             </label>
             {/* The table is the card; the area around it stays the page. */}
             <div className={tableCard}>
-              <Table>
+              <Table pin={1}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className={pinned}>{t({ id: "admin.name", message: "Name" })}</TableHead>
+                    <TableHead>{t({ id: "admin.name", message: "Name" })}</TableHead>
                     <TableHead>{t({ id: "admin.login_email", message: "Login email" })}</TableHead>
                     <TableHead>{t({ id: "admin.role", message: "Role" })}</TableHead>
                     <TableHead>{t({ id: "admin.two_step", message: "Two-step" })}</TableHead>
@@ -272,7 +272,7 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
                     const access = accessOf(u.id);
                     return (
                       <TableRow key={u.id}>
-                        <TableCell className={cn(pinned, "font-medium")}>
+                        <TableCell className="font-medium">
                           {u.name}
                           {u.id === user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t({ id: "admin.you", message: "(you)" })}</span>}
                         </TableCell>
@@ -359,10 +359,11 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
                 {!usable.length && <p className="mb-4 text-sm text-muted-foreground">{t({ id: "admin.add_active_domain_before", message: "Add an active domain before creating mailboxes." })}</p>}
                 {/* The table is the card; the area around it stays the page. */}
                 <div className={tableCard}>
+                {/* No pinned column: addresses are long, pinned they would hide the columns scrolling under them. */}
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className={pinned}>{t({ id: "admin.address", message: "Address" })}</TableHead>
+                      <TableHead>{t({ id: "admin.address", message: "Address" })}</TableHead>
                       <TableHead>{t({ id: "admin.sender_name", message: "Sender name" })}</TableHead>
                       <TableHead>{t({ id: "admin.access", message: "Access" })}</TableHead>
                       <TableHead className="text-right">{t({ id: "admin.messages", message: "Messages" })}</TableHead>
@@ -373,7 +374,7 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
                   <TableBody>
                     {mailboxes.map((m) => (
                       <TableRow key={m.id}>
-                        <TableCell className={pinned}>
+                        <TableCell>
                           <a href={`/mb/${m.id}/inbox`} className="font-medium hover:underline">
                             {m.address}
                           </a>

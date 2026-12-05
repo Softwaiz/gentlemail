@@ -67,11 +67,3 @@ export function Field({ label, hint, children }: { label: string; hint?: React.R
     </label>
   );
 }
-
-/*
- * Tables stay tables on every screen: on a phone they scroll sideways (Table's container does that), and the first
- * column stays pinned to the left so you always see whose row you're reading. Put `pinned` on that column's head and
- * cells. Its background is the card's, tinted like the row on hover, so the columns scrolling under it don't show.
- */
-export const pinned =
-  "sticky left-0 z-10 bg-card [tr:hover>&]:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))] max-lg:shadow-[inset_-1px_0_0_var(--color-border)]";

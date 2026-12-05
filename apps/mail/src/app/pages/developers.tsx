@@ -16,7 +16,7 @@ import { highlight } from "@/lib/highlight";
 import { FormSelect, type Option } from "@/app/components/form-select";
 import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/key-dialog";
 import { PageHeader, Shell } from "@/app/components/shell";
-import { Field, Section, StatusBadge, pinned } from "@/app/components/section";
+import { Field, Section, StatusBadge } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
@@ -295,10 +295,10 @@ export async function DevelopersPage(ri: RequestInfo) {
           ) : (
             // The table is the card; the area around it stays the page.
             <div className={tableCard}>
-              <Table>
+              <Table pin={1}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className={pinned}>{t({ id: "developers.name", message: "Name" })}</TableHead>
+                    <TableHead>{t({ id: "developers.name", message: "Name" })}</TableHead>
                     <TableHead>{t({ id: "developers.access", message: "Access" })}</TableHead>
                     <TableHead>{t({ id: "developers.last_used", message: "Last used" })}</TableHead>
                     <TableHead />
@@ -310,7 +310,7 @@ export async function DevelopersPage(ri: RequestInfo) {
                       key={k.id}
                       className={cn(k.revoked_at && "opacity-50")}
                     >
-                      <TableCell className={cn(pinned, "min-w-32 whitespace-normal")}>
+                      <TableCell className="min-w-32 whitespace-normal">
                         <div className="font-medium">{k.name}</div>
                         <div className="font-mono text-xs text-muted-foreground">{k.prefix}…</div>
                       </TableCell>

@@ -5,7 +5,7 @@ import { TabHeading, itemCard } from "@/app/components/bottom-bar";
 import { Code } from "@/app/components/code-samples";
 import { CopyButton } from "@/app/components/copy-button";
 import { EmptyState, NoAssistantArt } from "@/app/components/empty-state";
-import { Section, pinned } from "@/app/components/section";
+import { Section } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import type { Connection, Grant, ListGrant } from "@/lib/apikeys";
@@ -172,10 +172,10 @@ export function Connections({
     >
       <div className="grid gap-4">
         <Code>{mcpUrl}</Code>
-        <Table>
+        <Table pin={1}>
           <TableHeader>
             <TableRow>
-              <TableHead className={pinned}>{t({ id: "connections.assistant", message: "Assistant" })}</TableHead>
+              <TableHead>{t({ id: "connections.assistant", message: "Assistant" })}</TableHead>
               <TableHead>{t({ id: "connections.access", message: "Access" })}</TableHead>
               <TableHead>{t({ id: "connections.last_used", message: "Last used" })}</TableHead>
               <TableHead />
@@ -184,7 +184,7 @@ export function Connections({
           <TableBody>
             {connections.map((c) => (
               <TableRow key={c.id}>
-                <TableCell className={cn(pinned, "min-w-32 whitespace-normal")}>
+                <TableCell className="min-w-32 whitespace-normal">
                   <div className="font-medium">{c.name}</div>
                   <div className="text-xs text-muted-foreground">
                     {showOwner ? `${c.user_email} · ` : ""}

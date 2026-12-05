@@ -61,8 +61,12 @@ const editor: CampaignEditorProps = {
     { id: "l2", name: "Beta testers", subscribed: 86 },
   ],
   chosen: ["l1"],
-  senders: [{ value: "s1", label: "GentleMail updates <news@news.example.com>" }],
+  senders: [
+    { value: "none", label: "None" },
+    { value: "s1", label: "GentleMail updates <news@news.example.com>" },
+  ],
   mailboxes: [
+    { value: "none", label: "None" },
     { value: "mb1", label: "hello@example.com" },
     { value: "mb2", label: "support@example.com" },
   ],

@@ -13,6 +13,7 @@ import { LOCALES, LOCALE_NAMES, i18n, isLocale } from "@/lib/i18n";
 import { listLists } from "@/lib/lists";
 import { formatDate } from "@/lib/util";
 import type { CampaignProgressProps } from "./campaigns-views";
+import { t } from "@lingui/core/macro";
 import { CampaignView, CampaignsView } from "./campaigns-views";
 
 /** Campaigns: admins, and people an admin gave the Campaigns right (the route checks). */
@@ -87,6 +88,10 @@ export async function CampaignPage(ri: RequestInfo) {
     };
   }
   const sender = senders.find((s) => s.id === c.sender_id);
+  // The sender already chosen stays offered when it's no longer verified, marked so (the send checks flag it too).
+  const chosenSender =
+    c.sender_id && !sender ? await env.DB.prepare("SELECT id, email, name FROM senders WHERE id = ?").bind(c.sender_id).first<{ id: string; email: string; name: string }>() : null;
+  const none = { value: "none", label: t({ id: "campaigns.none", message: "None" }) };
   const firstList = lists.find((l) => chosen.includes(l.id));
   return (
     <Shell user={user} folder="campaigns">
@@ -110,8 +115,14 @@ export async function CampaignPage(ri: RequestInfo) {
           versions: versions.map((v) => ({ language: v.language, subject: v.subject, preview: v.preview, html: v.html, buttonLabel: v.button_label, buttonUrl: v.button_url })),
           lists: lists.map((l) => ({ id: l.id, name: l.name, subscribed: l.counts.subscribed })),
           chosen,
-          senders: senders.map((s) => ({ value: s.id, label: s.name ? `${s.name} <${s.email}>` : s.email })),
-          mailboxes: mailboxes.map((m) => ({ value: m.id, label: m.address })),
+          senders: [
+            none,
+            ...senders.map((s) => ({ value: s.id, label: s.name ? `${s.name} <${s.email}>` : s.email })),
+            ...(chosenSender
+              ? [{ value: chosenSender.id, label: t({ id: "campaigns.sender_not_verified", message: `${chosenSender.email} (not verified)` }) }]
+              : []),
+          ],
+          mailboxes: [none, ...mailboxes.map((m) => ({ value: m.id, label: m.address }))],
           languages: LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] })),
           fields,
           recipients: check.recipients,

@@ -113,6 +113,17 @@ const count = async (sql, ...binds) => (await db.prepare(sql).bind(...binds).fir
 const page = (path, session) => request(path, { headers: session ? { Cookie: `kb_session=${session}` } : {} });
 
 /** A draft's whole form, as the editor posts it. */
+/** The preview's input: every version as the editor has it (one, English, unless given). */
+const previewInput = (campaignId, { subscriberId = null, language = "en", defaultLanguage = "en", versions, ...en } = {}) => ({
+  campaignId,
+  language,
+  defaultLanguage,
+  subscriberId,
+  listName: en.listName ?? "",
+  senderName: en.senderName ?? "",
+  versions: versions ?? { en: { subject: en.subject ?? "", preview: en.preview ?? "", html: en.html ?? "", buttonLabel: en.buttonLabel ?? "", buttonUrl: en.buttonUrl ?? "" } },
+});
+
 const editorForm = (id, over = {}) =>
   form({
     id,
@@ -171,6 +182,17 @@ describe("variables", () => {
     }
   });
 
+  test("tags inside the braces stay, so formatting stays balanced; text that isn't a variable stays too", () => {
+    const anna = { email: "anna@example.com", first_name: "Anna" };
+    assert.equal(fill("<p><strong>{{first_name</strong>}}, hi</p>", anna, true), "<p><strong>Anna</strong>, hi</p>");
+    assert.equal(fill("<p>Use {{</p><p>to start}}</p>", anna, true), "<p>Use </p><p>to start</p>");
+  });
+
+  test("in a link, values are encoded so they stay part of it", () => {
+    const odd = { email: "a+b@example.com", first_name: "Anna & co/?x" };
+    assert.equal(fill("https://example.com/r/{{email}}?n={{first_name}}", odd, "url"), "https://example.com/r/a%2Bb%40example.com?n=Anna%20%26%20co%2F%3Fx");
+  });
+
   test("in HTML, values and defaults are escaped, and the editor's own markup inside a variable is read through", () => {
     const evil = { email: "e@example.com", first_name: '<script>alert(1)</script>"', fields: { company: "A&B <i>" } };
     assert.equal(fill("<p>Hi {{first_name}}</p>", evil, true), "<p>Hi &lt;script&gt;alert(1)&lt;/script&gt;&quot;</p>");
@@ -192,7 +214,7 @@ describe("variables", () => {
     );
     assert.equal(r.subject, "News for Anna");
     assert.match(r.html, /Hello Anna/);
-    assert.match(r.html, /href="https:\/\/example.com\/\?e=anna@example.com"/);
+    assert.match(r.html, /href="https:\/\/example.com\/\?e=anna%40example.com"/);
     assert.match(r.html, /1 Main St<br>Paris/);
     assert.match(r.html, /href="https:\/\/mail.example.com\/u\/abc"/);
     assert.ok(!r.html.includes("javascript:"), "only https images");
@@ -217,7 +239,10 @@ describe("pace", () => {
     assert.equal(checkCampaignPace("41", "30", limits).ok, false);
     assert.equal(checkCampaignPace("10", "4", limits).ok, false);
     assert.equal(checkCampaignPace("0", "5", limits).ok, false);
-    assert.equal(checkCampaignPace("10", "", limits).ok, false);
+    // One field empty: the default for that one.
+    assert.deepEqual(checkCampaignPace("10", "", limits), { ok: true, pace: { batchSize: 10 } });
+    assert.deepEqual(checkCampaignPace("", "30", limits), { ok: true, pace: { intervalMinutes: 30 } });
+    assert.equal(checkCampaignPace("", "4", limits).ok, false);
     assert.deepEqual(clampPace({ batchSize: 500, intervalMinutes: 0 }, limits), { batchSize: 40, intervalMinutes: 5 });
   });
   test("admins' settings stay within 100 a batch and 1 minute apart, and the default within them", () => {
@@ -272,7 +297,7 @@ describe("who may write campaigns", () => {
     assert.equal(await count("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'campaign_%'"), 0);
     // There is no campaign API: a key gets nothing there either.
     assert.equal((await request("/api/v1/campaigns", { headers: { Authorization: `Bearer ${API_KEY}` } })).status, 404);
-    assert.equal((await call("previewCampaignQuery", [{ campaignId: id, language: "en", subscriberId: "p1", html: "{{email}}" }], MEMBER)).status, 403);
+    assert.equal((await call("previewCampaignQuery", [previewInput(id, { subscriberId: "p1", html: "{{email}}" })], MEMBER)).status, 403);
   });
 
   test("the pages are restricted the same way", async () => {
@@ -434,14 +459,78 @@ describe("writing", () => {
     const id = await newCampaign("Preview");
     await call("saveCampaignAction", [editorForm(id)]);
     const r = await call("previewCampaignQuery", [
-      { campaignId: id, language: "en", subscriberId: "p1", listName: "Product updates", senderName: "Alpha news", headerImage: "", subject: "Hi {{first_name}}", preview: "", html: "<p>From {{company}}</p>", buttonLabel: "", buttonUrl: "" },
+      previewInput(id, { subscriberId: "p1", listName: "Product updates", senderName: "Alpha news", subject: "Hi {{first_name}}", html: "<p>From {{company}}</p>" }),
     ]);
     assert.equal(r.subject, "Hi Anna");
     assert.match(r.html, /From Acme &lt;b&gt;/);
     assert.match(r.html, /Vous recevez/, "Anna's language is French");
     // Someone on no list of this campaign is never read.
-    const other = await call("previewCampaignQuery", [{ campaignId: id, language: "en", subscriberId: "p9", listName: "", senderName: "", headerImage: "", subject: "Hi {{first_name | \"there\"}}", preview: "", html: "", buttonLabel: "", buttonUrl: "" }]);
+    const other = await call("previewCampaignQuery", [previewInput(id, { subscriberId: "p9", subject: 'Hi {{first_name | "there"}}' })]);
     assert.equal(other.subject, "Hi there");
+  });
+
+  test("the preview as someone shows the version they'd get, with its footer, and says which", async () => {
+    const id = await newCampaign("Two languages");
+    await call("saveCampaignAction", [editorForm(id)]);
+    const versions = {
+      en: { subject: "Hello {{first_name}}", preview: "", html: "<p>English</p>", buttonLabel: "", buttonUrl: "" },
+      fr: { subject: "Bonjour {{first_name}}", preview: "", html: "<p>Français</p>", buttonLabel: "", buttonUrl: "" },
+    };
+    // The English tab is open; Anna reads French.
+    const anna = await call("previewCampaignQuery", [previewInput(id, { subscriberId: "p1", language: "en", versions })]);
+    assert.equal(anna.language, "fr");
+    assert.equal(anna.subject, "Bonjour Anna");
+    assert.match(anna.html, /Français/);
+    assert.doesNotMatch(anna.html, /English/);
+    assert.match(anna.html, /Vous recevez/);
+    // The sample person: the open tab.
+    const sample = await call("previewCampaignQuery", [previewInput(id, { language: "en", versions })]);
+    assert.equal(sample.language, "en");
+    assert.match(sample.html, /English/);
+  });
+});
+
+describe("fixes from review", () => {
+  const row = (id) => db.prepare("SELECT sender_id, reply_mailbox_id, batch_size, interval_minutes FROM campaigns WHERE id = ?").bind(id).first();
+  const versionOf = (id) => db.prepare("SELECT button_url FROM campaign_versions WHERE campaign_id = ? AND language = 'en'").bind(id).first();
+
+  test("a variable in the button's link is kept as typed; one in the address's host or scheme is refused", async () => {
+    const id = await newCampaign("Link");
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { button_label_en: "Go", button_url_en: "https://example.com/r/{{email}}?n={{ first_name }}" })])).ok, true);
+    assert.equal((await versionOf(id)).button_url, "https://example.com/r/{{email}}?n={{ first_name }}");
+    for (const bad of ["https://{{email}}/x", "{{first_name}}", "javascript:{{email}}", "https://ex ample.com/{{email}}"])
+      assert.equal((await call("saveCampaignAction", [editorForm(id, { button_label_en: "Go", button_url_en: bad })])).ok, false, bad);
+    // Each person gets their own link.
+    const r = await call("previewCampaignQuery", [previewInput(id, { subscriberId: "p1", buttonLabel: "Go", buttonUrl: "https://example.com/r/{{email}}" })]);
+    assert.ok(r.html.includes(`https://example.com/r/${encodeURIComponent("anna@example.com")}`), r.html);
+  });
+
+  test("only one pace field filled: saved, the other stays the default", async () => {
+    const id = await newCampaign("Pace");
+    const r = await call("saveCampaignAction", [editorForm(id, { batch_size: "", interval_minutes: "30" })]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const c = await row(id);
+    assert.deepEqual([c.batch_size, c.interval_minutes], [null, 30]);
+  });
+
+  test("a draft whose sender is no longer verified still saves; None clears the sender and the Reply-To", async () => {
+    const id = await newCampaign("Unverified");
+    assert.equal((await call("saveCampaignAction", [editorForm(id)])).ok, true);
+    await db.prepare("UPDATE senders SET status = 'failed' WHERE id = 's1'").run();
+    try {
+      assert.equal((await call("saveCampaignAction", [editorForm(id, { name: "Still saves" })])).ok, true);
+      assert.equal((await row(id)).sender_id, "s1");
+      // Its page offers it, marked, and None.
+      const html = await (await page(`/campaigns/${id}`, CAMPAIGNER)).text();
+      // In the editor's props (the menu draws its options once opened).
+      assert.match(html, /news@news\.alpha\.test \(not verified\)/);
+      assert.equal((await call("saveCampaignAction", [editorForm(id, { sender_id: "none", reply_mailbox_id: "none" })])).ok, true);
+      assert.deepEqual([(await row(id)).sender_id, (await row(id)).reply_mailbox_id], [null, null]);
+      // A sender that isn't verified can't be newly chosen.
+      assert.equal((await call("saveCampaignAction", [editorForm(id, { sender_id: "s2" })])).ok, false);
+    } finally {
+      await db.prepare("UPDATE senders SET status = 'verified' WHERE id = 's1'").run();
+    }
   });
 });
 
@@ -460,7 +549,7 @@ describe("header image", () => {
     assert.equal(res.headers.get("set-cookie"), null);
     assert.equal((await res.arrayBuffer()).byteLength, 33);
     // The editor's preview loads it from the app.
-    const preview = await call("previewCampaignQuery", [{ campaignId: id, language: "en", subscriberId: null, listName: "", senderName: "", subject: "Hi", preview: "", html: "<p>x</p>", buttonLabel: "", buttonUrl: "" }]);
+    const preview = await call("previewCampaignQuery", [previewInput(id, { subject: "Hi", html: "<p>x</p>" })]);
     assert.ok(preview.html.includes(`src="${BASE}/campaign-image/${id}/${r.data.image}"`), preview.html);
     // Replacing it (a WebP) deletes the one before.
     const again = await call("uploadHeaderImageAction", [imageForm(id, webp())]);

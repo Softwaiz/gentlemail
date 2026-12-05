@@ -4,13 +4,14 @@ import { env } from "cloudflare:workers";
 import { type AttachmentRow, type MessageRow, listAttachments, parseAddrs } from "./db";
 import { chunks, newId, now } from "./util";
 
-export type WebhookEvent = "message.received" | "message.sent" | "subscriber.subscribed" | "subscriber.unsubscribed";
+export type WebhookEvent = "message.received" | "message.sent" | "subscriber.subscribed" | "subscriber.unsubscribed" | "campaign.replied";
 /** The events a webhook can be sent. `label` is shown in the app: read it with i18n._(). */
 export const EVENTS: { id: WebhookEvent; label: MessageDescriptor }[] = [
   { id: "message.received", label: msg({ id: "webhooks.event_received", message: "Message received" }) },
   { id: "message.sent", label: msg({ id: "webhooks.event_sent", message: "Message sent" }) },
   { id: "subscriber.subscribed", label: msg({ id: "webhooks.event_subscribed", message: "Someone joined a list" }) },
   { id: "subscriber.unsubscribed", label: msg({ id: "webhooks.event_unsubscribed", message: "Someone left a list" }) },
+  { id: "campaign.replied", label: msg({ id: "webhooks.event_campaign_replied", message: "Someone replied to a campaign" }) },
 ];
 
 export type WebhookRow = {
@@ -239,6 +240,25 @@ export async function emitEvents(events: { event: WebhookEvent; data: unknown; /
     for (const r of results) for (const row of r.results ?? []) recorded.add(row.id);
   }
   await Promise.all(deliveries.slice(0, TRY_AT_ONCE).filter(([d]) => recorded.has(d.id)).map(([d, hook]) => attemptDelivery(d, hook)));
+}
+
+/** Tells webhooks that someone replied to a campaign (not an automatic reply). Call it in waitUntil(). */
+export async function emitCampaignReply(
+  match: { campaignId: string; campaignName: string; subscriberId: string; email: string; firstName: string; lastName: string },
+  messageId: string,
+  mailboxId: string,
+) {
+  const mailbox = await env.DB.prepare("SELECT address FROM mailboxes WHERE id = ?").bind(mailboxId).first<{ address: string }>();
+  await emitEvents([
+    {
+      event: "campaign.replied",
+      data: {
+        campaign: { id: match.campaignId, name: match.campaignName },
+        subscriber: { id: match.subscriberId, email: match.email, first_name: match.firstName || null, last_name: match.lastName || null },
+        message: { id: messageId, mailbox: { id: mailboxId, address: mailbox?.address ?? null } },
+      },
+    },
+  ]);
 }
 
 /** Sends a sample event so the receiver can be checked from the admin page. */

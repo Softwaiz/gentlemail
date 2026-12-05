@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { PageTabs, type PageTab } from "@/app/components/page-tabs";
+import { CampaignSendingTab } from "@/app/pages/campaign-sending-settings";
 import { SendingSection } from "@/app/components/sending-section";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { type BlockedRow, DoNotSendView, SendersView, SesReports } from "@/app/pages/campaign-settings-views";
@@ -9,13 +10,14 @@ import { isSubdomain, listSenders, readySesEvents } from "@/lib/senders";
 import { hasSettingsKey, sesAccount, SES_REGIONS } from "@/lib/ses";
 import { t } from "@lingui/core/macro";
 
-/** Campaigns → Settings' tabs, each its own address: Amazon SES (/campaigns/settings), Senders, Do not send. */
-export type CampaignSettingsTab = "ses" | "senders" | "do-not-send";
+/** Campaigns → Settings' tabs, each its own address: Amazon SES (/campaigns/settings), Senders, Do not send, Sending. */
+export type CampaignSettingsTab = "ses" | "senders" | "do-not-send" | "sending";
 
 const HREF: Record<CampaignSettingsTab, string> = {
   ses: "/campaigns/settings",
   senders: "/campaigns/settings/senders",
   "do-not-send": "/campaigns/settings/do-not-send",
+  sending: "/campaigns/settings/sending",
 };
 
 /** Campaigns → Settings: how campaigns are sent. Admins only (the routes check; so does every action). */
@@ -28,10 +30,13 @@ export async function CampaignSettingsPage({ ctx, request }: RequestInfo, tab: C
     { href: HREF.ses, label: t({ id: "ses.title", message: "Amazon SES" }), active: tab === "ses" },
     { href: HREF.senders, label: t({ id: "senders.title", message: "Senders" }), count: counts!.senders, active: tab === "senders" },
     { href: HREF["do-not-send"], label: t({ id: "do_not_send.title", message: "Do not send" }), count: counts!.blocked, active: tab === "do-not-send" },
+    { href: HREF.sending, label: t({ id: "campaign_settings.sending_tab", message: "Sending" }), active: tab === "sending" },
   ];
 
   let body: React.ReactNode;
-  if (tab === "senders") {
+  if (tab === "sending") {
+    body = await CampaignSendingTab();
+  } else if (tab === "senders") {
     const senders = await listSenders();
     body = <SendersView senders={senders} connected={!!account} wholeDomains={[...new Set(senders.map((s) => s.domain).filter((d) => !isSubdomain(d)))]} />;
   } else if (tab === "do-not-send") {

@@ -4,6 +4,7 @@ import { countRecipients } from "./campaign-recipients";
 import { copyHeaderImage, isUploadedImage } from "./campaign-image";
 import { readyTemplate } from "./campaign-templates";
 import { type Locale, isLocale } from "./i18n";
+import { sesAccount } from "./ses";
 import { newId, now } from "./util";
 
 /*
@@ -253,7 +254,8 @@ export type SendProblem =
   | "no_reply"
   | "no_subject"
   | "no_content"
-  | "no_postal_address";
+  | "no_postal_address"
+  | "no_ses";
 
 /** What stops this campaign from being sent, in the order to fix it. Empty when it's ready. */
 export async function sendProblems(c: CampaignRow, settings?: CampaignSettings): Promise<{ problems: SendProblem[]; recipients: number }> {
@@ -273,5 +275,69 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
   if (!versions.length || versions.some((v) => !v.subject.trim())) problems.push("no_subject");
   if (!versions.length || versions.some((v) => !v.text.trim() && !/<img\b/i.test(v.html))) problems.push("no_content");
   if (!s.postalAddress.trim()) problems.push("no_postal_address");
+  const ses = await sesAccount();
+  if (!ses || !ses.sendingEnabled) problems.push("no_ses");
   return { problems, recipients };
+}
+
+/* ---------- Progress (item 24) ---------- */
+
+export type Progress = {
+  total: number;
+  waiting: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  unknown: number;
+  cancelled: number;
+  /** People who left the list they got it from after it started. */
+  unsubscribed: number;
+  /** Per version: how many were sent, of how many it goes to. */
+  languages: { language: string; sent: number; total: number }[];
+};
+
+/** Where a campaign stands: who got it, who didn't and why, by language. Three queries, whatever its size. */
+export async function campaignProgress(c: CampaignRow): Promise<Progress> {
+  const versions = JSON.stringify((await versionsOf(c.id)).map((v) => v.language));
+  const [byStatus, byLanguage, left] = await env.DB.batch([
+    env.DB.prepare("SELECT status, COUNT(*) AS n FROM campaign_sends WHERE campaign_id = ? GROUP BY status").bind(c.id),
+    // The version each person gets: theirs if it was written, the default otherwise (or the one they were sent).
+    env.DB.prepare(
+      `SELECT COALESCE(cs.language, CASE WHEN s.language IN (SELECT value FROM json_each(?)) THEN s.language ELSE ? END) AS language,
+         SUM(cs.status = 'sent') AS sent, COUNT(*) AS total
+       FROM campaign_sends cs JOIN subscribers s ON s.id = cs.subscriber_id
+       WHERE cs.campaign_id = ? AND cs.status NOT IN ('skipped', 'cancelled') GROUP BY 1 ORDER BY 1`,
+    ).bind(versions, c.default_language, c.id),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM campaign_sends cs JOIN list_members lm ON lm.subscriber_id = cs.subscriber_id AND lm.list_id = cs.list_id
+       WHERE cs.campaign_id = ? AND lm.status = 'unsubscribed' AND lm.left_at >= ?`,
+    ).bind(c.id, c.started_at ?? 0),
+  ]);
+  const n = (s: string) => (byStatus.results as { status: string; n: number }[]).find((r) => r.status === s)?.n ?? 0;
+  const statuses = ["waiting", "sending", "sent", "failed", "skipped", "unknown", "cancelled"];
+  return {
+    total: statuses.reduce((a, s) => a + n(s), 0),
+    waiting: n("waiting") + n("sending"),
+    sent: n("sent"),
+    failed: n("failed"),
+    skipped: n("skipped"),
+    unknown: n("unknown"),
+    cancelled: n("cancelled"),
+    unsubscribed: (left.results[0] as { n: number } | undefined)?.n ?? 0,
+    languages: (byLanguage.results as { language: string; sent: number; total: number }[]).map((r) => ({ language: r.language, sent: r.sent ?? 0, total: r.total })),
+  };
+}
+
+/** The latest replies to a campaign, in the mailboxes this person can open. */
+export async function latestReplies(c: CampaignRow, mailboxIds: string[], limit = 10) {
+  if (!mailboxIds.length) return [];
+  const { results } = await env.DB.prepare(
+    `SELECT m.id, m.mailbox_id, m.thread_id, m.folder, m.subject, m.date, m.from_addr, m.from_name, s.first_name, s.last_name
+     FROM messages m LEFT JOIN subscribers s ON s.id = m.campaign_subscriber_id
+     WHERE m.campaign_id = ? AND m.mailbox_id IN (SELECT value FROM json_each(?)) AND m.folder != 'trash'
+     ORDER BY m.date DESC LIMIT ?`,
+  )
+    .bind(c.id, JSON.stringify(mailboxIds), limit)
+    .all<{ id: string; mailbox_id: string; thread_id: string; folder: string; subject: string; date: number; from_addr: string; from_name: string; first_name: string | null; last_name: string | null }>();
+  return results;
 }

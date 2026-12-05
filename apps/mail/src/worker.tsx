@@ -32,7 +32,6 @@ import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, s
 import { purgeOldRequests } from "@/lib/list-pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
-import { CampaignSendingSettingsPage } from "@/app/pages/campaign-sending-settings";
 import { sesHookHandler } from "@/app/ses-hook";
 import { attachmentHandler, bodyHandler, campaignImageHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
@@ -40,6 +39,7 @@ import { type User, getUserFromRequest } from "@/lib/auth";
 import { listMailboxesForUser } from "@/lib/db";
 import { handleInbound } from "@/lib/inbound";
 import { retryDueDeliveries } from "@/lib/webhooks";
+import { rearmCampaigns } from "@/lib/campaign-sender";
 import { purgeOldSpam } from "@/lib/spam";
 import type { Theme } from "@/lib/theme";
 import {
@@ -65,6 +65,9 @@ import {
 import { purgeExpiredOAuth } from "@/lib/oauth";
 import { checkForUpdates } from "@/lib/updates";
 import { t } from "@lingui/core/macro";
+
+// The campaign sender (one Durable Object per campaign) is exported from the Worker's entry module.
+export { CampaignSender } from "@/lib/campaign-sender";
 
 export type AppContext = {
   user: User | null;
@@ -176,9 +179,9 @@ const app = defineApp([
     route("/lists/:id", [requireCampaigns, requireRecord("lists", "list"), ListPage]),
     // Campaign settings (Amazon SES): admins only, as the keys are.
     route("/campaigns/settings", [requireAdmin, (ri) => CampaignSettingsPage(ri, "ses")]),
+    route("/campaigns/settings/sending", [requireAdmin, (ri) => CampaignSettingsPage(ri, "sending")]),
     route("/campaigns/settings/senders", [requireAdmin, (ri) => CampaignSettingsPage(ri, "senders")]),
     route("/campaigns/settings/do-not-send", [requireAdmin, (ri) => CampaignSettingsPage(ri, "do-not-send")]),
-    route("/campaigns/settings/sending", [requireAdmin, CampaignSendingSettingsPage]),
     // Campaigns: the same people as lists.
     route("/campaigns", [requireCampaigns, CampaignsPage]),
     route("/campaigns/:id", [requireCampaigns, requireRecord("campaigns", "campaign"), CampaignPage]),
@@ -209,10 +212,11 @@ export default class MailWorker extends WorkerEntrypoint<Env> {
     }
   }
 
-  /** Cron (every minute): retry due webhook deliveries; once an hour, purge old spam, uploads no draft holds, expired sign-in tokens, unclicked list confirmations and old rate counts, and once a day look for a new GentleMail. */
+  /** Cron (every minute): retry due webhook deliveries; every 5 minutes, wake campaigns whose next batch is overdue; once an hour, purge old spam, uploads no draft holds, expired sign-in tokens, unclicked list confirmations and old rate counts, and once a day look for a new GentleMail. */
   async scheduled(controller: ScheduledController) {
     await retryDueDeliveries();
     await purgeDeletedDrafts(controller.scheduledTime);
+    if (new Date(controller.scheduledTime).getUTCMinutes() % 5 === 0) await rearmCampaigns(controller.scheduledTime);
     if (new Date(controller.scheduledTime).getUTCMinutes() === 0) {
       await purgeOldSpam();
       await purgeOrphanDraftFiles(controller.scheduledTime);

@@ -183,10 +183,15 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
             className="nav-item mt-auto flex flex-col gap-1 border-t border-sidebar-border pt-3"
             style={{ "--i": 4 + FOLDERS.length } as React.CSSProperties}
           >
-            {/* Everything about campaigns in one group: Lists for people with the right, Settings (Amazon SES) for admins. */}
+            {/* Everything about campaigns in one group: Lists for people with the right, Settings (Amazon SES) for admins.
+                A light panel sets it apart, so its Settings reads as the campaigns' and not the app's. */}
             {(user.campaigns || user.role === "admin") && (
-              <nav aria-labelledby="nav-campaigns" className="mb-2 flex flex-col gap-0.5">
-                <span id="nav-campaigns" className="px-3 pt-1 pb-1 text-[11px] font-semibold tracking-wide text-sidebar-muted uppercase">
+              <nav
+                aria-labelledby="nav-campaigns"
+                data-slot="nav-group"
+                className="mb-2 flex flex-col gap-0.5 rounded-lg border border-sidebar-border bg-sidebar-accent/40 p-1"
+              >
+                <span id="nav-campaigns" className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-sidebar-muted uppercase">
                   {t({ id: "shell.campaigns", message: "Campaigns" })}
                 </span>
                 <NavItem href="/lists" active={folder === "lists"} icon={Newspaper}>

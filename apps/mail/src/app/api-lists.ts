@@ -138,6 +138,30 @@ function readPerson(
 /** What an add did, as the API names it. "not_resubscribed": they had left the list, so they stay off it. */
 const RESULT = { added: "added", updated: "updated", left: "not_resubscribed", erased: "erased", invalid_email: "invalid_email" } as const;
 
+type SubscriberJson = ReturnType<typeof subscriberJson>;
+
+/**
+ * A person in an answer as this call gave them: its own name, language and fields, nothing else known about them.
+ * `dates`: also hide when they joined, left and were added (a key that can't read this list learns nothing it
+ * didn't send, beyond the outcome itself).
+ */
+const asGiven = (json: SubscriberJson, input: Partial<SubscriberInput>, dates = false): SubscriberJson => ({
+  ...json,
+  first_name: input.firstName || null,
+  last_name: input.lastName || null,
+  language: input.language ?? null,
+  fields: Object.fromEntries(Object.entries(json.fields).filter(([k]) => Object.hasOwn(input.fields ?? {}, k))),
+  ...(dates ? { joined_at: null, left_at: null, left_via: null, created_at: null } : {}),
+});
+
+/** The person again after a write, or 404 if they're gone meanwhile (erased, or the list deleted). */
+async function answerAfterWrite(auth: ListAuth, list: ListRow, id: string, input: Partial<SubscriberInput>) {
+  const m = await memberOf(list.id, id);
+  if (!m) return apiError(404, "not_found", "This person isn't on this list.");
+  const json = subscriberJson(m, list, await fieldKeys(list.id));
+  return apiJson(canList(auth, list.id, "read") ? json : asGiven(json, input, true));
+}
+
 /* ---------- GET /api/v1/lists ---------- */
 
 export const listsHandler = withListKey("read", async (_info, auth) => readLists(auth));
@@ -170,7 +194,8 @@ export async function readSubscribers(auth: ListAuth, listId: string, q: URLSear
   if (status && !isStatus(status)) return apiError(422, "invalid_status", "status must be subscribed, pending, unsubscribed or bounced.");
   const page = Number(q.get("page") ?? 1);
   const limit = Number(q.get("limit") ?? 50);
-  if (!Number.isInteger(page) || page < 1) return apiError(422, "invalid_page", "page must be 1 or more.");
+  // An integer the database can take as an offset: past that, there's nobody anyway.
+  if (!Number.isInteger(page) || page < 1 || page > 1_000_000) return apiError(422, "invalid_page", "page must be from 1 to 1000000.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return apiError(422, "invalid_limit", "limit must be from 1 to 100.");
   const { rows, total } = await listMembers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit, clamp: false });
   const keys = (await fieldsOf(list.id)).map((f) => f.key);
@@ -205,27 +230,25 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
     inputs.push(read.input as SubscriberInput);
   }
 
-  const saved = await saveSubscribers(list.id, inputs, "api");
+  // A name and language are the person's on every list: a key that can't write every list only fills in empty ones.
+  const saved = await saveSubscribers(list.id, inputs, "api", false, { keepShared: !canList(auth, "", "write") });
   const added = saved.filter((r) => r.outcome === "added").map((r) => r.id!);
   if (added.length) waitUntil(emitMemberEvents("subscriber.subscribed", list.id, added).catch((e) => console.error("list webhook failed", e)));
   const rows = new Map((await membersById(list.id, saved.flatMap((r) => (r.id ? [r.id] : [])))).map((m) => [m.id, m]));
   const keys = fields.map((f) => f.key);
-  // Someone just added may already be known from lists this key can't see. Unless it may read every list, the
-  // answer shows only what this call gave about them, not the name or language those lists hold.
+  // What the answer shows about each person:
+  // - a key without Read on this list: only what this call gave, whoever they are (it may add people, not look them up);
+  // - someone just added, to a key that can't read every list: what this call gave, not the name or language other
+  //   lists hold about them;
+  // - otherwise, the person as the list has them.
+  const readsList = canList(auth, list.id, "read");
   const seesAll = canList(auth, "", "read");
-  const asGiven = (json: ReturnType<typeof subscriberJson>, input: SubscriberInput) => ({
-    ...json,
-    first_name: input.firstName || null,
-    last_name: input.lastName || null,
-    language: input.language ?? null,
-    fields: Object.fromEntries(Object.entries(json.fields).filter(([k]) => Object.hasOwn(input.fields ?? {}, k))),
-  });
   const results = saved.map((r, i) => {
     const json = r.id && rows.has(r.id) ? subscriberJson(rows.get(r.id)!, list, keys) : null;
     return {
       email: normalizeEmail(inputs[i].email),
       result: RESULT[r.outcome],
-      subscriber: json && r.outcome === "added" && !seesAll ? asGiven(json, inputs[i]) : json,
+      subscriber: !json ? null : !readsList ? asGiven(json, inputs[i], true) : r.outcome === "added" && !seesAll ? asGiven(json, inputs[i]) : json,
     };
   });
 
@@ -253,9 +276,21 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   const read = readPerson(await readJson(request), await fieldsOf(list.id), true);
   if ("code" in read) return apiError(read.code === "invalid_subscriber" ? 400 : 422, read.code === "invalid_subscriber" ? "invalid_json" : read.code, read.message);
-  // An address is the person's on every list: only a key for all lists may change it.
-  if (read.input.email !== undefined && normalizeEmail(read.input.email) !== m.email && !canList(auth, "", "write"))
-    return apiError(403, "all_lists_required", 'Changing an address needs "write" on all lists: the person may be on lists this key can\'t see.');
+  // An address, a name and a language are the person's on every list: only a key for all lists may change them
+  // (one that's empty, it may fill in).
+  if (!canList(auth, "", "write")) {
+    if (read.input.email !== undefined && normalizeEmail(read.input.email) !== m.email)
+      return apiError(403, "all_lists_required", 'Changing an address needs "write" on all lists: the person may be on lists this key can\'t see.');
+    const shared = (
+      [
+        ["first_name", read.input.firstName, m.first_name],
+        ["last_name", read.input.lastName, m.last_name],
+        ["language", read.input.language, m.language],
+      ] as const
+    ).find(([, given, now]) => given !== undefined && !!now && (given || null) !== now); // filling in an empty one is fine
+    if (shared)
+      return apiError(403, "all_lists_required", `Changing "${shared[0]}" needs "write" on all lists: it's the person's on every list they're on, including lists this key can't see.`);
+  }
   // What isn't given stays as it is.
   const current = parseFields(m.fields);
   const result = await updateSubscriber(list.id, m.id, {
@@ -269,7 +304,7 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
   if (result === "taken") return apiError(409, "email_taken", "Another subscriber already has this address.");
   if (result === "erased") return apiError(409, "erased", "That address belongs to someone who asked to be erased.");
   if (result === "missing") return apiError(404, "not_found", "This person isn't on this list.");
-  return apiJson(subscriberJson((await memberOf(list.id, m.id))!, list, await fieldKeys(list.id)));
+  return answerAfterWrite(auth, list, m.id, read.input);
 });
 
 export const deleteSubscriberHandler = withListKey("write", async ({ params }, auth) => {
@@ -280,5 +315,5 @@ export const deleteSubscriberHandler = withListKey("write", async ({ params }, a
   if (await unsubscribe(list.id, m.id, "api"))
     waitUntil(emitMemberEvents("subscriber.unsubscribed", list.id, [m.id]).catch((e) => console.error("list webhook failed", e)));
   // Unsubscribing twice is fine: the answer is the same.
-  return apiJson(subscriberJson((await memberOf(list.id, m.id))!, list, await fieldKeys(list.id)));
+  return answerAfterWrite(auth, list, m.id, { email: m.email });
 });

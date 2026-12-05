@@ -1,9 +1,9 @@
 ---
 title: API keys
-description: Give each program a GentleMail API key with Read, Organize and Send access on exactly the mailboxes, domains or all mailboxes it needs.
+description: Give each program a GentleMail API key with Read, Organize and Send access on exactly the mailboxes, domains or all mailboxes it needs, and Read or Write on lists.
 ---
 
-Create keys in **Admin → API & webhooks → New key**. Give each program its own key, with only the access it needs.
+Create keys in **Admin → API keys → New key**. Give each program its own key, with only the access it needs.
 
 ## Access: Read, Organize and Send, where you choose
 
@@ -26,6 +26,10 @@ Read used to allow marking and moving too. Since 0.6.1 that's **Organize**, and 
 :::
 
 Change a key's access at any time with **Edit access**. Programs keep the same key, and the new access applies from their next request. **Revoke** stops a key for good.
+
+### Lists
+
+Below the mailboxes, a **Lists** part grants **Read** and/or **Write** on **All lists** or on chosen lists, for adding the people who sign up to your product. It's separate from mail: a key can have mailboxes, lists or both. See [Lists and subscribers](/docs/api/lists/).
 
 `GET /api/v1/mailboxes` returns the mailboxes a key can use, with `"permissions"` on each, so a program can check what it's allowed to do.
 

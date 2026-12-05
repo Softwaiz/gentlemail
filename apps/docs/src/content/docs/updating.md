@@ -9,7 +9,7 @@ Every release is listed in the [changelog](/docs/changelog/) and on [GitHub rele
 
 Admins see a notice when a newer version is out, with what changed, the **Upgrading** notes of every release in between and how to update. **Later** closes it for that version; the line by the version number, at the bottom of the sidebar, stays. Members see neither. Nothing is ever installed by itself.
 
-To know, GentleMail reads [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json) about once a day. GentleMail adds nothing about your instance, your mail or your users to that request. Cloudflare adds the name of the domain your Worker belongs to, as it does to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). To stop it, turn off **Check for new versions** at the bottom of **Admin**.
+To know, GentleMail reads [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json) about once a day. GentleMail adds nothing about your instance, your mail or your users to that request. Cloudflare adds the name of the domain your Worker belongs to, as it does to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). gentlemail.dev doesn't record or count these requests. To stop it, turn off **Check for new versions** in **Admin → Updates**. Everything else GentleMail contacts is in [What GentleMail contacts](/docs/deploy/#what-gentlemail-contacts).
 
 ## Pull the release
 
@@ -81,6 +81,8 @@ Skipping releases is fine: the same command applies every pending migration, old
 
 | Release | Migration | What it adds |
 |---|---|---|
+| Next release | `0013_lists.sql`, `0014_list_grants.sql` | [Lists](/docs/guides/lists/) and their subscribers, the **Lists and campaigns** right on people, and the **Lists** permission on [API keys](/docs/api/lists/). Until they're applied, signing in fails. |
+| 0.9.0 | `0012_drafts.sql` | [Drafts](/docs/guides/drafts/) and their files. Until it's applied, sending works but drafts aren't saved. |
 | 0.8.0 | `0011_signatures.sql` | Formatted [signatures](/docs/guides/signatures/) and their logo. Until it's applied, mailbox settings can't be saved. |
 | 0.7.0 | `0010_user_language.sql` | Each person's [language](/docs/guides/languages/), saved on their account. Until it's applied, signing in fails. |
 | 0.6.1 | `0009_organize_permission.sql` | The **Organize** permission for API keys and assistants. Existing ones don't get it. |

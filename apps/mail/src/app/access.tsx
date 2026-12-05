@@ -16,6 +16,13 @@ export function requireAdmin(ri: RequestInfo) {
   if (ri.ctx.user!.role !== "admin") return showError(ri, "admin-restricted");
 }
 
+/** Lists and campaigns: admins, and people an admin gave the Campaigns right. */
+export function requireCampaigns(ri: RequestInfo) {
+  const denied = requireUser(ri);
+  if (denied) return denied;
+  if (!ri.ctx.user!.campaigns) return showError(ri, "lists-restricted");
+}
+
 /** /mb/:mailboxId/…: "Mailbox not found" if it doesn't exist, "Access restricted" if it isn't yours. */
 export async function requireMailbox(ri: RequestInfo) {
   const id = ri.params.mailboxId;
@@ -39,7 +46,7 @@ export async function requireThread(ri: RequestInfo) {
 
 /** Admin pages for one record (/admin/domains/:id, …). */
 export const requireRecord =
-  (table: "domains" | "mailboxes" | "webhooks", kind: "domain" | "mailbox" | "webhook") => async (ri: RequestInfo) => {
+  (table: "domains" | "mailboxes" | "webhooks" | "lists" | "campaigns", kind: "domain" | "mailbox" | "webhook" | "list" | "campaign") => async (ri: RequestInfo) => {
     if (ri.isAction) return; // the page handles a record that the action just deleted
     const found = await env.DB.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).bind(ri.params.id).first();
     if (!found) return showError(ri, kind);

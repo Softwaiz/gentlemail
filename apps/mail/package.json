@@ -51,6 +51,7 @@
     "react-dom": "19.2.8",
     "react-server-dom-webpack": "19.2.8",
     "rwsdk": "1.7.5",
+    "shiki": "4.6.0",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.5",
@@ -83,6 +84,9 @@
       },
       "APP_NAME": {
         "description": "The name shown in the interface and the browser tab."
+      },
+      "TURNSTILE_SITE_KEY": {
+        "description": "Optional. A Cloudflare Turnstile site key, to protect public subscribe pages from bots (set the TURNSTILE_SECRET_KEY secret too). Leave empty to turn it off."
       },
       "SPAM_SCORE_THRESHOLD": {
         "description": "Optional. Move mail to Spam when Cloudflare's spam score reaches this number. Leave empty to turn it off."

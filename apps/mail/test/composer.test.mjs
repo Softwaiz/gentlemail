@@ -135,6 +135,13 @@ describe("composer formatting", () => {
     });
   }
 
+  test("headings are only for campaigns: in mail, their text is kept, not the heading", async () => {
+    const { html_body, text_body } = await send({ html: "<h1>Big news</h1><p>Hello</p>" });
+    assert.doesNotMatch(html_body, /<h[1-6]/);
+    assert.match(html_body, /Big news/);
+    assert.match(text_body, /Big news/);
+  });
+
   test("paragraphs have no margins, so lines aren't double-spaced", async () => {
     const { html_body } = await send({ html: "<p>one</p><p>two</p>" });
     assert.ok(html_body.includes('<p style="margin:0">one</p><p style="margin:0">two</p>'), html_body);

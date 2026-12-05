@@ -6,7 +6,7 @@ import { MfaPanel } from "@/app/components/mfa-panel";
 import { PageHeader, Shell, flashFrom } from "@/app/components/shell";
 import { Section } from "@/app/components/section";
 import { safeNext } from "@/app/http";
-import { type Grant, listActiveGrants, listConnections } from "@/lib/apikeys";
+import { type Grant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import { isMfaRequired, recoveryCodesLeft } from "@/lib/mfa";
 import { publicUrl } from "@/lib/webhooks";
 import { dateLocale } from "@/lib/util";
@@ -28,12 +28,15 @@ async function namesFor(grants: Grant[]) {
 
 export async function SecurityPage({ ctx, request }: RequestInfo) {
   const user = ctx.user!;
-  const [row, codesLeft, required, connections, grants] = await Promise.all([
+  const [row, codesLeft, required, connections, grants, listGrants, { results: lists }] = await Promise.all([
     env.DB.prepare("SELECT mfa_enabled_at FROM users WHERE id = ?").bind(user.id).first<{ mfa_enabled_at: number | null }>(),
     recoveryCodesLeft(user.id),
     isMfaRequired(),
     listConnections(user.id),
     listActiveGrants("connections", user.id),
+    listActiveListGrants("connections", user.id),
+    // List names only for someone who may hold list access: nobody else's page reads them.
+    user.campaigns ? env.DB.prepare("SELECT id, name FROM lists").all<{ id: string; name: string }>() : Promise.resolve({ results: [] as { id: string; name: string }[] }),
   ]);
   const names = await namesFor(grants);
   // Sent here to set up required two-step verification from another page: go back there afterwards.
@@ -83,6 +86,8 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
             connections={connections}
             grants={grants}
             names={names}
+            listGrants={listGrants}
+            lists={new Map(lists.map((l) => [l.id, l.name]))}
             mcpUrl={`${publicUrl() || new URL(request.url).origin}/mcp`}
           />
         )}

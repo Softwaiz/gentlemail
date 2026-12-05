@@ -10,7 +10,9 @@ CREATE TABLE campaigns (
   sender_id        TEXT REFERENCES senders(id) ON DELETE SET NULL,
   reply_mailbox_id TEXT REFERENCES mailboxes(id) ON DELETE SET NULL, -- required before sending, no default
   default_language TEXT NOT NULL DEFAULT 'en',        -- the version people without one (or in another) get
-  header_image     TEXT NOT NULL DEFAULT '',          -- an https image shown above the content, or ''
+  -- The image shown above the content: an uploaded image's id (in R2 under campaigns/<id>/header/, served at
+  -- /campaign-image/<id>/<image id>), or ''. A campaign saved before uploads may hold an https address instead.
+  header_image     TEXT NOT NULL DEFAULT '',
   status           TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'scheduled', 'sending', 'paused', 'done', 'cancelled')),
   batch_size       INTEGER,                           -- the pace: NULL takes the instance's default
   interval_minutes INTEGER,

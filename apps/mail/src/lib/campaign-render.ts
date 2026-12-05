@@ -105,6 +105,13 @@ export type Footer = {
   unsubscribeUrl: string;
 };
 
+/**
+ * Where a campaign's header image is loaded from: an uploaded image at the app's public address
+ * (`<base>/campaign-image/<campaign>/<file>`), or the https address a campaign written before uploads holds. '' for none.
+ */
+export const headerImageUrl = (base: string, campaignId: string, value: string | null | undefined) =>
+  !value ? "" : /^https?:\/\//i.test(value) ? value : `${base}/campaign-image/${encodeURIComponent(campaignId)}/${encodeURIComponent(value)}`;
+
 const safeUrl = (url: string) => /^https:\/\//i.test(url.trim()) || /^http:\/\//i.test(url.trim()) ? url.trim() : "";
 
 /**

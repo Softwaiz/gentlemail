@@ -6,7 +6,7 @@ import { type ActionResult, adminOnly, campaignsOnly, fail, ok, text } from "@/a
 import { checkCampaignPace, checkPaceSettings } from "@/lib/campaign-pace";
 import { countRecipients } from "@/lib/campaign-recipients";
 import { HEADER_IMAGE_LIMIT, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaign-image";
-import { type Person, type Rendered, headerImageUrl, renderCampaign } from "@/lib/campaign-render";
+import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaign-render";
 import { campaignFooter } from "@/lib/campaign-footer";
 import {
   type VersionInput,
@@ -35,13 +35,21 @@ const user = () => requestInfo.ctx.user!;
 const gone = () => fail(t({ id: "campaigns.gone", message: "This campaign no longer exists." }));
 const started = () => fail(t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }));
 
-/** An https address, or '' (http too for the button: some event pages are). */
+/**
+ * An https address, or '' (http too for the button: some event pages are). Checked with its variables ({{email}})
+ * standing in for a value, and kept as typed, so they're filled in for each person when it's sent.
+ */
 const cleanUrl = (s: string, allowHttp = false) => {
   const v = s.trim().slice(0, 2000);
   if (!v) return "";
+  const standIn = v.replace(/\{\{[^{}]*\}\}/g, "x");
+  if (/\s/.test(standIn)) return null;
   try {
-    const u = new URL(v);
-    return u.protocol === "https:" || (allowHttp && u.protocol === "http:") ? u.toString() : null;
+    const u = new URL(standIn);
+    if (u.protocol !== "https:" && !(allowHttp && u.protocol === "http:")) return null;
+    // A variable may go in the path or the query, never in the scheme or the host.
+    if (!/^https?:\/\/[^/?#{}]+(?:[/?#]|$)/i.test(v)) return null;
+    return v;
   } catch {
     return null;
   }
@@ -104,7 +112,8 @@ export const saveCampaignAction = serverAction([
     const sender = text(form, "sender_id");
     let senderId: string | null = null;
     if (sender && sender !== "none") {
-      if (!(await env.DB.prepare("SELECT 1 FROM senders WHERE id = ? AND status = 'verified'").bind(sender).first()))
+      // A new choice must be verified; the one already saved is kept even if it no longer is (sending says so).
+      if (sender !== c.sender_id && !(await env.DB.prepare("SELECT 1 FROM senders WHERE id = ? AND status = 'verified'").bind(sender).first()))
         return fail(t({ id: "campaigns.sender_unverified", message: "This sender isn't verified in Amazon SES yet." }));
       senderId = sender;
     }
@@ -179,6 +188,7 @@ export const duplicateCampaignAction = serverAction([
     const c = await getCampaign(id);
     if (!c) return gone();
     const copy = await duplicateCampaign(id, user().id, cleanName(t({ id: "campaigns.copy_name", message: `${c.name} (copy)` })));
+    if (!copy) return gone();
     return ok(t({ id: "campaigns.duplicated", message: "Duplicated: this is the new draft." }), { redirect: `/campaigns/${copy}` });
   },
 ]);
@@ -201,29 +211,35 @@ export const countRecipientsQuery = serverQuery([
   async (listIds: string[]): Promise<number> => countRecipients(env.DB, Array.isArray(listIds) ? listIds.map(String).slice(0, 500) : []),
 ]);
 
+/** One language version as the editor has it now. */
+type PreviewVersion = { subject: string; preview: string; html: string; buttonLabel: string; buttonUrl: string };
+
 /**
- * The campaign as one person will see it, from what's in the editor now (saved or not): one version, the variables
- * filled with that subscriber's details (or none, to see the defaults), and the footer in their language.
+ * The campaign as one person will see it, from what's in the editor now (saved or not): the version they would get
+ * (the open one, for the sample person), the variables filled with that subscriber's details (or none, to see the
+ * defaults), and the footer in the same language. Says which version it shows.
  */
 export const previewCampaignQuery = serverQuery(
   [
     campaignsOnly,
     async (input: {
       campaignId: string;
+      /** The version open in the editor, and the campaign's default. */
       language: string;
+      defaultLanguage: string;
       subscriberId: string | null;
       listName: string;
       senderName: string;
-      subject: string;
-      preview: string;
-      html: string;
-      buttonLabel: string;
-      buttonUrl: string;
-    }): Promise<Rendered | null> => {
-      if (!input || typeof input.html !== "string" || input.html.length > COMPOSER_RAW_LIMIT) return null;
-      const html = await cleanComposerHtml(input.html, { headings: true });
+      /** Every version, by language. */
+      versions: Record<string, PreviewVersion>;
+    }): Promise<(Rendered & { language: string }) | null> => {
+      if (!input || !input.versions || typeof input.versions !== "object") return null;
+      const languages = Object.keys(input.versions).filter((l) => LOCALES.includes(l as never)).slice(0, LOCALES.length);
+      if (!languages.length) return null;
       let person: Person = { email: "anna@example.com", first_name: "", last_name: "", fields: {} };
-      let language: string | null = input.language;
+      let language: string = languages.includes(input.language) ? input.language : languages[0];
+      // The footer is in the person's own language, as when it's sent, whichever version they get.
+      let footerLanguage: string | null = language;
       if (input.subscriberId) {
         // Only someone on one of this campaign's lists: the preview reads nobody else.
         const s = await env.DB.prepare(
@@ -234,26 +250,32 @@ export const previewCampaignQuery = serverQuery(
           .first<{ email: string; first_name: string; last_name: string; language: string | null; fields: string }>();
         if (s) {
           person = { email: s.email, first_name: s.first_name, last_name: s.last_name, fields: parseFields(s.fields) };
-          language = s.language ?? language;
+          // Their version, as sending picks it: their language's, or the default.
+          language = versionFor(languages, s.language, languages.includes(input.defaultLanguage) ? input.defaultLanguage : languages[0]);
+          footerLanguage = s.language ?? language;
         }
       }
+      const v = input.versions[language];
+      if (!v || typeof v.html !== "string" || v.html.length > COMPOSER_RAW_LIMIT) return null;
+      const html = await cleanComposerHtml(v.html, { headings: true });
       // The image is the one recorded (uploads are saved at once), from this app, as the page loads it.
       const c = await getCampaign(String(input.campaignId));
       const settings = await campaignSettings();
       const str = (v: unknown, max = 2000) => String(v ?? "").slice(0, max);
-      return renderCampaign(
+      const rendered = renderCampaign(
         {
-          subject: str(input.subject, 300),
-          preview: str(input.preview, 300),
+          subject: str(v.subject, 300),
+          preview: str(v.preview, 300),
           html,
           text: composerText(html),
-          buttonLabel: str(input.buttonLabel, 80),
-          buttonUrl: cleanUrl(str(input.buttonUrl), true) ?? "",
+          buttonLabel: str(v.buttonLabel, 80),
+          buttonUrl: cleanUrl(str(v.buttonUrl), true) ?? "",
           headerImage: c ? headerImageUrl(new URL(requestInfo.request.url).origin, c.id, c.header_image) : "",
         },
         person,
-        campaignFooter(language, { listName: str(input.listName, 200), senderName: str(input.senderName, 200), postalAddress: settings.postalAddress, unsubscribeUrl: "#" }),
+        campaignFooter(footerLanguage, { listName: str(input.listName, 200), senderName: str(input.senderName, 200), postalAddress: settings.postalAddress, unsubscribeUrl: "#" }),
       );
+      return { ...rendered, language };
     },
   ],
   { method: "POST" },

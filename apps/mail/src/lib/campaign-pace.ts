@@ -50,18 +50,28 @@ export function checkPaceSettings(input: { batchSize: unknown; intervalMinutes: 
   return { ok: true, settings: { pace: { batchSize, intervalMinutes }, limits: { maxBatch, minInterval } } };
 }
 
-/** A campaign's own pace as typed: null (use the default) when both are empty; a problem when it's faster than the limits. */
+/**
+ * A campaign's own pace as typed: each field empty means the default for it (null when both are); a problem when
+ * one is faster than the limits.
+ */
 export function checkCampaignPace(batch: unknown, interval: unknown, limits: PaceLimits):
-  | { ok: true; pace: Pace | null }
+  | { ok: true; pace: Partial<Pace> | null }
   | { ok: false; problem: "batch" | "interval" } {
   const emptyB = batch === null || batch === undefined || String(batch).trim() === "";
   const emptyI = interval === null || interval === undefined || String(interval).trim() === "";
   if (emptyB && emptyI) return { ok: true, pace: null };
-  const batchSize = int(batch);
-  const intervalMinutes = int(interval);
-  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > limits.maxBatch) return { ok: false, problem: "batch" };
-  if (!Number.isInteger(intervalMinutes) || intervalMinutes < limits.minInterval || intervalMinutes > MAX_INTERVAL) return { ok: false, problem: "interval" };
-  return { ok: true, pace: { batchSize, intervalMinutes } };
+  const pace: Partial<Pace> = {};
+  if (!emptyB) {
+    const batchSize = int(batch);
+    if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > limits.maxBatch) return { ok: false, problem: "batch" };
+    pace.batchSize = batchSize;
+  }
+  if (!emptyI) {
+    const intervalMinutes = int(interval);
+    if (!Number.isInteger(intervalMinutes) || intervalMinutes < limits.minInterval || intervalMinutes > MAX_INTERVAL) return { ok: false, problem: "interval" };
+    pace.intervalMinutes = intervalMinutes;
+  }
+  return { ok: true, pace };
 }
 
 /** A pace kept within the limits: never more people a batch, never less time between batches. */

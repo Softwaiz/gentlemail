@@ -17,7 +17,7 @@ The SDK has its own versions, apart from the app's. This page describes the late
 
 <p class="since">Since 0.1.0</p>
 
-Create a key in **Admin → API & webhooks** with the access the program needs (see [API keys](/docs/api/keys/)), and keep it in your secrets.
+Create a key in **Admin → API keys** with the access the program needs (see [API keys](/docs/api/keys/)), and keep it in your secrets.
 
 ```ts
 import { GentleMail } from "gentlemail";

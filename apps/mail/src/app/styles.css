@@ -273,3 +273,8 @@ input::-ms-reveal { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .composer-card { animation: none; }
 }
+
+/* The dashed line in the empty Connected assistants picture (components/connections.tsx) drifts toward the server. */
+@keyframes dash-drift {
+  to { stroke-dashoffset: -18; }
+}

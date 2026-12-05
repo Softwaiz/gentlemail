@@ -7,7 +7,7 @@ Your product can add the people who sign up to a [list](/docs/guides/lists/), up
 
 ## The Lists permission
 
-In **Admin → API & webhooks**, a key's access has a **Lists** part, apart from the mailboxes. Each line grants **Read** and/or **Write** on **All lists** (now and later) or on one list:
+In **Admin → API keys**, a key's access has a **Lists** part, apart from the mailboxes. Each line grants **Read** and/or **Write** on **All lists** (now and later) or on one list:
 
 | Permission | Lets the key |
 |---|---|

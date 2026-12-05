@@ -16,7 +16,7 @@ import { highlight } from "@/lib/highlight";
 import { FormSelect, type Option } from "@/app/components/form-select";
 import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/key-dialog";
 import { PageHeader, Shell } from "@/app/components/shell";
-import { Field, Section, StatusBadge, pinned } from "@/app/components/section";
+import { Field, Section, StatusBadge } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
@@ -27,7 +27,9 @@ import { PageTabs, type PageTab } from "@/app/components/page-tabs";
 import { Pager } from "@/app/components/pager";
 import { pageWindow } from "@/lib/pages";
 import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/access-summary";
-import { Connections } from "@/app/components/connections";
+import { ConnectionCards } from "@/app/components/connections";
+import { EmptyState, NoKeyArt, NoWebhookArt } from "@/app/components/empty-state";
+import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";
 import { type ApiKeyRow, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import { type Mailbox } from "@/lib/db";
 import { formatDate } from "@/lib/util";
@@ -191,11 +193,46 @@ X-GentleMail-Signature: v1=<hex HMAC-SHA256(secret, timestamp + "." + body)>
 
 /* ---------- /admin/api/:tab ---------- */
 
-/** The tabs of API & webhooks, each its own address: /admin/api/keys (also /admin/api), /assistants, /webhooks, /reference. */
+/** The API tabs of Admin, each its own address: /admin/api/keys (also /admin/api), /assistants, /webhooks, /reference. */
 const API_TABS = ["keys", "assistants", "webhooks", "reference"] as const;
 type ApiTab = (typeof API_TABS)[number];
 const isApiTab = (s: string): s is ApiTab => (API_TABS as readonly string[]).includes(s);
 export const apiTabHref = (tab: ApiTab) => `/admin/api/${tab}`;
+
+/**
+ * Admin's tabs: Domains (/admin/domains, also /admin), Users, Mailboxes, then API keys, Connected assistants, Webhooks
+ * and Quick reference. Each shows how many it holds; `counts` is returned for the API tabs' paging.
+ */
+export async function adminTabs(active: "domains" | "users" | "mailboxes" | "updates" | ApiTab) {
+  const counts = (await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM domains) AS domains,
+            (SELECT COUNT(*) FROM users) AS users,
+            (SELECT COUNT(*) FROM mailboxes) AS mailboxes,
+            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
+            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NOT NULL AND revoked_at IS NULL) AS assistants,
+            (SELECT COUNT(*) FROM webhooks) AS webhooks`,
+  ).first<Record<"domains" | "users" | "mailboxes" | "keys" | "assistants" | "webhooks", number>>())!;
+  const tabs: PageTab[] = [
+    { href: "/admin/domains", label: t({ id: "admin.domains", message: "Domains" }), count: counts.domains, active: active === "domains" },
+    { href: "/admin/users", label: t({ id: "admin.users", message: "Users" }), count: counts.users, active: active === "users" },
+    { href: "/admin/mailboxes", label: t({ id: "admin.mailboxes", message: "Mailboxes" }), count: counts.mailboxes, active: active === "mailboxes" },
+    { href: apiTabHref("keys"), label: t({ id: "developers.api_keys", message: "API keys" }), count: counts.keys, active: active === "keys" },
+    { href: apiTabHref("assistants"), label: t({ id: "connections.title", message: "Connected assistants" }), count: counts.assistants, active: active === "assistants" },
+    { href: apiTabHref("webhooks"), label: t({ id: "developers.webhooks", message: "Webhooks" }), count: counts.webhooks, active: active === "webhooks" },
+    { href: apiTabHref("reference"), label: t({ id: "developers.quick_reference", message: "Quick reference" }), active: active === "reference" },
+    { href: "/admin/updates", label: t({ id: "updates.tab", message: "Updates" }), active: active === "updates" },
+  ];
+  return { tabs, counts };
+}
+
+/** What Admin is for, under its title on every tab. */
+export const adminSub = () =>
+  t({ id: "admin.sub", message: "The domains, people and mailboxes of this app, and the programs and assistants that use it." });
+
+/** Admin's tab row, on /admin and on each API tab. */
+export const AdminTabs = ({ tabs }: { tabs: PageTab[] }) => (
+  <PageTabs tabs={tabs} label={t({ id: "admin.sections", message: "Admin sections" })} className="mb-6" />
+);
 
 export async function DevelopersPage(ri: RequestInfo) {
   const { ctx, request, params } = ri;
@@ -215,18 +252,7 @@ export async function DevelopersPage(ri: RequestInfo) {
   const example = mailboxes[0]?.address ?? "hello@example.com";
 
   // Each tab shows how many it holds; only the open tab's rows are read, a page at a time.
-  const counts = (await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
-            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NOT NULL AND revoked_at IS NULL) AS assistants,
-            (SELECT COUNT(*) FROM webhooks) AS webhooks`,
-  ).first<Record<"keys" | "assistants" | "webhooks", number>>())!;
-
-  const tabs: PageTab[] = [
-    { href: apiTabHref("keys"), label: t({ id: "developers.api_keys", message: "API keys" }), count: counts.keys, active: tab === "keys" },
-    { href: apiTabHref("assistants"), label: t({ id: "connections.title", message: "Connected assistants" }), count: counts.assistants, active: tab === "assistants" },
-    { href: apiTabHref("webhooks"), label: t({ id: "developers.webhooks", message: "Webhooks" }), count: counts.webhooks, active: tab === "webhooks" },
-    { href: apiTabHref("reference"), label: t({ id: "developers.quick_reference", message: "Quick reference" }), active: tab === "reference" },
-  ];
+  const { tabs, counts } = await adminTabs(tab);
   const pager = (section: ApiTab, w: { page: number; pages: number }) => (
     <Pager page={w.page} pages={w.pages} href={(n) => `${apiTabHref(section)}?page=${n}`} section={section} className="mt-4" />
   );
@@ -250,78 +276,90 @@ export async function DevelopersPage(ri: RequestInfo) {
     for (const g of allListGrants) listGrantsByKey.set(g.key_id, [...(listGrantsByKey.get(g.key_id) ?? []), g]);
     const listGrantsOf = (id: string) => listGrantsByKey.get(id) ?? [];
     body = (
-      <Section
-        id="keys"
-        title={t({ id: "developers.api_keys", message: "API keys" })}
-        description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
-        action={<NewKeyDialog targets={targets} lists={lists} />}
-      >
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className={pinned}>{t({ id: "developers.name", message: "Name" })}</TableHead>
-                <TableHead>{t({ id: "developers.access", message: "Access" })}</TableHead>
-                <TableHead>{t({ id: "developers.last_used", message: "Last used" })}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {keys.map((k) => (
-                <TableRow
-                  key={k.id}
-                  className={cn(k.revoked_at && "opacity-50")}
-                >
-                  <TableCell className={cn(pinned, "min-w-32 whitespace-normal")}>
-                    <div className="font-medium">{k.name}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{k.prefix}…</div>
-                  </TableCell>
-                  <TableCell className="min-w-56 whitespace-normal">
-                    {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} listGrants={listGrantsOf(k.id)} lists={listNames} />}
-                  </TableCell>
-                  <TableCell className="min-w-28 whitespace-normal text-muted-foreground">
-                    {k.last_used_at ? formatDate(k.last_used_at, true) : t({ id: "connections.never", message: "Never" })}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {k.revoked_at ? (
-                      <span className="text-xs text-muted-foreground">{t({ id: "developers.revoked", message: "Revoked" })}</span>
-                    ) : (
-                      <div className="flex justify-end gap-1">
-                        <EditKeyAccessDialog
-                          keyId={k.id}
-                          name={k.name}
-                          targets={targets}
-                          initial={grantValue(grantsOf(k.id))}
-                          lists={lists}
-                          listInitial={listGrantValue(listGrantsOf(k.id))}
-                        />
-                        <ConfirmAction
-                          trigger={
-                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-                              {t({ id: "developers.revoke", message: "Revoke" })}
-                            </Button>
-                          }
-                          title={`Revoke “${k.name}”?`}
-                          description={t({ id: "developers.programs_using_key_are", message: "Programs using this key are refused from the next request. This can't be undone." })}
-                          confirmLabel={t({ id: "developers.revoke_key", message: "Revoke key" })}
-                          action={revokeKeyAction}
-                          args={[k.id]}
-                        />
-                      </div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {keys.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="py-6 text-center whitespace-normal text-muted-foreground">
-                    {t({ id: "developers.no_keys_yet_create", message: "No keys yet. Create one for each program that sends or reads mail." })}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        {pager("keys", w)}
-      </Section>
+      <>
+        <div id="keys" className="min-w-0 scroll-mt-4">
+          <TabHeading
+            title={t({ id: "developers.api_keys", message: "API keys" })}
+            description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
+            action={<NewKeyDialog targets={targets} lists={lists} />}
+          />
+          {keys.length === 0 ? (
+            <EmptyState
+              art={<NoKeyArt />}
+              title={t({ id: "developers.no_keys_title", message: "No API keys yet." })}
+              hint={t({
+                id: "developers.no_keys_hint",
+                message: "Create one with New key for each program that sends or reads mail. It's shown only once, so keep it in that program's secrets.",
+              })}
+            />
+          ) : (
+            // The table is the card; the area around it stays the page.
+            <div className={tableCard}>
+              <Table pin={1}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t({ id: "developers.name", message: "Name" })}</TableHead>
+                    <TableHead>{t({ id: "developers.access", message: "Access" })}</TableHead>
+                    <TableHead>{t({ id: "developers.last_used", message: "Last used" })}</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {keys.map((k) => (
+                    <TableRow
+                      key={k.id}
+                      className={cn(k.revoked_at && "opacity-50")}
+                    >
+                      <TableCell className="min-w-32 whitespace-normal">
+                        <div className="font-medium">{k.name}</div>
+                        <div className="font-mono text-xs text-muted-foreground">{k.prefix}…</div>
+                      </TableCell>
+                      <TableCell className="min-w-56 whitespace-normal">
+                        {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} listGrants={listGrantsOf(k.id)} lists={listNames} />}
+                      </TableCell>
+                      <TableCell className="min-w-28 whitespace-normal text-muted-foreground">
+                        {k.last_used_at ? formatDate(k.last_used_at, true) : t({ id: "connections.never", message: "Never" })}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {k.revoked_at ? (
+                          <span className="text-xs text-muted-foreground">{t({ id: "developers.revoked", message: "Revoked" })}</span>
+                        ) : (
+                          <div className="flex justify-end gap-1">
+                            <EditKeyAccessDialog
+                              keyId={k.id}
+                              name={k.name}
+                              targets={targets}
+                              initial={grantValue(grantsOf(k.id))}
+                              lists={lists}
+                              listInitial={listGrantValue(listGrantsOf(k.id))}
+                            />
+                            <ConfirmAction
+                              trigger={
+                                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+                                  {t({ id: "developers.revoke", message: "Revoke" })}
+                                </Button>
+                              }
+                              title={`Revoke “${k.name}”?`}
+                              description={t({ id: "developers.programs_using_key_are", message: "Programs using this key are refused from the next request. This can't be undone." })}
+                              confirmLabel={t({ id: "developers.revoke_key", message: "Revoke key" })}
+                              action={revokeKeyAction}
+                              args={[k.id]}
+                            />
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          {pager("keys", w)}
+        </div>
+        <BottomBar className="*:w-full">
+          <NewKeyDialog targets={targets} lists={lists} />
+        </BottomBar>
+      </>
     );
   } else if (tab === "assistants") {
     const w = pageWindow(counts.assistants, asked);
@@ -332,7 +370,7 @@ export async function DevelopersPage(ri: RequestInfo) {
       env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
     ]);
     body = (
-      <Connections
+      <ConnectionCards
         id="assistants"
         connections={connections}
         grants={grants}
@@ -340,7 +378,6 @@ export async function DevelopersPage(ri: RequestInfo) {
         listGrants={listGrants}
         lists={new Map(lists.map((l) => [l.id, l.name]))}
         mcpUrl={`${base}/mcp`}
-        showOwner
         footer={pager("assistants", w)}
       />
     );
@@ -354,36 +391,49 @@ export async function DevelopersPage(ri: RequestInfo) {
     )
       .bind(w.size, w.offset)
       .all<WebhookRow & { last_status: string | null; failed: number }>();
-    body = (
-      <Section
-        id="webhooks"
-        title={t({ id: "developers.webhooks", message: "Webhooks" })}
-        description={t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
-        action={
-            <FormDialog
-              trigger={
-                <Button>
-                  <Plus /> {t({ id: "developers.new_webhook", message: "New webhook" })}
-                </Button>
-              }
-              title={t({ id: "developers.new_webhook", message: "New webhook" })}
-              description={t({ id: "developers.youll_get_signing_secret", message: "You'll get its signing secret on the next screen." })}
-              action={createWebhookAction}
-              submitLabel={t({ id: "developers.add_webhook", message: "Add webhook" })}
-            >
-              <HookFields mailboxes={mailboxes} />
-            </FormDialog>
+    // Experiment: no card around the tab. The list sits on the page, each webhook its own card. New webhook is right of
+    // the headline from md up, and in a bar pinned to the bottom of the screen on phones.
+    const newWebhook = (
+      <FormDialog
+        trigger={
+          <Button>
+            <Plus /> {t({ id: "developers.new_webhook", message: "New webhook" })}
+          </Button>
         }
+        title={t({ id: "developers.new_webhook", message: "New webhook" })}
+        description={t({ id: "developers.youll_get_signing_secret", message: "You'll get its signing secret on the next screen." })}
+        action={createWebhookAction}
+        submitLabel={t({ id: "developers.add_webhook", message: "Add webhook" })}
       >
+        <HookFields mailboxes={mailboxes} />
+      </FormDialog>
+    );
+    body = (
+      <>
+        <div id="webhooks" className="min-w-0 scroll-mt-4">
+          <TabHeading
+            title={t({ id: "developers.webhooks", message: "Webhooks" })}
+            description={t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
+            action={newWebhook}
+          />
           {hooks.length === 0 ? (
-            <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-              {t({ id: "developers.no_webhooks_yet_add", message: "No webhooks yet. Add one to start a workflow when mail arrives." })}
-            </p>
+            <EmptyState
+              art={<NoWebhookArt />}
+              title={t({ id: "developers.no_webhooks_title", message: "No webhooks yet." })}
+              hint={t({
+                id: "developers.no_webhooks_hint",
+                message: "Add one with New webhook: when mail arrives or is sent, we POST a signed event to your URL, ready to start a workflow.",
+              })}
+            />
           ) : (
-            <ul className="divide-y rounded-md border">
+            // Each webhook is its own card; the area around them stays the page.
+            <ul className="grid gap-2">
               {hooks.map((h) => (
                 <li key={h.id}>
-                  <a href={`/admin/webhooks/${h.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-accent/40">
+                  <a
+                    href={`/admin/webhooks/${h.id}`}
+                    className={cn(itemCard, "flex flex-wrap items-center gap-x-4 gap-y-1 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none")}
+                  >
                     {/* Phones: name and status, then the URL on its own line, then mailbox and failures. */}
                     <span className="min-w-0 font-medium max-sm:flex-auto sm:min-w-40">{h.name}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground max-sm:order-2 max-sm:basis-full">{h.url}</span>
@@ -397,8 +447,12 @@ export async function DevelopersPage(ri: RequestInfo) {
               ))}
             </ul>
           )}
-        {pager("webhooks", w)}
-      </Section>
+          {pager("webhooks", w)}
+        </div>
+        <BottomBar className="*:w-full">
+          {newWebhook}
+        </BottomBar>
+      </>
     );
   } else {
     body = (
@@ -448,12 +502,12 @@ export async function DevelopersPage(ri: RequestInfo) {
   }
 
   return (
-    <Shell user={ctx.user!} folder="api">
+    <Shell user={ctx.user!} folder="admin">
       <PageHeader
-        title={t({ id: "developers.api_webhooks", message: "API & webhooks" })}
-        sub={t({ id: "developers.let_other_programs_send", message: "Let other programs send and read mail, and get notified the moment mail arrives." })}
+        title={t({ id: "admin.admin", message: "Admin" })}
+        sub={adminSub()}
       />
-      <PageTabs tabs={tabs} label={t({ id: "developers.sections", message: "API & webhooks sections" })} className="mb-6" />
+      <AdminTabs tabs={tabs} />
       {body}
     </Shell>
   );
@@ -484,8 +538,8 @@ export async function WebhookPage(ri: RequestInfo) {
     .all<DeliveryRow>();
 
   return (
-    <Shell user={ctx.user!} folder="api">
-      <PageHeader title={hook.name} back={{ href: "/admin/api/webhooks", label: t({ id: "developers.api_webhooks", message: "API & webhooks" }) }} sub={<span className="[overflow-wrap:anywhere]">{hook.url}</span>}>
+    <Shell user={ctx.user!} folder="admin">
+      <PageHeader title={hook.name} back={{ href: "/admin/api/webhooks", label: t({ id: "developers.webhooks", message: "Webhooks" }) }} sub={<span className="[overflow-wrap:anywhere]">{hook.url}</span>}>
         <ActionButton variant="outline" action={testWebhookAction} args={[hook.id]}>
           {t({ id: "developers.send_test_event", message: "Send test event" })}
         </ActionButton>

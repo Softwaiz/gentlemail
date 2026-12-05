@@ -44,7 +44,7 @@ const meta = {
     children: <Placeholder />,
   },
   argTypes: {
-    folder: { control: "select", options: ["inbox", "sent", "drafts", "archive", "spam", "trash", "settings", "admin", "api", "security"] },
+    folder: { control: "select", options: ["inbox", "sent", "drafts", "archive", "spam", "trash", "settings", "admin", "security"] },
     children: { control: false },
   },
 } satisfies Meta<typeof ShellView>;

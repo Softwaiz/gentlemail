@@ -1,4 +1,4 @@
-import { Archive, FileText, Inbox, Newspaper, OctagonAlert, PenLine, Send, Settings, Shield, SlidersHorizontal, Trash2, Webhook } from "lucide-react";
+import { Archive, FileText, Inbox, Newspaper, OctagonAlert, PenLine, Send, Settings, Shield, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { UpdateNews } from "@/lib/updates";
 import { FOLDERS, type Folder, type SwitcherGroup, folderName } from "@/lib/db";
@@ -28,7 +28,7 @@ export type ShellViewProps = {
   unread?: Partial<Record<Folder, number>>;
   /** This person's drafts in the open mailbox. */
   drafts?: number;
-  /** The selected sidebar item: a folder, "settings", "lists", "campaign-settings", "admin", "api" or "security". */
+  /** The selected sidebar item: a folder, "settings", "lists", "campaign-settings", "admin" (also API keys and webhooks) or "security". */
   folder?: string;
   flash?: { msg?: string | null; err?: string | null };
   /** A newer GentleMail, for admins. */
@@ -208,15 +208,11 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
                 )}
               </nav>
             )}
+            {/* Admin holds API keys, assistants and webhooks too, as tabs. */}
             {user.role === "admin" && (
-              <>
-                <NavItem href="/admin" active={folder === "admin"} icon={Shield}>
-                  {t({ id: "shell.admin", message: "Admin" })}
-                </NavItem>
-                <NavItem href="/admin/api" active={folder === "api"} icon={Webhook}>
-                  {t({ id: "shell.api", message: "API & webhooks" })}
-                </NavItem>
-              </>
+              <NavItem href="/admin" active={folder === "admin"} icon={Shield}>
+                {t({ id: "shell.admin", message: "Admin" })}
+              </NavItem>
             )}
             <UserMenu name={user.name} email={user.email} isAdmin={user.role === "admin"} language={user.language} />
             {user.role === "admin" && (

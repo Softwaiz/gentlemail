@@ -81,7 +81,7 @@ export const deleteDomain = serverAction([
       env.DB.prepare("DELETE FROM domains WHERE id = ?").bind(id),
       env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'domain' AND target_id = ?").bind(id),
     ]);
-    return ok(t({ id: "admin.domain_removed", message: `${domain.name} removed.` }), { redirect: "/admin" });
+    return ok(t({ id: "admin.domain_removed", message: `${domain.name} removed.` }), { redirect: "/admin/domains" });
   },
 ]);
 
@@ -159,7 +159,7 @@ export const deleteMailbox = serverAction([
       env.DB.prepare("DELETE FROM mailboxes WHERE id = ?").bind(id),
       env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'mailbox' AND target_id = ?").bind(id),
     ]);
-    return ok(t({ id: "admin.mailbox_deleted", message: `${mailbox.address} deleted.` }), { redirect: "/admin" });
+    return ok(t({ id: "admin.mailbox_deleted", message: `${mailbox.address} deleted.` }), { redirect: "/admin/mailboxes" });
   },
 ]);
 

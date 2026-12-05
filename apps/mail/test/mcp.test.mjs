@@ -1182,7 +1182,8 @@ describe("lists for assistants", () => {
       assert.match(security, /No access/);
       // Scope to the revoked owner's connection row; other users still have valid lists.
       const admin = await page("/admin/api/assistants", "uAdmin");
-      const row = [...admin.matchAll(/<tr\b[^]*?<\/tr>/g)].map((m) => m[0]).find((html) => html.includes("camp@alpha.test"));
+      // Each assistant is a card (<li>) on API & webhooks.
+      const row = [...admin.matchAll(/<li\b[^]*?<\/li>/g)].map((m) => m[0]).find((html) => html.includes("camp@alpha.test"));
       assert.ok(row);
       assert.match(row, /No access/);
       assert.doesNotMatch(row, /All lists|Product updates/);

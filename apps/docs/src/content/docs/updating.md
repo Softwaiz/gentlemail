@@ -9,7 +9,7 @@ Every release is listed in the [changelog](/docs/changelog/) and on [GitHub rele
 
 Admins see a notice when a newer version is out, with what changed, the **Upgrading** notes of every release in between and how to update. **Later** closes it for that version; the line by the version number, at the bottom of the sidebar, stays. Members see neither. Nothing is ever installed by itself.
 
-To know, GentleMail reads [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json) about once a day. GentleMail adds nothing about your instance, your mail or your users to that request. Cloudflare adds the name of the domain your Worker belongs to, as it does to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). To stop it, turn off **Check for new versions** in **Admin → Updates**.
+To know, GentleMail reads [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json) about once a day. GentleMail adds nothing about your instance, your mail or your users to that request. Cloudflare adds the name of the domain your Worker belongs to, as it does to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). gentlemail.dev doesn't record or count these requests. To stop it, turn off **Check for new versions** in **Admin → Updates**. Everything else GentleMail contacts is in [What GentleMail contacts](/docs/deploy/#what-gentlemail-contacts).
 
 ## Pull the release
 

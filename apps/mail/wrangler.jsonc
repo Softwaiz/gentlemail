@@ -79,6 +79,8 @@
 		}
 	],
 	"vars": {
+		// ◆ Optional: Cloudflare Turnstile site key for public subscribe pages (with the TURNSTILE_SECRET_KEY secret). Empty = off.
+		"TURNSTILE_SITE_KEY": "",
 		// ◆ Public address of the app, used for links in webhook payloads. Empty = links are relative.
 		"PUBLIC_URL": "",
 		// ◆ Name shown in the UI and browser tab
@@ -89,4 +91,5 @@
 	// Secrets (listed in .dev.vars.example, set with `wrangler secret put`):
 	//   SETUP_TOKEN — one-time token required to create the first admin at /setup
 	//   SETTINGS_KEY — encrypts secret settings in the database (the Amazon SES keys); at least 32 characters
+	//   TURNSTILE_SECRET_KEY — optional; Turnstile's secret key, with TURNSTILE_SITE_KEY above
 }

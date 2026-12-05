@@ -51,6 +51,7 @@
     "react-dom": "19.2.8",
     "react-server-dom-webpack": "19.2.8",
     "rwsdk": "1.7.5",
+    "shiki": "4.6.0",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.5",

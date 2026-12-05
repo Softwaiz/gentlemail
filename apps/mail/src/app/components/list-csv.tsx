@@ -199,7 +199,7 @@ export function CsvImportView({ open, onOpenChange, trigger, state, fields, deli
         </div>
       </MotionConfig>
 
-      <DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t p-4 sm:justify-between">
+      <DialogFooter className="static m-0 flex-row flex-wrap items-center justify-between gap-2 border-t p-4 sm:justify-between">
         <div>
           {step === 'columns' && <Button variant="ghost" disabled={busy} onClick={onReset}><ArrowLeft />{t({ id: 'csv.another_file', message: 'Another file' })}</Button>}
           {step === 'review' && phase === 'preview' && <Button variant="ghost" disabled={busy} onClick={onReviewMapping}><ArrowLeft />{t({ id: 'csv.back_columns', message: 'Columns' })}</Button>}

@@ -23,7 +23,7 @@ Programs send and read mail through the HTTP API, on the same mailboxes people u
 | `PUT /lists/:id/subscribers` | Lists: Write | [Add or update people](/docs/api/lists/), one or up to 100. |
 | `PATCH`, `DELETE /lists/:id/subscribers/:subscriber` | Lists: Write | Change someone's details, or unsubscribe them. |
 
-Inside the app, **Admin → API & webhooks** has a quick reference with your instance's address filled in.
+Inside the app, **Admin → API & webhooks → Quick reference** has examples with your instance's address filled in.
 
 ## A first call
 

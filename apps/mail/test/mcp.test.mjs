@@ -1173,7 +1173,7 @@ describe("lists for assistants", () => {
     await connect("uCamp", { list_read: ["all"] });
     const page = async (path, user) => (await request(path, { headers: { Cookie: cookie(user) } })).text();
     assert.match(await page("/account/security", "uCamp"), /All lists/);
-    const adminBefore = await page("/admin/api", "uAdmin");
+    const adminBefore = await page("/admin/api/assistants", "uAdmin");
     assert.match(adminBefore, /All lists/);
     await db.prepare("UPDATE users SET can_campaign = 0 WHERE id = 'uCamp'").run();
     try {
@@ -1181,7 +1181,7 @@ describe("lists for assistants", () => {
       assert.doesNotMatch(security, /All lists/);
       assert.match(security, /No access/);
       // Scope to the revoked owner's connection row; other users still have valid lists.
-      const admin = await page("/admin/api", "uAdmin");
+      const admin = await page("/admin/api/assistants", "uAdmin");
       const row = [...admin.matchAll(/<tr\b[^]*?<\/tr>/g)].map((m) => m[0]).find((html) => html.includes("camp@alpha.test"));
       assert.ok(row);
       assert.match(row, /No access/);

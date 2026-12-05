@@ -12,6 +12,7 @@ import {
 } from "@/app/actions/admin";
 import { ActionButton, ActionForm, ConfirmAction, FormDialog } from "@/app/components/action-form";
 import { Code, CodeSamples, type Sample } from "@/app/components/code-samples";
+import { highlight } from "@/lib/highlight";
 import { FormSelect, type Option } from "@/app/components/form-select";
 import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/key-dialog";
 import { PageHeader, Shell } from "@/app/components/shell";
@@ -21,7 +22,10 @@ import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
 import { Switch } from "@/app/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
-import { missing } from "@/app/pages/errors";
+import { missing, showError } from "@/app/pages/errors";
+import { PageTabs, type PageTab } from "@/app/components/page-tabs";
+import { Pager } from "@/app/components/pager";
+import { pageWindow } from "@/lib/pages";
 import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/access-summary";
 import { Connections } from "@/app/components/connections";
 import { type ApiKeyRow, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
@@ -86,6 +90,10 @@ const link = "font-medium text-foreground underline underline-offset-4 hover:no-
 const mono = (s: string) => <code className="font-mono">{s}</code>;
 
 /** Send, read and webhooks, each with the SDK and over HTTP. `base` is this instance's URL. */
+/** Each sample colored on the server: TypeScript for the SDK, the HTTP one as its `httpLang` says. */
+const colorSamples = (list: Sample[]) =>
+  Promise.all(list.map(async (s) => ({ ...s, sdkTokens: await highlight(s.sdk, "typescript"), httpTokens: await highlight(s.http, s.httpLang ?? "http") })));
+
 const samples = (base: string, example: string): Sample[] => [
   {
     title: t({ id: "developers.send_email", message: "Send an email" }),
@@ -100,6 +108,7 @@ await mail.send({
   text: "Hello, the invoice is attached.",
   attachments: [{ filename: "invoice.pdf", content: pdfBytes }], // bytes or base64
 });`,
+    httpLang: "shellscript",
     http: `curl ${base}/api/v1/send \\
   -H "Authorization: Bearer $GENTLEMAIL_KEY" \\
   -H "Content-Type: application/json" \\
@@ -180,9 +189,20 @@ X-GentleMail-Signature: v1=<hex HMAC-SHA256(secret, timestamp + "." + body)>
   },
 ];
 
-/* ---------- /admin/api ---------- */
+/* ---------- /admin/api/:tab ---------- */
 
-export async function DevelopersPage({ ctx, request }: RequestInfo) {
+/** The tabs of API & webhooks, each its own address: /admin/api/keys (also /admin/api), /assistants, /webhooks, /reference. */
+const API_TABS = ["keys", "assistants", "webhooks", "reference"] as const;
+type ApiTab = (typeof API_TABS)[number];
+const isApiTab = (s: string): s is ApiTab => (API_TABS as readonly string[]).includes(s);
+export const apiTabHref = (tab: ApiTab) => `/admin/api/${tab}`;
+
+export async function DevelopersPage(ri: RequestInfo) {
+  const { ctx, request, params } = ri;
+  const tab = params.tab ?? "keys";
+  if (!isApiTab(tab)) return showError(ri, "page");
+  const asked = new URL(request.url).searchParams.get("page");
+
   const mailboxes = await listMailboxes();
   const { results: domains } = await env.DB.prepare("SELECT id, name FROM domains ORDER BY name").all<{ id: string; name: string }>();
   const targets: AccessTargets = { domains, mailboxes };
@@ -191,51 +211,51 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
     id
       ? (names.get(`mailbox:${id}`) ?? t({ id: "developers.deleted_mailbox", message: "deleted mailbox" }))
       : t({ id: "developers.all_mailboxes", message: "All mailboxes" });
-
-  const { results: keys } = await env.DB.prepare(
-    "SELECT * FROM api_keys WHERE user_id IS NULL ORDER BY revoked_at IS NOT NULL, created_at DESC",
-  ).all<ApiKeyRow>();
-  const [grants, connections, connectionGrants, listGrants, connectionListGrants, { results: lists }] = await Promise.all([
-    listActiveGrants(),
-    listConnections(),
-    listActiveGrants("connections"),
-    listActiveListGrants(),
-    listActiveListGrants("connections"),
-    env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
-  ]);
-  const listNames = new Map(lists.map((l) => [l.id, l.name]));
-  const listGrantsByKey = new Map<string, ListGrant[]>();
-  for (const g of listGrants) listGrantsByKey.set(g.key_id, [...(listGrantsByKey.get(g.key_id) ?? []), g]);
-  const listGrantsOf = (id: string) => listGrantsByKey.get(id) ?? [];
-  const grantsByKey = new Map<string, Grant[]>();
-  for (const g of grants) {
-    const list = grantsByKey.get(g.key_id);
-    if (list) list.push(g);
-    else grantsByKey.set(g.key_id, [g]);
-  }
-  const grantsOf = (id: string) => grantsByKey.get(id) ?? [];
-  const { results: hooks } = await env.DB.prepare(
-    `SELECT w.*,
-       (SELECT status FROM webhook_deliveries d WHERE d.webhook_id = w.id ORDER BY created_at DESC LIMIT 1) AS last_status,
-       (SELECT COUNT(*) FROM webhook_deliveries d WHERE d.webhook_id = w.id AND d.status = 'failed') AS failed
-     FROM webhooks w ORDER BY w.created_at DESC`,
-  ).all<WebhookRow & { last_status: string | null; failed: number }>();
   const base = publicUrl() || new URL(request.url).origin;
   const example = mailboxes[0]?.address ?? "hello@example.com";
 
-  return (
-    <Shell user={ctx.user!} folder="api">
-      <PageHeader
-        title={t({ id: "developers.api_webhooks", message: "API & webhooks" })}
-        sub={t({ id: "developers.let_other_programs_send", message: "Let other programs send and read mail, and get notified the moment mail arrives." })}
-      />
+  // Each tab shows how many it holds; only the open tab's rows are read, a page at a time.
+  const counts = (await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
+            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NOT NULL AND revoked_at IS NULL) AS assistants,
+            (SELECT COUNT(*) FROM webhooks) AS webhooks`,
+  ).first<Record<"keys" | "assistants" | "webhooks", number>>())!;
 
-      <div className="grid gap-6">
-        <Section
-          title={t({ id: "developers.api_keys", message: "API keys" })}
-          description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
-          action={<NewKeyDialog targets={targets} lists={lists} />}
-        >
+  const tabs: PageTab[] = [
+    { href: apiTabHref("keys"), label: t({ id: "developers.api_keys", message: "API keys" }), count: counts.keys, active: tab === "keys" },
+    { href: apiTabHref("assistants"), label: t({ id: "connections.title", message: "Connected assistants" }), count: counts.assistants, active: tab === "assistants" },
+    { href: apiTabHref("webhooks"), label: t({ id: "developers.webhooks", message: "Webhooks" }), count: counts.webhooks, active: tab === "webhooks" },
+    { href: apiTabHref("reference"), label: t({ id: "developers.quick_reference", message: "Quick reference" }), active: tab === "reference" },
+  ];
+  const pager = (section: ApiTab, w: { page: number; pages: number }) => (
+    <Pager page={w.page} pages={w.pages} href={(n) => `${apiTabHref(section)}?page=${n}`} section={section} className="mt-4" />
+  );
+
+  let body: React.ReactNode;
+  if (tab === "keys") {
+    const w = pageWindow(counts.keys, asked);
+    const [{ results: keys }, allGrants, allListGrants, { results: lists }] = await Promise.all([
+      env.DB.prepare("SELECT * FROM api_keys WHERE user_id IS NULL ORDER BY revoked_at IS NOT NULL, created_at DESC LIMIT ? OFFSET ?")
+        .bind(w.size, w.offset)
+        .all<ApiKeyRow>(),
+      listActiveGrants(),
+      listActiveListGrants(),
+      env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
+    ]);
+    const listNames = new Map(lists.map((l) => [l.id, l.name]));
+    const grantsByKey = new Map<string, Grant[]>();
+    for (const g of allGrants) grantsByKey.set(g.key_id, [...(grantsByKey.get(g.key_id) ?? []), g]);
+    const grantsOf = (id: string) => grantsByKey.get(id) ?? [];
+    const listGrantsByKey = new Map<string, ListGrant[]>();
+    for (const g of allListGrants) listGrantsByKey.set(g.key_id, [...(listGrantsByKey.get(g.key_id) ?? []), g]);
+    const listGrantsOf = (id: string) => listGrantsByKey.get(id) ?? [];
+    body = (
+      <Section
+        id="keys"
+        title={t({ id: "developers.api_keys", message: "API keys" })}
+        description={t({ id: "developers.give_each_key_read", message: "Give each key Read, Organize and/or Send on all mailboxes, whole domains or the mailboxes you pick." })}
+        action={<NewKeyDialog targets={targets} lists={lists} />}
+      >
           <Table>
             <TableHeader>
               <TableRow>
@@ -300,22 +320,46 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
               )}
             </TableBody>
           </Table>
-        </Section>
-
-        <Connections
-          connections={connections}
-          grants={connectionGrants}
-          names={names}
-          listGrants={connectionListGrants}
-          lists={listNames}
-          mcpUrl={`${base}/mcp`}
-          showOwner
-        />
-
-        <Section
-          title={t({ id: "developers.webhooks", message: "Webhooks" })}
-          description={t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
-          action={
+        {pager("keys", w)}
+      </Section>
+    );
+  } else if (tab === "assistants") {
+    const w = pageWindow(counts.assistants, asked);
+    const [connections, grants, listGrants, { results: lists }] = await Promise.all([
+      listConnections(undefined, { limit: w.size, offset: w.offset }),
+      listActiveGrants("connections"),
+      listActiveListGrants("connections"),
+      env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
+    ]);
+    body = (
+      <Connections
+        id="assistants"
+        connections={connections}
+        grants={grants}
+        names={names}
+        listGrants={listGrants}
+        lists={new Map(lists.map((l) => [l.id, l.name]))}
+        mcpUrl={`${base}/mcp`}
+        showOwner
+        footer={pager("assistants", w)}
+      />
+    );
+  } else if (tab === "webhooks") {
+    const w = pageWindow(counts.webhooks, asked);
+    const { results: hooks } = await env.DB.prepare(
+      `SELECT w.*,
+         (SELECT status FROM webhook_deliveries d WHERE d.webhook_id = w.id ORDER BY created_at DESC LIMIT 1) AS last_status,
+         (SELECT COUNT(*) FROM webhook_deliveries d WHERE d.webhook_id = w.id AND d.status = 'failed') AS failed
+       FROM webhooks w ORDER BY w.created_at DESC LIMIT ? OFFSET ?`,
+    )
+      .bind(w.size, w.offset)
+      .all<WebhookRow & { last_status: string | null; failed: number }>();
+    body = (
+      <Section
+        id="webhooks"
+        title={t({ id: "developers.webhooks", message: "Webhooks" })}
+        description={t({ id: "developers.we_post_signed_json", message: "We POST a signed JSON event to your URL when mail arrives or is sent. Failed deliveries are retried for about a day." })}
+        action={
             <FormDialog
               trigger={
                 <Button>
@@ -329,8 +373,8 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
             >
               <HookFields mailboxes={mailboxes} />
             </FormDialog>
-          }
-        >
+        }
+      >
           {hooks.length === 0 ? (
             <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
               {t({ id: "developers.no_webhooks_yet_add", message: "No webhooks yet. Add one to start a workflow when mail arrives." })}
@@ -353,12 +397,16 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
               ))}
             </ul>
           )}
-        </Section>
-
-        <Section
-          title={t({ id: "developers.quick_reference", message: "Quick reference" })}
-          description={t({ id: "developers.use_javascript_sdk_call", message: "Use the JavaScript SDK, or call the HTTP API from any language. Each example runs as is with a key from above." })}
-        >
+        {pager("webhooks", w)}
+      </Section>
+    );
+  } else {
+    body = (
+      <Section
+        id="reference"
+        title={t({ id: "developers.quick_reference", message: "Quick reference" })}
+        description={t({ id: "developers.use_sdk_or_http", message: "Use the JavaScript SDK, or call the HTTP API from any language. Each example runs as is with one of your API keys." })}
+      >
           <CodeSamples
             intro={{
               sdk: (
@@ -370,7 +418,7 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
                     </a>{" "}
                     from npm: typed, no dependencies, runs on Workers, Node 20+, Deno and Bun. It also checks webhook signatures for you.
                   </Trans>
-                  <Code>npm install gentlemail</Code>
+                  <Code tokens={await highlight("npm install gentlemail", "shellscript")}>npm install gentlemail</Code>
                 </>
               ),
               http: (
@@ -379,7 +427,7 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
                 </Trans>
               ),
             }}
-            samples={samples(base, example)}
+            samples={await colorSamples(samples(base, example))}
           />
           <p className="mt-6 border-t pt-4 text-sm text-muted-foreground">
             {t({ id: "developers.docs_more", message: "Go further in the docs:" })}{" "}
@@ -395,15 +443,22 @@ export async function DevelopersPage({ ctx, request }: RequestInfo) {
               {t({ id: "developers.webhooks", message: "Webhooks" })}
             </a>
           </p>
-        </Section>
-      </div>
+      </Section>
+    );
+  }
+
+  return (
+    <Shell user={ctx.user!} folder="api">
+      <PageHeader
+        title={t({ id: "developers.api_webhooks", message: "API & webhooks" })}
+        sub={t({ id: "developers.let_other_programs_send", message: "Let other programs send and read mail, and get notified the moment mail arrives." })}
+      />
+      <PageTabs tabs={tabs} label={t({ id: "developers.sections", message: "API & webhooks sections" })} className="mb-6" />
+      {body}
     </Shell>
   );
 }
 
-/* ---------- /admin/webhooks/:id ---------- */
-
-/** A delivery's status in the reader's language; the stored value is a code (success, failed, pending). */
 const deliveryStatus = (s: string) =>
   ({
     success: t({ id: "developers.status_success", message: "success" }),
@@ -430,7 +485,7 @@ export async function WebhookPage(ri: RequestInfo) {
 
   return (
     <Shell user={ctx.user!} folder="api">
-      <PageHeader title={hook.name} back={{ href: "/admin/api", label: t({ id: "developers.api_webhooks", message: "API & webhooks" }) }} sub={<span className="[overflow-wrap:anywhere]">{hook.url}</span>}>
+      <PageHeader title={hook.name} back={{ href: "/admin/api/webhooks", label: t({ id: "developers.api_webhooks", message: "API & webhooks" }) }} sub={<span className="[overflow-wrap:anywhere]">{hook.url}</span>}>
         <ActionButton variant="outline" action={testWebhookAction} args={[hook.id]}>
           {t({ id: "developers.send_test_event", message: "Send test event" })}
         </ActionButton>

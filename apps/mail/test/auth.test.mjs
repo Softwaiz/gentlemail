@@ -100,3 +100,16 @@ describe("a wrong password", () => {
     }
   });
 });
+
+describe("the viewport", () => {
+  const viewport = async (ua) => (await page("/login", { headers: { "User-Agent": ua } })).html.match(/<meta name="viewport" content="([^"]*)"/)?.[1];
+
+  test("iPhone and iPad get maximum-scale=1, so Safari doesn't zoom into a 14px field", async () => {
+    for (const ua of ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15"])
+      assert.equal(await viewport(ua), "width=device-width, initial-scale=1, maximum-scale=1");
+  });
+
+  test("Android keeps pinch zoom", async () => {
+    assert.equal(await viewport("Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/131.0 Mobile Safari/537.36"), "width=device-width, initial-scale=1");
+  });
+});

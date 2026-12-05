@@ -149,7 +149,7 @@ function senderField(sender: SenderChoice) {
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground">
           {t({ id: "lists.no_senders", message: "No verified sender yet. Add one in Campaigns → Settings, then choose it here." })}{" "}
-          <a href="/campaigns/settings" className="font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-violet">
+          <a href="/campaigns/settings/senders" className="font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-violet">
             {t({ id: "lists.open_campaign_settings", message: "Open Campaigns → Settings" })}
           </a>
         </span>
@@ -282,12 +282,18 @@ export type ListViewProps = {
   subscribe: { url: string; problem: SendingProblem | null };
 };
 
-/** The form to paste on another site: it posts to the list's subscribe page. Code, so not translated. */
-export const embedSnippet = (url: string) => `<form method="post" action="${url}">
-  <input type="email" name="email" required placeholder="you@example.com">
-  <input type="text" name="first_name" placeholder="First name">
-  <button type="submit">Subscribe</button>
+/** The form to paste on another site: it posts to the list's subscribe page. Its words are the reader's language. */
+export function embedSnippet(url: string) {
+  const email = t({ id: "list_page.email_placeholder", message: "you@example.com" });
+  const first = t({ id: "list_page.first_name", message: "First name" });
+  const button = t({ id: "list_page.subscribe", message: "Subscribe" });
+  const hint = (words: string) => `placeholder=${JSON.stringify(words)}`;
+  return `<form method="post" action="${url}">
+  <input type="email" name="email" required ${hint(email)}>
+  <input type="text" name="first_name" ${hint(first)}>
+  <button type="submit">${button}</button>
 </form>`;
+}
 
 function problemText(p: SendingProblem) {
   return {

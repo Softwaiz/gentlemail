@@ -227,7 +227,7 @@ export const NoSenderYet: StoryObj<typeof ListView> = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getByRole("button", { name: "More actions" }));
     await userEvent.click(await page.findByRole("menuitem", { name: "Settings…" }));
-    await expect(await page.findByRole("link", { name: "Open Campaigns → Settings" })).toHaveAttribute("href", "/campaigns/settings");
+    await expect(await page.findByRole("link", { name: "Open Campaigns → Settings" })).toHaveAttribute("href", "/campaigns/settings/senders");
   },
 };
 

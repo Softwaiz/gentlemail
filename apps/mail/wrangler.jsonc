@@ -49,6 +49,23 @@
 			}
 		}
 	],
+	// Sends campaigns a batch at a time: one object per campaign, its alarm set for the next batch
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "CAMPAIGN_SENDER",
+				"class_name": "CampaignSender"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"CampaignSender"
+			]
+		}
+	],
 	// Retries failed webhook deliveries
 	"triggers": {
 		"crons": [

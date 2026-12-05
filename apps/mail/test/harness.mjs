@@ -48,6 +48,7 @@ export async function startWorker(seed, { app = APP, bindings = {}, outbound } =
     r2Buckets: { MAIL_BUCKET: "test" },
     ...(outbound && { outboundService: outbound }),
     email: { send_email: [{ name: "EMAIL" }] },
+    durableObjects: Object.fromEntries((config.durable_objects?.bindings ?? []).map((b) => [b.name, b.class_name])),
     ratelimits: Object.fromEntries((config.ratelimits ?? []).map((r) => [r.name, { namespace_id: r.namespace_id, simple: r.simple }])),
   });
   const db = await mf.getD1Database("DB");

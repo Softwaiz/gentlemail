@@ -61,6 +61,9 @@ import { purgeExpiredOAuth } from "@/lib/oauth";
 import { checkForUpdates } from "@/lib/updates";
 import { t } from "@lingui/core/macro";
 
+// The campaign sender (one Durable Object per campaign) is exported from the Worker's entry module.
+export { CampaignSender } from "@/lib/campaign-sender";
+
 export type AppContext = { user: User | null; i18n: I18n };
 
 // Translations follow the request being answered (lib/i18n.ts).

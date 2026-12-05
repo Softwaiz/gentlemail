@@ -127,7 +127,7 @@ export const saveCampaignAction = serverAction([
       if ("error" in v) return fail(v.error);
       versions.push(v);
     }
-    if (!(await saveCampaign(id, { name, senderId, replyMailboxId, defaultLanguage, pace: pace.pace, listIds, versions }))) return started();
+    if (!(await saveCampaign(id, { name, senderId, replyMailboxId, defaultLanguage, trackOpens: form.get("track_opens") === "on", pace: pace.pace, listIds, versions }))) return started();
     return ok(t({ id: "campaigns.saved", message: "Campaign saved." }));
   },
 ]);

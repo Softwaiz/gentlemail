@@ -1,6 +1,6 @@
 import { isBlocked } from "@/lib/do-not-send";
 import { base64, buildMime } from "@/lib/mime";
-import { senderByEmail, sesEvents } from "@/lib/senders";
+import { senderByEmail, readySesEvents } from "@/lib/senders";
 import { sendErrorKind } from "@/lib/send-errors";
 import { sesCall, sesCredentials, SesError } from "@/lib/ses";
 
@@ -56,7 +56,7 @@ export const sendWithSes: Send = async (mail) => {
   if (sender.status !== "verified") return fail("not_connected", `${mail.from.address} isn't verified in SES yet`);
   if (await isBlocked(mail.to)) return fail("rejected", "the address is on the do-not-send list");
 
-  const configurationSet = mail.configurationSet ?? (await sesEvents())?.configurationSet;
+  const configurationSet = mail.configurationSet ?? (await readySesEvents())?.configurationSet;
   try {
     const r = await sesCall<{ MessageId?: string }>(creds, "POST", "/v2/email/outbound-emails", {
       FromEmailAddress: mail.from.address,

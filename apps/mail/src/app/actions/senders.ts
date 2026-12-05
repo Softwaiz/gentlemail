@@ -17,8 +17,9 @@ import {
   NoPublicHttps,
   readIdentity,
   senderByEmail,
+  readySesEvents,
   senderDomain,
-  sesEvents,
+  setMailFrom,
   setUpEvents,
 } from "@/lib/senders";
 import { sendWithSes } from "@/lib/send";
@@ -43,7 +44,8 @@ const eventsProblem = (e: unknown) =>
 
 /** The configuration set that reports bounces, set up first if it isn't yet. Null (and why) when it can't be. */
 async function ensureEvents(creds: NonNullable<Awaited<ReturnType<typeof sesCredentials>>>) {
-  const existing = await sesEvents();
+  // A set-up that stopped half way is done again: its configuration set may not exist.
+  const existing = await readySesEvents();
   if (existing) return { events: existing, problem: null };
   try {
     return { events: await setUpEvents(creds, baseUrl()), problem: null };
@@ -68,8 +70,23 @@ export const createSenderAction = serverAction([
       // Another sender on this domain: its identity is already there, only the address is new.
       const sibling = await env.DB.prepare("SELECT identity_created FROM senders WHERE domain = ? LIMIT 1").bind(domain).first<{ identity_created: number }>();
       const created = sibling ? { created: !!sibling.identity_created } : await createIdentity(creds, domain, events?.configurationSet);
-      const { status, records } = readIdentity(domain, creds.region, await fetchIdentity(creds, domain));
-      await insertSender({ email, name, domain, status, records, identityCreated: created.created });
+      // A domain this call just created in SES is deleted again if a later step fails, so none is left there unknown.
+      const justCreated = !sibling && created.created;
+      let status, records;
+      try {
+        if (!sibling) await setMailFrom(creds, domain);
+        ({ status, records } = readIdentity(domain, creds.region, await fetchIdentity(creds, domain)));
+        await insertSender({ email, name, domain, status, records, identityCreated: created.created });
+      } catch (e) {
+        // The same address added twice at once: the other call saved it. If this one made the identity, that
+        // sender is the one to remember it.
+        if (/UNIQUE/i.test(String(e))) {
+          if (justCreated) await env.DB.prepare("UPDATE senders SET identity_created = 1 WHERE domain = ?").bind(domain).run();
+          return fail(t({ id: "senders.exists", message: "This address is already a sender." }));
+        }
+        if (justCreated) await deleteIdentity(creds, domain).catch((d) => console.error("couldn't delete the SES identity again", d));
+        throw e;
+      }
       if (problem) return ok(t({ id: "senders.created_no_events", message: `Sender added. Bounce reports aren't set up: ${problem}` }));
       return ok(
         status === "verified"
@@ -115,7 +132,12 @@ export const removeSenderAction = serverAction([
     if (!others?.n && sender.identity_created) {
       try {
         const creds = await sesCredentials();
-        if (creds) await deleteIdentity(creds, sender.domain);
+        // Without SES, its domain would stay in SES with nothing left here that knows GentleMail made it.
+        if (!creds)
+          return fail(
+            t({ id: "senders.remove_needs_ses", message: "Connect Amazon SES first: GentleMail added this sender's domain to SES, and removes it from there with its last sender." }),
+          );
+        await deleteIdentity(creds, sender.domain);
       } catch (e) {
         return fail(sesMessage(e));
       }

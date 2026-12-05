@@ -5,7 +5,7 @@ import { SendingSection } from "@/app/components/sending-section";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { type BlockedRow, DoNotSendView, SendersView, SesReports } from "@/app/pages/campaign-settings-views";
 import { pageWindow } from "@/lib/pages";
-import { isSubdomain, listSenders, sesEvents } from "@/lib/senders";
+import { isSubdomain, listSenders, readySesEvents } from "@/lib/senders";
 import { hasSettingsKey, sesAccount, SES_REGIONS } from "@/lib/ses";
 import { t } from "@lingui/core/macro";
 
@@ -50,7 +50,7 @@ export async function CampaignSettingsPage({ ctx, request }: RequestInfo, tab: C
     body = (
       <div className="flex flex-col gap-6">
         <SendingSection account={account} canConnect={hasSettingsKey()} regions={SES_REGIONS} />
-        <SesReports events={await sesEvents()} connected={!!account} />
+        <SesReports events={await readySesEvents()} connected={!!account} />
       </div>
     );
   }

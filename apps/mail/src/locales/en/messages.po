@@ -734,7 +734,7 @@ msgid "ses.title"
 msgstr "Amazon SES"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:147
+#: src/app/actions/senders.ts:169
 msgid "senders.test_unavailable"
 msgstr "Amazon SES couldn't be reached. Try again in a moment."
 
@@ -926,7 +926,7 @@ msgid "ses_reports.title"
 msgstr "Bounce and complaint reports"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:164
+#: src/app/actions/senders.ts:186
 msgid "senders.events_on"
 msgstr "Bounce and complaint reports are on."
 
@@ -1197,10 +1197,15 @@ msgid "ses.connect"
 msgstr "Connect Amazon SES"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:34
+#: src/app/actions/senders.ts:35
 #: src/app/pages/campaign-settings-views.tsx:161
 msgid "senders.ses_not_connected"
 msgstr "Connect Amazon SES first, on the Amazon SES tab."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:138
+msgid "senders.remove_needs_ses"
+msgstr "Connect Amazon SES first: GentleMail added this sender's domain to SES, and removes it from there with its last sender."
 
 #. js-lingui-explicit-id
 #: src/app/pages/oauth-views.tsx:17
@@ -1650,7 +1655,7 @@ msgid "admin.enter_valid_login_email"
 msgstr "Enter a valid login email."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:178
+#: src/app/actions/senders.ts:200
 msgid "do_not_send.bad_email"
 msgstr "Enter an email address."
 
@@ -1660,7 +1665,7 @@ msgid "verify.intro"
 msgstr "Enter the 6-digit code from your authenticator app for <0>{email}</0>."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:61
+#: src/app/actions/senders.ts:63
 msgid "senders.bad_email"
 msgstr "Enter the From address, such as news@news.example.com."
 
@@ -2891,7 +2896,7 @@ msgid "done.not_spam"
 msgstr "Not spam. Mail from this sender stays in the inbox."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:100
+#: src/app/actions/senders.ts:117
 msgid "senders.checked_pending"
 msgstr "Not verified yet. DNS changes can take a while; check again later."
 
@@ -2911,7 +2916,7 @@ msgid "developers.nothing_sent_yet_use"
 msgstr "Nothing sent yet. Use “Send test event” to try your receiver."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:181
+#: src/app/actions/senders.ts:203
 msgid "do_not_send.added"
 msgstr "Nothing will be sent to this address."
 
@@ -3436,7 +3441,7 @@ msgid "admin.remove_user"
 msgstr "Remove user"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:190
+#: src/app/actions/senders.ts:212
 msgid "do_not_send.removed"
 msgstr "Removed from the do-not-send list."
 
@@ -3828,17 +3833,17 @@ msgid "do_not_send.remove_title"
 msgstr "Send to {0} again?"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:77
+#: src/app/actions/senders.ts:94
 msgid "senders.created"
 msgstr "Sender added. Add its DNS records, then check again."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:73
+#: src/app/actions/senders.ts:90
 msgid "senders.created_no_events"
 msgstr "Sender added. Bounce reports aren't set up: {problem}"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:76
+#: src/app/actions/senders.ts:93
 msgid "senders.created_verified"
 msgstr "Sender added. Its domain is already verified in SES."
 
@@ -3860,7 +3865,7 @@ msgid "done.sender_removed"
 msgstr "Sender removed from the list."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:124
+#: src/app/actions/senders.ts:146
 msgid "senders.removed"
 msgstr "Sender removed."
 
@@ -3903,22 +3908,22 @@ msgid "connections.server_address"
 msgstr "Server address"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:41
+#: src/app/actions/senders.ts:42
 msgid "senders.events_no_https"
 msgstr "SES can only report bounces to an https address. Set PUBLIC_URL to this GentleMail's https address, then set up reports again."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:149
+#: src/app/actions/senders.ts:171
 msgid "senders.test_not_ready"
 msgstr "SES can't send from this sender yet: check that it's verified and that sending isn't paused for the account."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:99
+#: src/app/actions/senders.ts:116
 msgid "senders.checked_failed"
 msgstr "SES couldn't find the DKIM records. Check them at your DNS provider."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:146
+#: src/app/actions/senders.ts:168
 msgid "senders.test_throttled"
 msgstr "SES is over its sending rate or daily quota. Try again later."
 
@@ -3929,7 +3934,7 @@ msgstr "SES keys are stored encrypted with the SETTINGS_KEY secret, which this G
 
 #. js-lingui-explicit-id
 #. placeholder {0}: r.message
-#: src/app/actions/senders.ts:150
+#: src/app/actions/senders.ts:172
 msgid "senders.test_rejected"
 msgstr "SES refused the email: {0}"
 
@@ -3969,7 +3974,7 @@ msgid "mfa.set_up"
 msgstr "Set up two-step verification"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:165
+#: src/app/actions/senders.ts:187
 msgid "senders.events_waiting"
 msgstr "Set up. Reports start once Amazon SNS confirms the subscription, usually within a minute."
 
@@ -4286,7 +4291,7 @@ msgid "switcher.label"
 msgstr "Switch mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:144
+#: src/app/actions/senders.ts:166
 msgid "senders.test_sent"
 msgstr "Test email sent to {to}."
 
@@ -4495,7 +4500,7 @@ msgstr "There's nothing at this address. The link may be mistyped or out of date
 #. js-lingui-explicit-id
 #: src/app/actions/ses-errors.ts:16
 msgid "ses.err_permission"
-msgstr "These keys work, but aren't allowed to read the SES account. Give them the policy in the docs (it includes ses:GetAccount)."
+msgstr "These keys work, but aren't allowed to do this. Replace their IAM policy with the one in the docs, which has everything GentleMail uses."
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:194
@@ -4528,12 +4533,13 @@ msgid "lists.confirm_hint"
 msgstr "They're subscribed once they click the link, which keeps typos and bots off the list. Turn it off for a list your product fills, whose people already agreed. People you add yourself or through the API are never asked."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:62
+#: src/app/actions/senders.ts:64
+#: src/app/actions/senders.ts:85
 msgid "senders.exists"
 msgstr "This address is already a sender."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:179
+#: src/app/actions/senders.ts:201
 msgid "do_not_send.already"
 msgstr "This address is already on the list."
 
@@ -4701,9 +4707,9 @@ msgid "lists.left_kept"
 msgstr "This person unsubscribed from this list, so they stay off it. Their details were updated."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:90
-#: src/app/actions/senders.ts:113
-#: src/app/actions/senders.ts:133
+#: src/app/actions/senders.ts:107
+#: src/app/actions/senders.ts:130
+#: src/app/actions/senders.ts:155
 msgid "senders.missing"
 msgstr "This sender doesn't exist any more."
 
@@ -5061,7 +5067,7 @@ msgid "senders.status_verified"
 msgstr "Verified"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:97
+#: src/app/actions/senders.ts:114
 msgid "senders.checked_verified"
 msgstr "Verified: this sender can send."
 

@@ -59,11 +59,18 @@ export const senderDomain = domainOf;
 /** A plausible From address: one @, a dotted domain, nothing SES or a mail header would choke on. */
 export const isSenderAddress = (s: string) => /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(s) && s.length <= 254;
 
-/** True for news.example.com, false for example.com (a guess: two labels, or three under a two-part suffix like co.uk). */
+/** Common two-part endings (example.co.uk is a whole domain). Not every one there is: the warning only shows when it's clear. */
+const TWO_PART_SUFFIXES = new Set([
+  "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "ltd.uk", "plc.uk", "com.au", "net.au", "org.au", "edu.au", "co.nz", "org.nz",
+  "co.jp", "ne.jp", "or.jp", "co.kr", "co.za", "co.in", "co.id", "co.il", "co.th", "com.br", "com.mx", "com.ar", "com.co",
+  "com.cn", "com.hk", "com.tw", "com.sg", "com.my", "com.tr", "com.ng", "com.gh", "com.eg", "com.pk", "com.ph", "com.vn",
+]);
+
+/** True for news.example.com, false for example.com and example.co.uk. Unknown endings count as subdomains (no warning). */
 export function isSubdomain(domain: string) {
-  const labels = domain.split(".");
-  const twoPartSuffix = labels.length >= 3 && labels.at(-2)!.length <= 3 && labels.at(-1)!.length === 2;
-  return labels.length > (twoPartSuffix ? 3 : 2);
+  const labels = domain.toLowerCase().split(".");
+  const suffix = TWO_PART_SUFFIXES.has(labels.slice(-2).join(".")) ? 2 : 1;
+  return labels.length > suffix + 1;
 }
 
 /* ---------- SES identities ---------- */
@@ -101,20 +108,23 @@ export function readIdentity(domain: string, region: string, id: Identity): { st
 export const fetchIdentity = (creds: AwsCredentials, domain: string) => sesCall<Identity>(creds, "GET", path(domain));
 
 /**
- * Creates the domain's SES identity (Easy DKIM, sends with the configuration set when there is one) and its
- * MAIL FROM on bounce.<domain>. An identity already in the account is kept as it is: `created` is false then.
+ * Creates the domain's SES identity (Easy DKIM, sends with the configuration set when there is one). An identity
+ * already in the account is kept as it is: `created` is false then. Its MAIL FROM is setMailFrom(), apart, so a
+ * caller can delete an identity it just created if a later step fails.
  */
 export async function createIdentity(creds: AwsCredentials, domain: string, configurationSet?: string): Promise<{ created: boolean }> {
-  let created = true;
   try {
     await sesCall(creds, "POST", "/v2/email/identities", { EmailIdentity: domain, ...(configurationSet && { ConfigurationSetName: configurationSet }) });
+    return { created: true };
   } catch (e) {
     if (!(e instanceof SesError && e.type === "AlreadyExistsException")) throw e;
-    created = false;
+    return { created: false };
   }
-  await sesCall(creds, "PUT", `${path(domain)}/mail-from`, { MailFromDomain: `bounce.${domain}`, BehaviorOnMxFailure: "USE_DEFAULT_VALUE" });
-  return { created };
 }
+
+/** The identity's MAIL FROM on bounce.<domain>, so bounces come back to SES under the sender's own domain. */
+export const setMailFrom = (creds: AwsCredentials, domain: string) =>
+  sesCall(creds, "PUT", `${path(domain)}/mail-from`, { MailFromDomain: `bounce.${domain}`, BehaviorOnMxFailure: "USE_DEFAULT_VALUE" });
 
 /** Deletes the identity at SES; one that's already gone is fine. */
 export async function deleteIdentity(creds: AwsCredentials, domain: string) {
@@ -156,6 +166,11 @@ export type SesEvents = {
   endpoint: string;
   /** SNS confirmed the subscription: events arrive. */
   confirmed: boolean;
+  /**
+   * False while set-up is under way (saved early, so SNS's confirmation, which can arrive at once, is accepted)
+   * or if it stopped half way: the configuration set may not exist yet. Absent on a set-up from before this field.
+   */
+  complete?: boolean;
   setUpAt: number;
 };
 
@@ -168,6 +183,12 @@ export async function sesEvents(): Promise<SesEvents | null> {
 
 export const saveSesEvents = (e: SesEvents) =>
   env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(EVENTS, JSON.stringify(e)).run();
+
+/** The set-up, if it was finished: its configuration set exists, so mail can be sent with it. */
+export async function readySesEvents(): Promise<SesEvents | null> {
+  const e = await sesEvents();
+  return e && e.complete !== false ? e : null;
+}
 
 export const forgetSesEvents = () => env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(EVENTS).run();
 
@@ -207,10 +228,15 @@ export async function setUpEvents(creds: AwsCredentials, base: string): Promise<
     ],
   };
   await snsCall(creds, "SetTopicAttributes", { TopicArn: topicArn, AttributeName: "Policy", AttributeValue: JSON.stringify(policy) });
-  const subscription = xmlValue(
-    await snsCall(creds, "Subscribe", { TopicArn: topicArn, Protocol: "https", Endpoint: endpoint, ReturnSubscriptionArn: "true" }),
-    "SubscriptionArn",
-  );
+
+  // Saved before subscribing: SNS posts its confirmation as soon as Subscribe returns, and /hooks/ses only accepts
+  // one for the topic it knows. A subscription confirmed before (same topic and address) stays confirmed.
+  const before = await sesEvents();
+  const same = (e: SesEvents | null) => !!e && e.topicArn === topicArn && e.endpoint === endpoint;
+  await saveSesEvents({ configurationSet: name, topicArn, endpoint, confirmed: same(before) && before!.confirmed, complete: false, setUpAt: now() });
+  // Without ReturnSubscriptionArn, SNS answers "pending confirmation" until the address has confirmed, and the
+  // subscription's ARN once it has (with it, SNS gives an ARN either way).
+  const subscription = xmlValue(await snsCall(creds, "Subscribe", { TopicArn: topicArn, Protocol: "https", Endpoint: endpoint }), "SubscriptionArn");
 
   try {
     await sesCall(creds, "POST", "/v2/email/configuration-sets", { ConfigurationSetName: name });
@@ -225,13 +251,14 @@ export async function setUpEvents(creds: AwsCredentials, base: string): Promise<
     await sesCall(creds, "PUT", `/v2/email/configuration-sets/${name}/event-destinations/sns`, { EventDestination: destination });
   }
 
-  const before = await sesEvents();
+  // Read again: the confirmation may have arrived while the configuration set was being made.
+  const meanwhile = await sesEvents();
   const events: SesEvents = {
     configurationSet: name,
     topicArn,
     endpoint,
-    // An ARN (not "pending confirmation") means SNS had it confirmed already.
-    confirmed: (!!subscription && subscription.startsWith("arn:")) || (before?.topicArn === topicArn && before.endpoint === endpoint && before.confirmed),
+    confirmed: (!!subscription && subscription.startsWith("arn:")) || (same(meanwhile) && meanwhile!.confirmed),
+    complete: true,
     setUpAt: now(),
   };
   await saveSesEvents(events);

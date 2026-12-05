@@ -19,8 +19,45 @@ export const base64 = (s: string) => {
 /** A header value on one line: no CR or LF, so nobody can add headers through it. */
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
 
-/** ASCII stays as is; anything else becomes an RFC 2047 encoded word (=?UTF-8?B?…?=). */
-export const encodeWord = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${base64(s)}?=`);
+const ascii = (s: string) => /^[\x20-\x7e]*$/.test(s);
+
+/**
+ * Anything but ASCII as RFC 2047 encoded words (=?UTF-8?B?…?=) of 64 characters at most (39 bytes of text, never
+ * splitting a character; RFC 2047 allows 75), short enough that "Subject: " and one fit on a 78-character line.
+ * Separated by spaces, so foldHeader puts them on lines of their own. ASCII stays as is.
+ */
+export function encodeWord(s: string) {
+  if (ascii(s)) return s;
+  const words: string[] = [];
+  let chunk = "";
+  for (const ch of s) {
+    if (chunk && enc.encode(chunk + ch).length > 39) {
+      words.push(chunk);
+      chunk = "";
+    }
+    chunk += ch;
+  }
+  if (chunk) words.push(chunk);
+  return words.map((w) => `=?UTF-8?B?${base64(w)}?=`).join(" ");
+}
+
+/**
+ * "Name: value", folded as RFC 5322 asks: at a space, before a line passes 78 characters, the next line starting
+ * with that space. Unfolded, it's the same value. Spaces next to each other stay together.
+ */
+export function foldHeader(name: string, value: string) {
+  const lines: string[] = [];
+  let line = `${name}:`;
+  for (const word of value.split(" ")) {
+    if (word && line.length + 1 + word.length > 78 && line.length > name.length + 1) {
+      lines.push(line);
+      line = "";
+    }
+    line += ` ${word}`;
+  }
+  lines.push(line);
+  return lines.join("\r\n");
+}
 
 /** "Name" <address>, the name quoted or encoded. */
 export function formatAddress(address: string, name?: string) {
@@ -40,16 +77,17 @@ const isHeaderName = (s: string) => /^[!-9;-~]+$/.test(s);
 
 export function buildMime(mail: OutgoingMail, { date = new Date(), boundary = `gm-${crypto.randomUUID()}` } = {}): string {
   const lines = [
-    `From: ${formatAddress(mail.from.address, mail.from.name)}`,
+    foldHeader("From", formatAddress(mail.from.address, mail.from.name)),
     `To: <${oneLine(mail.to)}>`,
     ...(mail.replyTo ? [`Reply-To: <${oneLine(mail.replyTo)}>`] : []),
-    `Subject: ${encodeWord(oneLine(mail.subject))}`,
+    foldHeader("Subject", encodeWord(oneLine(mail.subject))),
     `Date: ${date.toUTCString().replace("GMT", "+0000")}`,
     "MIME-Version: 1.0",
   ];
   for (const [name, value] of Object.entries(mail.headers ?? {})) {
     if (!isHeaderName(name) || OURS.has(name.toLowerCase())) continue;
-    lines.push(`${name}: ${oneLine(value)}`);
+    // Not ASCII (a name in a header): encoded like the subject.
+    lines.push(foldHeader(name, encodeWord(oneLine(value))));
   }
   lines.push(`Content-Type: multipart/alternative; boundary="${boundary}"`, "");
   const part = (type: string, body: string) => [

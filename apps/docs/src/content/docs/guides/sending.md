@@ -9,7 +9,7 @@ Admins connect SES in **Campaigns → Settings**, in the sidebar. People with th
 
 ## Before you start
 
-- An **AWS account** with Amazon SES, in the region you want to send from (for example `eu-west-1`, Ireland).
+- An **AWS account** with Amazon SES, in the region you want to send from (for example `eu-west-1`, Ireland). The AWS regions in China (`cn-north-1`, `cn-northwest-1`) aren't supported: their SNS addresses end in `amazonaws.com.cn`, which GentleMail doesn't accept, so bounce reports would never arrive.
 - The `SETTINGS_KEY` secret on your GentleMail: the SES keys are stored encrypted with it. If it's missing, Campaigns → Settings says "A secret is missing". See [Deploy](/docs/deploy/#configuration).
 
 ## Create keys for GentleMail
@@ -105,7 +105,7 @@ SES tells GentleMail when an email bounces or someone marks it as spam. GentleMa
 
 - a **configuration set** named `gentlemail-<your host>` that publishes bounces and complaints, used for every campaign and confirmation email;
 - an **SNS topic** with the same name, which SES is allowed to publish to;
-- an **HTTPS subscription** of that topic to `https://<your GentleMail>/hooks/ses`. SNS confirms it with a first message, which GentleMail answers by itself, usually within a minute. Until then the tab says **Waiting for Amazon SNS**.
+- an **HTTPS subscription** of that topic to `https://<your GentleMail>/hooks/ses`. SNS confirms it with a first message, which GentleMail answers by itself, usually within a minute. Until then the tab says **Waiting for Amazon SNS**, and it only says reports are on once SNS has confirmed. If it keeps waiting, SNS can't reach your GentleMail: check that `PUBLIC_URL` is its public https address, then click **Set up** again.
 
 This needs GentleMail to be reachable over https at its `PUBLIC_URL` (see [Deploy](/docs/deploy/#configuration)). **Set up again** repeats every step safely, after changing the address or the keys for example.
 

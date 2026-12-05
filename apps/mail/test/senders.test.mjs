@@ -55,6 +55,7 @@ let mf, db, request;
 let asked = []; // requests that left the Worker: { method, url, body }
 let identity; // what GetEmailIdentity answers
 let override = {}; // "METHOD host/path" → answer, for one test
+let snsConfirmed = false; // SNS already has the subscription confirmed
 
 const json = (body, status = 200, type) => WorkerResponse.json(body, { status, headers: type ? { "x-amzn-errortype": type } : {} });
 const xml = (inner) => new WorkerResponse(`<Response><Result>${inner}</Result></Response>`, { headers: { "content-type": "text/xml" } });
@@ -77,7 +78,9 @@ async function aws(req) {
     if (url.searchParams.get("Action") === "ConfirmSubscription") return xml(`<SubscriptionArn>${TOPIC}:sub-1</SubscriptionArn>`);
     const action = new URLSearchParams(body).get("Action");
     if (action === "CreateTopic") return xml(`<TopicArn>${TOPIC}</TopicArn>`);
-    if (action === "Subscribe") return xml("<SubscriptionArn>pending confirmation</SubscriptionArn>");
+    // As SNS does: with ReturnSubscriptionArn, an ARN either way; without, "pending confirmation" until confirmed.
+    if (action === "Subscribe")
+      return xml(`<SubscriptionArn>${new URLSearchParams(body).get("ReturnSubscriptionArn") === "true" || snsConfirmed ? `${TOPIC}:sub-1` : "pending confirmation"}</SubscriptionArn>`);
     return xml("");
   }
   // Anyone else's server, serving a certificate for the forger's key.
@@ -119,6 +122,7 @@ after(() => mf?.dispose());
 beforeEach(async () => {
   asked = [];
   override = {};
+  snsConfirmed = false;
   identity = pendingIdentity();
   const t = Date.now();
   await db.batch([
@@ -561,5 +565,110 @@ describe("the do-not-send list", () => {
     assert.ok(first.includes('aria-label="Page 2"'));
     const second = await page("/campaigns/settings/do-not-send?page=2");
     assert.ok(second.includes("p00@example.org") && !second.includes("p59@example.org"));
+  });
+});
+
+describe("fixes from review", () => {
+  test("reports aren't \"on\" until SNS has confirmed: a fresh subscription is waiting, a confirmed one is on", async () => {
+    assert.equal((await connect()).ok, true);
+    const r = await call("senders", "setUpEventsAction");
+    assert.equal(r.ok, true);
+    assert.equal(new URLSearchParams(snsAction("Subscribe")[0].body).get("ReturnSubscriptionArn"), null);
+    assert.equal((await events()).confirmed, false);
+    assert.match(r.message, /Reports start once Amazon SNS confirms/);
+    snsConfirmed = true;
+    assert.equal((await call("senders", "setUpEventsAction")).ok, true);
+    assert.equal((await events()).confirmed, true);
+  });
+
+  test("SNS's confirmation arriving while reports are being set up is accepted, and stays accepted", async () => {
+    assert.equal((await connect()).ok, true);
+    let answer;
+    // SNS posts its confirmation before Subscribe has even returned.
+    override["POST sns.eu-west-1.amazonaws.com/"] = async (body) => {
+      const action = new URLSearchParams(body).get("Action");
+      if (action === "CreateTopic") return xml(`<TopicArn>${TOPIC}</TopicArn>`);
+      if (action === "Subscribe") {
+        answer = await post(snsMessage("SubscriptionConfirmation", { Message: "x", SubscribeURL: "https://sns.eu-west-1.amazonaws.com/?Action=ConfirmSubscription&Token=t", Token: "t" }));
+        return xml("<SubscriptionArn>pending confirmation</SubscriptionArn>");
+      }
+      return xml("");
+    };
+    assert.equal((await call("senders", "setUpEventsAction")).ok, true);
+    assert.equal(answer.status, 200);
+    assert.deepEqual([(await events()).confirmed, (await events()).complete], [true, true]);
+  });
+
+  test("a domain added to SES is deleted again if a later step fails, and nothing is saved", async () => {
+    assert.equal((await connect()).ok, true);
+    override["PUT email.eu-west-1.amazonaws.com/v2/email/identities/news.example.com/mail-from"] = () => json({ message: "denied" }, 403, "AccessDeniedException");
+    const r = await addSender();
+    assert.equal(r.ok, false);
+    assert.match(r.error, /aren't allowed to do this/);
+    assert.equal(sesAsked("DELETE", "/v2/email/identities/news.example.com").length, 1);
+    assert.equal(await sender(), null);
+  });
+
+  test("the same sender added twice at once: the second says so, and the one saved remembers the domain is GentleMail's", async () => {
+    assert.equal((await connect()).ok, true);
+    // The other call saves the same address while this one asks SES about the domain.
+    override["GET email.eu-west-1.amazonaws.com/v2/email/identities/news.example.com"] = async () => {
+      const t = Date.now();
+      await db
+        .prepare("INSERT INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, created_at, updated_at) VALUES ('other', 'news@news.example.com', '', 'news.example.com', 'pending', '[]', ?, 0, ?, ?)")
+        .bind(t, t, t)
+        .run();
+      return json(identity);
+    };
+    const r = await addSender();
+    assert.equal(r.ok, false);
+    assert.match(r.error, /already a sender/);
+    assert.equal((await sender()).identity_created, 1);
+    assert.equal(sesAsked("DELETE", "/v2/email/identities/news.example.com").length, 0);
+  });
+
+  test("the last sender of a domain GentleMail added can't be removed while SES is disconnected", async () => {
+    await ready();
+    await db.prepare("DELETE FROM settings WHERE key LIKE 'ses%' AND key != 'ses_events'").run();
+    const r = await call("senders", "removeSenderAction", [(await sender()).id]);
+    assert.equal(r.ok, false);
+    assert.match(r.error, /Connect Amazon SES first/);
+    assert.ok(await sender());
+  });
+
+  test("the whole-domain warning shows for example.com and example.co.uk, not for subdomains such as news.abc.de", async () => {
+    await ready();
+    const t = Date.now();
+    for (const [id, domain] of [["w1", "example.com"], ["w2", "example.co.uk"], ["w3", "news.abc.de"]])
+      await db
+        .prepare("INSERT INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, created_at, updated_at) VALUES (?, ?, '', ?, 'pending', '[]', ?, 0, ?, ?)")
+        .bind(id, `news@${domain}`, domain, t, t, t)
+        .run();
+    const warnings = async () => (await page("/campaigns/settings/senders")).split("This is a whole domain").length - 1;
+    const one = await warnings();
+    assert.ok(one > 0, "example.com and example.co.uk are whole domains");
+    await db.prepare("DELETE FROM senders WHERE id = 'w2'").run();
+    assert.equal(await warnings(), one / 2, "each whole domain warns once");
+    await db.prepare("DELETE FROM senders WHERE id = 'w1'").run();
+    assert.equal(await warnings(), 0, "news.example.com and news.abc.de are subdomains");
+  });
+
+  test("long and accented headers are folded into lines of 78 characters, in encoded words of 75 at most", () => {
+    const subject = "Les nouveautés de décembre 🎄 ".repeat(20).trim();
+    const raw = buildMime(
+      { from: { address: "news@news.example.com", name: "Équipe" }, to: "a@example.org", subject, text: "x", html: "<p>x</p>", headers: { "X-Long": "word ".repeat(60).trim() } },
+      { date: new Date("2026-12-05T10:00:00Z"), boundary: "b1" },
+    );
+    const head = raw.split("\r\n\r\n")[0];
+    for (const line of head.split("\r\n")) {
+      assert.ok(line.length <= 78, line);
+      for (const word of line.match(/=\?UTF-8\?B\?[^?]*\?=/g) ?? []) assert.ok(word.length <= 75, word);
+    }
+    // Unfolded and decoded, it's the subject that was given.
+    const unfolded = head.replace(/\r\n /g, " ");
+    const subjectLine = unfolded.split("\r\n").find((l) => l.startsWith("Subject: ")).slice(9);
+    const decoded = subjectLine.split(" ").map((w) => Buffer.from(/^=\?UTF-8\?B\?(.*)\?=$/.exec(w)[1], "base64").toString()).join("");
+    assert.equal(decoded, subject);
+    assert.ok(unfolded.includes(`X-Long: ${"word ".repeat(60).trim()}`));
   });
 });

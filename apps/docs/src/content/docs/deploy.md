@@ -117,6 +117,21 @@ Values in `wrangler.jsonc`, plus one secret:
 | `SETUP_TOKEN` (secret) | One-time token for `/setup`. |
 | `SETTINGS_KEY` (secret) | At least 32 characters. Encrypts the secret settings kept in the database, such as the [Amazon SES keys](/docs/guides/sending/). Keep it: if it changes, SES has to be connected again. |
 
+## What GentleMail contacts
+
+GentleMail runs in your Cloudflare account and keeps your mail, users and settings in your own D1 and R2. It reaches outside your account only for the following, and you can stop each one:
+
+| What | When | What it sends | To stop it |
+|---|---|---|---|
+| **New versions** | About once a day, on by default | A plain request for [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json), the list of releases. Nothing about your instance, mail or users. Cloudflare adds your Worker's domain to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). | Turn off **Check for new versions** in **Admin → Updates**. See [Updating](/docs/updating/#being-told-about-releases). |
+| **DNS checks** | When an admin opens **Admin → Domains** | Your domain's name, to read its MX and SPF records through Cloudflare's public DNS (`cloudflare-dns.com`). | Don't open the Domains tab; nothing else uses it. |
+| **Webhooks** | When an event you subscribed to happens | The event, signed, to the address you entered. | Delete or turn off the webhook in **Admin → Webhooks**. |
+| **Amazon SES** | Only if an admin connects it in **Campaigns → Settings** | What SES needs to check the account and send: your keys' signature, and the emails being sent. | Disconnect SES. |
+
+Mail itself goes through Cloudflare Email Routing (in) and Email Service (out), which are part of your Cloudflare account.
+
+On our side, gentlemail.dev doesn't record or count the requests for the list of releases: we don't know who runs GentleMail.
+
 ## Troubleshooting
 
 | Symptom | Check |

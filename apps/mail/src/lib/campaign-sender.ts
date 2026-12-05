@@ -1,7 +1,7 @@
 import { DurableObject, env } from "cloudflare:workers";
 import { type EngineDeps, runBatch } from "./campaign-engine";
 import { campaignFooter } from "./campaign-footer";
-import { unsubscribeUrl } from "./list-links";
+import { openUrl, unsubscribeUrl } from "./list-links";
 import { sendWithSes } from "./send";
 import { sesAccount } from "./ses";
 import { publicUrl } from "./webhooks";
@@ -22,6 +22,7 @@ export function engineDeps(): EngineDeps {
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     base: publicUrl(),
+    openUrl: (c) => openUrl(publicUrl(), c),
     unsubscribeUrl: (c) => unsubscribeUrl(publicUrl(), c),
     footer: campaignFooter,
     ses: async () => {

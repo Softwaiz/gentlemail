@@ -22,6 +22,8 @@ export type CampaignRow = {
   reply_mailbox_id: string | null;
   default_language: string;
   header_image: string;
+  /** 1: each email loads its image from its own address, and the first load is recorded (off by default). */
+  track_opens: number;
   status: CampaignStatus;
   batch_size: number | null;
   interval_minutes: number | null;
@@ -160,8 +162,8 @@ export async function duplicateCampaign(id: string, userId: string, name: string
   const t = now();
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO campaigns (id, number, name, sender_id, reply_mailbox_id, default_language, header_image, batch_size, interval_minutes, created_by, created_at, updated_at)
-       SELECT ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM campaigns), ?, sender_id, reply_mailbox_id, default_language, header_image, batch_size, interval_minutes, ?, ?, ?
+      `INSERT INTO campaigns (id, number, name, sender_id, reply_mailbox_id, default_language, header_image, track_opens, batch_size, interval_minutes, created_by, created_at, updated_at)
+       SELECT ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM campaigns), ?, sender_id, reply_mailbox_id, default_language, header_image, track_opens, batch_size, interval_minutes, ?, ?, ?
        FROM campaigns WHERE id = ?`,
     ).bind(copy, name, userId, t, t, id),
     env.DB.prepare(
@@ -180,6 +182,7 @@ export type CampaignInput = {
   senderId: string | null;
   replyMailboxId: string | null;
   defaultLanguage: string;
+  trackOpens: boolean;
   pace: Pace | null;
   listIds: string[];
   versions: VersionInput[];
@@ -194,9 +197,9 @@ export async function saveCampaign(id: string, c: CampaignInput): Promise<boolea
   const langs = JSON.stringify(c.versions.map((v) => v.language));
   const r = await env.DB.batch([
     env.DB.prepare(
-      `UPDATE campaigns SET name = ?, sender_id = ?, reply_mailbox_id = ?, default_language = ?, batch_size = ?, interval_minutes = ?, updated_at = ?
+      `UPDATE campaigns SET name = ?, sender_id = ?, reply_mailbox_id = ?, default_language = ?, track_opens = ?, batch_size = ?, interval_minutes = ?, updated_at = ?
        WHERE id = ? AND status = 'draft'`,
-    ).bind(c.name, c.senderId, c.replyMailboxId, c.defaultLanguage, c.pace?.batchSize ?? null, c.pace?.intervalMinutes ?? null, t, id),
+    ).bind(c.name, c.senderId, c.replyMailboxId, c.defaultLanguage, c.trackOpens ? 1 : 0, c.pace?.batchSize ?? null, c.pace?.intervalMinutes ?? null, t, id),
     // The rest only if that draft is still a draft (the first statement changed it).
     env.DB.prepare("DELETE FROM campaign_lists WHERE campaign_id = ? AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'").bind(id, id),
     env.DB.prepare(

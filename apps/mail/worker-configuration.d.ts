@@ -6,12 +6,14 @@ interface __BaseEnv_Env {
 	EMAIL: SendEmail;
 	REGISTER_LIMIT: RateLimit;
 	ASSETS: Fetcher;
+	TURNSTILE_SITE_KEY: "";
 	PUBLIC_URL: "";
 	APP_NAME: "GentleMail";
 	SPAM_SCORE_THRESHOLD: "";
 	SETUP_TOKEN: string;
 	SETTINGS_KEY: string;
 	CAMPAIGN_SENDER: DurableObjectNamespace<import("./src/worker").CampaignSender>;
+	TURNSTILE_SECRET_KEY: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -25,5 +27,5 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_URL" | "APP_NAME" | "SPAM_SCORE_THRESHOLD" | "SETUP_TOKEN" | "SETTINGS_KEY">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "TURNSTILE_SITE_KEY" | "PUBLIC_URL" | "APP_NAME" | "SPAM_SCORE_THRESHOLD" | "SETUP_TOKEN" | "SETTINGS_KEY" | "TURNSTILE_SECRET_KEY">> {}
 }

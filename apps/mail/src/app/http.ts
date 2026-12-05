@@ -88,10 +88,19 @@ export function cors(path: string, methods: string[], handler: (ri: RequestInfo)
   };
 }
 
+/**
+ * The public list pages take forms from anywhere: a subscribe form embedded on another site (/l/<list>) and mail
+ * apps' one-click unsubscribe (/u/<token>). They never read cookies, only the list id or the signed link, so a
+ * cross-site post can't act as anyone. Server functions posted to those addresses are still checked.
+ */
+const PUBLIC_FORMS = /^\/(l|u)\/[^/]+\/?$/;
+
 /** Reject cross-site form posts (CSRF). */
 export function checkOrigin({ request }: RequestInfo) {
   if (request.method === "GET" || request.method === "HEAD") return;
-  if (corsPaths.has(corsKey(new URL(request.url).pathname))) return;
+  const url = new URL(request.url);
+  if (corsPaths.has(corsKey(url.pathname))) return;
+  if (PUBLIC_FORMS.test(url.pathname) && !url.search) return;
   const blocked = () => new Response("Cross-origin request blocked", { status: 403 });
   // Modern browsers: trust Sec-Fetch-Site when present.
   const site = request.headers.get("Sec-Fetch-Site");

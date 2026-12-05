@@ -28,6 +28,15 @@ const list: ListViewProps = {
   q: "",
   status: null,
   languages,
+  sender: {
+    current: { id: "snd1", label: "GentleMail updates <news@news.example.com>" },
+    options: [
+      { value: "snd1", label: "GentleMail updates <news@news.example.com>" },
+      { value: "snd2", label: "events@news.example.com" },
+    ],
+    canChoose: true,
+  },
+  subscribe: { url: "https://mail.example.com/l/l1", problem: null },
 };
 
 const meta = {
@@ -63,7 +72,7 @@ export const NoLists: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await expect(canvas.getByText("No lists yet")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "New list" }));
-    await expect(await page.findByRole("checkbox", { name: /confirm by email/ })).toBeChecked();
+    await expect(await page.findByRole("checkbox", { name: /confirm by email/ })).not.toBeChecked();
   },
 };
 
@@ -171,5 +180,66 @@ export const EmptyList: StoryObj<typeof ListView> = {
     await expect(canvas.getByText(/Nobody yet/)).toBeVisible();
     await expect(canvas.queryByRole("search")).toBeNull();
     await expect(canvas.getByText(/Every subscriber has \{\{email\}\}/)).toBeVisible();
+  },
+};
+
+/** The subscribe page's link and the form to paste on a site, each with a Copy button. */
+export const SubscribePage: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: list,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("textbox", { name: "Link" })).toHaveValue("https://mail.example.com/l/l1");
+    await expect(canvas.getByText(/action="https:\/\/mail.example.com\/l\/l1"/)).toBeVisible();
+    await expect(canvas.queryByText(/Not accepting subscriptions/)).toBeNull();
+  },
+};
+
+/** A list that asks for confirmation but has no sender: the page says why it can't take subscriptions yet. */
+export const SubscribePageClosed: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: { ...list, sender: { current: null, options: [], canChoose: true }, subscribe: { url: "https://mail.example.com/l/l1", problem: "no_sender" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Not accepting subscriptions yet/)).toBeVisible();
+    await expect(canvas.getByText(/The list has no sender/)).toBeVisible();
+  },
+};
+
+/** In settings, an admin picks the sender among verified ones. */
+export const ChooseSender: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: list,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "More actions" }));
+    await userEvent.click(await page.findByRole("menuitem", { name: "Settings…" }));
+    const dialog = within(await page.findByRole("dialog", { name: /settings/ }));
+    await expect(dialog.getByRole("combobox", { name: "Sender" })).toHaveTextContent("GentleMail updates <news@news.example.com>");
+  },
+};
+
+/** No verified sender yet: settings say so and point to Campaigns → Settings. */
+export const NoSenderYet: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: { ...list, sender: { current: null, options: [], canChoose: true } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "More actions" }));
+    await userEvent.click(await page.findByRole("menuitem", { name: "Settings…" }));
+    await expect(await page.findByRole("link", { name: "Open Campaigns → Settings" })).toHaveAttribute("href", "/campaigns/settings/senders");
+  },
+};
+
+/** Someone with the Campaigns right who isn't an admin sees the sender, without a choice. */
+export const SenderForMembers: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: { ...list, sender: { ...list.sender, canChoose: false } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "More actions" }));
+    await userEvent.click(await page.findByRole("menuitem", { name: "Settings…" }));
+    await expect(await page.findByText(/Only admins choose it/)).toBeVisible();
+    await expect(page.queryByRole("combobox", { name: "Sender" })).toBeNull();
   },
 };

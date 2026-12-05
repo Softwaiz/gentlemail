@@ -16,7 +16,9 @@ In **Admin → API keys**, a key's access has a **Lists** part, apart from the m
 
 The two are separate from mail: a key that only adds signups can't read or send mail, and a mail key can't touch lists. A list the key has no line for answers `404`, as if it didn't exist; one it may read but not write answers `403 write_required` to a write (and `403 read_required` the other way round). A key that may read no list at all answers `403` on every read endpoint, and one that may write none on every write.
 
-A person can be on several lists, and their name and language are the same on all of them. Their fields aren't: a subscriber in an answer (or a [webhook](/docs/webhooks/)) has only the fields of the list it's about. A key for some lists only can't change someone's address, since they may be on lists it can't see: that needs **Write** on **All lists**. When such a key (without **Read** on **All lists**) adds someone, the answer shows only what the call gave, not a name or language already known from other lists. Once they're on the key's list, though, their name and language are the ones it reads and changes there, for every list they're on.
+A person can be on several lists, and their name and language are the same on all of them. Their fields aren't: a subscriber in an answer (or a [webhook](/docs/webhooks/)) has only the fields of the list it's about. A key for some lists only can't change someone's address, since they may be on lists it can't see: that needs **Write** on **All lists**. So a key for some lists only can't replace a name or language either: `PATCH` answers `403 all_lists_required`, and adding someone again keeps theirs. It may fill in one that's empty. When such a key (without **Read** on **All lists**) adds someone, the answer shows only what the call gave, not a name or language already known from other lists.
+
+A key with **Write** but not **Read** on a list (a sign-up form's key) adds, changes and unsubscribes people without seeing them: every answer about a person holds only what that call sent, their id, address and status, and the result (`added`, `updated`, `not_resubscribed`). It never shows a name, a language, a field or a date it didn't send.
 
 Deleting a list removes its lines from every key. A key whose only lines were for that list is left with no Lists access, and answers `403` until you give it another list.
 
@@ -83,13 +85,13 @@ Send `{ "subscribers": [ … ] }` with up to 100 people. The answer is `200` wit
 
 ## Unsubscribe someone
 
-`DELETE /api/v1/lists/:id/subscribers/:subscriber`, with **Write**. `:subscriber` is their id or their email address. They're marked `unsubscribed` with `left_via: "api"`, and the answer is the subscriber. Unsubscribing someone already off the list answers the same.
+`DELETE /api/v1/lists/:id/subscribers/:subscriber`, with **Write**. `:subscriber` is their id or their email address. They're marked `unsubscribed` with `left_via: "api"`, and the answer is the subscriber (to a key without **Read**, only their id, address and status). Unsubscribing someone already off the list answers the same.
 
 They're kept, not deleted, so a later call can't add them back.
 
 ## Change someone's details
 
-`PATCH /api/v1/lists/:id/subscribers/:subscriber`, with **Write**, takes the same fields as adding, all optional, and `email` to change their address (`409 email_taken` if another subscriber has it, `403 all_lists_required` if the key isn't for all lists). It never changes whether they're subscribed.
+`PATCH /api/v1/lists/:id/subscribers/:subscriber`, with **Write**, takes the same fields as adding, all optional, and `email` to change their address (`409 email_taken` if another subscriber has it, `403 all_lists_required` if the key isn't for all lists). A key that isn't for all lists also gets `403 all_lists_required` for a new `first_name`, `last_name` or `language` when the person already has one: those are theirs on every list. It never changes whether they're subscribed.
 
 ## Read
 
@@ -97,7 +99,7 @@ With **Read**:
 
 - `GET /api/v1/lists`: the lists the key can read, each with `id`, `name`, `description`, `confirm` and `counts` (`subscribed`, `pending`, `unsubscribed`, `bounced`).
 - `GET /api/v1/lists/:id`: one list, with its `fields` (`key`, `label`, `type`).
-- `GET /api/v1/lists/:id/subscribers`: its subscribers, newest first. Query: `status` (one of the four), `q` (words in the email or name), `page` (from 1) and `limit` (1 to 100, default 50). The answer has `data`, `total`, `page`, `limit` and `has_more`. A page past the end has an empty `data`.
+- `GET /api/v1/lists/:id/subscribers`: its subscribers, newest first. Query: `status` (one of the four), `q` (words in the email or name), `page` (1 to 1,000,000) and `limit` (1 to 100, default 50). The answer has `data`, `total`, `page`, `limit` and `has_more`. A page past the end has an empty `data`.
 - `GET /api/v1/lists/:id/subscribers/:subscriber`: one person, by id or email address.
 
 ## Being told who joined and left

@@ -10,7 +10,16 @@ import { emitEvents } from "./webhooks";
  * never made subscribed again by the operator (by hand, the API or an import), only by subscribing again themselves.
  */
 
-export type ListRow = { id: string; name: string; description: string; confirm: number; created_at: number; updated_at: number };
+export type ListRow = {
+  id: string;
+  name: string;
+  description: string;
+  confirm: number;
+  /** The sender its confirmation emails (and campaigns, by default) come from. */
+  sender_id?: string | null;
+  created_at: number;
+  updated_at: number;
+};
 export type MemberStatus = "pending" | "subscribed" | "unsubscribed" | "bounced";
 export type MemberSource = "page" | "api" | "import" | "manual";
 export const STATUSES: MemberStatus[] = ["subscribed", "pending", "unsubscribed", "bounced"];
@@ -213,7 +222,7 @@ export type SaveOutcome =
   | "erased"
   | "invalid_email";
 
-const erasedHash = (email: string) => sha256(`erased:${normalizeEmail(email)}`);
+export const erasedHash = (email: string) => sha256(`erased:${normalizeEmail(email)}`);
 
 /**
  * Adds someone to a list (they agreed elsewhere: by hand, through the API or an import), or updates them if they're
@@ -233,12 +242,16 @@ type Given = { first_name?: string; last_name?: string; language?: string | null
  * A person is upserted on their address, so two requests adding the same new address at once land on one row. Only
  * the details given change, and fields merge in SQL (json_patch: a null removes the value). Someone who asked to be
  * erased, or whose address isn't valid, is never written.
+ *
+ * `keepShared`: a name and language are the person's on every list. A caller that can't see every list (an API key
+ * for some lists) only fills them in where they're empty, never replaces them.
  */
 export async function saveSubscribers(
   listId: string,
   inputs: SubscriberInput[],
   source: Exclude<MemberSource, "page">,
   preview = false,
+  { keepShared = false }: { keepShared?: boolean } = {},
 ): Promise<{ outcome: SaveOutcome; id?: string }[]> {
   const emails = inputs.map((i) => normalizeEmail(i.email));
   const valid = [...new Set(emails.filter(isEmail))];
@@ -298,7 +311,11 @@ export async function saveSubscribers(
     groups.set(cols, [...(groups.get(cols) ?? []), entry]);
   }
   for (const [cols, people] of groups) {
-    const set = [...(cols ? cols.split(",") : []).map((c) => `${c} = excluded.${c}`), "fields = json_patch(fields, excluded.fields)", "updated_at = excluded.updated_at"];
+    const shared = (c: string) =>
+      !keepShared ? `${c} = excluded.${c}`
+      : c === "language" ? "language = COALESCE(subscribers.language, excluded.language)"
+      : `${c} = CASE WHEN subscribers.${c} = '' THEN excluded.${c} ELSE subscribers.${c} END`;
+    const set = [...(cols ? cols.split(",") : []).map(shared), "fields = json_patch(fields, excluded.fields)", "updated_at = excluded.updated_at"];
     for (const part of chunks(people, 11))
       statements.push(
         env.DB.prepare(
@@ -319,6 +336,14 @@ export async function saveSubscribers(
     statements.push(
       // The patch went in as it was given: a new person keeps no "removed" (null) values.
       env.DB.prepare(`UPDATE subscribers SET fields = json_patch('{}', fields) WHERE email IN (${marks}) AND fields LIKE '%null%'`).bind(...part),
+    );
+    // Someone already on the list was touched now, whatever their status (it doesn't change).
+    statements.push(
+      env.DB.prepare(`UPDATE list_members SET updated_at = ? WHERE list_id = ? AND subscriber_id IN (SELECT id FROM subscribers WHERE email IN (${marks}))`).bind(
+        t,
+        listId,
+        ...part,
+      ),
     );
     joined.push(statements.length);
     statements.push(
@@ -399,14 +424,18 @@ export async function updateSubscriber(listId: string, subscriberId: string, inp
   return "saved";
 }
 
-/** Takes someone off a list: marked unsubscribed, kept so they're never added back by mistake. */
+/**
+ * Takes someone off a list: marked unsubscribed, kept so they're never added back by mistake. A confirmation link
+ * still waiting stops working, so an old email can't put them back.
+ */
 export async function unsubscribe(listId: string, subscriberId: string, via: "link" | "header" | "api" | "manual") {
   const t = now();
-  const r = await env.DB.prepare(
-    "UPDATE list_members SET status = 'unsubscribed', left_at = ?, left_via = ?, updated_at = ? WHERE list_id = ? AND subscriber_id = ? AND status IN ('pending', 'subscribed')",
-  )
-    .bind(t, via, t, listId, subscriberId)
-    .run();
+  const [r] = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE list_members SET status = 'unsubscribed', left_at = ?, left_via = ?, updated_at = ? WHERE list_id = ? AND subscriber_id = ? AND status IN ('pending', 'subscribed')",
+    ).bind(t, via, t, listId, subscriberId),
+    env.DB.prepare("DELETE FROM subscribe_requests WHERE list_id = ? AND email = (SELECT email FROM subscribers WHERE id = ?)").bind(listId, subscriberId),
+  ]);
   return r.meta.changes > 0;
 }
 
@@ -420,6 +449,8 @@ export async function eraseSubscriber(subscriberId: string) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM webhook_deliveries WHERE event LIKE 'subscriber.%' AND json_extract(payload, '$.data.id') = ?").bind(subscriberId),
     env.DB.prepare("INSERT OR IGNORE INTO erased_subscribers (email_hash, erased_at) VALUES (?, ?)").bind(await erasedHash(row.email), now()),
+    // A confirmation link waiting for them stops working too.
+    env.DB.prepare("DELETE FROM subscribe_requests WHERE email = ?").bind(row.email),
     env.DB.prepare("DELETE FROM subscribers WHERE id = ?").bind(subscriberId),
   ]);
   return true;
@@ -494,5 +525,6 @@ export async function emitMemberEvents(event: "subscriber.subscribed" | "subscri
   if (!list) return;
   const [rows, fields] = await Promise.all([membersById(listId, ids), fieldsOf(listId)]);
   const keys = fields.map((f) => f.key);
-  await emitEvents(rows.map((m) => ({ event, data: subscriberJson(m, list, keys) })));
+  // Each delivery is only recorded if the person still exists: someone erased meanwhile is never sent.
+  await emitEvents(rows.map((m) => ({ event, data: subscriberJson(m, list, keys), subscriberId: m.id })));
 }

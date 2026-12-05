@@ -111,11 +111,28 @@ Values in `wrangler.jsonc`, plus one secret:
 |---|---|
 | `name` | The Worker name, and the Email Routing catch-all target. |
 | `routes` | Optional hostnames to serve the app on. |
-| `PUBLIC_URL` | The app's public address, used for links in webhook payloads. Empty means relative links. |
+| `TURNSTILE_SITE_KEY` | Optional. Protects public subscribe pages with Cloudflare Turnstile, with the `TURNSTILE_SECRET_KEY` secret. See [Subscribe pages](/docs/guides/subscribe-pages/#turnstile). |
+| `PUBLIC_URL` | The app's public address, used for links in webhook payloads, confirmation emails and the subscribe page's link. Empty means relative links. |
 | `APP_NAME` | Name shown in the interface and the browser tab. |
 | `SPAM_SCORE_THRESHOLD` | Optional. See [Spam](/docs/guides/spam/). |
 | `SETUP_TOKEN` (secret) | One-time token for `/setup`. |
-| `SETTINGS_KEY` (secret) | At least 32 characters. Encrypts the secret settings kept in the database, such as the [Amazon SES keys](/docs/guides/sending/). Keep it: if it changes, SES has to be connected again. |
+| `SETTINGS_KEY` (secret) | At least 32 characters. Encrypts the secret settings kept in the database, such as the [Amazon SES keys](/docs/guides/sending/), and signs confirmation and unsubscribe links. Keep it: if it changes, SES has to be connected again and links already sent stop working. |
+| `TURNSTILE_SECRET_KEY` (secret) | Optional. Turnstile's secret key, with `TURNSTILE_SITE_KEY`. |
+
+## What GentleMail contacts
+
+GentleMail runs in your Cloudflare account and keeps your mail, users and settings in your own D1 and R2. It reaches outside your account only for the following, and you can stop each one:
+
+| What | When | What it sends | To stop it |
+|---|---|---|---|
+| **New versions** | About once a day, on by default | A plain request for [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json), the list of releases. Nothing about your instance, mail or users. Cloudflare adds your Worker's domain to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). | Turn off **Check for new versions** in **Admin → Updates**. See [Updating](/docs/updating/#being-told-about-releases). |
+| **DNS checks** | When an admin opens **Admin → Domains** | Your domain's name, to read its MX and SPF records through Cloudflare's public DNS (`cloudflare-dns.com`). | Don't open the Domains tab; nothing else uses it. |
+| **Webhooks** | When an event you subscribed to happens | The event, signed, to the address you entered. | Delete or turn off the webhook in **Admin → Webhooks**. |
+| **Amazon SES** | Only if an admin connects it in **Campaigns → Settings** | What SES needs to check the account and send: your keys' signature, and the emails being sent. | Disconnect SES. |
+
+Mail itself goes through Cloudflare Email Routing (in) and Email Service (out), which are part of your Cloudflare account.
+
+On our side, gentlemail.dev doesn't record or count the requests for the list of releases: we don't know who runs GentleMail.
 
 ## Troubleshooting
 

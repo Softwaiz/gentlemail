@@ -1136,6 +1136,16 @@ describe("lists for assistants", () => {
     assert.equal(await db.prepare("SELECT id FROM subscribers WHERE email = 'another-hidden@x.test'").first(), null);
   });
 
+  test("add_subscriber with Write but not Read can't read someone already on the list", async () => {
+    const admin = await connect("uAdmin", { list_read: ["all"], list_write: ["all"] });
+    await tool(admin.access_token, "add_subscriber", { list_id: "l1", email: "already-here@x.test", first_name: "Hidden Name", language: "fr" });
+    const c = await connect("uCamp", { list_write: ["list:l1"] });
+    const again = await tool(c.access_token, "add_subscriber", { list_id: "l1", email: "already-here@x.test" });
+    assert.equal(again.result, "updated");
+    assert.equal(again.subscriber.email, "already-here@x.test");
+    assert.doesNotMatch(JSON.stringify(again), /Hidden Name|"fr"/);
+  });
+
   test("startup names only first tools that the connection can actually call", async () => {
     for (const [grants, mail, lists] of [
       [{ list_read: ["all"] }, false, true],

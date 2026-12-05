@@ -1,7 +1,7 @@
 "use server";
 
 import { env, waitUntil } from "cloudflare:workers";
-import { serverAction } from "rwsdk/worker";
+import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
 import {
   FIELD_TYPES,
@@ -84,11 +84,21 @@ export const updateListAction = serverAction([
   campaignsOnly,
   async (form: FormData): Promise<ActionResult> => {
     const id = text(form, "id");
-    if (!(await getList(id))) return listGone();
+    const list = await getList(id);
+    if (!list) return listGone();
     const name = cleanName(text(form, "name"));
     if (!name) return fail(t({ id: "lists.enter_name", message: "Give the list a name, such as Product updates." }));
-    await env.DB.prepare("UPDATE lists SET name = ?, description = ?, confirm = ?, updated_at = ? WHERE id = ?")
-      .bind(name, text(form, "description").slice(0, 1000), form.get("confirm") ? 1 : 0, now(), id)
+    // The sender is chosen by admins only (senders are theirs); the field is only in an admin's form.
+    let senderId: string | null | undefined;
+    if (form.has("sender_id")) {
+      if (requestInfo.ctx.user?.role !== "admin") return fail(t({ id: "lists.sender_admins", message: "Only admins choose a list's sender." }));
+      const chosen = text(form, "sender_id");
+      senderId = chosen && chosen !== "none" ? chosen : null;
+      if (senderId && senderId !== list.sender_id && !(await env.DB.prepare("SELECT 1 FROM senders WHERE id = ? AND status = 'verified'").bind(senderId).first()))
+        return fail(t({ id: "lists.sender_unverified", message: "Choose a verified sender." }));
+    }
+    await env.DB.prepare("UPDATE lists SET name = ?, description = ?, confirm = ?, sender_id = CASE WHEN ? THEN ? ELSE sender_id END, updated_at = ? WHERE id = ?")
+      .bind(name, text(form, "description").slice(0, 1000), form.get("confirm") ? 1 : 0, senderId === undefined ? 0 : 1, senderId ?? null, now(), id)
       .run();
     return ok(t({ id: "lists.saved", message: "List saved." }));
   },

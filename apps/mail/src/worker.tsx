@@ -29,6 +29,7 @@ import { DraftsPage } from "@/app/pages/drafts";
 import { ListPage, ListsPage } from "@/app/pages/lists";
 import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
+import { CampaignSendingSettingsPage } from "@/app/pages/campaign-sending-settings";
 import { attachmentHandler, bodyHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
@@ -156,6 +157,7 @@ const app = defineApp([
     route("/lists/:id", [requireCampaigns, requireRecord("lists", "list"), ListPage]),
     // Campaign settings (Amazon SES): admins only, as the keys are.
     route("/campaigns/settings", [requireAdmin, CampaignSettingsPage]),
+    route("/campaigns/settings/sending", [requireAdmin, CampaignSendingSettingsPage]),
     // Campaigns: the same people as lists.
     route("/campaigns", [requireCampaigns, CampaignsPage]),
     route("/campaigns/:id", [requireCampaigns, requireRecord("campaigns", "campaign"), CampaignPage]),

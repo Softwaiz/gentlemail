@@ -20,6 +20,7 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 - Empty API keys, Connected assistants, Webhooks, Domains and Mailboxes tabs show a small drawing and how to add the first one; Mailboxes says to add a domain first when there's none. ([#75](https://github.com/Softwaiz/gentlemail/pull/75))
 
 ### Security
+- Assistants get the same rule as API keys: one connected with Lists **Write** but not **Read** sees only what it sent when it adds someone already on the list. The Security page no longer reads list names for people who can't be given list access. ([#83](https://github.com/Softwaiz/gentlemail/pull/83))
 - Lists API, after review: a key with **Write** but not **Read** on a list no longer sees the people it adds, changes or unsubscribes. Answers hold only what the call sent, with the id, address, status and result. A key for some lists can't replace a person's name or language, which every list shares; it may fill in an empty one, and adding someone again keeps theirs. Someone erased while a webhook about them was on its way is no longer sent, and the delivery is dropped. A very large `page` is refused (`422 invalid_page`) instead of failing, and a change or unsubscribe made while the person is erased answers `404` instead of `500`. ([#82](https://github.com/Softwaiz/gentlemail/pull/82))
 
 ### Changed

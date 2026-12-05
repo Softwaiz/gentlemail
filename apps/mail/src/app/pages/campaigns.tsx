@@ -5,11 +5,14 @@ import { missing } from "@/app/pages/errors";
 import { someRecipients } from "@/lib/campaign-recipients";
 import { headerImageUrl } from "@/lib/campaign-render";
 import { READY_TEMPLATES } from "@/lib/campaign-templates";
-import { campaignSettings, getCampaign, isEditable, listCampaigns, listIdsOf, sendProblems, verifiedSenders, versionsOf } from "@/lib/campaigns";
+import { expectedEnd } from "@/lib/campaign-pace";
+import { paceOf } from "@/lib/campaign-engine";
+import { campaignProgress, campaignSettings, getCampaign, isEditable, latestReplies, listCampaigns, listIdsOf, sendProblems, verifiedSenders, versionsOf } from "@/lib/campaigns";
 import { listMailboxAddressesForUser } from "@/lib/db";
-import { LOCALES, LOCALE_NAMES, i18n } from "@/lib/i18n";
+import { LOCALES, LOCALE_NAMES, i18n, isLocale } from "@/lib/i18n";
 import { listLists } from "@/lib/lists";
 import { formatDate } from "@/lib/util";
+import type { CampaignProgressProps } from "./campaigns-views";
 import { CampaignView, CampaignsView } from "./campaigns-views";
 
 /** Campaigns: admins, and people an admin gave the Campaigns right (the route checks). */
@@ -48,6 +51,8 @@ export async function CampaignPage(ri: RequestInfo) {
     listMailboxAddressesForUser(user),
     sendProblems(c, settings),
   ]);
+  // Replies are shown only from mailboxes this person can open.
+  const openable = mailboxes.map((m) => m.id);
   // The mailbox already chosen stays offered, even to someone who can't open it (they may keep it, not pick it).
   if (c.reply_mailbox_id && !mailboxes.some((m) => m.id === c.reply_mailbox_id)) {
     const chosenBox = await env.DB.prepare("SELECT id, address FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first<{ id: string; address: string }>();
@@ -58,6 +63,29 @@ export async function CampaignPage(ri: RequestInfo) {
     env.DB.prepare("SELECT DISTINCT key, label FROM list_fields ORDER BY key").all<{ key: string; label: string }>(),
   ]);
   const fields = [...new Map(fieldRows.results.map((f) => [f.key, f])).values()];
+  const pace = await paceOf(env.DB, c);
+  let progress: CampaignProgressProps | undefined;
+  if (c.status !== "draft") {
+    const [p, replies] = await Promise.all([campaignProgress(c), latestReplies(c, openable)]);
+    const from = Math.max(c.next_batch_at ?? Date.now(), Date.now());
+    progress = {
+      ...p,
+      replies: c.replies,
+      languages: p.languages.map((l) => ({ ...l, label: isLocale(l.language) ? LOCALE_NAMES[l.language] : l.language })),
+      nextBatch: c.next_batch_at ? formatDate(c.next_batch_at, true) : null,
+      expectedEnd: p.waiting ? formatDate(expectedEnd(p.waiting, pace, from), true) : null,
+      startsAt: c.scheduled_at ? formatDate(c.scheduled_at, true) : null,
+      pace,
+      stopped: c.stopped_reason,
+      latestReplies: replies.map((r) => ({
+        id: r.id,
+        href: `/mb/${r.mailbox_id}/thread/${r.thread_id}?f=${r.folder}`,
+        who: [r.first_name, r.last_name].filter(Boolean).join(" ") || r.from_name || r.from_addr,
+        subject: r.subject,
+        date: formatDate(r.date),
+      })),
+    };
+  }
   const sender = senders.find((s) => s.id === c.sender_id);
   const firstList = lists.find((l) => chosen.includes(l.id));
   return (
@@ -65,6 +93,8 @@ export async function CampaignPage(ri: RequestInfo) {
       <CampaignView
         status={c.status}
         problems={check.problems}
+        progress={progress}
+        send={{ campaignId: c.id, recipients: check.recipients, pace, email: user.email }}
         editor={{
           campaign: {
             id: c.id,

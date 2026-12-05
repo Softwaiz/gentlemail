@@ -56,6 +56,9 @@ export type MessageRow = {
   is_starred: number;
   date: number;
   spam_reason: string | null;
+  /** A reply to a campaign: the campaign and the subscriber who wrote it. */
+  campaign_id?: string | null;
+  campaign_subscriber_id?: string | null;
 };
 
 export type AttachmentRow = {

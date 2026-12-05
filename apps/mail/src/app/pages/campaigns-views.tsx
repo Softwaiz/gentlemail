@@ -1,6 +1,8 @@
-import { CircleAlert, CircleCheck, Plus } from "lucide-react";
+import { CircleAlert, CircleCheck, Pause, Play, Plus } from "lucide-react";
+import { pauseCampaignAction, resumeCampaignAction } from "@/app/actions/campaign-sending";
 import { createCampaignAction } from "@/app/actions/campaigns";
-import { FormDialog } from "@/app/components/action-form";
+import { ActionButton, FormDialog } from "@/app/components/action-form";
+import { SendDialog, type SendDialogProps } from "@/app/components/campaign-send-dialog";
 import { BottomBar, tableCard } from "@/app/components/bottom-bar";
 import { CampaignEditor, type CampaignEditorProps, EDITOR_FORM } from "@/app/components/campaign-editor";
 import { CampaignMenu } from "@/app/components/campaign-menu";
@@ -191,21 +193,152 @@ export const problemText = (p: SendProblem) =>
     no_subject: t({ id: "campaigns.problem_subject", message: "Give every language version a subject." }),
     no_content: t({ id: "campaigns.problem_content", message: "Write the message of every language version." }),
     no_postal_address: t({ id: "campaigns.problem_address", message: "An admin adds your postal address in Campaigns → Settings → Sending: every campaign shows it." }),
+    no_ses: t({ id: "campaigns.problem_ses", message: "An admin connects Amazon SES in Campaigns → Settings: campaigns are sent through it." }),
   })[p];
+
+export type CampaignProgressProps = {
+  total: number;
+  waiting: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  unknown: number;
+  unsubscribed: number;
+  replies: number;
+  languages: { language: string; label: string; sent: number; total: number }[];
+  /** Already formatted. */
+  nextBatch: string | null;
+  expectedEnd: string | null;
+  startsAt: string | null;
+  pace: { batchSize: number; intervalMinutes: number };
+  /** Why it stopped by itself, if it did. */
+  stopped: string | null;
+  latestReplies: { id: string; href: string; who: string; subject: string; date: string }[];
+};
+
+/** Why a campaign stopped by itself, as people read it. */
+export const stoppedText = (reason: string) =>
+  ({
+    not_connected: t({ id: "campaigns.stopped_ses", message: "Amazon SES isn't ready to send (not connected, the sender isn't verified, or AWS paused the account). Resume once it's fixed." }),
+    no_sender: t({ id: "campaigns.stopped_sender", message: "Its sender is no longer verified. Resume once it is." }),
+    no_reply: t({ id: "campaigns.stopped_reply", message: "Its Reply-To mailbox was deleted. Duplicate the campaign to choose another." }),
+    no_postal_address: t({ id: "campaigns.stopped_address", message: "The postal address was removed from Campaigns → Settings → Sending. Resume once it's back." }),
+    no_content: t({ id: "campaigns.stopped_content", message: "Its default version is missing." }),
+    no_link_key: t({ id: "campaigns.stopped_link_key", message: "Unsubscribe links can't be signed: the SETTINGS_KEY secret is missing. Resume once it's set." }),
+  })[reason] ?? reason;
+
+function Stat({ label, value, tone }: { label: string; value: number; tone?: "danger" | "muted" }) {
+  return (
+    <div className="rounded-md border bg-card px-3 py-2.5">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className={cn("text-lg font-semibold tabular-nums", tone === "danger" && value > 0 && "text-destructive", tone === "muted" && "text-muted-foreground")}>{num(value)}</div>
+    </div>
+  );
+}
+
+/** Where a campaign stands (item 24): sent of how many, what didn't go and why, by language, and when it should end. */
+export function CampaignProgress({ p, status }: { p: CampaignProgressProps; status: CampaignStatus }) {
+  const done = p.sent + p.failed + p.skipped + p.unknown;
+  const pct = p.total ? Math.round((done / p.total) * 100) : 0;
+  return (
+    <section className="mb-6 rounded-lg border bg-card p-4 sm:p-6" aria-labelledby="campaign-progress">
+      <h2 id="campaign-progress" className="sr-only">{t({ id: "campaigns.progress", message: "Progress" })}</h2>
+      {p.stopped && status === "paused" && (
+        <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{stoppedText(p.stopped)}</p>
+      )}
+      <p className="text-2xl font-semibold tracking-[-0.02em] tabular-nums">
+        {t({ id: "campaigns.sent_of", message: `${num(p.sent)} of ${num(p.total)} sent` })}
+      </p>
+      <div
+        className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label={t({ id: "campaigns.progress", message: "Progress" })}
+      >
+        <div className="h-full rounded-full bg-lime motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {status === "scheduled" && p.startsAt
+          ? t({ id: "campaigns.starts_at", message: `Starts ${p.startsAt}.` })
+          : status === "sending" && p.nextBatch
+            ? t({ id: "campaigns.next_batch", message: `Next batch ${p.nextBatch}, ${p.pace.batchSize} every ${p.pace.intervalMinutes} minutes.` })
+            : null}{" "}
+        {(status === "sending" || status === "scheduled") && p.expectedEnd && t({ id: "campaigns.expected_end", message: `The last ones around ${p.expectedEnd}.` })}
+      </p>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat label={t({ id: "campaigns.stat_waiting", message: "Waiting" })} value={p.waiting} tone="muted" />
+        <Stat label={t({ id: "campaigns.stat_failed", message: "Failed" })} value={p.failed} tone="danger" />
+        <Stat label={t({ id: "campaigns.stat_skipped", message: "Skipped" })} value={p.skipped} />
+        <Stat label={t({ id: "campaigns.stat_unknown", message: "Not sure it went" })} value={p.unknown} />
+        <Stat label={t({ id: "campaigns.stat_unsubscribed", message: "Unsubscribed since" })} value={p.unsubscribed} />
+        <Stat label={t({ id: "campaigns.stat_replies", message: "Replies" })} value={p.replies} />
+      </div>
+      {p.unknown > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t({ id: "campaigns.unknown_hint", message: "Not sure it went: sending was interrupted between handing the email to Amazon SES and recording it. They are never sent it again, so nobody gets it twice." })}
+        </p>
+      )}
+      {p.languages.length > 1 && (
+        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {p.languages.map((l) => (
+            <span key={l.language} className="tabular-nums">
+              <span className="font-medium">{l.label}</span> {t({ id: "campaigns.language_progress", message: `${num(l.sent)} of ${num(l.total)}` })}
+            </span>
+          ))}
+        </p>
+      )}
+      {p.latestReplies.length > 0 && (
+        <div className="mt-5">
+          <h3 className="mb-2 text-sm font-medium">{t({ id: "campaigns.latest_replies", message: "Latest replies" })}</h3>
+          <ul className="grid gap-1">
+            {p.latestReplies.map((r) => (
+              <li key={r.id}>
+                <a href={r.href} className="flex items-baseline gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-violet">
+                  <span className="shrink-0 font-medium">{r.who}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.subject}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{r.date}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export type CampaignViewProps = {
   status: CampaignStatus;
   problems: SendProblem[];
   editor: CampaignEditorProps;
+  /** For drafts: the Send dialog. */
+  send?: Omit<SendDialogProps, "ready">;
+  /** Once started. */
+  progress?: CampaignProgressProps;
 };
 
-/** One campaign: what's left before it can go, and the editor. */
-export function CampaignView({ status, problems, editor }: CampaignViewProps) {
+/** One campaign: what's left before it can go and the editor, or once started, its progress and its content read-only. */
+export function CampaignView({ status, problems, editor, send, progress }: CampaignViewProps) {
+  const id = editor.campaign.id;
   const save = (
-    <Button type="submit" form={EDITOR_FORM} className="max-md:w-full">
+    <Button type="submit" form={EDITOR_FORM} variant={send ? "outline" : "default"} className="max-md:w-full">
       {t({ id: "campaigns.save", message: "Save" })}
     </Button>
   );
+  const main =
+    status === "draft" ? (
+      send && <SendDialog {...send} ready={!problems.length} />
+    ) : status === "sending" || status === "scheduled" ? (
+      <ActionButton action={pauseCampaignAction} args={[id]} className="max-md:w-full">
+        <Pause /> {t({ id: "campaigns.pause", message: "Pause" })}
+      </ActionButton>
+    ) : status === "paused" ? (
+      <ActionButton action={resumeCampaignAction} args={[id]} className="max-md:w-full">
+        <Play /> {t({ id: "campaigns.resume", message: "Resume" })}
+      </ActionButton>
+    ) : null;
   return (
     <>
       <PageHeader
@@ -218,8 +351,15 @@ export function CampaignView({ status, problems, editor }: CampaignViewProps) {
         }
       >
         {editor.editable && <span className="max-md:hidden">{save}</span>}
-        <CampaignMenu id={editor.campaign.id} name={editor.campaign.name} canDelete={status !== "sending" && status !== "scheduled" && status !== "paused"} />
+        {main && <span className="max-md:hidden">{main}</span>}
+        <CampaignMenu
+          id={id}
+          name={editor.campaign.name}
+          canDelete={status === "draft" || status === "done" || status === "cancelled"}
+          canCancel={status === "sending" || status === "scheduled" || status === "paused"}
+        />
       </PageHeader>
+      {progress && <CampaignProgress p={progress} status={status} />}
       {editor.editable && (
         <div
           role="status"
@@ -246,7 +386,12 @@ export function CampaignView({ status, problems, editor }: CampaignViewProps) {
         </div>
       )}
       <CampaignEditor {...editor} />
-      {editor.editable && <BottomBar className="*:w-full">{save}</BottomBar>}
+      {(editor.editable || main) && (
+        <BottomBar className="*:flex-1">
+          {editor.editable && save}
+          {main}
+        </BottomBar>
+      )}
     </>
   );
 }

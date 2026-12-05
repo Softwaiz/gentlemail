@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import type { CampaignEditorProps } from "@/app/components/campaign-editor";
-import { type CampaignItem, CampaignView, CampaignsView } from "./campaigns-views";
+import { type CampaignItem, type CampaignProgressProps, CampaignView, CampaignsView } from "./campaigns-views";
 
 /* Campaigns: the list and the editor. Made-up people, lists and dates. */
 
@@ -95,8 +95,84 @@ export const Editor: StoryObj<typeof CampaignView> = {
 /** Everything set: ready to send. */
 export const Ready: StoryObj<typeof CampaignView> = {
   render: (args) => <CampaignView {...args} />,
-  args: { status: "draft", problems: [], editor: { ...editor, campaign: { ...editor.campaign, replyMailboxId: "mb1" } } },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Ready to send.")).toBeVisible();
+  args: {
+    status: "draft",
+    problems: [],
+    editor: { ...editor, campaign: { ...editor.campaign, replyMailboxId: "mb1" } },
+    send: { campaignId: "c3", recipients: 1240, pace: { batchSize: 50, intervalMinutes: 15 }, email: "ada@example.com" },
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Ready to send.")).toBeVisible();
+    await expect(canvas.getAllByRole("button", { name: /Send…/ })[0]).toBeEnabled();
+  },
+};
+
+/** Send…: a test first, then when, then a last look at who and how fast. Back, Cancel and Next at each step. */
+export const SendSteps: StoryObj<typeof CampaignView> = {
+  render: (args) => <CampaignView {...args} />,
+  args: { ...Ready.args, send: { ...Ready.args!.send!, defaultOpen: true } } as StoryObj<typeof CampaignView>["args"],
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByDisplayValue("ada@example.com")).toBeVisible();
+    await userEvent.click(body.getByRole("button", { name: "Next" }));
+    await expect(await body.findByRole("radio", { name: "Now" })).toBeChecked();
+    await userEvent.click(body.getByRole("button", { name: "Next" }));
+    await expect(await body.findByRole("button", { name: "Send to 1,240 people" })).toBeVisible();
+    await expect(body.getByText(/50 every 15 minutes/)).toBeVisible();
+  },
+};
+
+const progress: CampaignProgressProps = {
+  total: 1240,
+  waiting: 1040,
+  sent: 192,
+  failed: 2,
+  skipped: 3,
+  unknown: 3,
+  unsubscribed: 4,
+  replies: 7,
+  languages: [
+    { language: "en", label: "English", sent: 170, total: 1100 },
+    { language: "fr", label: "Français", sent: 22, total: 135 },
+  ],
+  nextBatch: "Dec 5, 10:15",
+  expectedEnd: "Dec 10, 14:30",
+  startsAt: null,
+  pace: { batchSize: 50, intervalMinutes: 15 },
+  stopped: null,
+  latestReplies: [
+    { id: "m1", href: "/mb/mb1/thread/t1?f=inbox", who: "Anna Diallo", subject: "Re: What's new this month", date: "10:02" },
+    { id: "m2", href: "/mb/mb1/thread/t2?f=inbox", who: "bob@example.com", subject: "Re: What's new this month", date: "09:47" },
+  ],
+};
+const started = { ...editor, campaign: { ...editor.campaign, replyMailboxId: "mb1" }, editable: false };
+
+/** Sending: how many went, what didn't and why, by language, the latest replies; Pause, and Cancel behind ⋮. */
+export const Sending: StoryObj<typeof CampaignView> = {
+  render: (args) => <CampaignView {...args} />,
+  args: { status: "sending", problems: [], editor: started, progress },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("192 of 1,240 sent")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /Anna Diallo/ })).toHaveAttribute("href", "/mb/mb1/thread/t1?f=inbox");
+    await expect(canvas.getAllByRole("button", { name: /Pause/ })[0]).toBeVisible();
+  },
+};
+
+/** Stopped by itself: why, and Resume. */
+export const Stopped: StoryObj<typeof CampaignView> = {
+  render: (args) => <CampaignView {...args} />,
+  args: { status: "paused", problems: [], editor: started, progress: { ...progress, stopped: "not_connected", nextBatch: null } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent(/Amazon SES/);
+    await expect(canvas.getAllByRole("button", { name: /Resume/ })[0]).toBeVisible();
+  },
+};
+
+/** Done: everything accounted for. */
+export const Done: StoryObj<typeof CampaignView> = {
+  render: (args) => <CampaignView {...args} />,
+  args: { status: "done", problems: [], editor: started, progress: { ...progress, waiting: 0, sent: 1232, nextBatch: null, expectedEnd: null } },
 };

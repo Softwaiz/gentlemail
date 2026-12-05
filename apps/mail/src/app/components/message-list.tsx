@@ -23,6 +23,8 @@ export type ListItem = {
   starred: boolean;
   attachments: boolean;
   count: number;
+  /** A reply to a campaign: "Reply to December newsletter". */
+  campaign?: string | null;
 };
 
 type Props = {
@@ -150,6 +152,11 @@ export function MessageList({ mailboxId, folder, scope, items, showFolder }: Pro
               <span className="col-span-2 row-start-2 min-w-0 truncate md:col-span-1 md:row-start-auto">
                 {showFolder && (
                   <span className="mr-2 rounded-sm bg-secondary px-1.5 py-0.5 text-[11px] text-muted-foreground">{folderName(i.folder)}</span>
+                )}
+                {i.campaign && (
+                  <span className="mr-2 rounded-sm bg-lime/25 px-1.5 py-0.5 text-[11px] text-foreground dark:bg-lime/15 dark:text-lime">
+                    {t({ id: "list.campaign_reply", message: `Reply to ${i.campaign}` })}
+                  </span>
                 )}
                 <span className={i.unread ? "font-semibold" : "font-medium"}>{i.subject || t({ id: "common.no_subject", message: "(no subject)" })}</span>
                 <span className="ml-2 text-muted-foreground">{i.snippet}</span>

@@ -299,8 +299,8 @@ describe("writing", () => {
     assert.match(v.text, /We're getting together/);
     assert.equal((await call("createCampaignAction", [form({ name: "  ", template: "blank" })])).ok, false);
     // Numbers for the tagged Reply-To, in order.
-    const numbers = (await db.prepare("SELECT number FROM campaigns WHERE id IN (?, ?)").bind(blank, fromTpl).all()).results.map((r) => r.number);
-    assert.equal(numbers[1] - numbers[0], 1);
+    const number = async (id) => (await db.prepare("SELECT number FROM campaigns WHERE id = ?").bind(id).first()).number;
+    assert.equal((await number(fromTpl)) - (await number(blank)), 1);
   });
 
   test("saving keeps the lists, the versions in each language, the sender and the Reply-To", async () => {
@@ -361,6 +361,12 @@ describe("writing", () => {
     // With both, it is.
     await call("saveCampaignAction", [editorForm(id)]);
     await call("saveCampaignSettingsAction", [form({ postal_address: "1 Main St, Paris", batch_size: "50", interval_minutes: "15", max_batch: "100", min_interval: "1", language: "en" })], ADMIN);
+    // And Amazon SES connected, which campaigns are sent through.
+    assert.match(await (await page(`/campaigns/${id}`, CAMPAIGNER)).text(), /connects Amazon SES/);
+    await db
+      .prepare("INSERT INTO settings (key, value) VALUES ('ses_account', ?)")
+      .bind(JSON.stringify({ region: "eu-west-1", keyEnd: "TEST", production: true, sendingEnabled: true, max24h: 50000, maxPerSecond: 14, sent24h: 0, checkedAt: 0 }))
+      .run();
     assert.match(await (await page(`/campaigns/${id}`, CAMPAIGNER)).text(), /Ready to send/);
   });
 

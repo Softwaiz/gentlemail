@@ -594,14 +594,14 @@ msgid "drafts.uploading"
 msgstr "Adding…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:365
-msgid "do_not_send.address"
-msgstr "Address"
-
-#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:186
 #: src/app/pages/admin.tsx:366
 msgid "admin.address"
+msgstr "Address"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:365
+msgid "do_not_send.address"
 msgstr "Address"
 
 #. js-lingui-explicit-id
@@ -2499,14 +2499,14 @@ msgid "domains.mx_elsewhere"
 msgstr "MX points elsewhere: {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:79
-msgid "senders.record_name"
-msgstr "Name"
-
-#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:105
 #: src/app/pages/admin.tsx:262
 msgid "admin.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:79
+msgid "senders.record_name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
@@ -2956,13 +2956,13 @@ msgid "mailbox.older"
 msgstr "Older"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:254
-msgid "ses_reports.on"
+#: src/app/pages/admin.tsx:284
+msgid "admin.on"
 msgstr "On"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:284
-msgid "admin.on"
+#: src/app/pages/campaign-settings-views.tsx:254
+msgid "ses_reports.on"
 msgstr "On"
 
 #. js-lingui-explicit-id
@@ -3340,14 +3340,14 @@ msgid "thread.images_blocked"
 msgstr "Remote images are blocked to protect your privacy."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:197
-#: src/app/pages/campaign-settings-views.tsx:205
-msgid "senders.remove"
+#: src/app/pages/admin.tsx:320
+msgid "admin.remove"
 msgstr "Remove"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:320
-msgid "admin.remove"
+#: src/app/pages/campaign-settings-views.tsx:197
+#: src/app/pages/campaign-settings-views.tsx:205
+msgid "senders.remove"
 msgstr "Remove"
 
 #. js-lingui-explicit-id
@@ -3374,15 +3374,15 @@ msgid "drafts.remove_file"
 msgstr "Remove {0}"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: s.email
-#: src/app/pages/campaign-settings-views.tsx:200
-msgid "senders.remove_title"
-msgstr "Remove {0}?"
-
-#. js-lingui-explicit-id
 #. placeholder {0}: u.name
 #: src/app/pages/admin.tsx:323
 msgid "admin.remove_title"
+msgstr "Remove {0}?"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: s.email
+#: src/app/pages/campaign-settings-views.tsx:200
+msgid "senders.remove_title"
 msgstr "Remove {0}?"
 
 #. js-lingui-explicit-id
@@ -4181,13 +4181,13 @@ msgid "dock.replace_title"
 msgstr "Start another message?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:81
-msgid "senders.record_status"
+#: src/app/pages/admin.tsx:370
+msgid "admin.status"
 msgstr "Status"
 
 #. js-lingui-explicit-id
-#: src/app/pages/admin.tsx:370
-msgid "admin.status"
+#: src/app/pages/campaign-settings-views.tsx:81
+msgid "senders.record_status"
 msgstr "Status"
 
 #. js-lingui-explicit-id

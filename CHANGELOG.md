@@ -18,6 +18,7 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 - Amazon SES, which campaigns and confirmation emails will be sent through (never Cloudflare): admins connect it in **Campaigns → Settings**, a new page in the sidebar's **Campaigns** group (next to **Lists**), with an access key and a region. GentleMail checks the keys with SES before saving them, stores them encrypted, and shows the account's status (sandbox, production, or paused by AWS) and its limits. See [Sending campaigns](https://gentlemail.dev/docs/guides/sending/). ([#72](https://github.com/Softwaiz/gentlemail/pull/72))
 ### Changed
+- The sidebar's open page is marked with a soft lime tint and lime text instead of a lime bar on its side, and the **Campaigns** group (Lists, Settings) sits in its own light panel, so its Settings reads as the campaigns'. ([#72](https://github.com/Softwaiz/gentlemail/pull/72))
 - Tables stay tables on a phone: they scroll sideways, with the first column (the person, mailbox, user, key or assistant) pinned on the left, instead of turning into a stack of cards. In Lists, Admin, API & webhooks and connected assistants. ([#70](https://github.com/Softwaiz/gentlemail/pull/70))
 
 ### Upgrading

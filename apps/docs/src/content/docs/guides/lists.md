@@ -9,7 +9,7 @@ Lists belong to the whole GentleMail, not to a mailbox.
 
 ## Who can open them
 
-**Lists** is in the sidebar for admins, and for people an admin gave the **Lists and campaigns** right: in **Admin**, edit the person and tick it. They see every list and its subscribers' details, so give it only to the people who run your newsletters. Everyone else gets "Access restricted".
+**Lists** is in the sidebar's **Campaigns** group for admins, and for people an admin gave the **Lists and campaigns** right: in **Admin**, edit the person and tick it. They see every list and its subscribers' details, so give it only to the people who run your newsletters. Everyone else gets "Access restricted".
 
 ## Creating a list
 

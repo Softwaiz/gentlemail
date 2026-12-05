@@ -484,6 +484,12 @@ msgid "admin.add_domain"
 msgstr "Add a domain"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:305
+#: src/app/pages/campaign-settings-views.tsx:308
+msgid "do_not_send.new"
+msgstr "Add address"
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:359
 msgid "admin.add_active_domain_before"
 msgstr "Add an active domain before creating mailboxes."
@@ -528,9 +534,19 @@ msgid "admin.no_domains_hint"
 msgstr "Add one with New domain. It must be a zone in this Cloudflare account; you'll get the steps that connect it to Cloudflare Email next."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:168
+msgid "senders.empty_hint"
+msgstr "Add one with New sender, on a subdomain such as news.example.com. You'll get the DNS records to add at your DNS provider."
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:423
 msgid "developers.no_webhooks_hint"
 msgstr "Add one with New webhook: when mail arrives or is sent, we POST a signed event to your URL, ready to start a workflow."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:126
+msgid "senders.add"
+msgstr "Add sender"
 
 #. js-lingui-explicit-id
 #: src/app/components/composer.tsx:112
@@ -547,6 +563,17 @@ msgstr "Add subscriber"
 #: src/app/components/connections.tsx:98
 msgid "connections.none_hint"
 msgstr "Add the address above to Claude, ChatGPT or another assistant, then sign in from it. It shows up here, with what it can reach."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: s.domain
+#: src/app/pages/campaign-settings-views.tsx:214
+msgid "senders.add_records"
+msgstr "Add these records at the DNS provider of {0}, then check again. DNS changes can take a few minutes to a few hours."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:311
+msgid "do_not_send.add"
+msgstr "Add to the list"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:166
@@ -569,6 +596,11 @@ msgid "signature.hint"
 msgstr "Added below new messages, replies and forwards, logo included. You can leave it out of any single message."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:297
+msgid "do_not_send.reason_manual"
+msgstr "Added by hand"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:67
 msgid "lists.source_manual"
 msgstr "Added by hand"
@@ -583,6 +615,21 @@ msgstr "Adding…"
 #: src/app/pages/admin.tsx:366
 msgid "admin.address"
 msgstr "Address"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:365
+msgid "do_not_send.address"
+msgstr "Address"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:331
+msgid "do_not_send.description"
+msgstr "Addresses nothing is sent to, on any list: they bounced for good, complained, or an admin added them. Everything that sends skips them."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:357
+msgid "do_not_send.empty_hint"
+msgstr "Addresses that bounce for good or complain land here by themselves. You can add one by hand with Add address."
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:344
@@ -705,11 +752,17 @@ msgstr "Also: {0}."
 
 #. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:54
+#: src/app/pages/campaign-settings.tsx:28
 msgid "ses.title"
 msgstr "Amazon SES"
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:24
+#: src/app/actions/senders.ts:169
+msgid "senders.test_unavailable"
+msgstr "Amazon SES couldn't be reached. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: src/app/actions/ses-errors.ts:17
 msgid "ses.err_unreachable"
 msgstr "Amazon SES couldn't be reached. Try again in a moment."
 
@@ -719,22 +772,27 @@ msgid "lists.problem_ses_paused"
 msgstr "Amazon SES has paused sending for this account. See Campaigns → Settings."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:47
+#: src/app/actions/sending.ts:29
 msgid "ses.connected_sandbox"
 msgstr "Amazon SES is connected, in the sandbox: ask AWS for production access before sending campaigns."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:46
+#: src/app/actions/sending.ts:28
 msgid "ses.connected"
 msgstr "Amazon SES is connected."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:75
+#: src/app/actions/sending.ts:57
 msgid "ses.disconnected"
 msgstr "Amazon SES is disconnected. The keys are deleted from GentleMail; they still exist at AWS."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:61
+#: src/app/pages/campaign-settings-views.tsx:160
+msgid "senders.connect_first_title"
+msgstr "Amazon SES isn't connected"
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:43
 msgid "ses.not_connected"
 msgstr "Amazon SES isn't connected."
 
@@ -744,12 +802,17 @@ msgid "lists.problem_ses"
 msgstr "Amazon SES isn't connected. An admin connects it in Campaigns → Settings."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:26
+#: src/app/actions/ses-errors.ts:19
 msgid "ses.err_other"
 msgstr "Amazon SES refused the request. Check the region and the keys' permissions."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:38
+#: src/app/pages/campaign-settings-views.tsx:262
+msgid "ses_reports.waiting_body"
+msgstr "Amazon SNS confirms the subscription within a minute or so. If it stays waiting, check that this GentleMail is reachable at its address, then set it up again."
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:20
 msgid "ses.bad_key_id"
 msgstr "An access key ID is letters and digits, such as AKIA…"
 
@@ -812,7 +875,7 @@ msgid "done.archive"
 msgstr "Archived."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:142
+#: src/worker.tsx:145
 msgid "nomailbox.body"
 msgstr "Ask an admin to give you access to a mailbox, then sign in again."
 
@@ -850,7 +913,7 @@ msgid "errors.attachments_limit"
 msgstr "Attachments are limited to 25 MB in total."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:21
+#: src/app/actions/ses-errors.ts:14
 msgid "ses.err_keys"
 msgstr "AWS didn't accept these keys. Check the access key ID and the secret."
 
@@ -891,6 +954,21 @@ msgid "editor.bold"
 msgstr "Bold"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:245
+msgid "ses_reports.title"
+msgstr "Bounce and complaint reports"
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:186
+msgid "senders.events_on"
+msgstr "Bounce and complaint reports are on."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:295
+msgid "do_not_send.reason_bounce"
+msgstr "Bounced"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:59
 msgid "lists.status_bounced"
 msgstr "Bounced"
@@ -901,14 +979,24 @@ msgid "editor.bullets"
 msgstr "Bulleted list"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings.tsx:13
+#: src/app/pages/campaign-settings.tsx:61
 msgid "campaign_settings.title"
 msgstr "Campaign settings"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings.tsx:64
+msgid "campaign_settings.sections"
+msgstr "Campaign settings sections"
 
 #. js-lingui-explicit-id
 #: src/app/components/shell-view.tsx:199
 msgid "shell.campaigns"
 msgstr "Campaigns"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:394
+msgid "do_not_send.remove_body"
+msgstr "Campaigns and confirmation emails can reach it again. It stays bounced on the lists it was on: the person subscribes again to get back on one."
 
 #. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:55
@@ -979,6 +1067,11 @@ msgid "domains.state_warn"
 msgstr "Check"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:187
+msgid "senders.check_again"
+msgstr "Check again"
+
+#. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:129
 msgid "ses.check_again"
 msgstr "Check again"
@@ -1006,7 +1099,13 @@ msgid "list_page.check_inbox"
 msgstr "Check your inbox"
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:63
+#. placeholder {0}: formatDate(s.checked_at, true)
+#: src/app/pages/campaign-settings-views.tsx:182
+msgid "senders.checked_at"
+msgstr "checked {0}"
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:45
 msgid "ses.checked"
 msgstr "Checked with Amazon SES."
 
@@ -1047,7 +1146,7 @@ msgid "csv.invalid_mapping"
 msgstr "Choose each column once, including one email column, then preview again."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:40
+#: src/app/actions/sending.ts:22
 msgid "ses.bad_region"
 msgstr "Choose the region your SES account is in."
 
@@ -1130,6 +1229,11 @@ msgid "lists.field_name_example"
 msgstr "Company"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:296
+msgid "do_not_send.reason_complaint"
+msgstr "Complained"
+
+#. js-lingui-explicit-id
 #: src/lib/list-pages.ts:72
 msgid "list_mail.button"
 msgstr "Confirm my subscription"
@@ -1162,6 +1266,17 @@ msgid "ses.connect"
 msgstr "Connect Amazon SES"
 
 #. js-lingui-explicit-id
+#: src/app/actions/senders.ts:35
+#: src/app/pages/campaign-settings-views.tsx:161
+msgid "senders.ses_not_connected"
+msgstr "Connect Amazon SES first, on the Amazon SES tab."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:138
+msgid "senders.remove_needs_ses"
+msgstr "Connect Amazon SES first: GentleMail added this sender's domain to SES, and removes it from there with its last sender."
+
+#. js-lingui-explicit-id
 #: src/app/pages/oauth-views.tsx:17
 msgid "oauth.title"
 msgstr "Connect an assistant"
@@ -1191,7 +1306,7 @@ msgid "csv.connection_retry"
 msgstr "Connection interrupted. Completed batches are kept. Retry the remaining rows."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:61
+#: src/app/pages/security.tsx:62
 msgid "security.continue"
 msgstr "Continue where you were"
 
@@ -1383,6 +1498,11 @@ msgid "lists.description"
 msgstr "Description"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:368
+msgid "do_not_send.detail"
+msgstr "Detail"
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:446
 msgid "admin.details"
 msgstr "Details"
@@ -1439,9 +1559,25 @@ msgid "connections.done"
 msgstr "Disconnected. The assistant is refused from its next request."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:64
+msgid "senders.purpose_dkim"
+msgstr "DKIM: signs the mail"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:67
+msgid "senders.purpose_dmarc"
+msgstr "DMARC: asked for by Gmail and Yahoo"
+
+#. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:164
 msgid "domains.dns_status"
 msgstr "DNS status"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:330
+#: src/app/pages/campaign-settings.tsx:30
+msgid "do_not_send.title"
+msgstr "Do not send"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:192
@@ -1570,6 +1706,11 @@ msgid "lists.email"
 msgstr "Email"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:313
+msgid "do_not_send.email"
+msgstr "Email address"
+
+#. js-lingui-explicit-id
 #: src/app/pages/list-pages-views.tsx:153
 #: src/app/pages/list-pages-views.tsx:154
 #: src/app/pages/list-pages-views.tsx:269
@@ -1601,9 +1742,19 @@ msgid "admin.enter_valid_login_email"
 msgstr "Enter a valid login email."
 
 #. js-lingui-explicit-id
+#: src/app/actions/senders.ts:200
+msgid "do_not_send.bad_email"
+msgstr "Enter an email address."
+
+#. js-lingui-explicit-id
 #: src/app/pages/auth-views.tsx:141
 msgid "verify.intro"
 msgstr "Enter the 6-digit code from your authenticator app for <0>{email}</0>."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:63
+msgid "senders.bad_email"
+msgstr "Enter the From address, such as news@news.example.com."
 
 #. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:659
@@ -1657,6 +1808,11 @@ msgstr "Every message and attachment in it is deleted. Mail sent to the address 
 #: src/app/pages/lists-views.tsx:586
 msgid "lists.filter_all"
 msgstr "Everyone"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:132
+msgid "senders.name_placeholder"
+msgstr "Example updates"
 
 #. js-lingui-explicit-id
 #: src/app/components/list-menu.tsx:62
@@ -1786,9 +1942,24 @@ msgid "composer.quote_forward"
 msgstr "Forwarded message from {0}, added below your text"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:53
+msgid "senders.record_ok"
+msgstr "Found"
+
+#. js-lingui-explicit-id
 #: src/app/components/composer.tsx:70
 msgid "composer.from"
 msgstr "From"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:128
+msgid "senders.email"
+msgstr "From address"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:131
+msgid "senders.name"
+msgstr "From name"
 
 #. js-lingui-explicit-id
 #: src/app/components/update-notice.tsx:69
@@ -1820,6 +1991,11 @@ msgstr "Generate secret"
 #: src/app/components/update-notice.tsx:47
 msgid "updates.available"
 msgstr "GentleMail {newest} is available"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:121
+msgid "senders.new_hint"
+msgstr "GentleMail adds the domain to Amazon SES and shows the DNS records to add. Use a subdomain, such as news.example.com: complaints about campaigns then don't touch your mailboxes' domain."
 
 #. js-lingui-explicit-id
 #: src/app/actions/updates.ts:24
@@ -1910,7 +2086,7 @@ msgid "spam.score"
 msgstr "High spam score ({0})."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings.tsx:14
+#: src/app/pages/campaign-settings.tsx:62
 msgid "campaign_settings.sub"
 msgstr "How campaigns and confirmation emails are sent. Only admins see this page."
 
@@ -2231,6 +2407,11 @@ msgid "errors.lists_restricted_body"
 msgstr "Lists and campaigns are open to admins and to people an admin allows. Ask an admin for access."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:201
+msgid "senders.remove_body"
+msgstr "Lists using it lose their sender until you choose another. If it's the last sender on its domain and GentleMail added the domain to SES, the domain is removed from SES too."
+
+#. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:164
 msgid "domains.live_lookup_public_dns"
 msgstr "Live lookup of public DNS. Refresh the page after a change."
@@ -2242,7 +2423,7 @@ msgstr "Locally, put <0>SETUP_TOKEN=…</0> in <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:145
+#: src/worker.tsx:148
 msgid "menu.logout"
 msgstr "Log out"
 
@@ -2283,6 +2464,11 @@ msgstr "Made {0}. Each code works once, in place of the code from your authentic
 #: src/app/pages/auth-views.tsx:28
 msgid "auth.tagline"
 msgstr "Mail for every domain you run"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:65
+msgid "senders.purpose_mx"
+msgstr "MAIL FROM: receives bounces"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:180
@@ -2480,6 +2666,11 @@ msgid "admin.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:79
+msgid "senders.record_name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:56
 #: src/app/pages/developers.tsx:301
 msgid "developers.name"
@@ -2590,6 +2781,12 @@ msgid "admin.new_secret_generated_update"
 msgstr "New secret generated. Update your receiver."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:117
+#: src/app/pages/campaign-settings-views.tsx:120
+msgid "senders.new"
+msgstr "New sender"
+
+#. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:85
 msgid "ses.sandbox_body"
 msgstr "New SES accounts only deliver to addresses verified in AWS, 200 a day. Ask AWS for production access before sending campaigns; it's usually granted quickly."
@@ -2617,6 +2814,11 @@ msgid "mailbox.newer"
 msgstr "Newer"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:129
+msgid "senders.email_placeholder"
+msgstr "news@news.example.com"
+
+#. js-lingui-explicit-id
 #: src/app/components/pager.tsx:65
 msgid "pager.next"
 msgstr "Next page"
@@ -2632,6 +2834,11 @@ msgid "verify.recovery_hint"
 msgstr "No access to your app? Type one of your recovery codes (like <0>abcde-23456</0>) in the same box. Each one works once."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:352
+msgid "do_not_send.no_match"
+msgstr "No address matches this search."
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:289
 msgid "developers.no_keys_title"
 msgstr "No API keys yet."
@@ -2641,6 +2848,11 @@ msgstr "No API keys yet."
 #: src/app/components/connections.tsx:208
 msgid "connections.none"
 msgstr "No assistant connected yet."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:309
+msgid "do_not_send.new_hint"
+msgstr "No campaign or confirmation email is sent to it, on any list."
 
 #. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:103
@@ -2666,6 +2878,11 @@ msgid "lists.no_fields"
 msgstr "No extra fields. Every subscriber has {0}, {1} and {2}."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:181
+msgid "senders.no_name"
+msgstr "No From name"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:228
 msgid "lists.empty"
 msgstr "No lists yet"
@@ -2676,7 +2893,7 @@ msgid "switcher.none"
 msgstr "No mailbox matches."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:141
+#: src/worker.tsx:144
 msgid "nomailbox.title"
 msgstr "No mailbox yet"
 
@@ -2716,6 +2933,11 @@ msgid "developers.no_response"
 msgstr "no response"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:167
+msgid "senders.empty_title"
+msgstr "No senders yet."
+
+#. js-lingui-explicit-id
 #: src/app/components/signature-fields.tsx:187
 msgid "settings.no_signature"
 msgstr "No signature yet"
@@ -2750,6 +2972,11 @@ msgstr "nobody"
 #: src/app/pages/compose.tsx:71
 msgid "settings.blocked_none"
 msgstr "Nobody blocked."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:356
+msgid "do_not_send.empty_title"
+msgstr "Nobody is on the list."
 
 #. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:595
@@ -2799,6 +3026,16 @@ msgid "ses.not_connected_body"
 msgstr "Not connected. You'll need an AWS account with SES, an access key for GentleMail, and its region."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:40
+msgid "senders.status_failed"
+msgstr "Not found"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:55
+msgid "senders.record_failed"
+msgstr "Not found"
+
+#. js-lingui-explicit-id
 #: src/app/components/compose-form.tsx:644
 msgid "drafts.not_saved_conflict"
 msgstr "Not saved"
@@ -2814,6 +3051,11 @@ msgid "lists.language_none"
 msgstr "Not set"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:257
+msgid "ses_reports.off"
+msgstr "Not set up"
+
+#. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:95
 #: src/app/components/message-list.tsx:166
 #: src/app/components/thread-actions.tsx:52
@@ -2826,6 +3068,16 @@ msgid "done.not_spam"
 msgstr "Not spam. Mail from this sender stays in the inbox."
 
 #. js-lingui-explicit-id
+#: src/app/actions/senders.ts:117
+msgid "senders.checked_pending"
+msgstr "Not verified yet. DNS changes can take a while; check again later."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:316
+msgid "do_not_send.note"
+msgstr "Note"
+
+#. js-lingui-explicit-id
 #: src/app/pages/mailbox.tsx:141
 msgid "mailbox.nothing_found"
 msgstr "Nothing found"
@@ -2834,6 +3086,11 @@ msgstr "Nothing found"
 #: src/app/pages/developers.tsx:582
 msgid "developers.nothing_sent_yet_use"
 msgstr "Nothing sent yet. Use “Send test event” to try your receiver."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:203
+msgid "do_not_send.added"
+msgstr "Nothing will be sent to this address."
 
 #. js-lingui-explicit-id
 #: src/app/components/drafts-list.tsx:267
@@ -2888,6 +3145,11 @@ msgstr "Older"
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:284
 msgid "admin.on"
+msgstr "On"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:254
+msgid "ses_reports.on"
 msgstr "On"
 
 #. js-lingui-explicit-id
@@ -3024,6 +3286,11 @@ msgid "developers.send_sdk_note"
 msgstr "Optional: {0}, {1}, {2}, {3}. To answer in the same thread, use {4}."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:316
+msgid "do_not_send.note_hint"
+msgstr "Optional: why, for the other admins."
+
+#. js-lingui-explicit-id
 #: src/app/components/access-summary.tsx:55
 msgid "access.organize"
 msgstr "organize"
@@ -3079,7 +3346,7 @@ msgid "setup.password_short"
 msgstr "Password too short: use 10 characters or more."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:39
+#: src/app/actions/sending.ts:21
 msgid "ses.bad_secret"
 msgstr "Paste the secret access key that goes with it."
 
@@ -3224,6 +3491,11 @@ msgid "csv.reading"
 msgstr "Reading the file…"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:366
+msgid "do_not_send.reason"
+msgstr "Reason"
+
+#. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:139
 msgid "domains.receive_mail_adds_mx"
 msgstr "Receive mail (adds MX and SPF records)"
@@ -3263,7 +3535,12 @@ msgid "settings.sender_name_hint"
 msgstr "Recipients see this next to the address."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:70
+#: src/app/pages/campaign-settings-views.tsx:57
+msgid "senders.record_recommended"
+msgstr "Recommended"
+
+#. js-lingui-explicit-id
+#: src/app/pages/security.tsx:71
 msgid "security.mfa_recommended"
 msgstr "Recommended. Your admin may also require it."
 
@@ -3290,9 +3567,21 @@ msgid "admin.remove"
 msgstr "Remove"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:197
+#: src/app/pages/campaign-settings-views.tsx:205
+msgid "senders.remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
 #: src/app/pages/compose.tsx:109
 msgid "common.remove"
 msgstr "Remove"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: r.email
+#: src/app/pages/campaign-settings-views.tsx:388
+msgid "do_not_send.remove_address"
+msgstr "Remove {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: f.label
@@ -3313,6 +3602,12 @@ msgid "admin.remove_title"
 msgstr "Remove {0}?"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: s.email
+#: src/app/pages/campaign-settings-views.tsx:200
+msgid "senders.remove_title"
+msgstr "Remove {0}?"
+
+#. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:241
 msgid "domains.remove_named"
 msgstr "Remove {d}"
@@ -3327,6 +3622,12 @@ msgstr "Remove {d}?"
 #: src/app/pages/domains.tsx:244
 msgid "domains.remove_domain"
 msgstr "Remove domain"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:380
+#: src/app/pages/campaign-settings-views.tsx:398
+msgid "do_not_send.remove"
+msgstr "Remove from the list"
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:741
@@ -3352,6 +3653,11 @@ msgid "admin.remove_user"
 msgstr "Remove user"
 
 #. js-lingui-explicit-id
+#: src/app/actions/senders.ts:212
+msgid "do_not_send.removed"
+msgstr "Removed from the do-not-send list."
+
+#. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:234
 msgid "domains.remove_body"
 msgstr "Removes {d} from this app. Cloudflare settings stay as they are, so turn off the catch-all too if mail shouldn't reach this app anymore."
@@ -3365,6 +3671,11 @@ msgstr "Removes the list and who is on it. People on no other list are removed t
 #: src/app/components/signature-fields.tsx:109
 msgid "signature.logo_replace"
 msgstr "Replace logo"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:128
+msgid "senders.email_hint"
+msgstr "Replies go to the mailbox each campaign names, not to this address."
 
 #. js-lingui-explicit-id
 #: src/app/components/compose-dock.tsx:293
@@ -3407,7 +3718,7 @@ msgid "admin.require_two_step_verification"
 msgstr "Require two-step verification for everyone"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:69
+#: src/app/pages/security.tsx:70
 msgid "security.mfa_required"
 msgstr "Required for everyone on this server."
 
@@ -3616,6 +3927,16 @@ msgid "mailbox.search_title"
 msgstr "Search"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:345
+msgid "do_not_send.search"
+msgstr "Search addresses"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:346
+msgid "do_not_send.search_placeholder"
+msgstr "Search by address"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:571
 msgid "lists.search_placeholder"
 msgstr "Search by email or name"
@@ -3641,7 +3962,7 @@ msgid "ses.secret_access_key"
 msgstr "Secret access key"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:47
+#: src/app/pages/security.tsx:48
 msgid "security.title"
 msgstr "Security"
 
@@ -3713,6 +4034,11 @@ msgid "keys.send"
 msgstr "Send"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:191
+msgid "senders.send_test"
+msgstr "Send a test"
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:101
 msgid "developers.send_email"
 msgstr "Send an email"
@@ -3723,9 +4049,30 @@ msgid "developers.send_test_event"
 msgstr "Send test event"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: r.email
+#: src/app/pages/campaign-settings-views.tsx:393
+msgid "do_not_send.remove_title"
+msgstr "Send to {0} again?"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:132
 msgid "lists.sender"
 msgstr "Sender"
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:94
+msgid "senders.created"
+msgstr "Sender added. Add its DNS records, then check again."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:90
+msgid "senders.created_no_events"
+msgstr "Sender added. Bounce reports aren't set up: {problem}"
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:93
+msgid "senders.created_verified"
+msgstr "Sender added. Its domain is already verified in SES."
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:198
@@ -3743,6 +4090,17 @@ msgstr "Sender name"
 #: src/app/actions/mail.ts:248
 msgid "done.sender_removed"
 msgstr "Sender removed from the list."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:146
+msgid "senders.removed"
+msgstr "Sender removed."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:153
+#: src/app/pages/campaign-settings.tsx:29
+msgid "senders.title"
+msgstr "Senders"
 
 #. js-lingui-explicit-id
 #: src/app/actions/mail.ts:215
@@ -3777,9 +4135,40 @@ msgid "connections.server_address"
 msgstr "Server address"
 
 #. js-lingui-explicit-id
+#: src/app/actions/senders.ts:42
+msgid "senders.events_no_https"
+msgstr "SES can only report bounces to an https address. Set PUBLIC_URL to this GentleMail's https address, then set up reports again."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:171
+msgid "senders.test_not_ready"
+msgstr "SES can't send from this sender yet: check that it's verified and that sending isn't paused for the account."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:116
+msgid "senders.checked_failed"
+msgstr "SES couldn't find the DKIM records. Check them at your DNS provider."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:168
+msgid "senders.test_throttled"
+msgstr "SES is over its sending rate or daily quota. Try again later."
+
+#. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:64
 msgid "ses.no_key_body"
 msgstr "SES keys are stored encrypted with the SETTINGS_KEY secret, which this GentleMail doesn't have. Whoever runs it adds one, then SES can be connected."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: r.message
+#: src/app/actions/senders.ts:172
+msgid "senders.test_rejected"
+msgstr "SES refused the email: {0}"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:263
+msgid "ses_reports.body"
+msgstr "SES tells GentleMail about bounces and complaints through Amazon SNS. An address that bounces for good or complains goes on the do-not-send list and is marked bounced on every list."
 
 #. js-lingui-explicit-id
 #: src/app/pages/auth-views.tsx:193
@@ -3787,19 +4176,34 @@ msgid "setup.no_token"
 msgstr "Set a one-time setup token first, then reload this page:"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:54
+#: src/app/pages/security.tsx:55
 msgid "security.required_mail"
 msgstr "Set it up below to open your mail."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:53
+#: src/app/pages/security.tsx:54
 msgid "security.required_back"
 msgstr "Set it up below; then you go back to where you were."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:275
+msgid "ses_reports.set_up"
+msgstr "Set up"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:275
+msgid "ses_reports.again"
+msgstr "Set up again"
 
 #. js-lingui-explicit-id
 #: src/app/components/mfa-panel.tsx:145
 msgid "mfa.set_up"
 msgstr "Set up two-step verification"
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:187
+msgid "senders.events_waiting"
+msgstr "Set up. Reports start once Amazon SNS confirms the subscription, usually within a minute."
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:570
@@ -3954,6 +4358,11 @@ msgid "webhooks.event_unsubscribed"
 msgstr "Someone left a list"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:314
+msgid "do_not_send.email_placeholder"
+msgstr "someone@example.com"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:204
 msgid "lists.new_hint"
 msgstr "Something people subscribe to, such as Product updates or a monthly newsletter."
@@ -3988,6 +4397,11 @@ msgid "domains.spf_no_cf"
 msgstr "SPF doesn't include Cloudflare: {spf}"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:66
+msgid "senders.purpose_spf"
+msgstr "SPF: allows SES to send"
+
+#. js-lingui-explicit-id
 #: src/app/components/message-list.tsx:137
 #: src/app/components/thread-actions.tsx:98
 msgid "action.star"
@@ -4011,6 +4425,11 @@ msgstr "Start another message?"
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:370
 msgid "admin.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:81
+msgid "senders.record_status"
 msgstr "Status"
 
 #. js-lingui-explicit-id
@@ -4119,6 +4538,11 @@ msgstr "Superscript"
 #: src/app/components/mailbox-switcher.tsx:51
 msgid "switcher.label"
 msgstr "Switch mailbox"
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:166
+msgid "senders.test_sent"
+msgstr "Test email sent to {to}."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:321
@@ -4232,6 +4656,11 @@ msgid "csv.first_100"
 msgstr "The first 100 rows. Download the results for all of them."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:154
+msgid "senders.description"
+msgstr "The From addresses campaigns and confirmation emails are sent from, on domains verified in Amazon SES."
+
+#. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:580
 msgid "developers.last_30_attempts_newest"
 msgstr "The last 30 attempts, newest first."
@@ -4293,7 +4722,7 @@ msgid "admin.password_needs_least_10"
 msgstr "The password needs at least 10 characters."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:28
+#: src/app/actions/ses-errors.ts:21
 msgid "ses.err_sealed"
 msgstr "The saved keys can't be read with this SETTINGS_KEY (it changed). Connect SES again."
 
@@ -4333,9 +4762,9 @@ msgid "errors.page_body"
 msgstr "There's nothing at this address. The link may be mistyped or out of date."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:23
+#: src/app/actions/ses-errors.ts:16
 msgid "ses.err_permission"
-msgstr "These keys work, but aren't allowed to read the SES account. Give them the policy in the docs (it includes ses:GetAccount)."
+msgstr "These keys work, but aren't allowed to do this. Replace their IAM policy with the one in the docs, which has everything GentleMail uses."
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:194
@@ -4361,6 +4790,17 @@ msgstr "They stop getting this list's campaigns. You can't subscribe them again:
 #: src/app/pages/lists-views.tsx:515
 msgid "lists.add_subscriber_hint"
 msgstr "They're subscribed at once, with no confirmation email."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:64
+#: src/app/actions/senders.ts:85
+msgid "senders.exists"
+msgstr "This address is already a sender."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:201
+msgid "do_not_send.already"
+msgstr "This address is already on the list."
 
 #. js-lingui-explicit-id
 #: src/app/pages/oauth.tsx:166
@@ -4430,9 +4870,14 @@ msgid "drafts.gone"
 msgstr "This draft was sent or discarded in another window."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:14
+#: src/app/actions/ses-errors.ts:7
 msgid "ses.no_settings_key"
 msgstr "This GentleMail has no SETTINGS_KEY secret, which the SES keys are encrypted with. Whoever runs it sets one (see the docs), then you can connect SES."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:219
+msgid "senders.whole_domain"
+msgstr "This is a whole domain. A subdomain such as news.example.com keeps complaints about campaigns away from your mailboxes' domain."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:251
@@ -4539,6 +4984,13 @@ msgstr "This person isn't subscribed to this list."
 #: src/app/actions/lists.ts:173
 msgid "lists.left_kept"
 msgstr "This person unsubscribed from this list, so they stay off it. Their details were updated."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:107
+#: src/app/actions/senders.ts:130
+#: src/app/actions/senders.ts:155
+msgid "senders.missing"
+msgstr "This sender doesn't exist any more."
 
 #. js-lingui-explicit-id
 #: src/app/actions/signature-errors.ts:7
@@ -4671,7 +5123,7 @@ msgid "verify.title"
 msgstr "Two-step verification"
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:66
+#: src/app/pages/security.tsx:67
 msgid "security.mfa_title"
 msgstr "Two-step verification"
 
@@ -4702,7 +5154,7 @@ msgid "mfa.off_done"
 msgstr "Two-step verification is off."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:59
+#: src/app/pages/security.tsx:60
 msgid "security.on"
 msgstr "Two-step verification is on."
 
@@ -4711,6 +5163,11 @@ msgstr "Two-step verification is on."
 #: src/app/actions/security.ts:106
 msgid "mfa.reset_done"
 msgstr "Two-step verification reset for {0}. They sign in with their password and set it up again; their assistants are disconnected."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:78
+msgid "senders.record_type"
+msgstr "Type"
 
 #. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:441
@@ -4879,9 +5336,24 @@ msgid "csv.drop_hint"
 msgstr "UTF-8, with a header row. A file exported from a list works as it is."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:80
+msgid "senders.record_value"
+msgstr "Value"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:436
 msgid "lists.field_variable"
 msgstr "Variable"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:33
+msgid "senders.status_verified"
+msgstr "Verified"
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:114
+msgid "senders.checked_verified"
+msgstr "Verified: this sender can send."
 
 #. js-lingui-explicit-id
 #: src/app/pages/auth-views.tsx:161
@@ -4899,9 +5371,24 @@ msgid "dock.view"
 msgstr "View message"
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:59
+msgid "senders.record_pending"
+msgstr "Waiting"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:256
+msgid "ses_reports.waiting"
+msgstr "Waiting for Amazon SNS"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:57
 msgid "lists.status_pending"
 msgstr "Waiting for confirmation"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:46
+msgid "senders.status_pending"
+msgstr "Waiting for DNS"
 
 #. js-lingui-explicit-id
 #: src/app/pages/list-pages.tsx:90
@@ -4983,6 +5470,11 @@ msgstr "What you write is saved here as you write it, until you send it. Only yo
 #: src/app/components/compose-form.tsx:612
 msgid "drafts.discard_body"
 msgstr "What you wrote and the files you added are deleted. This can't be undone."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:367
+msgid "do_not_send.when"
+msgstr "When"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:457
@@ -5162,7 +5654,7 @@ msgid "mfa.turn_off_required"
 msgstr "Your admin requires two-step verification, so you'll be asked to set it up again straight away. Use this to move it to a new phone."
 
 #. js-lingui-explicit-id
-#: src/app/pages/security.tsx:51
+#: src/app/pages/security.tsx:52
 msgid "security.required"
 msgstr "Your admin requires two-step verification."
 

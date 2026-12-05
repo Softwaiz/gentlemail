@@ -31,6 +31,7 @@ import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
 import { ConfirmPage, SubscribePage, ThanksPage, UnsubscribePage, subscribePost, unsubscribePost } from "@/app/pages/list-pages";
 import { purgeOldRequests } from "@/lib/list-pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
+import { sesHookHandler } from "@/app/ses-hook";
 import { attachmentHandler, bodyHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
@@ -112,6 +113,8 @@ const app = defineApp([
   route("/api/v1/lists/:id/subscribers", { get: subscribersHandler, put: putSubscribersHandler }),
   route("/api/v1/lists/:id/subscribers/:subscriber", { get: subscriberHandler, patch: patchSubscriberHandler, delete: deleteSubscriberHandler }),
   route("/api/*", apiNotFound),
+  // Amazon SES's bounces and complaints, posted by SNS and checked by its signature (src/app/ses-hook.ts).
+  route("/hooks/ses", sesHookHandler),
   // MCP for AI assistants (src/app/mcp.ts), and OAuth so they connect by signing in (src/app/pages/oauth.tsx).
   // These answer browser-based assistants too (CORS); they read tokens, never cookies.
   route("/mcp", cors("/mcp", ["GET", "POST"], mcpHandler)),
@@ -168,7 +171,9 @@ const app = defineApp([
     route("/lists", [requireCampaigns, ListsPage]),
     route("/lists/:id", [requireCampaigns, requireRecord("lists", "list"), ListPage]),
     // Campaign settings (Amazon SES): admins only, as the keys are.
-    route("/campaigns/settings", [requireAdmin, CampaignSettingsPage]),
+    route("/campaigns/settings", [requireAdmin, (ri) => CampaignSettingsPage(ri, "ses")]),
+    route("/campaigns/settings/senders", [requireAdmin, (ri) => CampaignSettingsPage(ri, "senders")]),
+    route("/campaigns/settings/do-not-send", [requireAdmin, (ri) => CampaignSettingsPage(ri, "do-not-send")]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),

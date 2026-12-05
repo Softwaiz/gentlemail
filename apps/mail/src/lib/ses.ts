@@ -38,6 +38,8 @@ export class SesError extends Error {
     readonly kind: "keys" | "permission" | "unreachable" | "other",
     message: string,
     readonly status?: number,
+    /** AWS's error type, such as MessageRejected or TooManyRequestsException ("" when there's none). */
+    readonly type = "",
   ) {
     super(message);
   }
@@ -76,7 +78,7 @@ export async function sesCall<T>(creds: AwsCredentials, method: "GET" | "POST" |
     /UnrecognizedClient|InvalidSignature|InvalidClientTokenId|SignatureDoesNotMatch|IncompleteSignature/.test(type) ? "keys"
     : /AccessDenied|NotAuthorized/.test(type) || res.status === 403 ? "permission"
     : "other";
-  throw new SesError(kind, `${type || res.status}: ${message}`, res.status);
+  throw new SesError(kind, `${type || res.status}: ${message}`, res.status, type);
 }
 
 type GetAccount = {
@@ -143,3 +145,49 @@ export const hasSettingsKey = () => {
 };
 
 export { SecretBoxError };
+
+/** SES's sending limits, as the campaign engine paces itself by them (PRD 16, item 18). */
+export type SesLimits = {
+  /** How many emails the account may send in 24 hours, and how many it sent in the last 24 hours. */
+  max24h: number;
+  sent24h: number;
+  /** What's left of the 24-hour quota right now (never below 0). */
+  left24h: number;
+  /** The most emails a second SES accepts. */
+  maxPerSecond: number;
+  /** False in the SES sandbox (only verified addresses receive). */
+  production: boolean;
+  /** False if AWS paused sending: nothing goes out. */
+  sendingEnabled: boolean;
+  checkedAt: number;
+};
+
+/**
+ * The account's current limits, for the campaign engine: null when SES isn't connected. With `fresh`, asks SES
+ * first (GetAccount) and saves what it says, as before each campaign batch; when SES can't be asked then, the
+ * last saved limits are returned. Without it, the limits saved at the last check (no call to AWS).
+ */
+export async function sesLimits({ fresh = false }: { fresh?: boolean } = {}): Promise<SesLimits | null> {
+  let account = await sesAccount();
+  if (!account) return null;
+  if (fresh) {
+    try {
+      const creds = await sesCredentials();
+      if (creds) {
+        account = await fetchAccount(creds);
+        await saveSesAccount(account);
+      }
+    } catch (e) {
+      console.error("SES limits", e instanceof Error ? e.message : e);
+    }
+  }
+  return {
+    max24h: account.max24h,
+    sent24h: account.sent24h,
+    left24h: Math.max(0, account.max24h - account.sent24h),
+    maxPerSecond: account.maxPerSecond,
+    production: account.production,
+    sendingEnabled: account.sendingEnabled,
+    checkedAt: account.checkedAt,
+  };
+}

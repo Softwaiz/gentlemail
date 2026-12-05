@@ -295,7 +295,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
           })}
         </section>
 
-        {/* Who it goes to, from whom, and how fast. */}
+        {/* Who it goes to, from whom, and how fast: one field under another, in a single column. */}
         <section className="min-w-0 rounded-lg border bg-card" aria-labelledby="campaign-sending">
           <h2 id="campaign-sending" className="px-4 pt-4 text-base font-semibold sm:px-6">{t({ id: "campaigns.sending", message: "Sending" })}</h2>
           <div className="grid gap-4 px-4 pt-4 pb-5 sm:px-6 sm:pb-6">
@@ -305,7 +305,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
             <fieldset className="grid gap-2" disabled={ro}>
               <legend className="mb-1.5 text-sm font-medium">{t({ id: "campaigns.lists", message: "Lists" })}</legend>
               {p.lists.length === 0 && <p className="text-sm text-muted-foreground">{t({ id: "campaigns.no_lists", message: "No lists yet. Create one in Lists first." })}</p>}
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2">
                 {p.lists.map((l) => (
                   <label key={l.id} className="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-accent/40">
                     <Checkbox name="list_ids" value={l.id} defaultChecked={p.chosen.includes(l.id)} onCheckedChange={() => requestAnimationFrame(recount)} />
@@ -319,7 +319,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
                 <span className="text-muted-foreground">{t({ id: "campaigns.recipients_hint", message: "subscribed, each counted once, without addresses that bounced or are on the do-not-send list." })}</span>
               </p>
             </fieldset>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <Field
                 label={t({ id: "campaigns.sender", message: "From" })}
                 hint={p.senders.length ? undefined : t({ id: "campaigns.no_senders", message: "No verified sender yet: an admin adds one in Campaigns → Settings." })}
@@ -330,7 +330,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
                 <FormSelect name="reply_mailbox_id" options={p.mailboxes} defaultValue={p.campaign.replyMailboxId ?? undefined} required={false} disabled={ro} placeholder={t({ id: "campaigns.choose_mailbox", message: "Choose a mailbox" })} aria-label={t({ id: "campaigns.reply_to", message: "Replies go to" })} />
               </Field>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <Field label={t({ id: "campaigns.default_language", message: "Default language" })} hint={t({ id: "campaigns.default_language_hint", message: "People without a language, or in one you didn't write, get this version." })}>
                 <FormSelect
                   key={versions.join(",")}

@@ -17,9 +17,9 @@ Lists belong to the whole GentleMail, not to a mailbox.
 
 - **Name**: people see it on the subscribe page and in the footer of every campaign.
 - **Description**: what subscribers get, and how often.
-- **Ask people who subscribe on the page to confirm by email**: on by default. Someone who subscribes on the list's public page is **Waiting for confirmation** until they click the link in an email, which keeps typos and bots off the list. Turn it off for a list your product fills, whose people already agreed in it. People you add yourself (or through the API) are never asked.
+- **Ask people who subscribe on the page to confirm by email**: off by default, so people who subscribe on the list's public page are subscribed at once. Turn it on to have them click a link in an email first (**Waiting for confirmation** until they do): it keeps typos, bots and addresses typed by someone else off the list. People you add yourself (or through the API) are never asked.
 
-On a list's page, **⋮ → Settings** changes these later.
+On a list's page, **⋮ → Settings** changes these later. Admins also choose the list's **Sender** there: the verified address its confirmation emails come from (see [Subscribe pages](/docs/guides/subscribe-pages/)).
 
 ## Subscribers
 
@@ -38,7 +38,7 @@ Adding someone who is already on the list updates their details. What you leave 
 **Unsubscribe** takes someone off the list. They stay in it, marked **Unsubscribed** with the date, so they're never added back by mistake:
 
 - Adding them again by hand (or [through the API](/docs/api/lists/), or an import) updates their details but **doesn't subscribe them again**.
-- Only they can come back, by subscribing again themselves.
+- Only they can come back, by subscribing again themselves on the [subscribe page](/docs/guides/subscribe-pages/) and confirming by email.
 
 Leaving one list doesn't take them off the others.
 

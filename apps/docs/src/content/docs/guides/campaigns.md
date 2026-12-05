@@ -14,6 +14,7 @@ A **campaign** is one email, written once and sent to one or more [lists](/docs/
 - **Subject** and **Preview text** (the line most inboxes show after the subject).
 - **Message**, written in the same editor as mail, and an optional **Button** (its text and link) after it.
 - **Header image**: optional, an image shown above the message, full width. **Choose an image** picks a PNG, JPEG, GIF or WebP file of up to 2 MB from your computer; it's saved at once and shown in the editor, with **Replace** and **Remove**. GentleMail keeps it in its own storage (the R2 bucket) and serves it at a public address (`/campaign-image/…`), since people read your email without signing in to GentleMail; that address shows only the image. **Duplicate** gives the new draft its own copy. Once a campaign has started its image can't change, and it stays available even if the campaign is deleted later, so emails already delivered keep it.
+- **Track opens**: off by default. See [Opens](#opens).
 - **Lists**: one or more. The editor shows how many people that is (see [Who gets it](#who-gets-it)).
 - **From**: a sender verified in Amazon SES.
 - **Replies go to**: a mailbox. There's no default, and only mailboxes you can open are offered. Replies land there, whatever address the campaign is sent from.
@@ -88,7 +89,25 @@ Everyone who was on the lists when it started is in line. Someone who unsubscrib
 
 ### Progress
 
-A campaign that has started shows how many were sent out of how many, and what didn't go: **Waiting**, **Failed** (SES refused the address), **Skipped**, **Not sure it went**, the people who **unsubscribed since** it started, and **Replies**. With several languages, how far each version is. While sending: when the next batch goes and around when the last ones will.
+A campaign that has started shows how many were sent out of how many, and what didn't go: **Waiting**, **Failed** (SES refused the address), **Skipped**, **Not sure it went**, the people who **unsubscribed since** it started, **Replies**, and, for a campaign that tracks them, **Opened** with the share of those sent (see [Opens](#opens)). With several languages, how far each version is. While sending: when the next batch goes and around when the last ones will.
+
+## Opens
+
+**Track opens**, in the editor, is off unless you turn it on, for each campaign. With it on:
+
+- each email loads its header image from an address of its own (`/o/…`) instead of the shared one. A campaign without a header image gets an invisible 1×1 image at the end of the email instead;
+- the first time that address loads, GentleMail records that this person opened the email, and counts later loads;
+- the campaign's page shows **Opened**: how many people, and the share of those it was sent to.
+
+The address is signed (like unsubscribe links), so it can't be guessed or changed into someone else's. A wrong one still shows the image and records nothing, and it never says anything about the campaign or the person. No cookie is read or set.
+
+**Opens are approximate**, and the campaign page says so:
+
+- **Apple Mail** (Mail Privacy Protection) loads every image when the email arrives, read or not: those count as opened.
+- **Gmail** loads images once, through its own server, and keeps them: the first open counts, later ones don't.
+- **Many apps block images** until the reader allows them: people who read the email that way aren't counted.
+
+So take the number as a trend between campaigns, not as who read it. Replies and unsubscribes are firmer signals. People on a list whose campaigns track opens should be told: say it on your subscribe form or in your privacy policy.
 
 ## Replies
 

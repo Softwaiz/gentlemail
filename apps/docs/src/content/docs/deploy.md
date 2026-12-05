@@ -111,11 +111,13 @@ Values in `wrangler.jsonc`, plus one secret:
 |---|---|
 | `name` | The Worker name, and the Email Routing catch-all target. |
 | `routes` | Optional hostnames to serve the app on. |
-| `PUBLIC_URL` | The app's public address, used for links in webhook payloads. Empty means relative links. |
+| `TURNSTILE_SITE_KEY` | Optional. Protects public subscribe pages with Cloudflare Turnstile, with the `TURNSTILE_SECRET_KEY` secret. See [Subscribe pages](/docs/guides/subscribe-pages/#turnstile). |
+| `PUBLIC_URL` | The app's public address, used for links in webhook payloads, confirmation emails and the subscribe page's link. Empty means relative links. |
 | `APP_NAME` | Name shown in the interface and the browser tab. |
 | `SPAM_SCORE_THRESHOLD` | Optional. See [Spam](/docs/guides/spam/). |
 | `SETUP_TOKEN` (secret) | One-time token for `/setup`. |
-| `SETTINGS_KEY` (secret) | At least 32 characters. Encrypts the secret settings kept in the database, such as the [Amazon SES keys](/docs/guides/sending/). Keep it: if it changes, SES has to be connected again. |
+| `SETTINGS_KEY` (secret) | At least 32 characters. Encrypts the secret settings kept in the database, such as the [Amazon SES keys](/docs/guides/sending/), and signs confirmation and unsubscribe links. Keep it: if it changes, SES has to be connected again and links already sent stop working. |
+| `TURNSTILE_SECRET_KEY` (secret) | Optional. Turnstile's secret key, with `TURNSTILE_SITE_KEY`. |
 
 ## What GentleMail contacts
 

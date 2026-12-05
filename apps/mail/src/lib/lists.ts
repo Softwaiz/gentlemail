@@ -10,7 +10,16 @@ import { emitEvents } from "./webhooks";
  * never made subscribed again by the operator (by hand, the API or an import), only by subscribing again themselves.
  */
 
-export type ListRow = { id: string; name: string; description: string; confirm: number; created_at: number; updated_at: number };
+export type ListRow = {
+  id: string;
+  name: string;
+  description: string;
+  confirm: number;
+  /** The sender its confirmation emails (and campaigns, by default) come from. */
+  sender_id?: string | null;
+  created_at: number;
+  updated_at: number;
+};
 export type MemberStatus = "pending" | "subscribed" | "unsubscribed" | "bounced";
 export type MemberSource = "page" | "api" | "import" | "manual";
 export const STATUSES: MemberStatus[] = ["subscribed", "pending", "unsubscribed", "bounced"];
@@ -213,7 +222,7 @@ export type SaveOutcome =
   | "erased"
   | "invalid_email";
 
-const erasedHash = (email: string) => sha256(`erased:${normalizeEmail(email)}`);
+export const erasedHash = (email: string) => sha256(`erased:${normalizeEmail(email)}`);
 
 /**
  * Adds someone to a list (they agreed elsewhere: by hand, through the API or an import), or updates them if they're
@@ -415,14 +424,18 @@ export async function updateSubscriber(listId: string, subscriberId: string, inp
   return "saved";
 }
 
-/** Takes someone off a list: marked unsubscribed, kept so they're never added back by mistake. */
+/**
+ * Takes someone off a list: marked unsubscribed, kept so they're never added back by mistake. A confirmation link
+ * still waiting stops working, so an old email can't put them back.
+ */
 export async function unsubscribe(listId: string, subscriberId: string, via: "link" | "header" | "api" | "manual") {
   const t = now();
-  const r = await env.DB.prepare(
-    "UPDATE list_members SET status = 'unsubscribed', left_at = ?, left_via = ?, updated_at = ? WHERE list_id = ? AND subscriber_id = ? AND status IN ('pending', 'subscribed')",
-  )
-    .bind(t, via, t, listId, subscriberId)
-    .run();
+  const [r] = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE list_members SET status = 'unsubscribed', left_at = ?, left_via = ?, updated_at = ? WHERE list_id = ? AND subscriber_id = ? AND status IN ('pending', 'subscribed')",
+    ).bind(t, via, t, listId, subscriberId),
+    env.DB.prepare("DELETE FROM subscribe_requests WHERE list_id = ? AND email = (SELECT email FROM subscribers WHERE id = ?)").bind(listId, subscriberId),
+  ]);
   return r.meta.changes > 0;
 }
 
@@ -436,6 +449,8 @@ export async function eraseSubscriber(subscriberId: string) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM webhook_deliveries WHERE event LIKE 'subscriber.%' AND json_extract(payload, '$.data.id') = ?").bind(subscriberId),
     env.DB.prepare("INSERT OR IGNORE INTO erased_subscribers (email_hash, erased_at) VALUES (?, ?)").bind(await erasedHash(row.email), now()),
+    // A confirmation link waiting for them stops working too.
+    env.DB.prepare("DELETE FROM subscribe_requests WHERE email = ?").bind(row.email),
     env.DB.prepare("DELETE FROM subscribers WHERE id = ?").bind(subscriberId),
   ]);
   return true;

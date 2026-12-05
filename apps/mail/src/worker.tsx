@@ -28,6 +28,9 @@ import { ComposePage, SettingsPage } from "@/app/pages/compose";
 import { DraftsPage } from "@/app/pages/drafts";
 import { ListPage, ListsPage } from "@/app/pages/lists";
 import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
+import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, subscribePost, unsubscribePost } from "@/app/pages/list-pages";
+import { purgeOldRequests } from "@/lib/list-pages";
+import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
 import { CampaignSendingSettingsPage } from "@/app/pages/campaign-sending-settings";
 import { sesHookHandler } from "@/app/ses-hook";
@@ -38,6 +41,7 @@ import { listMailboxesForUser } from "@/lib/db";
 import { handleInbound } from "@/lib/inbound";
 import { retryDueDeliveries } from "@/lib/webhooks";
 import { purgeOldSpam } from "@/lib/spam";
+import type { Theme } from "@/lib/theme";
 import {
   apiNotFound,
   attachmentApiHandler,
@@ -62,7 +66,12 @@ import { purgeExpiredOAuth } from "@/lib/oauth";
 import { checkForUpdates } from "@/lib/updates";
 import { t } from "@lingui/core/macro";
 
-export type AppContext = { user: User | null; i18n: I18n };
+export type AppContext = {
+  user: User | null;
+  i18n: I18n;
+  /** A page can choose the theme itself: the public list pages follow the visitor's device. */
+  theme?: Theme;
+};
 
 // Translations follow the request being answered (lib/i18n.ts).
 followRequestI18n(() => requestInfo.ctx.i18n ?? createI18n("en"));
@@ -125,6 +134,11 @@ const app = defineApp([
     route("/login", { get: LoginPage, post: loginAction }),
     route("/login/verify", { get: LoginVerifyPage, post: loginVerifyAction }),
     route("/oauth/authorize", { get: AuthorizePage, post: authorizeAction }),
+    // Public list pages, for anyone (no sign-in): subscribe, confirm, unsubscribe. See src/app/pages/list-pages.tsx.
+    route("/l/confirm/:token", { get: ConfirmPage, post: confirmPost }),
+    route("/l/:id/thanks", { get: ThanksPage }),
+    route("/l/:id", { get: SubscribePage, post: subscribePost }),
+    route("/u/:token", { get: UnsubscribePage, post: unsubscribePost }),
     // Open even when two-step is required and not set up yet: it's where it gets set up.
     route("/account/security", [requireSignedIn, SecurityPage]),
     route("/", [requireUser, home]),
@@ -195,7 +209,7 @@ export default class MailWorker extends WorkerEntrypoint<Env> {
     }
   }
 
-  /** Cron (every minute): retry due webhook deliveries; once an hour, purge old spam, uploads no draft holds and expired sign-in tokens, and once a day look for a new GentleMail. */
+  /** Cron (every minute): retry due webhook deliveries; once an hour, purge old spam, uploads no draft holds, expired sign-in tokens, unclicked list confirmations and old rate counts, and once a day look for a new GentleMail. */
   async scheduled(controller: ScheduledController) {
     await retryDueDeliveries();
     await purgeDeletedDrafts(controller.scheduledTime);
@@ -203,6 +217,8 @@ export default class MailWorker extends WorkerEntrypoint<Env> {
       await purgeOldSpam();
       await purgeOrphanDraftFiles(controller.scheduledTime);
       await purgeExpiredOAuth();
+      await purgeOldRequests();
+      await purgeRateCounts();
       await checkForUpdates();
     }
   }

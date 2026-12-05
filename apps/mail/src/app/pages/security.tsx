@@ -35,7 +35,8 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
     listConnections(user.id),
     listActiveGrants("connections", user.id),
     listActiveListGrants("connections", user.id),
-    env.DB.prepare("SELECT id, name FROM lists").all<{ id: string; name: string }>(),
+    // List names only for someone who may hold list access: nobody else's page reads them.
+    user.campaigns ? env.DB.prepare("SELECT id, name FROM lists").all<{ id: string; name: string }>() : Promise.resolve({ results: [] as { id: string; name: string }[] }),
   ]);
   const names = await namesFor(grants);
   // Sent here to set up required two-step verification from another page: go back there afterwards.

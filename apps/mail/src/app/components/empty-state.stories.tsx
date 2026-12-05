@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { EmptyState, NoAssistantArt, NoCampaignArt, NoDomainArt, NoKeyArt, NoMailboxArt, NoWebhookArt } from "./empty-state";
+import { EmptyState, NoAssistantArt, NoBlockedArt, NoCampaignArt, NoDomainArt, NoKeyArt, NoMailboxArt, NoSenderArt, NoWebhookArt } from "./empty-state";
 
 const meta = {
   title: "API & webhooks/Empty state", component: EmptyState,
@@ -15,3 +15,5 @@ export const Domains: Story = { args: { art: <NoDomainArt />, title: "No domains
 export const Mailboxes: Story = { args: { art: <NoMailboxArt />, title: "No mailboxes yet.", hint: "Create one with New mailbox, then choose who can use it. Mail to its address shows up as soon as it's created." } };
 export const Campaigns: Story = { args: { art: <NoCampaignArt />, title: "No campaigns yet.", hint: "Write one with New campaign, from a blank page or a ready template, then send it to one or more lists." } };
 export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };
+export const Senders: Story = { args: { art: <NoSenderArt />, title: "No senders yet.", hint: "Add one with New sender, on a subdomain such as news.example.com. You'll get the DNS records to add at your DNS provider." } };
+export const DoNotSend: Story = { args: { art: <NoBlockedArt />, title: "Nobody is on the list.", hint: "Addresses that bounce for good or complain land here by themselves. You can add one by hand with Add address." } };

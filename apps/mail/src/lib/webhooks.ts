@@ -92,6 +92,19 @@ async function sign(secret: string, timestamp: string, body: string) {
 
 /** One HTTP attempt. Updates the delivery row with the outcome. */
 export async function attemptDelivery(d: DeliveryRow, hook: WebhookRow) {
+  // A delivery about a subscriber is sent only while they exist. Erased (or removed with their last list) since it
+  // was recorded, it's dropped unsent, with what it held about them.
+  if (d.event.startsWith("subscriber.")) {
+    const still = await env.DB.prepare(
+      "SELECT 1 FROM webhook_deliveries d WHERE d.id = ? AND EXISTS (SELECT 1 FROM subscribers s WHERE s.id = json_extract(d.payload, '$.data.id'))",
+    )
+      .bind(d.id)
+      .first();
+    if (!still) {
+      await env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(d.id).run();
+      return false;
+    }
+  }
   const timestamp = String(Math.floor(Date.now() / 1000));
   let status: number | null = null;
   let error: string | null = null;
@@ -188,13 +201,13 @@ const TRY_AT_ONCE = 5;
  * Records events that aren't about a message (a subscriber joined or left a list) for every active webhook that
  * asked for them, whatever its mailbox. A few are tried at once; the rest, and any that fail, by the cron.
  */
-export async function emitEvents(events: { event: WebhookEvent; data: unknown }[]) {
+export async function emitEvents(events: { event: WebhookEvent; data: unknown; /** About this subscriber: recorded only while they exist. */ subscriberId?: string }[]) {
   if (!events.length) return;
   const { results: hooks } = await env.DB.prepare("SELECT * FROM webhooks WHERE active = 1").all<WebhookRow>();
-  const deliveries: [DeliveryRow, WebhookRow][] = [];
+  const deliveries: [DeliveryRow, WebhookRow, string | null][] = [];
   for (const hook of hooks) {
     const wanted = new Set(hook.events.split(","));
-    for (const { event, data } of events) {
+    for (const { event, data, subscriberId } of events) {
       if (!wanted.has(event)) continue;
       const id = newId();
       const created = now();
@@ -203,22 +216,29 @@ export async function emitEvents(events: { event: WebhookEvent; data: unknown }[
       deliveries.push([
         { id, webhook_id: hook.id, event, message_id: null, payload, status: "pending", attempts: 0, last_status: null, last_error: null, next_attempt_at: created, created_at: created, delivered_at: null },
         hook,
+        subscriberId ?? null,
       ]);
     }
   }
   // The first few are tried right away: they're due a little later, so the cron, if it runs meanwhile, doesn't send
   // them too. A failed try sets its own next attempt.
   for (const [d] of deliveries.slice(0, TRY_AT_ONCE)) d.next_attempt_at = d.created_at + 5 * 60_000;
-  for (const part of chunks(deliveries, 50))
-    await env.DB.batch(
-      part.map(([d]) =>
+  // A delivery about a subscriber is recorded only if they still exist (an erase in between leaves nothing to send).
+  const recorded = new Set<string>();
+  for (const part of chunks(deliveries, 50)) {
+    const results = await env.DB.batch<{ id: string }>(
+      part.map(([d, , subscriberId]) =>
         env.DB.prepare(
           `INSERT INTO webhook_deliveries (id, webhook_id, event, message_id, payload, status, attempts, next_attempt_at, created_at)
-           VALUES (?, ?, ?, NULL, ?, 'pending', 0, ?, ?)`,
-        ).bind(d.id, d.webhook_id, d.event, d.payload, d.next_attempt_at, d.created_at),
+           SELECT ?, ?, ?, NULL, ?, 'pending', 0, ?, ?
+           WHERE ? IS NULL OR EXISTS (SELECT 1 FROM subscribers WHERE id = ?)
+           RETURNING id`,
+        ).bind(d.id, d.webhook_id, d.event, d.payload, d.next_attempt_at, d.created_at, subscriberId, subscriberId),
       ),
     );
-  await Promise.all(deliveries.slice(0, TRY_AT_ONCE).map(([d, hook]) => attemptDelivery(d, hook)));
+    for (const r of results) for (const row of r.results ?? []) recorded.add(row.id);
+  }
+  await Promise.all(deliveries.slice(0, TRY_AT_ONCE).filter(([d]) => recorded.has(d.id)).map(([d, hook]) => attemptDelivery(d, hook)));
 }
 
 /** Sends a sample event so the receiver can be checked from the admin page. */

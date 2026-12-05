@@ -1,3 +1,9 @@
+import { isBlocked } from "@/lib/do-not-send";
+import { base64, buildMime } from "@/lib/mime";
+import { senderByEmail, readySesEvents } from "@/lib/senders";
+import { sendErrorKind } from "@/lib/send-errors";
+import { sesCall, sesCredentials, SesError } from "@/lib/ses";
+
 /*
  * How campaign and confirmation emails leave (PRD 16): one function, so the campaign engine and the public pages
  * don't care how. In production it's Amazon SES (`sendWithSes`, built with senders); tests pass a fake. Never
@@ -25,5 +31,42 @@ export type SendResult =
 
 export type Send = (mail: OutgoingMail) => Promise<SendResult>;
 
-/** Sends one email through Amazon SES. Built by the senders work (track A); until then it says SES isn't ready. */
-export const sendWithSes: Send = async () => ({ ok: false, kind: "not_connected", message: "sending through SES isn't built yet" });
+/**
+ * Sends one email through Amazon SES (SES v2 SendEmail, Content.Raw: the MIME built in lib/mime.ts, so our headers
+ * go out as written). Never throws; it answers:
+ * - not_connected: SES isn't connected (or its keys can't be opened), the From address isn't a verified sender,
+ *   AWS paused or suspended the account, or the MAIL FROM domain isn't verified;
+ * - rejected: the address is on the do-not-send list, or SES refused this message (MessageRejected, a bad request);
+ * - throttled: over SES's rate or quota for now, try later;
+ * - unavailable: SES couldn't be reached or failed (5xx).
+ * Sent with `mail.configurationSet`, or else the instance's (Campaigns → Settings), so bounces and complaints come
+ * back. `providerId` is SES's MessageId; SES replaces our Message-ID header with <MessageId@…amazonses.com>.
+ */
+export const sendWithSes: Send = async (mail) => {
+  const fail = (kind: Exclude<SendResult, { ok: true }>["kind"], message: string): SendResult => ({ ok: false, kind, message });
+  let creds;
+  try {
+    creds = await sesCredentials();
+  } catch {
+    return fail("not_connected", "the SES keys can't be opened with this SETTINGS_KEY");
+  }
+  if (!creds) return fail("not_connected", "Amazon SES isn't connected");
+  const sender = await senderByEmail(mail.from.address);
+  if (!sender) return fail("not_connected", `${mail.from.address} isn't a sender`);
+  if (sender.status !== "verified") return fail("not_connected", `${mail.from.address} isn't verified in SES yet`);
+  if (await isBlocked(mail.to)) return fail("rejected", "the address is on the do-not-send list");
+
+  const configurationSet = mail.configurationSet ?? (await readySesEvents())?.configurationSet;
+  try {
+    const r = await sesCall<{ MessageId?: string }>(creds, "POST", "/v2/email/outbound-emails", {
+      FromEmailAddress: mail.from.address,
+      Destination: { ToAddresses: [mail.to] },
+      Content: { Raw: { Data: base64(buildMime(mail)) } },
+      ...(configurationSet && { ConfigurationSetName: configurationSet }),
+    });
+    return { ok: true, providerId: r.MessageId ?? "" };
+  } catch (e) {
+    if (!(e instanceof SesError)) return fail("unavailable", e instanceof Error ? e.message : String(e));
+    return fail(sendErrorKind(e), e.message);
+  }
+};

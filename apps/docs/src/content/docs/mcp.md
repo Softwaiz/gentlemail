@@ -64,7 +64,7 @@ When it's about to send, the assistant shows you the message and waits for your 
 | `reply` | Read and Send | Replies in the conversation, quoting the original, optionally to everyone. |
 | `list_lists` | Lists: Read | The lists it may read, with how many people are subscribed, waiting, unsubscribed and bounced. |
 | `find_subscribers` | Lists: Read | The people on a list, searched by email or name, or by status. |
-| `add_subscriber` | Lists: Write | Adds someone who agreed to receive a list, or updates them. Someone who unsubscribed stays off it. |
+| `add_subscriber` | Lists: Write | Adds someone who agreed to receive a list, or updates them. Someone who unsubscribed stays off it. Without Lists: Read, the answer shows only what it sent, never what the list already knows about the person. People it adds show the source `api`, as for an API key. |
 
 An assistant only sees the tools its access allows: a read-only one has no sending tools and can't mark or move anything. It can't download attachments, delete mail for good or change settings.
 

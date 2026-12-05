@@ -454,3 +454,84 @@ describe("fixes from the second review", () => {
     assert.equal(subscribed.length, 1);
   });
 });
+
+describe("fixes from the third review", () => {
+  test("a key with Write but not Read on a list learns nothing it didn't send about people already there", async () => {
+    await put({ email: "known@x.test", first_name: "Kim", last_name: "Kay", language: "fr", fields: { company: "Acme", seats: 4 } });
+    const leaks = /Kim|Kay|Acme|"fr"|joined_at":"/;
+    // Adding someone already there: the outcome, and only what this call sent.
+    const p = await put({ email: "known@x.test", fields: { seats: 5 } }, "writeL1");
+    assert.equal(p.status, 200);
+    assert.equal(p.data.result, "updated");
+    assert.deepEqual(p.data.subscriber.fields, { seats: 5 });
+    assert.equal(p.data.subscriber.created_at, null);
+    assert.doesNotMatch(JSON.stringify(p.data), leaks);
+    // Changing and unsubscribing them: the same.
+    const c = await call("writeL1", "PATCH", "/api/v1/lists/l1/subscribers/known@x.test", { fields: { seats: 6 } });
+    assert.equal(c.status, 200);
+    assert.deepEqual(c.data.fields, { seats: 6 });
+    assert.doesNotMatch(JSON.stringify(c.data), leaks);
+    const d = await call("writeL1", "DELETE", "/api/v1/lists/l1/subscribers/known@x.test");
+    assert.equal(d.status, 200);
+    assert.equal(d.data.status, "unsubscribed");
+    assert.doesNotMatch(JSON.stringify(d.data), leaks);
+    // A key that may read the list still sees everything.
+    const r = await call("readL1", "GET", "/api/v1/lists/l1/subscribers/known@x.test");
+    assert.equal(r.data.first_name, "Kim");
+    assert.equal(r.data.fields.company, "Acme");
+  });
+
+  test("a delivery about someone who no longer exists is dropped, not sent", async () => {
+    const t = Date.now() - 1000;
+    const payload = JSON.stringify({ id: "dl_ghost", event: "subscriber.subscribed", created_at: new Date(t).toISOString(), data: { id: "s_ghost", email: "ghost@x.test" } });
+    await db
+      .prepare("INSERT INTO webhook_deliveries (id, webhook_id, event, message_id, payload, status, attempts, next_attempt_at, created_at) VALUES ('dl_ghost', 'wh1', 'subscriber.subscribed', NULL, ?, 'pending', 0, ?, ?)")
+      // Due before anything else waiting, so this cron run takes it.
+      .bind(payload, 1, t)
+      .run();
+    const sent = hooks.length;
+    await (await mf.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: new Date() });
+    assert.equal(hooks.slice(sent).filter((h) => h.body.data?.email === "ghost@x.test").length, 0, "not sent");
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM webhook_deliveries WHERE id = 'dl_ghost'").first("n"), 0, "and not kept");
+  });
+
+  test("a page number past what the database can take is refused, not an error", async () => {
+    for (const page of ["1e20", "1000001"]) {
+      const r = await call("readL1", "GET", `/api/v1/lists/l1/subscribers?page=${page}`);
+      assert.equal(r.status, 422, page);
+      assert.equal(r.data.error.code, "invalid_page");
+    }
+  });
+
+  test("adding someone already on the list marks their entry as changed", async () => {
+    await put({ email: "touch@x.test" });
+    await db.prepare("UPDATE list_members SET updated_at = 1 WHERE list_id = 'l1' AND subscriber_id = (SELECT id FROM subscribers WHERE email = 'touch@x.test')").run();
+    await put({ email: "touch@x.test", first_name: "Tom" });
+    const lm = await db.prepare("SELECT lm.updated_at FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE lm.list_id = 'l1' AND s.email = 'touch@x.test'").first();
+    assert.ok(lm.updated_at > 1);
+  });
+
+  test("a key for some lists can't change a name or language every list shares; it only fills in empty ones", async () => {
+    await put({ email: "shared@x.test", first_name: "Sara", language: "fr" }, "allLists", "l2");
+    await put({ email: "shared@x.test" }, "allLists", "l1");
+    for (const body of [{ first_name: "X" }, { first_name: null }, { language: "en" }, { language: null }]) {
+      const r = await call("writeL1", "PATCH", "/api/v1/lists/l1/subscribers/shared@x.test", body);
+      assert.equal(r.status, 403, JSON.stringify(body));
+      assert.equal(r.data.error.code, "all_lists_required");
+    }
+    // The same values as now, filling in an empty one, or only list fields, are fine.
+    assert.equal((await call("writeL1", "PATCH", "/api/v1/lists/l1/subscribers/shared@x.test", { first_name: "Sara", last_name: "Smith", fields: { seats: 2 } })).status, 200);
+    assert.equal((await call("writeL1", "PATCH", "/api/v1/lists/l1/subscribers/shared@x.test", { last_name: "Jones" })).status, 403, "now it's set");
+    // Adding again with other details: the name and language stay.
+    await put({ email: "shared@x.test", first_name: "Other", last_name: "Other", language: "en" }, "writeL1");
+    const s = await db.prepare("SELECT first_name, last_name, language FROM subscribers WHERE email = 'shared@x.test'").first();
+    assert.deepEqual({ ...s }, { first_name: "Sara", last_name: "Smith", language: "fr" });
+    // Through PUT too, an empty one is filled in.
+    await put({ email: "blank@x.test" });
+    await put({ email: "blank@x.test", first_name: "Bo", language: "en" }, "writeL1");
+    assert.deepEqual({ ...(await db.prepare("SELECT first_name, language FROM subscribers WHERE email = 'blank@x.test'").first()) }, { first_name: "Bo", language: "en" });
+    // A key for all lists still changes them.
+    assert.equal((await call("allLists", "PATCH", "/api/v1/lists/l1/subscribers/shared@x.test", { first_name: "Sarah" })).status, 200);
+    assert.equal((await row("shared@x.test")).first_name, "Sarah");
+  });
+});

@@ -176,12 +176,12 @@ function listFields(list?: { name: string; description: string; confirm: boolean
       <Field label={t({ id: "lists.description", message: "Description" })} hint={t({ id: "lists.description_hint", message: "What subscribers get, and how often. Shown on the subscribe page." })}>
         <Textarea name="description" defaultValue={list?.description} rows={3} maxLength={1000} />
       </Field>
-      <ConfirmBox name="confirm" defaultChecked={list ? list.confirm : true}>
+      <ConfirmBox name="confirm" defaultChecked={list ? list.confirm : false}>
         <span className="font-medium">{t({ id: "lists.confirm_label", message: "Ask people who subscribe on the page to confirm by email" })}</span>
         <span className="text-xs text-muted-foreground">
           {t({
             id: "lists.confirm_hint",
-            message: "They're subscribed once they click the link, which keeps typos and bots off the list. Turn it off for a list your product fills, whose people already agreed. People you add yourself or through the API are never asked.",
+            message: "Off: people who subscribe on the page are on the list at once. On: they're on it once they click the link in an email, which keeps typos, bots and addresses typed by someone else off it. People you add yourself or through the API are never asked.",
           })}
         </span>
       </ConfirmBox>

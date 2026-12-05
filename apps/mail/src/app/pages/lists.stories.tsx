@@ -72,7 +72,7 @@ export const NoLists: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await expect(canvas.getByText("No lists yet")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "New list" }));
-    await expect(await page.findByRole("checkbox", { name: /confirm by email/ })).toBeChecked();
+    await expect(await page.findByRole("checkbox", { name: /confirm by email/ })).not.toBeChecked();
   },
 };
 

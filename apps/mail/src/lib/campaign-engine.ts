@@ -281,7 +281,8 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
       unsubscribeUrl = await deps.unsubscribeUrl({ subscriberId: p.subscriber_id, listId: p.list_id, campaignId: id });
       const footer = deps.footer(p.language, { listName: p.list_name, senderName: sender.name || sender.email, postalAddress: postal, unsubscribeUrl });
       // Opens recorded: the image (or an invisible one) loads from this person's own address. Otherwise the shared one.
-      const own = c.track_opens ? await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id }) : "";
+      const uploaded = c.header_image && !/^https?:\/\//i.test(c.header_image) ? c.header_image : undefined;
+      const own = c.track_opens ? await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) }) : "";
       mail = renderCampaign(
         {
           subject: v.subject,

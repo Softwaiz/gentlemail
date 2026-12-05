@@ -4,7 +4,7 @@ import { notFound } from "@/app/http";
 import { type AttachmentRow, getHtmlBody, getMailboxForUser, getMessageForUser, listAttachments } from "@/lib/db";
 import { isUploadedImage, readHeaderImage } from "@/lib/campaign-image";
 import { PIXEL, campaignImageOf, recordOpen } from "@/lib/campaign-opens";
-import { campaignOfOpen, readOpen } from "@/lib/list-links";
+import { readOpen } from "@/lib/list-links";
 import { escapeHtml, htmlHasOwnColors } from "@/lib/util";
 
 const disposition = (type: "inline" | "attachment", filename: string) => {
@@ -93,8 +93,13 @@ export async function openHandler({ params, request, cf }: RequestInfo) {
   const claim = await readOpen(token);
   if (claim && !head) cf.waitUntil(recordOpen(env.DB, claim, Date.now()).catch((e) => console.error("open not recorded", e)));
   try {
-    const id = claim?.campaignId ?? campaignOfOpen(token);
-    const c = id ? await campaignImageOf(env.DB, id) : null;
+    // A made-up or changed token gets the invisible image only: it never reads a campaign.
+    if (claim?.image) {
+      // The image the email was sent with, by its own id: it stays after the campaign is deleted.
+      const image = await readHeaderImage(claim.campaignId, claim.image);
+      if (image) return imageResponse(image, head, "private, no-store, max-age=0");
+    }
+    const c = claim && !claim.image ? await campaignImageOf(env.DB, claim.campaignId) : null;
     if (c && isUploadedImage(c.header_image)) {
       const image = await readHeaderImage(c.id, c.header_image);
       if (image) return imageResponse(image, head, "private, no-store, max-age=0");

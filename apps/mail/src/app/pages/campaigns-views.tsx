@@ -283,7 +283,7 @@ export function CampaignProgress({ p, status }: { p: CampaignProgressProps; stat
           <Stat
             label={t({ id: "campaigns.stat_opened", message: "Opened" })}
             value={p.opened}
-            detail={t({ id: "campaigns.opened_rate", message: `${p.sent ? Math.round((p.opened / p.sent) * 100) : 0}% of sent` })}
+            detail={t({ id: "campaigns.opened_rate", message: `${p.sent + p.unknown ? Math.round((p.opened / (p.sent + p.unknown)) * 100) : 0}% of sent` })}
           />
         )}
       </div>

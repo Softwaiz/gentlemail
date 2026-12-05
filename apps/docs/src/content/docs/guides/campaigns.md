@@ -97,9 +97,9 @@ A campaign that has started shows how many were sent out of how many, and what d
 
 - each email loads its header image from an address of its own (`/o/…`) instead of the shared one. A campaign without a header image gets an invisible 1×1 image at the end of the email instead;
 - the first time that address loads, GentleMail records that this person opened the email, and counts later loads;
-- the campaign's page shows **Opened**: how many people, and the share of those it was sent to.
+- the campaign's page shows **Opened**: how many people, and the share of those it was sent to (counting those it's not sure went, as opens are).
 
-The address is signed (like unsubscribe links), so it can't be guessed or changed into someone else's. A wrong one still shows the image and records nothing, and it never says anything about the campaign or the person. No cookie is read or set.
+The address is signed (like unsubscribe links), so it can't be guessed or changed into someone else's. It also names the image the email was sent with, so emails keep it even after the campaign is deleted. A wrong address gets the invisible 1×1 image, records nothing, and never says anything about a campaign or a person. No cookie is read or set.
 
 **Opens are approximate**, and the campaign page says so:
 

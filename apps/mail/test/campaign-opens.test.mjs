@@ -60,7 +60,7 @@ async function sign(parts) {
   const body = b64url(enc.encode(parts.join(".")));
   return `${body}.${b64url(new Uint8Array(await webcrypto.subtle.sign("HMAC", await hmac(), enc.encode(body))))}`;
 }
-const openToken = (c) => sign(["open", c.campaignId, c.subscriberId]);
+const openToken = (c) => sign(["open", c.campaignId, c.subscriberId, ...(c.image ? [c.image] : [])]);
 
 /** A draft to the newsletter, written directly; `image` puts an uploaded header image in R2. */
 async function draft({ track = false, image = true } = {}) {
@@ -177,17 +177,17 @@ describe("opens on", () => {
     assert.ok(await until(async () => (await db.prepare("SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign_id = ? AND opened_at IS NOT NULL").bind(id).first("n")) === 1));
   });
 
-  test("a made-up, changed or other kind of token still gets an image, records nothing and says nothing", async () => {
+  test("a made-up, changed or other kind of token gets the invisible image only, records nothing and says nothing", async () => {
     const { id } = await draft({ track: true });
     const sent = await send(id);
     const path = openPath(sent[0].html);
     const [body, sig] = path.slice(3).split(".");
     const before = await opens();
     const tries = [
-      // Its signature changed: the campaign's image, nothing recorded.
-      [`/o/${body}.${sig.slice(0, -2)}${sig.endsWith("AA") ? "BB" : "AA"}`, "image/png"],
+      // Its signature changed: never the campaign's image (it could be a draft's), nothing recorded.
+      [`/o/${body}.${sig.slice(0, -2)}${sig.endsWith("AA") ? "BB" : "AA"}`, "image/gif"],
       // Someone else's row claimed with this signature.
-      [`/o/${b64url(enc.encode(`open.${id}.sb`))}.${sig}`, "image/png"],
+      [`/o/${b64url(enc.encode(`open.${id}.sb`))}.${sig}`, "image/gif"],
       // An unsubscribe link's token: signed, but not for this.
       [`/o/${await sign(["unsubscribe", "sa", "news", id])}`, "image/gif"],
       // Made up.
@@ -205,6 +205,37 @@ describe("opens on", () => {
     }
     await settle();
     assert.equal(await opens(), before, "nothing recorded");
+  });
+
+  test("a forged token naming a draft gets the invisible image, not the draft's header, whether or not the campaign exists", async () => {
+    const { id } = await draft({ track: true });
+    for (const campaign of [id, crypto.randomUUID()]) {
+      const res = await request(`/o/${b64url(enc.encode(`open.${campaign}.x`))}.junk`);
+      assert.equal(res.headers.get("content-type"), "image/gif", campaign);
+    }
+  });
+
+  test("emails keep their header image after a finished campaign is deleted", async () => {
+    const { id } = await draft({ track: true });
+    const sent = await send(id);
+    assert.equal((await db.prepare("SELECT status FROM campaigns WHERE id = ?").bind(id).first()).status, "done");
+    assert.equal((await call("deleteCampaignAction", [id])).ok, true);
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE id = ?").bind(id).first("n"), 0);
+    const res = await request(openPath(sent[0].html));
+    assert.equal(res.headers.get("content-type"), "image/png");
+    assert.deepEqual(new Uint8Array(await res.arrayBuffer()), PNG);
+  });
+
+  test("the Opened rate counts the same people on both sides: those sent it, and those not sure it went", async () => {
+    const { id } = await draft({ track: true });
+    const sent = await send(id);
+    // Interrupted: two of the three are "not sure it went"; all three load the image.
+    await db.prepare("UPDATE campaign_sends SET status = 'unknown' WHERE campaign_id = ? AND subscriber_id != 'sa'").bind(id).run();
+    for (const m of sent) await request(openPath(m.html));
+    assert.ok(await until(async () => (await db.prepare("SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign_id = ? AND opened_at IS NOT NULL").bind(id).first("n")) === 3));
+    const page = await (await request(`/campaigns/${id}`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.match(page, /100% of sent/);
+    assert.doesNotMatch(page, /300% of sent/);
   });
 
   test("a valid token of a campaign that doesn't record opens records nothing", async () => {

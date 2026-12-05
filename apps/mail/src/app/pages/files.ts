@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { notFound } from "@/app/http";
 import { type AttachmentRow, getHtmlBody, getMailboxForUser, getMessageForUser, listAttachments } from "@/lib/db";
+import { readHeaderImage } from "@/lib/campaign-image";
 import { escapeHtml, htmlHasOwnColors } from "@/lib/util";
 
 const disposition = (type: "inline" | "attachment", filename: string) => {
@@ -52,6 +53,31 @@ export async function signatureLogoHandler({ params, ctx }: RequestInfo) {
     },
   });
 }
+
+/**
+ * GET /campaign-image/:campaignId/:fileId: a campaign's header image, for anyone (emails are read without signing
+ * in). Only images stored as a campaign's header are found; anything else is a 404 that says nothing more. An image's
+ * address never changes its content (a new image gets a new id), so it's cached for a year.
+ */
+export async function campaignImageHandler({ params, request }: RequestInfo) {
+  const image = await readHeaderImage(params.campaignId, params.fileId);
+  if (!image) return notFound();
+  return imageResponse(image, request.method === "HEAD");
+}
+
+/** An image's answer: its type, a long cache, and nothing that could run. */
+export const imageResponse = (image: { body: ReadableStream; size: number; type: string; etag: string }, head = false, cache = "public, max-age=31536000, immutable") =>
+  new Response(head ? null : image.body, {
+    headers: {
+      "Content-Type": image.type,
+      "Content-Length": String(image.size),
+      "Cache-Control": cache,
+      ETag: image.etag,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+    },
+  });
 
 /** GET /raw/:id — original .eml */
 export async function rawHandler({ params, ctx }: RequestInfo) {

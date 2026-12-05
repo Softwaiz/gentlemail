@@ -31,8 +31,10 @@ import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
 import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, subscribePost, unsubscribePost } from "@/app/pages/list-pages";
 import { purgeOldRequests } from "@/lib/list-pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
+import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
+import { CampaignSendingSettingsPage } from "@/app/pages/campaign-sending-settings";
 import { sesHookHandler } from "@/app/ses-hook";
-import { attachmentHandler, bodyHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
+import { attachmentHandler, bodyHandler, campaignImageHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
 import { listMailboxesForUser } from "@/lib/db";
@@ -82,6 +84,8 @@ async function home({ ctx }: RequestInfo) {
 
 const app = defineApp([
   setCommonHeaders(),
+  // Public images in campaign emails: answered before anyone is looked up, so they never read or set a cookie.
+  route("/campaign-image/:campaignId/:fileId", { get: campaignImageHandler, head: campaignImageHandler }),
   checkOrigin,
   async ({ ctx, request, response }) => {
     ctx.user = await getUserFromRequest(request);
@@ -174,6 +178,10 @@ const app = defineApp([
     route("/campaigns/settings", [requireAdmin, (ri) => CampaignSettingsPage(ri, "ses")]),
     route("/campaigns/settings/senders", [requireAdmin, (ri) => CampaignSettingsPage(ri, "senders")]),
     route("/campaigns/settings/do-not-send", [requireAdmin, (ri) => CampaignSettingsPage(ri, "do-not-send")]),
+    route("/campaigns/settings/sending", [requireAdmin, CampaignSendingSettingsPage]),
+    // Campaigns: the same people as lists.
+    route("/campaigns", [requireCampaigns, CampaignsPage]),
+    route("/campaigns/:id", [requireCampaigns, requireRecord("campaigns", "campaign"), CampaignPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),

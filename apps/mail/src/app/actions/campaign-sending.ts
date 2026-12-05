@@ -89,9 +89,14 @@ export const resumeCampaignAction = serverAction([
   async (id: string): Promise<ActionResult> => {
     if (!(await getCampaign(id))) return gone();
     const now = Date.now();
-    if (!(await resumeCampaign(env.DB, id, now))) return changed();
-    await senderOf(id).schedule(id, now);
-    return ok(t({ id: "campaigns.resumed_toast", message: "Resumed." }));
+    const next = await resumeCampaign(env.DB, id, now);
+    if (next === null) return changed();
+    await senderOf(id).schedule(id, next);
+    return ok(
+      next > now
+        ? t({ id: "campaigns.resumed_scheduled_toast", message: "Resumed. It starts at the time you chose." })
+        : t({ id: "campaigns.resumed_toast", message: "Resumed." }),
+    );
   },
 ]);
 

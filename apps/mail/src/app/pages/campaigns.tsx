@@ -51,6 +51,8 @@ export async function CampaignPage(ri: RequestInfo) {
     listMailboxAddressesForUser(user),
     sendProblems(c, settings),
   ]);
+  // Replies are shown only from mailboxes this person can open.
+  const openable = mailboxes.map((m) => m.id);
   // The mailbox already chosen stays offered, even to someone who can't open it (they may keep it, not pick it).
   if (c.reply_mailbox_id && !mailboxes.some((m) => m.id === c.reply_mailbox_id)) {
     const chosenBox = await env.DB.prepare("SELECT id, address FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first<{ id: string; address: string }>();
@@ -64,7 +66,7 @@ export async function CampaignPage(ri: RequestInfo) {
   const pace = await paceOf(env.DB, c);
   let progress: CampaignProgressProps | undefined;
   if (c.status !== "draft") {
-    const [p, replies] = await Promise.all([campaignProgress(c), latestReplies(c, mailboxes.map((m) => m.id))]);
+    const [p, replies] = await Promise.all([campaignProgress(c), latestReplies(c, openable)]);
     const from = Math.max(c.next_batch_at ?? Date.now(), Date.now());
     progress = {
       ...p,

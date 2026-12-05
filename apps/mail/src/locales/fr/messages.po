@@ -974,7 +974,7 @@ msgid "done.archive"
 msgstr "Archivé."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:137
+#: src/worker.tsx:138
 msgid "nomailbox.body"
 msgstr "Demandez à un administrateur de vous donner accès à une boîte mail, puis reconnectez-vous."
 
@@ -1223,7 +1223,7 @@ msgid "campaigns.status_cancelled"
 msgstr "Annulée"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:104
+#: src/app/actions/campaign-sending.ts:109
 msgid "campaigns.cancelled_toast"
 msgstr "Annulée. Les personnes en attente ne la recevront pas."
 
@@ -2774,7 +2774,7 @@ msgstr "En local, mettez <0>SETUP_TOKEN=…</0> dans <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:140
+#: src/worker.tsx:141
 msgid "menu.logout"
 msgstr "Se déconnecter"
 
@@ -3331,7 +3331,7 @@ msgid "switcher.none"
 msgstr "Aucune boîte mail ne correspond."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:136
+#: src/worker.tsx:137
 msgid "nomailbox.title"
 msgstr "Pas encore de boîte mail"
 
@@ -4314,9 +4314,14 @@ msgid "campaigns.resume"
 msgstr "Reprendre"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:94
+#: src/app/actions/campaign-sending.ts:98
 msgid "campaigns.resumed_toast"
 msgstr "Reprise."
+
+#. js-lingui-explicit-id
+#: src/app/actions/campaign-sending.ts:97
+msgid "campaigns.resumed_scheduled_toast"
+msgstr "Reprise. Elle commence à l'heure choisie."
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:606

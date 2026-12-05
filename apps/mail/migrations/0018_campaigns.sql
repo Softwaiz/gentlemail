@@ -87,6 +87,8 @@ CREATE TABLE campaign_sends (
 CREATE INDEX campaign_sends_queue ON campaign_sends(campaign_id, status, position);
 CREATE INDEX campaign_sends_by_subscriber ON campaign_sends(subscriber_id);
 CREATE UNIQUE INDEX campaign_sends_by_message_id ON campaign_sends(message_id);
+-- Replies quoting the Message-ID SES gave an email.
+CREATE INDEX campaign_sends_by_provider_id ON campaign_sends(provider_id) WHERE provider_id IS NOT NULL;
 
 -- A reply to a campaign, in the mailbox that received it: labelled with the campaign and the subscriber.
 ALTER TABLE messages ADD COLUMN campaign_id TEXT;

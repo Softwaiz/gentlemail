@@ -66,13 +66,13 @@ Every campaign ends with a footer, in the subscriber's language: "You're receivi
 
 ### Pace
 
-A campaign goes out in batches: so many people, then a wait. A campaign can be set slower than the default, never faster than the limits. Amazon SES's own sending rate and 24-hour quota are respected on top of them: within a batch, emails are spaced to SES's rate per second, and when the day's quota is used up the next batch waits an hour.
+A campaign goes out in batches: so many people, then a wait. A campaign can be set slower than the default, never faster than the limits. Amazon SES's own sending rate and 24-hour quota are respected on top of them: within a batch, emails are spaced to SES's rate per second, and when the day's quota is used up the next batch waits an hour. GentleMail asks SES for its quota before every batch; if SES can't be reached then, what campaigns sent since its last answer counts against it.
 
 ## Sending
 
 **Send…** (once **Before it can be sent** is empty) opens three steps:
 
-1. **Test**: send the campaign to yourself or up to five addresses, through Amazon SES, with "[Test]" before the subject and the default version. Optional.
+1. **Test**: send the campaign to yourself or up to five addresses, through Amazon SES, with "[Test]" before the subject and the default version. A test has no unsubscribe link in its headers, so mail apps don't offer to unsubscribe from it. Optional.
 2. **When**: now, or a date and time.
 3. **Send**: how many people, the pace, and around when the last ones get it. **Send to 1,240 people** (or **Schedule**) starts it.
 
@@ -84,7 +84,7 @@ From then on the campaign can't be edited. Each email is sent through Amazon SES
 
 Everyone who was on the lists when it started is in line. Someone who unsubscribes, bounces or is put on the do-not-send list before their turn is skipped. Nobody gets the same campaign twice: if sending is interrupted between handing an email to SES and recording it, that person is counted as **Not sure it went** and never sent it again.
 
-**Pause** stops after the batch going out; **Resume** carries on. **⋮ → Cancel sending…** (confirmed) stops it for good: those still waiting don't get it. A campaign also pauses by itself when it can't go on (SES isn't connected or paused by AWS, the sender is no longer verified, the postal address or the `SETTINGS_KEY` secret is missing), and says why above its progress; **Resume** once it's fixed.
+**Pause** stops after the batch going out; **Resume** carries on. A scheduled campaign paused before its time goes back to waiting for that time when resumed. If a campaign's next batch is more than 10 minutes late (after an outage, for example), GentleMail starts it again by itself within 5 minutes. **⋮ → Cancel sending…** (confirmed) stops it for good: those still waiting don't get it. A campaign also pauses by itself when it can't go on (SES isn't connected or paused by AWS, the sender is no longer verified, the postal address or the `SETTINGS_KEY` secret is missing), and says why above its progress; **Resume** once it's fixed.
 
 ### Progress
 
@@ -94,7 +94,7 @@ A campaign that has started shows how many were sent out of how many, and what d
 
 Replies go to the campaign's Reply-To mailbox, through its tagged address (`hello+c42@example.com`). GentleMail delivers that address to the mailbox `hello@example.com` (unless a mailbox has that very address). Email Routing must send it to the Worker: a **catch-all** rule for the domain does, or a rule for each tagged address.
 
-A reply from someone the campaign was sent to (or one answering its email) is marked in the mailbox: **Reply to December newsletter** in the list, and who wrote it in the conversation. The campaign counts its replies and lists the latest ones, linking to them for people who can open that mailbox. Automatic replies (out of office, `Auto-Submitted`) are marked but not counted, and spam isn't matched.
+A reply from someone the campaign was sent to (or one answering its email) is marked in the mailbox: **Reply to December newsletter** in the list, and who wrote it in the conversation. The campaign counts its replies and lists the latest ones, linking to them for people who can open that mailbox. Automatic replies (out of office, `Auto-Submitted`) are marked but not counted, and spam isn't matched. Someone else answering a copy that was forwarded to them is marked with the campaign but not counted, and not taken for the subscriber. A reply mailbox whose address has a `+` (`team+news@example.com`) works too: its replies come to `team+news+c42@example.com`.
 
 Webhooks can send **`campaign.replied`** for each reply that isn't automatic:
 

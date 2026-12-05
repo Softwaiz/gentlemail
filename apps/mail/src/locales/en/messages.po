@@ -975,7 +975,7 @@ msgid "done.archive"
 msgstr "Archived."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:137
+#: src/worker.tsx:138
 msgid "nomailbox.body"
 msgstr "Ask an admin to give you access to a mailbox, then sign in again."
 
@@ -1224,7 +1224,7 @@ msgid "campaigns.status_cancelled"
 msgstr "Cancelled"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:104
+#: src/app/actions/campaign-sending.ts:109
 msgid "campaigns.cancelled_toast"
 msgstr "Cancelled. Those still waiting won't get it."
 
@@ -2775,7 +2775,7 @@ msgstr "Locally, put <0>SETUP_TOKEN=…</0> in <1>.dev.vars</1>."
 
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:122
-#: src/worker.tsx:140
+#: src/worker.tsx:141
 msgid "menu.logout"
 msgstr "Log out"
 
@@ -3332,7 +3332,7 @@ msgid "switcher.none"
 msgstr "No mailbox matches."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:136
+#: src/worker.tsx:137
 msgid "nomailbox.title"
 msgstr "No mailbox yet"
 
@@ -4315,9 +4315,14 @@ msgid "campaigns.resume"
 msgstr "Resume"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:94
+#: src/app/actions/campaign-sending.ts:98
 msgid "campaigns.resumed_toast"
 msgstr "Resumed."
+
+#. js-lingui-explicit-id
+#: src/app/actions/campaign-sending.ts:97
+msgid "campaigns.resumed_scheduled_toast"
+msgstr "Resumed. It starts at the time you chose."
 
 #. js-lingui-explicit-id
 #: src/app/pages/developers.tsx:606

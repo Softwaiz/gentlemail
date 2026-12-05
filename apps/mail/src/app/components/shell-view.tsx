@@ -78,18 +78,22 @@ function NavItem({
       className={cn(
         i !== undefined && "nav-item",
         "group relative flex h-9 items-center gap-3 rounded-md px-3 text-[13.5px] text-sidebar-foreground/80 transition-colors",
-        "hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-violet",
-        active && "bg-sidebar-accent font-semibold text-sidebar-foreground",
+        "focus-visible:outline-2 focus-visible:outline-violet",
+        // The open page is lime with dark text and icon, like New message: no side bar needed.
+        active ? "bg-lime font-semibold text-lime-ink hover:bg-[#f0ff5b]" : "hover:bg-sidebar-accent hover:text-sidebar-foreground",
       )}
     >
-      {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-lime" aria-hidden="true" />}
-      {Icon && <Icon className={cn("size-4 shrink-0 text-sidebar-muted", active && "text-lime")} />}
+      {Icon && <Icon className={cn("size-4 shrink-0", active ? "text-lime-ink" : "text-sidebar-muted")} />}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {!!count && (
         <span
           className={cn(
             "rounded-sm px-1.5 text-[11px] leading-[18px] font-bold tabular-nums",
-            strong ? "bg-lime text-lime-ink" : "bg-sidebar-accent text-sidebar-foreground/80 group-hover:bg-sidebar",
+            active
+              ? "bg-lime-ink/15 text-lime-ink"
+              : strong
+                ? "bg-lime text-lime-ink"
+                : "bg-sidebar-accent text-sidebar-foreground/80 group-hover:bg-sidebar",
           )}
           aria-label={countLabel ?? t({ id: "shell.unread_count", message: plural(count, { one: "# unread", other: "# unread" }) })}
         >

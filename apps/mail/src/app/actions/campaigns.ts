@@ -63,7 +63,7 @@ export const createCampaignAction = serverAction([
 async function readVersion(form: FormData, language: string): Promise<VersionInput | { error: string }> {
   const raw = String(form.get(`html_${language}`) ?? "");
   if (raw.length > COMPOSER_RAW_LIMIT) return { error: t({ id: "campaigns.too_long", message: "This campaign is too long. Make it shorter." }) };
-  const html = await cleanComposerHtml(raw);
+  const html = await cleanComposerHtml(raw, { headings: true });
   const buttonUrl = cleanUrl(text(form, `button_url_${language}`), true);
   if (buttonUrl === null) return { error: t({ id: "campaigns.button_url_invalid", message: "The button's link must be a web address starting with https://." }) };
   return {
@@ -221,7 +221,7 @@ export const previewCampaignQuery = serverQuery(
       buttonUrl: string;
     }): Promise<Rendered | null> => {
       if (!input || typeof input.html !== "string" || input.html.length > COMPOSER_RAW_LIMIT) return null;
-      const html = await cleanComposerHtml(input.html);
+      const html = await cleanComposerHtml(input.html, { headings: true });
       let person: Person = { email: "anna@example.com", first_name: "", last_name: "", fields: {} };
       let language: string | null = input.language;
       if (input.subscriberId) {

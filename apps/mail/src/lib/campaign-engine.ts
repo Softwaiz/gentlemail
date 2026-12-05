@@ -1,7 +1,7 @@
 import { type Pace, effectivePace, readPaceSettings } from "./campaign-pace.ts";
 import { RECIPIENT_WHERE } from "./campaign-recipients.ts";
 import { type Footer, headerImageUrl, renderCampaign, versionFor } from "./campaign-render.ts";
-import type { OutgoingMail, Send } from "./send";
+import type { OutgoingMail, Send, SendResult } from "./send";
 
 /*
  * Sending a campaign over time (PRD 16, item 23). One Durable Object per campaign (campaign-sender.ts) calls
@@ -114,9 +114,26 @@ export async function startCampaign(db: D1Database, id: string, opts: { at: numb
 export const pauseCampaign = async (db: D1Database, id: string, now: number) =>
   (await db.prepare("UPDATE campaigns SET status = 'paused', next_batch_at = NULL, updated_at = ? WHERE id = ? AND status IN ('sending', 'scheduled')").bind(now, id).run()).meta.changes > 0;
 
-/** Resume a paused campaign: its next batch is due now. */
-export const resumeCampaign = async (db: D1Database, id: string, now: number) =>
-  (await db.prepare("UPDATE campaigns SET status = 'sending', next_batch_at = ?, stopped_reason = NULL, updated_at = ? WHERE id = ? AND status = 'paused'").bind(now, now, id).run()).meta.changes > 0;
+/**
+ * Resume a paused campaign. Paused before its scheduled time, it's scheduled again for that time; otherwise its next
+ * batch is due now. Returns when its next batch is due, or null if it wasn't paused.
+ */
+export async function resumeCampaign(db: D1Database, id: string, now: number): Promise<number | null> {
+  const r = await db
+    .prepare(
+      `UPDATE campaigns SET
+         status = CASE WHEN scheduled_at > ? THEN 'scheduled' ELSE 'sending' END,
+         next_batch_at = CASE WHEN scheduled_at > ? THEN scheduled_at ELSE ? END,
+         stopped_reason = NULL, updated_at = ?
+       WHERE id = ? AND status = 'paused' RETURNING next_batch_at`,
+    )
+    .bind(now, now, now, now, id)
+    .first<{ next_batch_at: number }>();
+  return r ? r.next_batch_at : null;
+}
+
+/** People put back in line: 'waiting', unless the campaign was cancelled meanwhile ('cancelled' then). */
+const BACK_IN_LINE = "status = CASE WHEN (SELECT status FROM campaigns WHERE id = campaign_sends.campaign_id) = 'cancelled' THEN 'cancelled' ELSE 'waiting' END, claimed_at = NULL";
 
 /** Cancel: nobody still waiting gets it. Those already sent stay sent. */
 export async function cancelCampaign(db: D1Database, id: string, now: number) {
@@ -324,11 +341,11 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
       next = deps.now() + UNAVAILABLE_WAIT;
     } else if (r.kind === "throttled") {
       // SES refused it before sending: this person waits again, first in line.
-      await record(p, "status = 'waiting', claimed_at = NULL");
+      await record(p, BACK_IN_LINE);
       next = deps.now() + THROTTLED_WAIT;
     } else {
       // not_connected: nothing left. This person waits again, and the campaign stops until SES is back.
-      await record(p, "status = 'waiting', claimed_at = NULL");
+      await record(p, BACK_IN_LINE);
       await stop(deps, id, "not_connected");
       next = null;
     }
@@ -337,7 +354,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
   }
   // People claimed but never handed to SES (the batch stopped early) wait again.
   if (stoppedAt < people.length)
-    await db.prepare("UPDATE campaign_sends SET status = 'waiting', claimed_at = NULL WHERE campaign_id = ? AND status = 'sending'").bind(id).run();
+    await db.prepare(`UPDATE campaign_sends SET ${BACK_IN_LINE} WHERE campaign_id = ? AND status = 'sending'`).bind(id).run();
 
   // Done when nobody is waiting; otherwise the next batch, unless it was paused or cancelled meanwhile.
   const after = await db
@@ -354,7 +371,9 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
 }
 
 /** A test send to a few addresses (item 21): the default version, with no one's details, marked as a test. */
-export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" | "base">, id: string, to: string[], unsubscribeUrl: string) {
+export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" | "base">, id: string, to: string[], unsubscribeUrl: string): Promise<
+  { ok: false; reason: "missing" | "no_sender" | "no_content" } | { ok: true; results: SendResult[] }
+> {
   const { db } = deps;
   const c = await db.prepare("SELECT * FROM campaigns WHERE id = ?").bind(id).first<Campaign>();
   if (!c) return { ok: false as const, reason: "missing" as const };
@@ -367,8 +386,9 @@ export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" |
   ]);
   if (!sender) return { ok: false as const, reason: "no_sender" as const };
   if (!v) return { ok: false as const, reason: "no_content" as const };
-  const results = [];
+  const results: SendResult[] = [];
   for (const address of to) {
+    try {
     const footer = deps.footer(c.default_language, { listName: list?.name ?? "", senderName: sender.name || sender.email, postalAddress: postal ?? "", unsubscribeUrl });
     const mail = renderCampaign(
       { subject: v.subject, preview: v.preview, html: v.html, text: v.text, buttonLabel: v.button_label, buttonUrl: v.button_url, headerImage: headerImageUrl(deps.base, c.id, c.header_image) },
@@ -383,9 +403,13 @@ export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" |
         subject: `[Test] ${mail.subject}`,
         html: mail.html,
         text: mail.text,
-        headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click", "X-GentleMail-Campaign": `c${c.number}` },
+        // No List-Unsubscribe: a test has nobody to unsubscribe, and mail apps would offer it.
+        headers: { "X-GentleMail-Campaign": `c${c.number}` },
       }),
     );
+    } catch (e) {
+      results.push({ ok: false, kind: "unavailable", message: String(e instanceof Error ? e.message : e).slice(0, 300) });
+    }
   }
   return { ok: true as const, results };
 }

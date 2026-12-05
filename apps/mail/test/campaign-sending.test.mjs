@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo } from "../src/lib/campaign-engine.ts";
+import { cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend } from "../src/lib/campaign-engine.ts";
 import { campaignTag, isAutoReply, matchReply, recordReply } from "../src/lib/campaign-replies.ts";
 
 let mf, db, request;
@@ -98,7 +98,7 @@ function world({ answer = () => ({ ok: true }), ses = { maxPerSecond: 14, remain
     now: () => w.clock,
     sleep: async (ms) => void w.sleeps.push(ms),
     send: async (mail) => {
-      const a = answer(mail, w.sent.length);
+      const a = await answer(mail, w.sent.length);
       if (a.ok) {
         w.sent.push(mail);
         return { ok: true, providerId: `ses-${++n}` };
@@ -237,7 +237,7 @@ describe("the engine", () => {
     // An alarm that still fires after Pause sends nobody, and sets no next one.
     assert.equal((await runBatch(w.deps, id)).next, null);
     assert.equal(w.sent.length, 100);
-    assert.equal(await resumeCampaign(db, id, T0), true);
+    assert.equal(await resumeCampaign(db, id, T0), T0, "its next batch is due now");
     assert.equal((await runBatch(w.deps, id)).sent, 100);
     assert.equal(await cancelCampaign(db, id, T0), true);
     assert.equal((await runBatch(w.deps, id)).next, null);
@@ -245,7 +245,7 @@ describe("the engine", () => {
     const counts = await statusCounts(id);
     assert.deepEqual(counts, { cancelled: 800, sent: 200 });
     assert.equal((await campaign(id)).status, "cancelled");
-    assert.equal(await resumeCampaign(db, id, T0), false, "a cancelled campaign can't resume");
+    assert.equal(await resumeCampaign(db, id, T0), null, "a cancelled campaign can't resume");
   });
 
   test("never faster than the admins' limits nor SES's quota", async () => {
@@ -367,6 +367,94 @@ describe("the engine", () => {
 
 /* ---------- Replies ---------- */
 
+describe("fixes from review: the engine", () => {
+  test("resumed before its scheduled time, a campaign waits for that time again", async () => {
+    const id = await draft();
+    const at = T0 + 3 * 24 * 60 * MIN;
+    await startCampaign(db, id, { at, now: T0 });
+    assert.equal(await pauseCampaign(db, id, T0 + MIN), true);
+    assert.equal(await resumeCampaign(db, id, T0 + 2 * MIN), at);
+    const c = await campaign(id);
+    assert.deepEqual([c.status, c.next_batch_at, c.scheduled_at], ["scheduled", at, at]);
+    const w = world();
+    w.clock = T0 + 3 * MIN;
+    assert.equal((await runBatch(w.deps, id)).next, at, "an early alarm waits");
+    assert.equal(w.sent.length, 0);
+    // Paused after its time has come, it goes on right away.
+    w.clock = at + MIN;
+    await runBatch(w.deps, id);
+    assert.equal(await pauseCampaign(db, id, at + 2 * MIN), true);
+    assert.equal(await resumeCampaign(db, id, at + 3 * MIN), at + 3 * MIN);
+    assert.equal((await campaign(id)).status, "sending");
+    await cancelCampaign(db, id, at);
+  });
+
+  test("cancelled while a batch is throttled, nobody is left waiting", async () => {
+    const id = await draft({ batch: 10 });
+    await startCampaign(db, id, { at: T0, now: T0 });
+    // The user cancels while the third email is being sent, and SES throttles it.
+    const w = world({
+      answer: async (_mail, i) => {
+        if (i < 2) return { ok: true };
+        await cancelCampaign(db, id, T0);
+        return { ok: false, kind: "throttled", message: "slow down" };
+      },
+    });
+    assert.equal((await runBatch(w.deps, id)).next, null);
+    const counts = await statusCounts(id);
+    assert.equal(counts.waiting, undefined, JSON.stringify(counts));
+    assert.equal(counts.sending, undefined);
+    assert.deepEqual(counts, { sent: 2, cancelled: 998 });
+  });
+
+  test("a test send has no unsubscribe headers, and an error while sending is an answer, not a crash", async () => {
+    const id = await draft({ lists: ["small"] });
+    const got = [];
+    const deps = { db, base: BASE, footer: world().deps.footer, send: async (m) => (got.push(m), { ok: true, providerId: "x" }) };
+    const r = await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`);
+    assert.equal(r.ok, true);
+    assert.equal(got[0].headers["List-Unsubscribe"], undefined);
+    assert.equal(got[0].headers["List-Unsubscribe-Post"], undefined);
+    assert.match(got[0].subject, /^\[Test\] /);
+    const broken = await testSend({ ...deps, send: async () => { throw new Error("network down"); } }, id, ["me@example.com"], `${BASE}/campaigns/${id}`);
+    assert.equal(broken.ok, true);
+    assert.deepEqual(broken.results, [{ ok: false, kind: "unavailable", message: "network down" }]);
+  });
+});
+
+describe("fixes from review: replies", () => {
+  test("a Reply-To mailbox with a + in its address still gets its replies", () => {
+    assert.equal(taggedReplyTo("support+news@alpha.test", 7), "support+news+c7@alpha.test");
+    assert.deepEqual(campaignTag("support+news+c7@alpha.test"), { base: "support+news@alpha.test", number: 7 });
+    assert.deepEqual(campaignTag("hello+c42@alpha.test"), { base: "hello@alpha.test", number: 42 });
+    assert.equal(campaignTag("support+news@alpha.test"), null);
+  });
+
+  test("someone answering a forwarded copy isn't counted as the subscriber, and isn't labelled with them", async () => {
+    const id = await draft({ lists: ["small"] });
+    await startCampaign(db, id, { at: T0, now: T0 });
+    await runBatch(world().deps, id);
+    await db.prepare("UPDATE campaign_sends SET provider_id = '0100fwd' WHERE campaign_id = ? AND subscriber_id = 'sa'").bind(id).run();
+    // Bob replies to Anna's newsletter, forwarded to him.
+    const m = await matchReply(db, { mailboxId: "mb1", ids: ["0100fwd@eu-west-1.amazonses.com"], number: null, from: "bob.friend@example.org" });
+    assert.equal(m.campaignId, id);
+    assert.equal(m.fromSubscriber, false);
+    await db.prepare("INSERT INTO messages (id, mailbox_id, thread_id, folder, direction, from_addr, to_json, cc_json, bcc_json, subject, snippet, date, created_at) VALUES ('fw1', 'mb1', 'fw1', 'inbox', 'in', 'bob.friend@example.org', '[]', '[]', '[]', 'Re', '', ?, ?)").bind(T0, T0).run();
+    assert.equal(await recordReply(db, "fw1", m, false, T0), false);
+    assert.equal((await campaign(id)).replies, 0);
+    assert.deepEqual(await db.prepare("SELECT campaign_id, campaign_subscriber_id FROM messages WHERE id = 'fw1'").first(), { campaign_id: id, campaign_subscriber_id: null });
+    assert.equal(await db.prepare("SELECT replied_at FROM campaign_sends WHERE campaign_id = ? AND subscriber_id = 'sa'").bind(id).first("replied_at"), null);
+    // Anna herself, answering the same email: counted.
+    const anna = await matchReply(db, { mailboxId: "mb1", ids: ["0100fwd@eu-west-1.amazonses.com"], number: null, from: "Anna@Example.com" });
+    assert.equal(anna.fromSubscriber, true);
+  });
+
+  test("SES's ids are found through an index", async () => {
+    const plan = (await db.prepare("EXPLAIN QUERY PLAN SELECT 1 FROM campaign_sends WHERE provider_id IN ('a', 'b')").all()).results.map((r) => r.detail).join(" ");
+    assert.match(plan, /campaign_sends_by_provider_id/);
+  });
+});
+
 describe("replies", () => {
   test("the tag and automatic replies are recognised", () => {
     assert.deepEqual(campaignTag("Hello+c42@Alpha.test"), { base: "hello@alpha.test", number: 42 });
@@ -481,8 +569,7 @@ describe("sending from the webmail", () => {
     await sesConnected();
     const r = await call("startCampaignAction", [id, null]);
     assert.equal(r.ok, true, JSON.stringify(r));
-    // SES sending isn't built on this branch (sendWithSes says not_connected): the batch stops the campaign
-    // without losing anyone.
+    // No SES keys here (sendWithSes says not_connected): the batch stops the campaign without losing anyone.
     assert.ok(await until(async () => (await campaign(id)).stopped_reason === "not_connected"), "the alarm ran");
     assert.equal((await campaign(id)).status, "paused");
     assert.deepEqual(await statusCounts(id), { waiting: 3 });
@@ -506,6 +593,61 @@ describe("sending from the webmail", () => {
     assert.match(r.error, /Amazon SES/);
   });
 
+  test("SES's daily quota counts what campaigns sent since SES last answered: used up, the campaign waits", async () => {
+    // SES can't be asked (no keys here): its last answer said 2 left, and 2 have gone out since.
+    const now = Date.now();
+    await db
+      .prepare("INSERT INTO settings (key, value) VALUES ('ses_account', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(JSON.stringify({ region: "eu-west-1", keyEnd: "TEST", production: true, sendingEnabled: true, max24h: 10, maxPerSecond: 14, sent24h: 8, checkedAt: now - MIN }))
+      .run();
+    const before = await draft({ lists: ["small"] });
+    await startCampaign(db, before, { at: T0, now: T0 });
+    await db.prepare("UPDATE campaign_sends SET status = 'sent', sent_at = ? WHERE campaign_id = ? AND subscriber_id IN ('sa', 'sb')").bind(now, before).run();
+    await cancelCampaign(db, before, T0);
+    const id = await draft({ lists: ["small"] });
+    assert.equal((await call("startCampaignAction", [id, null])).ok, true);
+    assert.ok(await until(async () => (await campaign(id)).next_batch_at > now + 30 * MIN), "it waits for the quota");
+    assert.equal((await campaign(id)).status, "sending");
+    assert.deepEqual(await statusCounts(id), { waiting: 3 }, "nobody was claimed");
+    await call("cancelCampaignAction", [id]);
+    await db.prepare("UPDATE campaign_sends SET sent_at = 0 WHERE campaign_id = ?").bind(before).run();
+  });
+
+  test("the campaign page lists replies only from mailboxes the viewer can open", async () => {
+    await sesConnected();
+    const id = await draft({ lists: ["small"] });
+    // Its replies go to other@, which the campaigner can't open.
+    await db.prepare("UPDATE campaigns SET reply_mailbox_id = 'mb2' WHERE id = ?").bind(id).run();
+    await startCampaign(db, id, { at: T0, now: T0 });
+    await db.prepare("INSERT INTO messages (id, mailbox_id, thread_id, folder, direction, from_addr, from_name, to_json, cc_json, bcc_json, subject, snippet, date, created_at, campaign_id, campaign_subscriber_id) VALUES ('secret1', 'mb2', 'secret1', 'inbox', 'in', 'anna@example.com', 'Anna', '[]', '[]', '[]', 'Private matter', '', ?, ?, ?, 'sa')").bind(T0, T0, id).run();
+    const page = async (session) => (await request(`/campaigns/${id}`, { headers: { Cookie: `kb_session=${session}` } })).text();
+    assert.doesNotMatch(await page(CAMPAIGNER), /Private matter|secret1/);
+    assert.match(await page(ADMIN), /Private matter/, "an admin, who can open it, sees it");
+    await cancelCampaign(db, id, T0);
+  });
+
+  test("the cron wakes a campaign whose alarm was lost, and tidies people left claimed in a cancelled one", async () => {
+    await sesConnected();
+    const id = await draft({ lists: ["small"] });
+    // Started, but its Durable Object never got the alarm (an outage): due an hour ago.
+    await startCampaign(db, id, { at: T0, now: T0 });
+    await db.prepare("UPDATE campaigns SET next_batch_at = ? WHERE id = ?").bind(Date.now() - 3600e3, id).run();
+    const gone = await draft({ lists: ["small"] });
+    await startCampaign(db, gone, { at: T0, now: T0 });
+    await db.prepare("UPDATE campaign_sends SET status = 'sending', claimed_at = ? WHERE campaign_id = ? AND subscriber_id = 'sa'").bind(Date.now() - 3600e3, gone).run();
+    await db.prepare("UPDATE campaigns SET status = 'cancelled', next_batch_at = NULL WHERE id = ?").bind(gone).run();
+    // A cron run on a 5-minute mark just past (not on the hour, which also looks for updates).
+    let mark = Math.floor(Date.now() / (5 * MIN)) * 5 * MIN;
+    if (new Date(mark).getUTCMinutes() === 0) mark -= 5 * MIN;
+    const at = new Date(mark);
+    const worker = await mf.getWorker();
+    await worker.scheduled({ cron: "* * * * *", scheduledTime: at });
+    // Its batch ran (and stopped: SES can't send here).
+    assert.ok(await until(async () => (await campaign(id)).stopped_reason === "not_connected"), "the alarm was set again");
+    assert.equal(await db.prepare("SELECT status FROM campaign_sends WHERE campaign_id = ? AND subscriber_id = 'sa'").bind(gone).first("status"), "unknown");
+    await cancelCampaign(db, id, T0);
+  });
+
   test("a scheduled start waits; the campaign page shows when", async () => {
     const id = await draft({ lists: ["small"] });
     await sesConnected();
@@ -516,6 +658,10 @@ describe("sending from the webmail", () => {
     assert.equal(c.scheduled_at, at);
     assert.equal((await call("pauseCampaignAction", [id])).ok, true);
     assert.equal((await campaign(id)).status, "paused");
+    // Resumed before its time, it's scheduled for that time again.
+    const r = await call("resumeCampaignAction", [id]);
+    assert.match(r.message, /starts at the time you chose/);
+    assert.deepEqual([(await campaign(id)).status, (await campaign(id)).next_batch_at], ["scheduled", at]);
     await call("cancelCampaignAction", [id]);
   });
 });

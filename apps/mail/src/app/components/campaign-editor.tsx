@@ -283,7 +283,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
                 <div className="grid gap-1.5">
                   <span className="text-sm font-medium">{t({ id: "campaigns.body", message: "Message" })}</span>
                   <div className={cn("overflow-hidden rounded-md border bg-background", ro && "pointer-events-none opacity-70")}>
-                    <RichEditor name={`html_${v}`} initialHtml={init.html} label={t({ id: "campaigns.body", message: "Message" })} bodyClassName="min-h-64">
+                    <RichEditor name={`html_${v}`} initialHtml={init.html} headings label={t({ id: "campaigns.body", message: "Message" })} bodyClassName="min-h-64">
                       {!ro && <EditorVariables fields={p.fields} />}
                     </RichEditor>
                   </div>

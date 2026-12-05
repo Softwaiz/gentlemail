@@ -67,6 +67,22 @@
   color-scheme: light dark;
 }
 
+/* The lime in shades, from OKLCH with the brand lime (#ebff01) as 300: same hue, lightness and chroma stepped
+   around it. For quieter accents than the full lime: a 100 or 200 fill with 800 text (700 is under 4.5:1 on them). */
+@theme {
+  --color-lime-50: #f9fee0;
+  --color-lime-100: #f2fdbd;
+  --color-lime-200: #ecfc7e;
+  --color-lime-300: #ebff01;
+  --color-lime-400: #d4e601;
+  --color-lime-500: #baca05;
+  --color-lime-600: #95a301;
+  --color-lime-700: #727c00;
+  --color-lime-800: #565e01;
+  --color-lime-900: #414700;
+  --color-lime-950: #252a00;
+}
+
 @theme inline {
   --font-sans: "Google Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;

@@ -79,18 +79,18 @@ function NavItem({
         i !== undefined && "nav-item",
         "group relative flex h-9 items-center gap-3 rounded-md px-3 text-[13.5px] text-sidebar-foreground/80 transition-colors",
         "focus-visible:outline-2 focus-visible:outline-violet",
-        // The open page is lime with dark text and icon, like New message: no side bar needed.
-        active ? "bg-lime font-semibold text-lime-ink hover:bg-[#f0ff5b]" : "hover:bg-sidebar-accent hover:text-sidebar-foreground",
+        // The open page: a softer lime (200) than New message's, with deep olive (800) text and icon. No side bar.
+        active ? "bg-lime-200 font-semibold text-lime-800 hover:bg-lime-100" : "hover:bg-sidebar-accent hover:text-sidebar-foreground",
       )}
     >
-      {Icon && <Icon className={cn("size-4 shrink-0", active ? "text-lime-ink" : "text-sidebar-muted")} />}
+      {Icon && <Icon className={cn("size-4 shrink-0", active ? "text-lime-800" : "text-sidebar-muted")} />}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {!!count && (
         <span
           className={cn(
             "rounded-sm px-1.5 text-[11px] leading-[18px] font-bold tabular-nums",
             active
-              ? "bg-lime-ink/15 text-lime-ink"
+              ? "bg-lime-800/15 text-lime-800"
               : strong
                 ? "bg-lime text-lime-ink"
                 : "bg-sidebar-accent text-sidebar-foreground/80 group-hover:bg-sidebar",

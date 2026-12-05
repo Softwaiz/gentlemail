@@ -1,0 +1,418 @@
+/*
+ * Writing campaigns (PRD 16, phase 3): variables, who a campaign reaches, the pace admins allow, Reply-To mailboxes,
+ * templates and duplicates, and who may do any of it. The pure parts (variables, pace, recipients) are run directly;
+ * the rest calls the server functions as the webmail does, and reads the database.
+ */
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
+import { BASE, q, sha256, startWorker } from "./harness.mjs";
+import { fill, renderCampaign, variablesIn, versionFor } from "../src/lib/campaign-render.ts";
+import { checkCampaignPace, checkPaceSettings, clampPace, effectivePace, readPaceSettings } from "../src/lib/campaign-pace.ts";
+import { countRecipients } from "../src/lib/campaign-recipients.ts";
+
+let mf, db, request;
+const ADMIN = "session-campaigns-admin";
+const CAMPAIGNER = "session-campaigns-campaigner"; // the Campaigns right, member of mb1 only
+const MEMBER = "session-campaigns-member"; // no Campaigns right
+const API_KEY = `gm_test_campaigns_${"k".repeat(24)}`;
+
+before(async () => {
+  const t = Date.now();
+  const sub = (id, email, first, fields = "{}", language = null) =>
+    `INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at) VALUES ('${id}', '${email}', '${first}', '', ${q(language)}, ${q(fields)}, ${t}, ${t});`;
+  const member = (list, id, status) => `INSERT INTO list_members (list_id, subscriber_id, status, source, created_at, updated_at) VALUES ('${list}', '${id}', '${status}', 'manual', ${t}, ${t});`;
+  ({ mf, db, request } = await startWorker(
+    [
+      `INSERT INTO domains (id, name, active, created_at) VALUES ('d1', 'alpha.test', 1, ${t});`,
+      `INSERT INTO mailboxes (id, address, display_name, active, created_at) VALUES ('mb1', 'hello@alpha.test', 'Hello', 1, ${t});`,
+      `INSERT INTO mailboxes (id, address, display_name, active, created_at) VALUES ('mb2', 'secret-box@alpha.test', 'Secret', 1, ${t});`,
+      `INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('ua', 'admin@alpha.test', 'Ada', 'x', 'admin', ${t});`,
+      `INSERT INTO users (id, email, name, password_hash, role, can_campaign, created_at) VALUES ('uc', 'camp@alpha.test', 'Cam', 'x', 'member', 1, ${t});`,
+      `INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('um', 'member@alpha.test', 'Mel', 'x', 'member', ${t});`,
+      `INSERT INTO mailbox_members (mailbox_id, user_id) VALUES ('mb1', 'uc');`,
+      `INSERT INTO mailbox_members (mailbox_id, user_id) VALUES ('mb1', 'um');`,
+      ...[
+        [ADMIN, "ua"],
+        [CAMPAIGNER, "uc"],
+        [MEMBER, "um"],
+      ].map(([s, u]) => `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (${q(sha256(s))}, '${u}', ${t + 3600e3}, ${t});`),
+      `INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at) VALUES ('k1', 'k1', 'gm_test', ${q(sha256(API_KEY))}, '', ${t});`,
+      `INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) VALUES ('k1', '', 1, 1);`,
+      `INSERT INTO senders (id, email, name, domain, status, created_at, updated_at) VALUES ('s1', 'news@news.alpha.test', 'Alpha news', 'news.alpha.test', 'verified', ${t}, ${t});`,
+      `INSERT INTO senders (id, email, name, domain, status, created_at, updated_at) VALUES ('s2', 'promo@promo.alpha.test', 'Promo', 'promo.alpha.test', 'pending', ${t}, ${t});`,
+      `INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('l1', 'Product updates', '', 1, ${t}, ${t});`,
+      `INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('l2', 'Events', '', 0, ${t}, ${t});`,
+      `INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('l3', 'Elsewhere', '', 0, ${t}, ${t});`,
+      `INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('l1', 'company', 'Company', 'text', 0);`,
+      // On both chosen lists: counted once.
+      sub("p1", "anna@example.com", "Anna", '{"company":"Acme <b>"}', "fr"),
+      member("l1", "p1", "subscribed"),
+      member("l2", "p1", "subscribed"),
+      // On one list each.
+      sub("p2", "bob@example.com", "Bob"),
+      member("l1", "p2", "subscribed"),
+      sub("p3", "chloe@example.com", ""),
+      member("l2", "p3", "subscribed"),
+      // Left l1 but still on l2: counted (l2).
+      sub("p4", "dan@example.com", "Dan"),
+      member("l1", "p4", "unsubscribed"),
+      member("l2", "p4", "subscribed"),
+      // Not counted: pending, unsubscribed, bounced, on the do-not-send list, or only on another list.
+      sub("p5", "pending@example.com", "Pat"),
+      member("l1", "p5", "pending"),
+      sub("p6", "gone@example.com", "Gus"),
+      member("l1", "p6", "unsubscribed"),
+      sub("p7", "bounce@example.com", "Bea"),
+      member("l1", "p7", "subscribed"),
+      member("l3", "p7", "bounced"),
+      sub("p8", "blocked@example.com", "Blo"),
+      member("l1", "p8", "subscribed"),
+      `INSERT INTO do_not_send (email, reason, detail, created_at) VALUES ('blocked@example.com', 'complaint', '', ${t});`,
+      sub("p9", "other@example.com", "Oli"),
+      member("l3", "p9", "subscribed"),
+    ].join("\n"),
+  ));
+});
+after(() => mf?.dispose());
+
+async function call(name, args, session = CAMPAIGNER, path = "/campaigns", headers = {}) {
+  const multipart = new Response(await encodeReply(args));
+  const res = await request(`${path}?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/campaigns.ts#${name}`)}`, {
+    method: "POST",
+    headers: {
+      ...(session && { Cookie: `kb_session=${session}` }),
+      Origin: BASE,
+      "Content-Type": multipart.headers.get("content-type"),
+      "x-rsc-data-only": "true",
+      ...headers,
+    },
+    body: await multipart.arrayBuffer(),
+  });
+  if (res.status !== 200) return { status: res.status };
+  const payload = await createFromReadableStream(res.body, { serverConsumerManifest: { moduleMap: {}, serverModuleMap: {}, moduleLoading: null } });
+  return payload.actionResult;
+}
+
+async function query(name, args, session = CAMPAIGNER) {
+  const id = encodeURIComponent(`/src/app/actions/campaigns.ts#${name}`);
+  const res = await request(`/campaigns?__rsc&__rsc_action_id=${id}&args=${encodeURIComponent(JSON.stringify(args))}`, {
+    headers: { ...(session && { Cookie: `kb_session=${session}` }), "x-rsc-data-only": "true" },
+  });
+  if (res.status !== 200) return { status: res.status };
+  const payload = await createFromReadableStream(res.body, { serverConsumerManifest: { moduleMap: {}, serverModuleMap: {}, moduleLoading: null } });
+  return payload.actionResult;
+}
+
+const form = (fields) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) for (const x of [v].flat()) f.append(k, x);
+  return f;
+};
+const count = async (sql, ...binds) => (await db.prepare(sql).bind(...binds).first()).n;
+const page = (path, session) => request(path, { headers: session ? { Cookie: `kb_session=${session}` } : {} });
+
+/** A draft's whole form, as the editor posts it. */
+const editorForm = (id, over = {}) =>
+  form({
+    id,
+    name: "December newsletter",
+    languages: ["en"],
+    default_language: "en",
+    sender_id: "s1",
+    reply_mailbox_id: "mb1",
+    header_image: "",
+    batch_size: "",
+    interval_minutes: "",
+    list_ids: ["l1", "l2"],
+    subject_en: "Hello {{first_name}}",
+    preview_en: "News",
+    html_en: '<p>Hi {{first_name | "there"}}</p>',
+    button_label_en: "",
+    button_url_en: "",
+    ...over,
+  });
+
+async function newCampaign(name = "Test campaign", template = "blank", session = CAMPAIGNER) {
+  const r = await call("createCampaignAction", [form({ name, template })], session);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  return r.redirect.split("/").pop();
+}
+
+describe("variables", () => {
+  const anna = { email: "anna@example.com", first_name: "Anna", last_name: "", fields: { company: "Acme" } };
+  const nobody = { email: "x@example.com", first_name: "", last_name: "", fields: {} };
+
+  test("are filled for each person, with the default when they have nothing", () => {
+    assert.equal(fill('Hi {{first_name | "there"}}!', anna, false), "Hi Anna!");
+    assert.equal(fill('Hi {{first_name | "there"}}!', nobody, false), "Hi there!");
+    assert.equal(fill("Hi {{ first_name }} from {{company}}", anna, false), "Hi Anna from Acme");
+    assert.equal(fill("{{email}}", anna, false), "anna@example.com");
+    assert.equal(fill("Hi {{ first_name | 'friend' }}", nobody, false), "Hi friend");
+    assert.equal(fill("Hi {{first_name | “toi”}}", nobody, false), "Hi toi");
+  });
+
+  test("nobody ever sees {{…}}: unknown, broken and stray ones are dropped", () => {
+    for (const tpl of ["{{unknown}}", "{{first name}}", "{{ }}", "{{first_name | there}}", "a {{ b", "c }} d", "{{{{first_name}}}}", "{{constructor}}", "{{__proto__}}", "{{toString}}"]) {
+      for (const html of [false, true]) {
+        const out = fill(tpl, nobody, html);
+        assert.ok(!out.includes("{{") && !out.includes("}}"), `${tpl} → ${out}`);
+        assert.ok(!/function|object/i.test(out), `${tpl} read an object's own property: ${out}`);
+      }
+    }
+  });
+
+  test("in HTML, values and defaults are escaped, and the editor's own markup inside a variable is read through", () => {
+    const evil = { email: "e@example.com", first_name: '<script>alert(1)</script>"', fields: { company: "A&B <i>" } };
+    assert.equal(fill("<p>Hi {{first_name}}</p>", evil, true), "<p>Hi &lt;script&gt;alert(1)&lt;/script&gt;&quot;</p>");
+    assert.equal(fill("{{company}}", evil, true), "A&amp;B &lt;i&gt;");
+    // A default typed with brackets arrives escaped from the editor, and goes out escaped.
+    assert.equal(fill('{{first_name | "&lt;b&gt;you&lt;/b&gt;"}}', nobody, true), "&lt;b&gt;you&lt;/b&gt;");
+    // As the composer writes it: quotes as entities, spaces as &nbsp;, a stray tag inside.
+    assert.equal(fill("<p>Hi {{first_name&nbsp;| &quot;there&quot;}}</p>", nobody, true), "<p>Hi there</p>");
+    assert.equal(fill("<p>Hi {{<strong>first_name</strong>}}</p>", anna, true), "<p>Hi Anna</p>");
+    // In plain text (the subject, the text version) nothing is escaped.
+    assert.equal(fill("{{company}}", evil, false), "A&B <i>");
+  });
+
+  test("the whole email: subject on one line, HTML and text filled, footer and button", () => {
+    const r = renderCampaign(
+      { subject: "News for {{first_name | \"you\"}}\n", preview: "Hi", html: '<p style="margin:0">Hello {{first_name}}</p>', text: "Hello {{first_name}}", buttonLabel: "Read", buttonUrl: "https://example.com/?e={{email}}", headerImage: "javascript:alert(1)" },
+      anna,
+      { reason: "You're receiving this because you subscribed to Product updates.", sender: "Alpha news", address: "1 Main St\nParis", unsubscribeLabel: "Unsubscribe", unsubscribeUrl: "https://mail.example.com/u/abc" },
+    );
+    assert.equal(r.subject, "News for Anna");
+    assert.match(r.html, /Hello Anna/);
+    assert.match(r.html, /href="https:\/\/example.com\/\?e=anna@example.com"/);
+    assert.match(r.html, /1 Main St<br>Paris/);
+    assert.match(r.html, /href="https:\/\/mail.example.com\/u\/abc"/);
+    assert.ok(!r.html.includes("javascript:"), "only https images");
+    assert.match(r.text, /^Hello Anna/);
+    assert.match(r.text, /Unsubscribe: https:\/\/mail.example.com\/u\/abc/);
+    assert.ok(!/\{\{|\}\}/.test(r.subject + r.html + r.text));
+  });
+
+  test("the variables a template uses; each person's version", () => {
+    assert.deepEqual(variablesIn('Hi {{first_name | "x"}} {{company}} {{first_name}} {{nope nope}}'), ["first_name", "company"]);
+    assert.equal(versionFor(["en", "fr"], "fr", "en"), "fr");
+    assert.equal(versionFor(["en"], "fr", "en"), "en");
+    assert.equal(versionFor(["en", "fr"], null, "fr"), "fr");
+  });
+});
+
+describe("pace", () => {
+  const limits = { maxBatch: 40, minInterval: 5 };
+  test("a campaign can go slower than the limits, never faster", () => {
+    assert.deepEqual(checkCampaignPace("10", "30", limits), { ok: true, pace: { batchSize: 10, intervalMinutes: 30 } });
+    assert.deepEqual(checkCampaignPace("", "", limits), { ok: true, pace: null });
+    assert.equal(checkCampaignPace("41", "30", limits).ok, false);
+    assert.equal(checkCampaignPace("10", "4", limits).ok, false);
+    assert.equal(checkCampaignPace("0", "5", limits).ok, false);
+    assert.equal(checkCampaignPace("10", "", limits).ok, false);
+    assert.deepEqual(clampPace({ batchSize: 500, intervalMinutes: 0 }, limits), { batchSize: 40, intervalMinutes: 5 });
+  });
+  test("admins' settings stay within 100 a batch and 1 minute apart, and the default within them", () => {
+    assert.equal(checkPaceSettings({ batchSize: 50, intervalMinutes: 15, maxBatch: 101, minInterval: 1 }).ok, false);
+    assert.equal(checkPaceSettings({ batchSize: 50, intervalMinutes: 15, maxBatch: 100, minInterval: 0 }).ok, false);
+    assert.equal(checkPaceSettings({ batchSize: 60, intervalMinutes: 15, maxBatch: 50, minInterval: 1 }).ok, false);
+    assert.equal(checkPaceSettings({ batchSize: 50, intervalMinutes: 2, maxBatch: 50, minInterval: 5 }).ok, false);
+    assert.deepEqual(readPaceSettings(null), { pace: { batchSize: 50, intervalMinutes: 15 }, limits: { maxBatch: 100, minInterval: 1 } });
+    assert.deepEqual(readPaceSettings('{"limits":{"maxBatch":5000,"minInterval":0},"pace":{"batchSize":900,"intervalMinutes":0}}').limits, { maxBatch: 100, minInterval: 1 });
+    assert.deepEqual(effectivePace({ batchSize: 80 }, readPaceSettings('{"limits":{"maxBatch":20,"minInterval":3}}')), { batchSize: 20, intervalMinutes: 15 });
+  });
+});
+
+describe("recipients", () => {
+  test("subscribed on any chosen list, each once, minus do-not-send, bounced, unsubscribed and pending", async () => {
+    // p1 (both lists), p2, p3, p4 (left l1, on l2).
+    assert.equal(await countRecipients(db, ["l1", "l2"]), 4);
+    assert.equal(await countRecipients(db, ["l1"]), 2);
+    assert.equal(await countRecipients(db, ["l2"]), 3);
+    assert.equal(await countRecipients(db, []), 0);
+    // Many lists are one bound value, whatever their number.
+    assert.equal(await countRecipients(db, ["l1", "l2", ...Array.from({ length: 300 }, (_, i) => `nope${i}`)]), 4);
+  });
+
+  test("counted for the editor, only for people with the right", async () => {
+    assert.equal(await query("countRecipientsQuery", [["l1", "l2"]]), 4);
+    assert.equal((await query("countRecipientsQuery", [["l1", "l2"]], MEMBER)).status, 403);
+  });
+});
+
+describe("who may write campaigns", () => {
+  test("a member without the Campaigns right, an API key and a signed-out visitor get nothing, and nothing changes", async () => {
+    const id = await newCampaign("Guarded");
+    const before = await count("SELECT COUNT(*) AS n FROM campaigns");
+    const name = async () => (await db.prepare("SELECT name FROM campaigns WHERE id = ?").bind(id).first()).name;
+    const attempts = [
+      ["createCampaignAction", [form({ name: "Sneaky", template: "blank" })]],
+      ["saveCampaignAction", [editorForm(id, { name: "Changed" })]],
+      ["duplicateCampaignAction", [id]],
+      ["deleteCampaignAction", [id]],
+      ["saveCampaignSettingsAction", [form({ postal_address: "x", batch_size: "1", interval_minutes: "1", max_batch: "1", min_interval: "1", language: "en" })]],
+    ];
+    for (const [fn, args] of attempts) {
+      assert.equal((await call(fn, args, MEMBER)).status, 403, `member: ${fn}`);
+      assert.ok([303, 401].includes((await call(fn, args, null)).status), `signed out: ${fn}`);
+      assert.ok([303, 401].includes((await call(fn, args, null, "/campaigns", { Authorization: `Bearer ${API_KEY}` })).status), `API key: ${fn}`);
+    }
+    assert.equal(await count("SELECT COUNT(*) AS n FROM campaigns"), before);
+    assert.equal(await name(), "Guarded");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'campaign_%'"), 0);
+    // There is no campaign API: a key gets nothing there either.
+    assert.equal((await request("/api/v1/campaigns", { headers: { Authorization: `Bearer ${API_KEY}` } })).status, 404);
+    assert.equal((await call("previewCampaignQuery", [{ campaignId: id, language: "en", subscriberId: "p1", html: "{{email}}" }], MEMBER)).status, 403);
+  });
+
+  test("the pages are restricted the same way", async () => {
+    const id = await newCampaign("Paged");
+    assert.equal((await page("/campaigns", MEMBER)).status, 403);
+    assert.equal((await page(`/campaigns/${id}`, MEMBER)).status, 403);
+    assert.equal((await page("/campaigns", null)).status, 303);
+    assert.equal((await page("/campaigns", CAMPAIGNER)).status, 200);
+    assert.equal((await page(`/campaigns/${id}`, ADMIN)).status, 200);
+    assert.equal((await page("/campaigns/nope", CAMPAIGNER)).status, 404);
+    // Settings stay admins'.
+    assert.equal((await page("/campaigns/settings", CAMPAIGNER)).status, 403);
+    assert.equal((await page("/campaigns/settings", ADMIN)).status, 200);
+  });
+
+  test("the sidebar shows Campaigns to people with the right, not to others", async () => {
+    assert.match(await (await page("/campaigns", CAMPAIGNER)).text(), /href="\/campaigns"/);
+    assert.doesNotMatch(await (await page("/mb/mb1/inbox", MEMBER)).text(), /href="\/campaigns"/);
+  });
+});
+
+describe("writing", () => {
+  test("New campaign starts a draft in the instance's language, blank or from a ready template", async () => {
+    const blank = await newCampaign("Blank one");
+    const row = await db.prepare("SELECT * FROM campaigns WHERE id = ?").bind(blank).first();
+    assert.equal(row.status, "draft");
+    assert.equal(row.default_language, "en");
+    assert.equal(row.reply_mailbox_id, null, "no Reply-To by default");
+    const fromTpl = await newCampaign("Invite", "invitation");
+    const v = await db.prepare("SELECT * FROM campaign_versions WHERE campaign_id = ?").bind(fromTpl).first();
+    assert.equal(v.subject, "You're invited");
+    assert.match(v.html, /first_name/);
+    assert.match(v.text, /We're getting together/);
+    assert.equal((await call("createCampaignAction", [form({ name: "  ", template: "blank" })])).ok, false);
+    // Numbers for the tagged Reply-To, in order.
+    const numbers = (await db.prepare("SELECT number FROM campaigns WHERE id IN (?, ?)").bind(blank, fromTpl).all()).results.map((r) => r.number);
+    assert.equal(numbers[1] - numbers[0], 1);
+  });
+
+  test("saving keeps the lists, the versions in each language, the sender and the Reply-To", async () => {
+    const id = await newCampaign("Two languages");
+    const r = await call("saveCampaignAction", [
+      editorForm(id, {
+        languages: ["en", "fr"],
+        default_language: "en",
+        subject_fr: "Bonjour {{first_name}}",
+        preview_fr: "",
+        html_fr: "<p>Salut <b>toi</b><script>x()</script></p>",
+        button_label_fr: "Lire",
+        button_url_fr: "https://example.com/fr",
+      }),
+    ]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const c = await db.prepare("SELECT * FROM campaigns WHERE id = ?").bind(id).first();
+    assert.equal(c.sender_id, "s1");
+    assert.equal(c.reply_mailbox_id, "mb1");
+    assert.deepEqual((await db.prepare("SELECT list_id FROM campaign_lists WHERE campaign_id = ? ORDER BY list_id").bind(id).all()).results.map((x) => x.list_id), ["l1", "l2"]);
+    const fr = await db.prepare("SELECT * FROM campaign_versions WHERE campaign_id = ? AND language = 'fr'").bind(id).first();
+    assert.equal(fr.html, '<p style="margin:0">Salut <strong>toi</strong></p>', "cleaned like the composer");
+    assert.equal(fr.text, "Salut toi");
+    assert.equal(fr.button_url, "https://example.com/fr");
+    // A version left out goes.
+    assert.equal((await call("saveCampaignAction", [editorForm(id)])).ok, true);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM campaign_versions WHERE campaign_id = ?", id), 1);
+    // The default language must have a version.
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { default_language: "fr" })])).ok, false);
+    // Only verified senders, https images and links.
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { sender_id: "s2" })])).ok, false);
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { header_image: "javascript:alert(1)" })])).ok, false);
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { button_url_en: "javascript:alert(1)" })])).ok, false);
+  });
+
+  test("Reply-To only takes a mailbox the person can open", async () => {
+    const id = await newCampaign("Replies");
+    const r = await call("saveCampaignAction", [editorForm(id, { reply_mailbox_id: "mb2" })]);
+    assert.equal(r.ok, false);
+    assert.equal((await db.prepare("SELECT reply_mailbox_id FROM campaigns WHERE id = ?").bind(id).first()).reply_mailbox_id, null);
+    // The editor offers only theirs.
+    const html = await (await page(`/campaigns/${id}`, CAMPAIGNER)).text();
+    assert.match(html, /hello@alpha\.test/);
+    assert.doesNotMatch(html, /secret-box@alpha\.test/);
+    // An admin can open every mailbox and picks mb2; the campaigner may keep it, not change it to another they can't open.
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { reply_mailbox_id: "mb2" })], ADMIN)).ok, true);
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { reply_mailbox_id: "mb2", name: "Kept" })])).ok, true);
+    assert.equal((await db.prepare("SELECT reply_mailbox_id FROM campaigns WHERE id = ?").bind(id).first()).reply_mailbox_id, "mb2");
+  });
+
+  test("without a Reply-To mailbox (or a postal address) a campaign isn't ready to send", async () => {
+    const id = await newCampaign("Not ready");
+    await call("saveCampaignAction", [editorForm(id, { reply_mailbox_id: "none" })]);
+    const html = await (await page(`/campaigns/${id}`, CAMPAIGNER)).text();
+    assert.match(html, /Choose the mailbox replies go to/);
+    assert.match(html, /postal address/);
+    assert.match(html, /4 people/);
+    // With both, it is.
+    await call("saveCampaignAction", [editorForm(id)]);
+    await call("saveCampaignSettingsAction", [form({ postal_address: "1 Main St, Paris", batch_size: "50", interval_minutes: "15", max_batch: "100", min_interval: "1", language: "en" })], ADMIN);
+    assert.match(await (await page(`/campaigns/${id}`, CAMPAIGNER)).text(), /Ready to send/);
+  });
+
+  test("a campaign's pace can't be faster than the admins' limits", async () => {
+    const id = await newCampaign("Fast");
+    const settings = (over) => call("saveCampaignSettingsAction", [form({ postal_address: "1 Main St", batch_size: "20", interval_minutes: "15", max_batch: "40", min_interval: "5", language: "en", ...over })], ADMIN);
+    assert.equal((await settings({})).ok, true);
+    assert.equal((await settings({ max_batch: "500" })).ok, false);
+    assert.equal((await settings({ min_interval: "0" })).ok, false);
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { batch_size: "41", interval_minutes: "10" })])).ok, false);
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { batch_size: "10", interval_minutes: "4" })])).ok, false);
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { batch_size: "40", interval_minutes: "5" })])).ok, true);
+    const c = await db.prepare("SELECT batch_size, interval_minutes FROM campaigns WHERE id = ?").bind(id).first();
+    assert.deepEqual({ ...c }, { batch_size: 40, interval_minutes: 5 });
+    await settings({ batch_size: "50", interval_minutes: "15", max_batch: "100", min_interval: "1" });
+  });
+
+  test("Duplicate makes a new draft with the same content, lists and settings; Delete removes a draft", async () => {
+    const id = await newCampaign("Original");
+    await call("saveCampaignAction", [editorForm(id, { name: "Original" })]);
+    const r = await call("duplicateCampaignAction", [id]);
+    assert.equal(r.ok, true);
+    const copy = r.redirect.split("/").pop();
+    assert.notEqual(copy, id);
+    const c = await db.prepare("SELECT * FROM campaigns WHERE id = ?").bind(copy).first();
+    assert.equal(c.name, "Original (copy)");
+    assert.equal(c.status, "draft");
+    assert.equal(c.reply_mailbox_id, "mb1");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM campaign_lists WHERE campaign_id = ?", copy), 2);
+    assert.equal((await db.prepare("SELECT subject FROM campaign_versions WHERE campaign_id = ?").bind(copy).first()).subject, "Hello {{first_name}}");
+    assert.equal((await call("deleteCampaignAction", [copy])).ok, true);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM campaigns WHERE id = ?", copy), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM campaign_versions WHERE campaign_id = ?", copy), 0);
+  });
+
+  test("a campaign that started can't be changed", async () => {
+    const id = await newCampaign("Started");
+    await db.prepare("UPDATE campaigns SET status = 'sending' WHERE id = ?").bind(id).run();
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { name: "Changed" })])).ok, false);
+    assert.equal((await call("deleteCampaignAction", [id])).ok, false);
+    assert.equal((await db.prepare("SELECT name FROM campaigns WHERE id = ?").bind(id).first()).name, "Started");
+  });
+
+  test("the preview shows one subscriber's details, escaped, and the footer in their language", async () => {
+    const id = await newCampaign("Preview");
+    await call("saveCampaignAction", [editorForm(id)]);
+    const r = await call("previewCampaignQuery", [
+      { campaignId: id, language: "en", subscriberId: "p1", listName: "Product updates", senderName: "Alpha news", headerImage: "", subject: "Hi {{first_name}}", preview: "", html: "<p>From {{company}}</p>", buttonLabel: "", buttonUrl: "" },
+    ]);
+    assert.equal(r.subject, "Hi Anna");
+    assert.match(r.html, /From Acme &lt;b&gt;/);
+    assert.match(r.html, /Vous recevez/, "Anna's language is French");
+    // Someone on no list of this campaign is never read.
+    const other = await call("previewCampaignQuery", [{ campaignId: id, language: "en", subscriberId: "p9", listName: "", senderName: "", headerImage: "", subject: "Hi {{first_name | \"there\"}}", preview: "", html: "", buttonLabel: "", buttonUrl: "" }]);
+    assert.equal(other.subject, "Hi there");
+  });
+});

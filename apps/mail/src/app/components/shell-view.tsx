@@ -1,4 +1,4 @@
-import { Archive, FileText, Inbox, Newspaper, OctagonAlert, PenLine, Send, Settings, Shield, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Archive, FileText, Megaphone, Inbox, Newspaper, OctagonAlert, PenLine, Send, Settings, Shield, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { UpdateNews } from "@/lib/updates";
 import { FOLDERS, type Folder, type SwitcherGroup, folderName } from "@/lib/db";
@@ -28,7 +28,7 @@ export type ShellViewProps = {
   unread?: Partial<Record<Folder, number>>;
   /** This person's drafts in the open mailbox. */
   drafts?: number;
-  /** The selected sidebar item: a folder, "settings", "lists", "campaign-settings", "admin" (also API keys and webhooks) or "security". */
+  /** The selected sidebar item: a folder, "settings", "lists", "campaigns", "campaign-settings", "admin" (also API keys and webhooks) or "security". */
   folder?: string;
   flash?: { msg?: string | null; err?: string | null };
   /** A newer GentleMail, for admins. */
@@ -187,7 +187,7 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
             className="nav-item mt-auto flex flex-col gap-1 border-t border-sidebar-border pt-3"
             style={{ "--i": 4 + FOLDERS.length } as React.CSSProperties}
           >
-            {/* Everything about campaigns in one group: Lists for people with the right, Settings (Amazon SES) for admins.
+            {/* Everything about campaigns in one group: Lists and Campaigns for people with the right, Settings (Amazon SES) for admins.
                 A light panel sets it apart, so its Settings reads as the campaigns' and not the app's. */}
             {(user.campaigns || user.role === "admin") && (
               <nav
@@ -200,6 +200,9 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
                 </span>
                 <NavItem href="/lists" active={folder === "lists"} icon={Newspaper}>
                   {t({ id: "shell.lists", message: "Lists" })}
+                </NavItem>
+                <NavItem href="/campaigns" active={folder === "campaigns"} icon={Megaphone}>
+                  {t({ id: "shell.campaigns_item", message: "Campaigns" })}
                 </NavItem>
                 {user.role === "admin" && (
                   <NavItem href="/campaigns/settings" active={folder === "campaign-settings"} icon={SlidersHorizontal}>

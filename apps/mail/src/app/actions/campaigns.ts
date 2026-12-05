@@ -1,0 +1,248 @@
+"use server";
+
+import { env } from "cloudflare:workers";
+import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
+import { type ActionResult, adminOnly, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
+import { checkCampaignPace, checkPaceSettings } from "@/lib/campaign-pace";
+import { countRecipients } from "@/lib/campaign-recipients";
+import { type Person, type Rendered, renderCampaign } from "@/lib/campaign-render";
+import { campaignFooter } from "@/lib/campaign-footer";
+import {
+  type VersionInput,
+  campaignSettings,
+  createCampaign,
+  deleteCampaign,
+  duplicateCampaign,
+  getCampaign,
+  isEditable,
+  saveCampaign,
+  saveCampaignSettings,
+} from "@/lib/campaigns";
+import { COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
+import { getMailboxForUser } from "@/lib/db";
+import { LOCALES, isLocale } from "@/lib/i18n";
+import { cleanName, parseFields } from "@/lib/lists";
+import { t } from "@lingui/core/macro";
+
+/*
+ * Campaigns: writing them, and their settings. Every function checks the Campaigns right (campaignsOnly), and admin
+ * for the instance's settings, whatever page it's posted from.
+ */
+
+const user = () => requestInfo.ctx.user!;
+const gone = () => fail(t({ id: "campaigns.gone", message: "This campaign no longer exists." }));
+const started = () => fail(t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }));
+
+/** An https address, or '' (http too for the button: some event pages are). */
+const cleanUrl = (s: string, allowHttp = false) => {
+  const v = s.trim().slice(0, 2000);
+  if (!v) return "";
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" || (allowHttp && u.protocol === "http:") ? u.toString() : null;
+  } catch {
+    return null;
+  }
+};
+
+export const createCampaignAction = serverAction([
+  campaignsOnly,
+  async (form: FormData): Promise<ActionResult> => {
+    const name = cleanName(text(form, "name"));
+    if (!name) return fail(t({ id: "campaigns.enter_name", message: "Give the campaign a name, such as December newsletter." }));
+    const template = text(form, "template");
+    const settings = await campaignSettings();
+    const id = await createCampaign({ name, userId: user().id, language: settings.language, template: template && template !== "blank" ? template : null });
+    return ok(t({ id: "campaigns.created", message: "Campaign created." }), { redirect: `/campaigns/${id}` });
+  },
+]);
+
+/** Reads one language's version from the editor's form. */
+async function readVersion(form: FormData, language: string): Promise<VersionInput | { error: string }> {
+  const raw = String(form.get(`html_${language}`) ?? "");
+  if (raw.length > COMPOSER_RAW_LIMIT) return { error: t({ id: "campaigns.too_long", message: "This campaign is too long. Make it shorter." }) };
+  const html = await cleanComposerHtml(raw);
+  const buttonUrl = cleanUrl(text(form, `button_url_${language}`), true);
+  if (buttonUrl === null) return { error: t({ id: "campaigns.button_url_invalid", message: "The button's link must be a web address starting with https://." }) };
+  return {
+    language,
+    subject: text(form, `subject_${language}`).replace(/[\r\n]+/g, " ").slice(0, 300),
+    preview: text(form, `preview_${language}`).slice(0, 300),
+    html,
+    text: composerText(html),
+    buttonLabel: text(form, `button_label_${language}`).slice(0, 80),
+    buttonUrl,
+  };
+}
+
+/** Saves a draft from the editor. Only drafts change; the Reply-To mailbox must be one the person can open. */
+export const saveCampaignAction = serverAction([
+  campaignsOnly,
+  async (form: FormData): Promise<ActionResult> => {
+    const id = text(form, "id");
+    const c = await getCampaign(id);
+    if (!c) return gone();
+    if (!isEditable(c.status)) return started();
+    const name = cleanName(text(form, "name"));
+    if (!name) return fail(t({ id: "campaigns.enter_name", message: "Give the campaign a name, such as December newsletter." }));
+
+    const languages = [...new Set(form.getAll("languages").map(String))].filter(isLocale);
+    if (!languages.length) return fail(t({ id: "campaigns.need_version", message: "Write the campaign in at least one language." }));
+    const defaultLanguage = text(form, "default_language");
+    if (!languages.includes(defaultLanguage as (typeof LOCALES)[number])) return fail(t({ id: "campaigns.default_missing", message: "The default language needs its own version." }));
+
+    // Replies go to a mailbox this person can open, or the one already chosen (another person may have picked it).
+    const reply = text(form, "reply_mailbox_id");
+    let replyMailboxId: string | null = null;
+    if (reply && reply !== "none") {
+      if (reply !== c.reply_mailbox_id && !(await getMailboxForUser(user(), reply)))
+        return fail(t({ id: "campaigns.reply_not_yours", message: "Choose a mailbox you can open for replies." }));
+      replyMailboxId = reply;
+    }
+    const sender = text(form, "sender_id");
+    let senderId: string | null = null;
+    if (sender && sender !== "none") {
+      if (!(await env.DB.prepare("SELECT 1 FROM senders WHERE id = ? AND status = 'verified'").bind(sender).first()))
+        return fail(t({ id: "campaigns.sender_unverified", message: "This sender isn't verified in Amazon SES yet." }));
+      senderId = sender;
+    }
+
+    const headerImage = cleanUrl(text(form, "header_image"));
+    if (headerImage === null) return fail(t({ id: "campaigns.image_invalid", message: "The header image must be a web address starting with https://." }));
+
+    const settings = await campaignSettings();
+    const pace = checkCampaignPace(text(form, "batch_size"), text(form, "interval_minutes"), settings.pace.limits);
+    if (!pace.ok) {
+      const { maxBatch, minInterval } = settings.pace.limits;
+      return fail(
+        pace.problem === "batch"
+          ? t({ id: "campaigns.pace_batch", message: `A batch is between 1 and ${maxBatch} people: admins set the limit.` })
+          : t({ id: "campaigns.pace_interval", message: `Leave at least ${minInterval} minutes between batches: admins set the limit.` }),
+      );
+    }
+
+    const listIds = [...new Set(form.getAll("list_ids").map(String))].slice(0, 500);
+    const versions: VersionInput[] = [];
+    for (const language of languages) {
+      const v = await readVersion(form, language);
+      if ("error" in v) return fail(v.error);
+      versions.push(v);
+    }
+    if (!(await saveCampaign(id, { name, senderId, replyMailboxId, defaultLanguage, headerImage, pace: pace.pace, listIds, versions }))) return started();
+    return ok(t({ id: "campaigns.saved", message: "Campaign saved." }));
+  },
+]);
+
+export const duplicateCampaignAction = serverAction([
+  campaignsOnly,
+  async (id: string): Promise<ActionResult> => {
+    const c = await getCampaign(id);
+    if (!c) return gone();
+    const copy = await duplicateCampaign(id, user().id, cleanName(t({ id: "campaigns.copy_name", message: `${c.name} (copy)` })));
+    return ok(t({ id: "campaigns.duplicated", message: "Duplicated: this is the new draft." }), { redirect: `/campaigns/${copy}` });
+  },
+]);
+
+export const deleteCampaignAction = serverAction([
+  campaignsOnly,
+  async (id: string): Promise<ActionResult> => {
+    const c = await getCampaign(id);
+    if (!c) return gone();
+    if (!(await deleteCampaign(id))) return fail(t({ id: "campaigns.delete_sending", message: "Cancel the campaign before deleting it." }));
+    return ok(t({ id: "campaigns.deleted", message: `${c.name} deleted.` }), { redirect: "/campaigns" });
+  },
+]);
+
+/** How many people a campaign to these lists would reach, while the lists are being chosen. */
+export const countRecipientsQuery = serverQuery([
+  campaignsOnly,
+  async (listIds: string[]): Promise<number> => countRecipients(env.DB, Array.isArray(listIds) ? listIds.map(String).slice(0, 500) : []),
+]);
+
+/**
+ * The campaign as one person will see it, from what's in the editor now (saved or not): one version, the variables
+ * filled with that subscriber's details (or none, to see the defaults), and the footer in their language.
+ */
+export const previewCampaignQuery = serverQuery(
+  [
+    campaignsOnly,
+    async (input: {
+      campaignId: string;
+      language: string;
+      subscriberId: string | null;
+      listName: string;
+      senderName: string;
+      headerImage: string;
+      subject: string;
+      preview: string;
+      html: string;
+      buttonLabel: string;
+      buttonUrl: string;
+    }): Promise<Rendered | null> => {
+      if (!input || typeof input.html !== "string" || input.html.length > COMPOSER_RAW_LIMIT) return null;
+      const html = await cleanComposerHtml(input.html);
+      let person: Person = { email: "anna@example.com", first_name: "", last_name: "", fields: {} };
+      let language: string | null = input.language;
+      if (input.subscriberId) {
+        // Only someone on one of this campaign's lists: the preview reads nobody else.
+        const s = await env.DB.prepare(
+          `SELECT s.email, s.first_name, s.last_name, s.language, s.fields FROM subscribers s
+           WHERE s.id = ? AND EXISTS (SELECT 1 FROM list_members lm JOIN campaign_lists cl ON cl.list_id = lm.list_id AND cl.campaign_id = ? WHERE lm.subscriber_id = s.id)`,
+        )
+          .bind(String(input.subscriberId), String(input.campaignId))
+          .first<{ email: string; first_name: string; last_name: string; language: string | null; fields: string }>();
+        if (s) {
+          person = { email: s.email, first_name: s.first_name, last_name: s.last_name, fields: parseFields(s.fields) };
+          language = s.language ?? language;
+        }
+      }
+      const settings = await campaignSettings();
+      const str = (v: unknown, max = 2000) => String(v ?? "").slice(0, max);
+      return renderCampaign(
+        {
+          subject: str(input.subject, 300),
+          preview: str(input.preview, 300),
+          html,
+          text: composerText(html),
+          buttonLabel: str(input.buttonLabel, 80),
+          buttonUrl: cleanUrl(str(input.buttonUrl), true) ?? "",
+          headerImage: cleanUrl(str(input.headerImage)) ?? "",
+        },
+        person,
+        campaignFooter(language, { listName: str(input.listName, 200), senderName: str(input.senderName, 200), postalAddress: settings.postalAddress, unsubscribeUrl: "#" }),
+      );
+    },
+  ],
+  { method: "POST" },
+);
+
+/* ---------- Campaigns → Settings (admins) ---------- */
+
+export const saveCampaignSettingsAction = serverAction([
+  adminOnly,
+  async (form: FormData): Promise<ActionResult> => {
+    const checked = checkPaceSettings({
+      batchSize: text(form, "batch_size"),
+      intervalMinutes: text(form, "interval_minutes"),
+      maxBatch: text(form, "max_batch"),
+      minInterval: text(form, "min_interval"),
+    });
+    if (!checked.ok) {
+      return fail(
+        {
+          max_batch: t({ id: "campaign_settings.max_batch_invalid", message: "The largest batch is between 1 and 100 people." }),
+          min_interval: t({ id: "campaign_settings.min_interval_invalid", message: "The shortest wait between batches is at least 1 minute." }),
+          batch: t({ id: "campaign_settings.batch_invalid", message: "The default batch can't be larger than the largest batch." }),
+          interval: t({ id: "campaign_settings.interval_invalid", message: "The default wait can't be shorter than the shortest wait." }),
+        }[checked.problem],
+      );
+    }
+    const language = text(form, "language");
+    await saveCampaignSettings({
+      postalAddress: String(form.get("postal_address") ?? "").trim().replace(/\r\n/g, "\n").slice(0, 500),
+      pace: checked.settings,
+      language: isLocale(language) ? language : "en",
+    });
+    return ok(t({ id: "campaign_settings.saved", message: "Campaign settings saved." }));
+  },
+]);

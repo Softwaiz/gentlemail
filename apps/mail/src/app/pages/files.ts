@@ -2,7 +2,9 @@ import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { notFound } from "@/app/http";
 import { type AttachmentRow, getHtmlBody, getMailboxForUser, getMessageForUser, listAttachments } from "@/lib/db";
-import { readHeaderImage } from "@/lib/campaign-image";
+import { isUploadedImage, readHeaderImage } from "@/lib/campaign-image";
+import { PIXEL, campaignImageOf, recordOpen } from "@/lib/campaign-opens";
+import { readOpen } from "@/lib/list-links";
 import { escapeHtml, htmlHasOwnColors } from "@/lib/util";
 
 const disposition = (type: "inline" | "attachment", filename: string) => {
@@ -78,6 +80,40 @@ export const imageResponse = (image: { body: ReadableStream; size: number; type:
       "Cross-Origin-Resource-Policy": "cross-origin",
     },
   });
+
+/**
+ * GET /o/:token: one person's campaign image, when the campaign records opens (item 28). It answers with the image
+ * itself (Gmail's proxy keeps what it's given), or an invisible 1×1 GIF when the campaign has none, and records the
+ * load after answering. It never fails and says nothing: a made-up or changed token gets the image (or the pixel) and
+ * records nothing, and the answer holds no campaign or subscriber details. No cookie is read or set.
+ */
+export async function openHandler({ params, request, cf }: RequestInfo) {
+  const token = String(params.token ?? "");
+  const head = request.method === "HEAD";
+  const claim = await readOpen(token);
+  if (claim && !head) cf.waitUntil(recordOpen(env.DB, claim, Date.now()).catch((e) => console.error("open not recorded", e)));
+  try {
+    // A made-up or changed token gets the invisible image only: it never reads a campaign.
+    if (claim?.image) {
+      // The image the email was sent with, by its own id: it stays after the campaign is deleted.
+      const image = await readHeaderImage(claim.campaignId, claim.image);
+      if (image) return imageResponse(image, head, "private, no-store, max-age=0");
+    }
+    const c = claim && !claim.image ? await campaignImageOf(env.DB, claim.campaignId) : null;
+    if (c && isUploadedImage(c.header_image)) {
+      const image = await readHeaderImage(c.id, c.header_image);
+      if (image) return imageResponse(image, head, "private, no-store, max-age=0");
+    } else if (c && /^https:\/\//i.test(c.header_image)) {
+      // A campaign that kept an image address from before uploads: the image is somewhere else.
+      return new Response(null, { status: 302, headers: { Location: c.header_image, "Cache-Control": "private, no-store, max-age=0" } });
+    }
+  } catch (e) {
+    console.error("open image", e);
+  }
+  return new Response(head ? null : PIXEL, {
+    headers: { "Content-Type": "image/gif", "Content-Length": String(PIXEL.byteLength), "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff" },
+  });
+}
 
 /** GET /raw/:id — original .eml */
 export async function rawHandler({ params, ctx }: RequestInfo) {

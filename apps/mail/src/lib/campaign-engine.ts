@@ -23,6 +23,8 @@ export type EngineDeps = {
   sleep: (ms: number) => Promise<void>;
   /** The instance's public address, which header images are loaded from (/campaign-image/…). */
   base: string;
+  /** The address one person's email loads its image from when the campaign records opens (list-links.ts, /o/<token>). */
+  openUrl: (c: { campaignId: string; subscriberId: string }) => Promise<string>;
   /** The signed unsubscribe link for one person (list-links.ts). */
   unsubscribeUrl: (c: { subscriberId: string; listId: string; campaignId: string }) => Promise<string>;
   /** The footer in the person's language (campaign-footer.ts). */
@@ -40,6 +42,7 @@ type Campaign = {
   reply_mailbox_id: string | null;
   default_language: string;
   header_image: string;
+  track_opens: number;
   batch_size: number | null;
   interval_minutes: number | null;
   scheduled_at: number | null;
@@ -277,8 +280,20 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
     try {
       unsubscribeUrl = await deps.unsubscribeUrl({ subscriberId: p.subscriber_id, listId: p.list_id, campaignId: id });
       const footer = deps.footer(p.language, { listName: p.list_name, senderName: sender.name || sender.email, postalAddress: postal, unsubscribeUrl });
+      // Opens recorded: the image (or an invisible one) loads from this person's own address. Otherwise the shared one.
+      const uploaded = c.header_image && !/^https?:\/\//i.test(c.header_image) ? c.header_image : undefined;
+      const own = c.track_opens ? await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) }) : "";
       mail = renderCampaign(
-        { subject: v.subject, preview: v.preview, html: v.html, text: v.text, buttonLabel: v.button_label, buttonUrl: v.button_url, headerImage: headerImageUrl(deps.base, c.id, c.header_image) },
+        {
+          subject: v.subject,
+          preview: v.preview,
+          html: v.html,
+          text: v.text,
+          buttonLabel: v.button_label,
+          buttonUrl: v.button_url,
+          headerImage: c.header_image && own ? own : headerImageUrl(deps.base, c.id, c.header_image),
+          pixel: own,
+        },
         { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) },
         footer,
       );

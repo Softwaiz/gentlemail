@@ -130,9 +130,9 @@ const safeUrl = (url: string) => /^https:\/\//i.test(url.trim()) || /^http:\/\//
 /**
  * The whole email for one person: subject, HTML and plain text, variables filled. The layout is a single column of
  * inline styles, the only styling mail clients keep. Without a footer (the editor's preview of the content alone) none
- * is drawn.
+ * is drawn. `pixel`: where an invisible 1×1 image loads from, for a campaign that records opens and has no header image.
  */
-export function renderCampaign(c: VersionContent & { headerImage?: string }, person: Person, footer?: Footer): Rendered {
+export function renderCampaign(c: VersionContent & { headerImage?: string; pixel?: string }, person: Person, footer?: Footer): Rendered {
   const subject = fill(c.subject, person, false).replace(/[\r\n]+/g, " ").trim();
   const preview = fill(c.preview, person, false).trim();
   const body = fill(c.html, person, true);
@@ -162,6 +162,9 @@ export function renderCampaign(c: VersionContent & { headerImage?: string }, per
         `</div>`,
     );
   }
+  // An invisible 1×1 image, for a campaign that records opens and has no header image to load.
+  const pixel = safeUrl(c.pixel ?? "");
+  if (pixel && !image) parts.push(`<img src="${escapeHtml(pixel)}" alt="" width="1" height="1" style="display:block;width:1px;height:1px;border:0;margin:0">`);
   parts.push("</div>");
 
   const textParts = [fill(c.text, person, false).trim()];

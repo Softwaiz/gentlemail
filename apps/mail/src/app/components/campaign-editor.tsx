@@ -15,6 +15,7 @@ import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/app/components/ui/dropdown-menu";
 import { Input } from "@/app/components/ui/input";
+import { Switch } from "@/app/components/ui/switch";
 import { Hint } from "@/app/components/ui/tooltip";
 import type { Rendered } from "@/lib/campaign-render";
 import { dateLocale } from "@/lib/util";
@@ -43,6 +44,8 @@ export type CampaignEditorProps = {
     headerImage: string;
     /** Where the page shows it from. */
     headerImageSrc: string;
+    /** Each email loads its image from its own address, and the first load is recorded. Off by default. */
+    trackOpens: boolean;
     batchSize: number | null;
     intervalMinutes: number | null;
   };
@@ -354,6 +357,15 @@ export function CampaignEditor(p: CampaignEditorProps) {
                 />
               </Field>
               <CampaignHeaderImage campaignId={p.campaign.id} image={p.campaign.headerImage} src={p.campaign.headerImageSrc} editable={!ro} />
+              <label className="flex items-start gap-3 text-sm">
+                <Switch name="track_opens" defaultChecked={p.campaign.trackOpens} disabled={ro} className="mt-0.5" />
+                <span>
+                  <span className="font-medium">{t({ id: "campaigns.track_opens", message: "Track opens" })}</span>
+                  <span className="block text-muted-foreground">
+                    {t({ id: "campaigns.track_opens_hint", message: "Off by default. Each email loads its header image (or an invisible one) from an address of its own, and the first time it loads counts as opened. Approximate: Apple Mail loads images in advance, Gmail loads them once, many apps block them." })}
+                  </span>
+                </span>
+              </label>
             </div>
             <fieldset className="grid gap-2" disabled={ro}>
               <legend className="mb-1.5 text-sm font-medium">{t({ id: "campaigns.pace", message: "Pace" })}</legend>

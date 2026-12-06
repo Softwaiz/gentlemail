@@ -1,10 +1,10 @@
 "use client";
 
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { $getRoot, $getSelection, $isRangeSelection } from "lexical";
+import { $createRangeSelection, $getNodeByKey, $getRoot, $getSelection, $isRangeSelection, $isTextNode, $setSelection, type BaseSelection } from "lexical";
 import { Braces, Eye, Plus, RefreshCw, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { countRecipientsQuery, previewCampaignQuery, saveCampaignAction } from "@/app/actions/campaigns";
 import { FormError, useServerAction } from "@/app/components/action-form";
 import { CampaignHeaderImage } from "@/app/components/campaign-header-image";
@@ -13,10 +13,11 @@ import { Field } from "@/app/components/section";
 import { RichEditor } from "@/app/components/rich-editor";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/app/components/ui/dropdown-menu";
 import { Input } from "@/app/components/ui/input";
 import { Switch } from "@/app/components/ui/switch";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/app/components/ui/dropdown-menu";
 import { Hint } from "@/app/components/ui/tooltip";
+import { type EditorVariable, endsWithBraces, VariablePicker } from "@/app/components/variable-picker";
 import type { Rendered } from "@/lib/campaign-render";
 import { dateLocale } from "@/lib/util";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,7 @@ import { plural, t } from "@lingui/core/macro";
 export const EDITOR_FORM = "campaign-form";
 
 export type EditorVersion = { language: string; subject: string; preview: string; html: string; buttonLabel: string; buttonUrl: string };
-export type EditorVariable = { key: string; label: string };
+export type { EditorVariable } from "@/app/components/variable-picker";
 
 export type CampaignEditorProps = {
   campaign: {
@@ -70,79 +71,176 @@ export type CampaignEditorProps = {
   editable: boolean;
 };
 
-/** How a variable is written. Kept out of messages, where braces mean something. */
-const variable = (key: string) => `{{${key}}}`;
-const EXAMPLE = '{{first_name | "there"}}';
 /** In the page's language, the same on the server and in the browser (no flash when the page takes over). */
 const num = (n: number) => n.toLocaleString(dateLocale());
 
-/** The variables menu: picks one, and `onPick` puts it where the cursor is. */
-function VariableMenu({ fields, onPick, label }: { fields: EditorVariable[]; onPick: (token: string) => void; label: string }) {
-  const builtIn: EditorVariable[] = [
-    { key: "first_name", label: t({ id: "campaigns.var_first_name", message: "First name" }) },
-    { key: "last_name", label: t({ id: "campaigns.var_last_name", message: "Last name" }) },
-    { key: "email", label: t({ id: "campaigns.var_email", message: "Email" }) },
-  ];
-  const item = (v: EditorVariable) => (
-    <DropdownMenuItem key={v.key} onSelect={() => onPick(variable(v.key))}>
-      <span className="flex-1">{v.label}</span>
-      <code className="font-mono text-xs text-muted-foreground">{variable(v.key)}</code>
-    </DropdownMenuItem>
-  );
-  return (
-    <DropdownMenu modal={false}>
-      <Hint label={label}>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={label} className="rounded-full">
-            <Braces />
-          </Button>
-        </DropdownMenuTrigger>
-      </Hint>
-      <DropdownMenuContent align="end" className="min-w-60">
-        <DropdownMenuLabel>{t({ id: "campaigns.variables", message: "Variables" })}</DropdownMenuLabel>
-        {builtIn.map(item)}
-        {fields.length > 0 && <DropdownMenuSeparator />}
-        {fields.map(item)}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** Inside the rich editor: the same menu, inserting at the cursor (or at the end when the editor has none). */
-function EditorVariables({ fields }: { fields: EditorVariable[] }) {
+/** The Variable button in the message's toolbar: the picker, inserting where the cursor was. */
+function ToolbarVariable({ fields }: { fields: EditorVariable[] }) {
   const [editor] = useLexicalComposerContext();
-  const pick = (token: string) =>
-    editor.update(() => {
-      const sel = $getSelection();
-      if ($isRangeSelection(sel)) sel.insertText(token);
-      else $getRoot().selectEnd().insertText(token);
-    });
+  const [open, setOpen] = useState(false);
+  const kept = useRef<BaseSelection | null>(null);
+  const label = t({ id: "campaigns.insert_variable", message: "Insert a variable" });
   return (
-    <div className="flex items-center justify-end gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
-      <span>
-        {t({ id: "campaigns.variables_hint", message: "A default for people without it:" })} <code className="font-mono">{EXAMPLE}</code>
-      </span>
-      <VariableMenu fields={fields} onPick={pick} label={t({ id: "campaigns.insert_variable", message: "Insert a variable" })} />
-    </div>
+    <VariablePicker
+      open={open}
+      onOpenChange={(o) => {
+        // The picker takes the focus: keep where the cursor was, to insert there.
+        if (o) kept.current = editor.getEditorState().read(() => $getSelection()?.clone() ?? null);
+        setOpen(o);
+        if (!o) editor.focus();
+      }}
+      fields={fields}
+      onInsert={(token) =>
+        editor.update(() => {
+          const sel = kept.current;
+          if ($isRangeSelection(sel) && $getNodeByKey(sel.anchor.key)?.isAttached() && $getNodeByKey(sel.focus.key)?.isAttached()) {
+            $setSelection(sel);
+            sel.insertText(token);
+          } else $getRoot().selectEnd().insertText(token);
+        })
+      }
+      trigger={
+        <Button type="button" variant="ghost" size="sm" onMouseDown={(e) => e.preventDefault()} aria-label={label} className="h-7 gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground">
+          <Braces className="size-3.5" /> {t({ id: "campaigns.variable", message: "Variable" })}
+        </Button>
+      }
+    />
   );
 }
 
-/** A text input with the variables menu, inserting where the cursor is. */
-function VariableInput({ name, defaultValue, fields, disabled, placeholder, label }: { name: string; defaultValue: string; fields: EditorVariable[]; disabled?: boolean; placeholder?: string; label: string }) {
+/** Typing {{ in the message opens the picker at the cursor; what's picked replaces the {{. */
+function BracesInEditor({ fields }: { fields: EditorVariable[] }) {
+  const [editor] = useLexicalComposerContext();
+  const [open, setOpen] = useState(false);
+  const at = useRef<{ key: string; offset: number } | null>(null);
+  const caret = useRef<DOMRect | null>(null);
+  useEffect(
+    () =>
+      editor.registerUpdateListener(({ editorState, prevEditorState, dirtyLeaves, tags }) => {
+        if (!dirtyLeaves.size || tags.has("historic") || tags.has("paste")) return;
+        const typed = (state: typeof editorState) =>
+          state.read(() => {
+            const sel = $getSelection();
+            if (!$isRangeSelection(sel) || !sel.isCollapsed() || sel.anchor.type !== "text") return null;
+            const node = sel.anchor.getNode();
+            return endsWithBraces(node.getTextContent().slice(0, sel.anchor.offset)) ? { key: node.getKey(), offset: sel.anchor.offset } : null;
+          });
+        const now = typed(editorState);
+        if (!now || typed(prevEditorState)) return;
+        at.current = now;
+        const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
+        caret.current = range?.getBoundingClientRect() ?? null;
+        setOpen(true);
+      }),
+    [editor],
+  );
+  return (
+    <VariablePicker
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) editor.focus();
+      }}
+      anchor={() => caret.current ?? new DOMRect()}
+      fields={fields}
+      onInsert={(token) =>
+        editor.update(() => {
+          const where = at.current;
+          const node = where ? $getNodeByKey(where.key) : null;
+          if (where && $isTextNode(node) && node.isAttached() && node.getTextContent().slice(where.offset - 2, where.offset) === "{{") {
+            const sel = $createRangeSelection();
+            sel.anchor.set(where.key, where.offset - 2, "text");
+            sel.focus.set(where.key, where.offset, "text");
+            $setSelection(sel);
+            sel.insertText(token);
+          } else $getRoot().selectEnd().insertText(token);
+        })
+      }
+    />
+  );
+}
+
+/** A text input where variables go: typing {{ or the { } button opens the picker, which puts one where the cursor is. */
+function VariableInput({
+  name,
+  defaultValue,
+  fields,
+  disabled,
+  placeholder,
+  label,
+  type,
+  maxLength = 300,
+}: {
+  name: string;
+  defaultValue: string;
+  fields: EditorVariable[];
+  disabled?: boolean;
+  placeholder?: string;
+  label: string;
+  type?: string;
+  maxLength?: number;
+}) {
   const input = useRef<HTMLInputElement>(null);
-  const pick = (token: string) => {
+  const [open, setOpen] = useState(false);
+  // Where to insert: [start, end) of what's replaced (the {{ just typed, or the selection).
+  const span = useRef<[number, number]>([0, 0]);
+  const caretRect = () => {
+    const r = input.current?.getBoundingClientRect() ?? new DOMRect();
+    return new DOMRect(r.left, r.top, Math.min(r.width, 288), r.height);
+  };
+  const keep = () => {
     const el = input.current;
     if (!el) return;
     const at = el.selectionStart ?? el.value.length;
-    const end = el.selectionEnd ?? at;
-    el.value = el.value.slice(0, at) + token + el.value.slice(end);
-    el.focus();
-    el.setSelectionRange(at + token.length, at + token.length);
+    span.current = [at, el.selectionEnd ?? at];
   };
+  const insert = (token: string) => {
+    const el = input.current;
+    if (!el) return;
+    const [a, b] = span.current;
+    el.value = el.value.slice(0, a) + token + el.value.slice(b);
+    el.focus();
+    el.setSelectionRange(a + token.length, a + token.length);
+  };
+  const buttonLabel = t({ id: "campaigns.insert_variable", message: "Insert a variable" });
   return (
     <div className="flex items-center gap-1">
-      <Input ref={input} name={name} defaultValue={defaultValue} disabled={disabled} placeholder={placeholder} aria-label={label} maxLength={300} />
-      {!disabled && <VariableMenu fields={fields} onPick={pick} label={t({ id: "campaigns.insert_variable", message: "Insert a variable" })} />}
+      <Input
+        ref={input}
+        name={name}
+        type={type}
+        defaultValue={defaultValue}
+        disabled={disabled}
+        placeholder={placeholder}
+        aria-label={label}
+        maxLength={maxLength}
+        onInput={(e) => {
+          const el = e.currentTarget;
+          const at = el.selectionStart ?? el.value.length;
+          if ((e.nativeEvent as InputEvent).inputType === "insertText" && endsWithBraces(el.value.slice(0, at))) {
+            span.current = [at - 2, at];
+            setOpen(true);
+          }
+        }}
+      />
+      {!disabled && (
+        <VariablePicker
+          open={open}
+          onOpenChange={(o) => {
+            if (o) keep();
+            setOpen(o);
+            if (!o) input.current?.focus();
+          }}
+          anchor={caretRect}
+          fields={fields}
+          onInsert={insert}
+          trigger={
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={buttonLabel} title={buttonLabel} className="rounded-full">
+              <Braces />
+            </Button>
+          }
+        />
+      )}
     </div>
   );
 }
@@ -173,8 +271,11 @@ export function CampaignEditor(p: CampaignEditorProps) {
   };
 
   const refreshPreview = () => {
-    const data = new FormData(form.current!);
-    const s = (k: string) => String(data.get(k) ?? "");
+    // Read from the fields themselves: once a campaign has started they're disabled, and FormData leaves those out.
+    const s = (k: string) => {
+      const el = form.current?.elements.namedItem(k);
+      return el && "value" in el ? String(el.value) : "";
+    };
     startPreview(async () => {
       const r = await previewCampaignQuery({
         campaignId: p.campaign.id,
@@ -291,17 +392,24 @@ export function CampaignEditor(p: CampaignEditorProps) {
                 <div className="grid gap-1.5">
                   <span className="text-sm font-medium">{t({ id: "campaigns.body", message: "Message" })}</span>
                   <div className={cn("overflow-hidden rounded-md border bg-background", ro && "pointer-events-none opacity-70")}>
-                    <RichEditor name={`html_${v}`} initialHtml={init.html} headings label={t({ id: "campaigns.body", message: "Message" })} bodyClassName="min-h-64">
-                      {!ro && <EditorVariables fields={p.fields} />}
+                    <RichEditor
+                      name={`html_${v}`}
+                      initialHtml={init.html}
+                      headings
+                      label={t({ id: "campaigns.body", message: "Message" })}
+                      bodyClassName="min-h-64"
+                      toolbarEnd={!ro && <ToolbarVariable fields={p.fields} />}
+                    >
+                      {!ro && <BracesInEditor fields={p.fields} />}
                     </RichEditor>
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label={t({ id: "campaigns.button_label", message: "Button" })} hint={t({ id: "campaigns.button_hint", message: "Optional: a button after the message." })}>
-                    <Input name={`button_label_${v}`} defaultValue={init.buttonLabel} disabled={ro} maxLength={80} placeholder={t({ id: "campaigns.button_placeholder", message: "Read more" })} />
+                    <VariableInput name={`button_label_${v}`} defaultValue={init.buttonLabel} fields={p.fields} disabled={ro} maxLength={80} placeholder={t({ id: "campaigns.button_placeholder", message: "Read more" })} label={t({ id: "campaigns.button_label", message: "Button" })} />
                   </Field>
                   <Field label={t({ id: "campaigns.button_url", message: "Button link" })}>
-                    <Input name={`button_url_${v}`} type="url" defaultValue={init.buttonUrl} disabled={ro} placeholder={"https://"} />
+                    <VariableInput name={`button_url_${v}`} type="url" defaultValue={init.buttonUrl} fields={p.fields} disabled={ro} placeholder={"https://"} label={t({ id: "campaigns.button_url", message: "Button link" })} />
                   </Field>
                 </div>
               </div>
@@ -316,7 +424,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
             <Field label={t({ id: "campaigns.name", message: "Name" })} hint={t({ id: "campaigns.name_hint", message: "For your team only: subscribers never see it." })}>
               <Input name="name" defaultValue={p.campaign.name} required maxLength={120} disabled={ro} />
             </Field>
-            <fieldset className="grid gap-2" disabled={ro}>
+            <fieldset className="grid gap-2 outline-none" disabled={ro} data-goto="list_ids" tabIndex={-1}>
               <legend className="mb-1.5 text-sm font-medium">{t({ id: "campaigns.lists", message: "Lists" })}</legend>
               {p.lists.length === 0 && <p className="text-sm text-muted-foreground">{t({ id: "campaigns.no_lists", message: "No lists yet. Create one in Lists first." })}</p>}
               <div className="grid gap-2">
@@ -392,11 +500,11 @@ export function CampaignEditor(p: CampaignEditorProps) {
       {/* The preview, as one person will see it. */}
       <aside className="min-w-0 xl:sticky xl:top-6 xl:self-start" aria-labelledby="campaign-preview">
         <div className="rounded-lg border bg-card">
-          <div className="grid gap-3 px-4 pt-4 pb-3">
+          <div className="grid grid-cols-1 gap-3 px-4 pt-4 pb-3">
             <h2 id="campaign-preview" className="flex items-center gap-2 text-base font-semibold">
               <Eye className="size-4" aria-hidden="true" /> {t({ id: "campaigns.preview", message: "Preview" })}
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <div className="min-w-0 flex-1">
                 <FormSelect
                   name="preview_person"

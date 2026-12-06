@@ -20,7 +20,7 @@ A **campaign** is one email, written once and sent to one or more [lists](/docs/
 - **Replies go to**: a mailbox. There's no default, and only mailboxes you can open are offered. Replies land there, whatever address the campaign is sent from.
 - **Pace**: leave it empty for the instance's default, or go slower (see [Pace](#pace)). Each of its two fields can stay empty on its own: that one is the default.
 
-**Save** keeps the draft. Above the editor, **Before it can be sent** lists what's still missing: lists, a sender, the Reply-To mailbox, a subject and a message in every language, and the postal address (set by an admin).
+**Save** keeps the draft. Above the editor, **Before it can be sent** lists what's still missing: lists, a sender, the Reply-To mailbox, a subject and a message in every language, and the postal address (set by an admin). **Send…** says the same while something's missing: click it for the list, each item taking you to its field. It follows what's saved, so after a change, **Save**, then **Send…**.
 
 **⋮ → Duplicate** makes a new draft with the same content, lists and settings, from any campaign, sent or not. **⋮ → Delete** removes a campaign that isn't going out.
 
@@ -41,7 +41,7 @@ The subject, the message and the button can greet each person by name:
 
 Give a default for people without the value: `{{first_name | "there"}}` writes "there" when someone has no first name. A variable nobody has, or one mistyped, is left out: nobody ever sees `{{…}}` in their email. Values are inserted as text, never as formatting.
 
-The **{ }** button next to the subject and under the message inserts a variable where the cursor is. **Preview** shows the campaign as one of the people on the chosen lists (or as someone with no details, to see the defaults), with the version they'd get (its tab opens if it isn't the one you're on) and their footer. Variables work in the button's link too, after the address (`https://example.com/r/{{email}}`), each value encoded so it stays part of the link.
+Typing `{{` in the subject, the message or the button opens a short list of the variables where you're typing: type to narrow it, pick one, then give what people without it get (or leave it empty). It's written in for you, such as `{{first_name | "there"}}`. **Variable** in the message's toolbar, and the **{ }** button next to the other fields, open the same list. **Preview** shows the campaign as one of the people on the chosen lists (or as someone with no details, to see the defaults), with the version they'd get (its tab opens if it isn't the one you're on) and their footer. Variables work in the button's link too, after the address (`https://example.com/r/{{email}}`), each value encoded so it stays part of the link.
 
 ## Who gets it
 

@@ -142,6 +142,7 @@ export function RichEditor({
   bodyClassName = "min-h-72",
   autoFocus = false,
   headings = false,
+  toolbarEnd,
   children,
 }: {
   name?: string;
@@ -151,6 +152,8 @@ export function RichEditor({
   bodyClassName?: string;
   autoFocus?: boolean;
   headings?: boolean;
+  /** More toolbar buttons, after the formatting (campaigns: Variable). Inside the editor, so they can use it. */
+  toolbarEnd?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const area = useRef<HTMLDivElement>(null);
@@ -165,7 +168,7 @@ export function RichEditor({
           onError: (e: Error) => console.error(e),
         }}
       >
-        <Toolbar headings={headings} />
+        <Toolbar headings={headings} end={toolbarEnd} />
         <div ref={area} className="relative">
           <RichTextPlugin
             contentEditable={
@@ -363,7 +366,7 @@ function readFormats(): Formats {
   };
 }
 
-function Toolbar({ headings }: { headings: boolean }) {
+function Toolbar({ headings, end }: { headings: boolean; end?: React.ReactNode }) {
   const [editor] = useLexicalComposerContext();
   const [formats, setFormats] = useState<Formats>(NO_FORMATS);
   const [mod, setMod] = useState("Ctrl+");
@@ -516,6 +519,7 @@ function Toolbar({ headings }: { headings: boolean }) {
           ))}
         </div>
       ))}
+      {end && <div className="ml-1 flex shrink-0 items-center border-l pl-1.5">{end}</div>}
     </div>
   );
 }

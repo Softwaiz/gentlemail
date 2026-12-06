@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck, Pause, Play, Plus } from "lucide-react";
 import { pauseCampaignAction, resumeCampaignAction } from "@/app/actions/campaign-sending";
 import { createCampaignAction } from "@/app/actions/campaigns";
 import { ActionButton, FormDialog } from "@/app/components/action-form";
+import { SendBlocked } from "@/app/components/campaign-send-blocked";
 import { SendDialog, type SendDialogProps } from "@/app/components/campaign-send-dialog";
 import { BottomBar, tableCard } from "@/app/components/bottom-bar";
 import { CampaignEditor, type CampaignEditorProps, EDITOR_FORM } from "@/app/components/campaign-editor";
@@ -346,7 +347,7 @@ export function CampaignView({ status, problems, editor, send, progress }: Campa
   );
   const main =
     status === "draft" ? (
-      send && <SendDialog {...send} ready={!problems.length} />
+      send && (problems.length ? <SendBlocked reasons={problems.map((p) => ({ problem: p, text: problemText(p) }))} /> : <SendDialog {...send} ready />)
     ) : status === "sending" || status === "scheduled" ? (
       <ActionButton action={pauseCampaignAction} args={[id]} className="max-md:w-full">
         <Pause /> {t({ id: "campaigns.pause", message: "Pause" })}

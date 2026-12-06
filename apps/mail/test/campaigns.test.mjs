@@ -534,6 +534,18 @@ describe("fixes from review", () => {
   });
 });
 
+describe("send button", () => {
+  test("a draft that can't go yet says why from Send…, instead of a button that does nothing", async () => {
+    const id = await newCampaign("Not ready");
+    const html = await (await page(`/campaigns/${id}`, CAMPAIGNER)).text();
+    assert.match(html, /data-testid="send-blocked"/);
+    assert.match(html, /aria-disabled="true"/);
+    // The reasons travel with it, so the popover can list them.
+    assert.match(html, /Choose at least one list\./);
+    assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>[^<]*<svg[^>]*lucide-send/);
+  });
+});
+
 describe("header image", () => {
   test("a PNG, JPEG, GIF or WebP up to 2 MB is kept and served to anyone, with a long cache and nothing else", async () => {
     const id = await newCampaign("Pictured");

@@ -41,7 +41,7 @@ export function FormSelect({
   );
   return (
     <Select name={name} defaultValue={defaultValue} disabled={disabled} required={required} onValueChange={onValueChange}>
-      <SelectTrigger id={id} aria-label={ariaLabel} className={cn("w-full", className)}>
+      <SelectTrigger id={id} aria-label={ariaLabel} className={cn("w-full min-w-0 *:data-[slot=select-value]:block! *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate", className)}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

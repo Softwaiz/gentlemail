@@ -271,8 +271,11 @@ export function CampaignEditor(p: CampaignEditorProps) {
   };
 
   const refreshPreview = () => {
-    const data = new FormData(form.current!);
-    const s = (k: string) => String(data.get(k) ?? "");
+    // Read from the fields themselves: once a campaign has started they're disabled, and FormData leaves those out.
+    const s = (k: string) => {
+      const el = form.current?.elements.namedItem(k);
+      return el && "value" in el ? String(el.value) : "";
+    };
     startPreview(async () => {
       const r = await previewCampaignQuery({
         campaignId: p.campaign.id,
@@ -497,11 +500,11 @@ export function CampaignEditor(p: CampaignEditorProps) {
       {/* The preview, as one person will see it. */}
       <aside className="min-w-0 xl:sticky xl:top-6 xl:self-start" aria-labelledby="campaign-preview">
         <div className="rounded-lg border bg-card">
-          <div className="grid gap-3 px-4 pt-4 pb-3">
+          <div className="grid grid-cols-1 gap-3 px-4 pt-4 pb-3">
             <h2 id="campaign-preview" className="flex items-center gap-2 text-base font-semibold">
               <Eye className="size-4" aria-hidden="true" /> {t({ id: "campaigns.preview", message: "Preview" })}
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <div className="min-w-0 flex-1">
                 <FormSelect
                   name="preview_person"

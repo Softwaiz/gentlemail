@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { type Pace, type PaceSettings, readPaceSettings } from "./campaign-pace";
-import { type Condition, conditionsOf, fieldsOf, usable } from "./campaign-conditions";
+import { type Condition, conditionsOf, fieldsOf, kindOf, usable } from "./campaign-conditions";
 import { countRecipients } from "./campaign-recipients";
 import { copyHeaderImage, isUploadedImage } from "./campaign-image";
 import { readyTemplate } from "./campaign-templates";
@@ -267,6 +267,8 @@ export type SendProblem =
   | "no_recipients"
   /** People are on the lists, but none matches the conditions. */
   | "no_match"
+  /** A condition on a field of these lists has no value, or one that doesn't fit (it would be ignored: more people). */
+  | "condition_incomplete"
   | "no_sender"
   | "no_reply"
   | "no_subject"
@@ -285,12 +287,16 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
     c.reply_mailbox_id ? env.DB.prepare("SELECT 1 AS ok FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first() : null,
   ]);
   const recipients = await countRecipients(env.DB, listIds, conditions);
+  const fields = conditions.length ? await fieldsOf(env.DB, listIds) : [];
   const problems: SendProblem[] = [];
   if (!listIds.length) problems.push("no_lists");
   else if (!recipients) {
-    const narrowed = conditions.length && (await fieldsOf(env.DB, listIds).then((f) => conditions.some((k) => usable(k, f))));
+    const narrowed = conditions.some((k) => usable(k, fields));
     problems.push(narrowed && (await countRecipients(env.DB, listIds)) ? "no_match" : "no_recipients");
   }
+  // A condition left half-written would be ignored and the campaign would reach more people than meant: it stops
+  // the send. One on a field these lists don't have any more is shown struck through and ignored, as the PRD says.
+  if (conditions.some((k) => kindOf(k.field, fields) && !usable(k, fields))) problems.push("condition_incomplete");
   if (!sender) problems.push("no_sender");
   if (!reply) problems.push("no_reply");
   if (!versions.length || versions.some((v) => !v.subject.trim())) problems.push("no_subject");

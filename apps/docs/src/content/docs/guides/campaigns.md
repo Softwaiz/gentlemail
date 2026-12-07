@@ -69,7 +69,7 @@ Each condition is a field, a comparison and a value:
 
 Text is compared without regard to case or spaces at the ends: "Female", "female " and "FEMALE" all match "is female". Someone without a value doesn't match "is", and does match "isn't". The fields offered are those of the lists chosen; set them on each subscriber by hand, by [CSV import](/docs/guides/lists/) or through the [API](/docs/api/lists/).
 
-The count follows the conditions as you change them: "430 people, of 1,240 on these lists". **Preview as** offers only people who match. When nobody matches, **Before it can be sent** says so.
+The count follows the conditions as you change them: "430 people, of 1,240 on these lists". **Preview as** offers only people who match. When nobody matches, **Before it can be sent** says so. A condition left without a value (or with one that doesn't fit, such as letters for a number) stops the campaign from being sent until you finish or remove it: ignoring it would send to more people than you meant.
 
 - Who gets it is decided **when sending starts**: someone whose details change afterwards isn't added or removed.
 - A condition on a field none of the chosen lists has any more (a list taken off, a field deleted) is shown struck through and ignored. It stays saved until you remove it.

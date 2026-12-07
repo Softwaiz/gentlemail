@@ -214,6 +214,16 @@ describe("campaigns with conditions", () => {
     assert.equal((await stored(id)).length, 1);
   });
 
+  test("a condition left without a valid value stops the send instead of being ignored", async () => {
+    const id = await newCampaign("Half written");
+    await save(id, [{ field: "seats", op: "more", value: "" }]);
+    const html = await (await request(`/campaigns/${id}`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.ok(html.includes("Give every condition a value, or remove it."));
+    await save(id, [{ field: "seats", op: "more", value: "10" }]);
+    const fixed = await (await request(`/campaigns/${id}`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.ok(!fixed.includes("Give every condition a value, or remove it."));
+  });
+
   test("the editor's count follows the conditions, with the people to preview as", async () => {
     const r = await query("countRecipientsQuery", [["cust"], [{ field: "plan", op: "one_of", value: "pro, team" }]]);
     assert.equal(r.recipients, 5);

@@ -20,6 +20,7 @@ const FIELD: Partial<Record<SendProblem, string>> = {
   no_lists: "list_ids",
   no_recipients: "list_ids",
   no_match: "conditions",
+  condition_incomplete: "conditions",
   no_sender: "sender_id",
   no_reply: "reply_mailbox_id",
   no_subject: "subject_",

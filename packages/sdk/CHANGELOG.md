@@ -4,6 +4,14 @@ The SDK's own versions, released independently of the GentleMail app. Released w
 
 ## Unreleased
 
+## 0.2.1 (2026-12-07)
+
+### Added
+- `verifyWebhook()` types the `campaign.replied` event (GentleMail 0.11.0 and later): `data` has the `campaign`, the `subscriber` who replied and the reply's `message`, as `CampaignReply`. ([#91](https://github.com/Softwaiz/gentlemail/pull/91))
+
+### Changed
+- The README says what the SDK covers and what it doesn't (campaigns are written and sent in GentleMail; the SDK keeps their lists up to date and hears their replies), with an example per task, and the package's description and keywords say what it does, so it can be found. ([#91](https://github.com/Softwaiz/gentlemail/pull/91))
+
 ## 0.2.0 (2026-12-07)
 
 ### Added

@@ -195,7 +195,16 @@ export type MessageSentEvent = EventBase<"message.sent", MessageWithText>;
 export type SubscriberSubscribedEvent = EventBase<"subscriber.subscribed", Subscriber>;
 /** Someone left a list (GentleMail 0.11.0 and later); how is in `data.left_via`. */
 export type SubscriberUnsubscribedEvent = EventBase<"subscriber.unsubscribed", Subscriber>;
+/** What a `campaign.replied` event carries: the campaign, who replied, and their reply in the mailbox. */
+export type CampaignReply = {
+  campaign: { id: string; name: string };
+  subscriber: { id: string; email: string; first_name: string | null; last_name: string | null };
+  /** The reply itself: read it with `messages.get(message.id)`. */
+  message: { id: string; mailbox: { id: string; address: string | null } };
+};
+/** Someone replied to a campaign, not automatically (GentleMail 0.11.0 and later). */
+export type CampaignRepliedEvent = EventBase<"campaign.replied", CampaignReply>;
 /** Sent by "Send test" on a webhook's page. */
 export type PingEvent = EventBase<"ping", { webhook: string }>;
 
-export type WebhookEvent = MessageReceivedEvent | MessageSentEvent | SubscriberSubscribedEvent | SubscriberUnsubscribedEvent | PingEvent;
+export type WebhookEvent = MessageReceivedEvent | MessageSentEvent | SubscriberSubscribedEvent | SubscriberUnsubscribedEvent | CampaignRepliedEvent | PingEvent;

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
-import { ChevronLeft, Download, Forward, OctagonAlert, Paperclip, Reply, ReplyAll, Search, Star } from "lucide-react";
+import { ChevronLeft, Download, Forward, Megaphone, OctagonAlert, Paperclip, Reply, ReplyAll, Search, Star } from "lucide-react";
 import { Shell } from "@/app/components/shell";
 import { type ListItem, MessageList } from "@/app/components/message-list";
 import { MarkThreadRead, StarButton, ThreadToolbar } from "@/app/components/thread-actions";
@@ -31,7 +31,10 @@ import { plural, t } from "@lingui/core/macro";
 
 const PAGE_SIZE = 50;
 
-type ListRow = MessageRow & { thread_count: number; thread_unread: number; thread_starred: number };
+type ListRow = MessageRow & { thread_count: number; thread_unread: number; thread_starred: number; campaign_name: string | null };
+
+/** The campaign a message answers, by name: a column of the list's queries. */
+const CAMPAIGN_NAME = "(SELECT c.name FROM campaigns c WHERE c.id = m.campaign_id) AS campaign_name";
 
 /* ---------- Folder / search list ---------- */
 
@@ -53,7 +56,7 @@ export async function FolderPage(ri: RequestInfo) {
     const search = searchSql(q);
     rows = (
       await env.DB.prepare(
-        `SELECT m.*, 1 AS thread_count, (1 - m.is_read) AS thread_unread, m.is_starred AS thread_starred FROM messages m
+        `SELECT m.*, 1 AS thread_count, (1 - m.is_read) AS thread_unread, m.is_starred AS thread_starred, ${CAMPAIGN_NAME} FROM messages m
          WHERE m.mailbox_id = ? AND m.folder != 'trash'
            AND ${search.sql}
          ORDER BY m.date DESC LIMIT ? OFFSET ?`,
@@ -65,7 +68,7 @@ export async function FolderPage(ri: RequestInfo) {
     // One row per conversation: the latest message of each thread in this folder.
     rows = (
       await env.DB.prepare(
-        `SELECT m.*, s.thread_count, s.thread_unread, s.thread_starred FROM messages m
+        `SELECT m.*, s.thread_count, s.thread_unread, s.thread_starred, ${CAMPAIGN_NAME} FROM messages m
          JOIN (
            SELECT thread_id, MAX(date) AS last, COUNT(*) AS thread_count, SUM(1 - is_read) AS thread_unread,
              MAX(is_starred) AS thread_starred
@@ -99,6 +102,7 @@ export async function FolderPage(ri: RequestInfo) {
     starred: m.thread_starred > 0,
     attachments: !!m.has_attachments,
     count: m.thread_count,
+    campaign: m.campaign_name,
   }));
 
   return (
@@ -203,6 +207,20 @@ export async function ThreadPage(ri: RequestInfo) {
   const back = `/mb/${mailbox.id}/${folder}`;
   const drafts = await threadDrafts(user, mailbox.id, params.threadId);
   const people = new Set(msgs.map((m) => m.from_addr.toLowerCase())).size;
+  // Replies to campaigns: which campaign, and which subscriber wrote it.
+  const replies = msgs.filter((m) => m.campaign_id);
+  const labels = new Map<string, { campaign: string; campaignId: string; subscriber: string }>();
+  if (replies.length) {
+    const { results } = await env.DB.prepare(
+      `SELECT m.id, c.id AS campaign_id, c.name, s.email, s.first_name, s.last_name FROM messages m
+       JOIN campaigns c ON c.id = m.campaign_id LEFT JOIN subscribers s ON s.id = m.campaign_subscriber_id
+       WHERE m.mailbox_id = ? AND m.thread_id = ? AND m.campaign_id IS NOT NULL`,
+    )
+      .bind(mailbox.id, params.threadId)
+      .all<{ id: string; campaign_id: string; name: string; email: string | null; first_name: string | null; last_name: string | null }>();
+    for (const r of results)
+      labels.set(r.id, { campaign: r.name, campaignId: r.campaign_id, subscriber: [r.first_name, r.last_name].filter(Boolean).join(" ") || r.email || "" });
+  }
 
   return (
     <Shell user={user} mailboxId={mailbox.id} folder={folder}>
@@ -230,6 +248,7 @@ export async function ThreadPage(ri: RequestInfo) {
               m={m}
               mailboxId={mailbox.id}
               attachments={byMsg.get(m.id) ?? []}
+              campaign={labels.get(m.id) ?? null}
               open={m.id === last.id || msgs.length <= 3}
               isLast={m.id === last.id}
             />
@@ -254,12 +273,15 @@ function MessageCard({
   m,
   mailboxId,
   attachments,
+  campaign,
   open,
   isLast,
 }: {
   m: MessageRow;
   mailboxId: string;
   attachments: AttachmentRow[];
+  /** A reply to a campaign: its name, and the subscriber who wrote it. */
+  campaign: { campaign: string; campaignId: string; subscriber: string } | null;
   open: boolean;
   isLast: boolean;
 }) {
@@ -303,6 +325,16 @@ function MessageCard({
       </summary>
 
       <div className="px-4 pb-4 md:pl-16">
+        {campaign && (
+          <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-md bg-lime/15 px-3 py-2 text-[13px]">
+            <Megaphone className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {campaign.subscriber
+                ? t({ id: "thread.campaign_reply_from", message: `Reply to ${campaign.campaign} from ${campaign.subscriber}` })
+                : t({ id: "thread.campaign_reply", message: `Reply to ${campaign.campaign}` })}
+            </span>
+          </p>
+        )}
         {m.folder === "spam" && m.spam_reason && (
           <p className="mb-3 flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
             <OctagonAlert className="size-4 shrink-0" /> {t({ id: "thread.in_spam", message: `In spam: ${spamReason(m.spam_reason)}` })}

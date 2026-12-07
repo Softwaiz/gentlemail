@@ -112,6 +112,72 @@ export type SendOptions = {
 
 export type SendResult = { id: string; thread_id: string; from: string; status: "sent" };
 
+/* ---------- Lists (GentleMail 0.11.0 and later) ---------- */
+
+export type SubscriberStatus = "subscribed" | "pending" | "unsubscribed" | "bounced";
+export type SubscriberCounts = Record<SubscriberStatus, number>;
+
+export type List = {
+  id: string;
+  name: string;
+  description: string | null;
+  /** Whether people who subscribe on the list's page confirm by email. */
+  confirm: boolean;
+  counts: SubscriberCounts;
+  created_at: string;
+};
+
+export type ListField = { key: string; label: string; type: "text" | "number" | "date" };
+export type ListWithFields = List & { fields: ListField[] };
+
+export type Subscriber = {
+  id: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  /** "en", "fr" or null: which version of a campaign they get. */
+  language: string | null;
+  /** The list's own fields, by variable name: numbers as numbers, dates as YYYY-MM-DD. */
+  fields: Record<string, string | number>;
+  list: { id: string; name: string };
+  status: SubscriberStatus;
+  source: "page" | "api" | "import" | "manual";
+  joined_at: string | null;
+  left_at: string | null;
+  /** How they left: "manual", "api", "link" or "header". */
+  left_via: string | null;
+  created_at: string | null;
+};
+
+/** A person to add or update. Anything left out stays as it is. */
+export type SubscriberInput = {
+  email: string;
+  /** null clears it. */
+  first_name?: string | null;
+  last_name?: string | null;
+  language?: string | null;
+  /** The list's fields by variable name. An empty string removes a value. */
+  fields?: Record<string, string | number | null>;
+};
+
+/**
+ * What adding did. "not_resubscribed": they had left the list, so they stay off it (their details were updated).
+ * "erased" and "invalid_email" come back from addMany() only; add() throws for them.
+ */
+export type SubscribeResult = "added" | "updated" | "not_resubscribed" | "erased" | "invalid_email";
+
+export type ListSubscribersOptions = {
+  status?: SubscriberStatus;
+  /** Words in the email or name. */
+  q?: string;
+  /** From 1. */
+  page?: number;
+  /** 1 to 100, default 50. */
+  limit?: number;
+};
+
+export type SubscriberPage = { data: Subscriber[]; total: number; page: number; limit: number; has_more: boolean };
+
 /* ---------- Webhooks ---------- */
 
 type EventBase<E extends string, D> = {
@@ -125,7 +191,11 @@ type EventBase<E extends string, D> = {
 
 export type MessageReceivedEvent = EventBase<"message.received", MessageWithText>;
 export type MessageSentEvent = EventBase<"message.sent", MessageWithText>;
+/** Someone joined a list (GentleMail 0.11.0 and later). */
+export type SubscriberSubscribedEvent = EventBase<"subscriber.subscribed", Subscriber>;
+/** Someone left a list (GentleMail 0.11.0 and later); how is in `data.left_via`. */
+export type SubscriberUnsubscribedEvent = EventBase<"subscriber.unsubscribed", Subscriber>;
 /** Sent by "Send test" on a webhook's page. */
 export type PingEvent = EventBase<"ping", { webhook: string }>;
 
-export type WebhookEvent = MessageReceivedEvent | MessageSentEvent | PingEvent;
+export type WebhookEvent = MessageReceivedEvent | MessageSentEvent | SubscriberSubscribedEvent | SubscriberUnsubscribedEvent | PingEvent;

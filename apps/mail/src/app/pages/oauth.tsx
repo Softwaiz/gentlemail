@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { appName } from "@/app/components/brand";
-import { AccessEditor, type AccessTargets } from "@/app/components/key-dialog";
-import { Button } from "@/app/components/ui/button";
+import type { AccessTargets } from "@/app/components/key-dialog";
+import { AuthorizeView } from "./oauth-views";
 import { flashText, json, redirect, requireUser, withFlash } from "@/app/http";
 import { AuthCard } from "@/app/pages/auth";
-import { grantsFromForm } from "@/lib/apikeys";
+import { grantsFromForm, listGrantsFromForm } from "@/lib/apikeys";
 import type { User } from "@/lib/auth";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import {
@@ -25,7 +25,6 @@ import {
   revokeToken,
 } from "@/lib/oauth";
 import { t } from "@lingui/core/macro";
-import { Trans } from "@lingui/react/macro";
 
 /*
  * OAuth for the MCP endpoint: discovery documents, client registration, the
@@ -213,7 +212,11 @@ async function targetsFor(user: User) {
     ...domains.map((d) => `domain:${d.id}`),
     ...mailboxes.map((m) => `mailbox:${m.id}`),
   ]);
-  return { targets, allowed, allowAll: user.role === "admin" };
+  // Lists, to someone who may manage them (an admin, or the Lists and campaigns right).
+  const lists = user.campaigns
+    ? (await env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>()).results
+    : null;
+  return { targets, allowed, allowAll: user.role === "admin", lists };
 }
 
 /**
@@ -256,60 +259,11 @@ export async function AuthorizePage(ri: RequestInfo) {
   if (csp) ri.response.headers.set("Content-Security-Policy", csp.replace("form-action 'self'", `form-action 'self' ${source}`));
 
   const user = ri.ctx.user!;
-  const { targets, allowAll } = await targetsFor(user);
-  // An admin may give all mailboxes or a domain even before any mailbox exists.
-  const shareable = allowAll || targets.domains.length > 0 || targets.mailboxes.length > 0;
-  const err = flashText(url.searchParams.get("err"), ["nothing_ticked"]);
-  const strong = "font-medium text-foreground";
-
-  const dest = destination(req.redirectUri);
-
-  return (
-    <AuthCard title={t({ id: "oauth.title", message: "Connect an assistant" })} err={err}>
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        <Trans id="oauth.intro">
-          An app that calls itself <span className={strong}>“{req.client.name}”</span> wants to use mail as{" "}
-          <span className={strong}>{user.email}</span>. Choose what it may read, organize and send. You can disconnect it at any time
-          under Security.
-        </Trans>
-      </p>
-      {/* Anyone can register an app under any name, so the address is what to check. */}
-      <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-sm">
-        <div className="text-xs text-muted-foreground">{t({ id: "oauth.given_to", message: "If you allow it, access is given to" })}</div>
-        <div className="mt-1 break-all font-mono text-base font-semibold text-foreground">{dest.where}</div>
-        <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          {dest.note}{" "}
-          {dest.site
-            ? t({
-                id: "oauth.check_site",
-                message: "The app picks its own name, so check this address instead: for Claude it is the website claude.ai. If you didn't just start connecting an assistant yourself, choose Cancel.",
-              })
-            : t({
-                id: "oauth.check",
-                message: "The app picks its own name, so check this address instead. If you didn't just start connecting an assistant yourself, choose Cancel.",
-              })}
-        </div>
-      </div>
-      <form method="post" className="mt-4 grid gap-4">
-        {[...req.params].map(([k, v]) => (
-          <input key={k} type="hidden" name={k} value={v} />
-        ))}
-        {shareable ? (
-          <AccessEditor targets={targets} initial={{}} allowAll={allowAll} />
-        ) : (
-          <p className="text-sm text-muted-foreground">{t({ id: "oauth.nothing", message: "You can't open any mailbox yet, so there is nothing to share. Ask an admin." })}</p>
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="submit" name="decision" value="allow" size="lg" disabled={!shareable}>
-            {t({ id: "oauth.allow", message: "Allow" })}
-          </Button>
-          <Button type="submit" name="decision" value="deny" size="lg" variant="outline">
-            {t({ id: "common.cancel", message: "Cancel" })}
-          </Button>
-        </div>
-      </form>
-    </AuthCard>
-  );
+  const { targets, allowAll, lists } = await targetsFor(user);
+  // An admin may give all mailboxes or a domain even before any mailbox exists; someone who manages lists, all lists.
+  return <AuthorizeView clientName={req.client.name} userEmail={user.email} targets={targets} allowAll={allowAll}
+    lists={lists} params={[...req.params]} dest={destination(req.redirectUri)}
+    err={flashText(url.searchParams.get("err"), ["nothing_ticked"])} />;
 }
 
 export async function authorizeAction(ri: RequestInfo) {
@@ -327,10 +281,13 @@ export async function authorizeAction(ri: RequestInfo) {
     return redirect(redirectWith(req.redirectUri, origin, req.state, { error: "access_denied", error_description: "The request was declined." }));
 
   const user = ri.ctx.user!;
-  const grants = await grantsFromForm(form, (await targetsFor(user)).allowed);
-  if (!grants.some((g) => g.can_read || g.can_organize || g.can_send))
+  const { allowed, lists } = await targetsFor(user);
+  const grants = await grantsFromForm(form, allowed);
+  // Lists only from someone who may manage them: anything else posted is ignored.
+  const listGrants = lists ? (await listGrantsFromForm(form)).filter((g) => g.can_read || g.can_write) : [];
+  if (!grants.some((g) => g.can_read || g.can_organize || g.can_send) && !listGrants.length)
     return redirect(withFlash(`/oauth/authorize?${req.params}`, "err", "nothing_ticked"));
 
-  const code = await createCode({ clientId: req.client.id, userId: user.id, redirectUri: req.requested, challenge: req.challenge, grants });
+  const code = await createCode({ clientId: req.client.id, userId: user.id, redirectUri: req.requested, challenge: req.challenge, grants, listGrants });
   return redirect(redirectWith(req.redirectUri, origin, req.state, { code }));
 }

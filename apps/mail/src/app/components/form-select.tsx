@@ -15,6 +15,8 @@ export function FormSelect({
   disabled,
   className,
   id,
+  required = true,
+  onValueChange,
   "aria-label": ariaLabel,
 }: {
   name: string;
@@ -26,6 +28,9 @@ export function FormSelect({
   disabled?: boolean;
   className?: string;
   id?: string;
+  /** False when it may be left unchosen (a draft saved before its mailbox is picked). */
+  required?: boolean;
+  onValueChange?: (value: string) => void;
   "aria-label"?: string;
 }) {
   const item = (o: Option) => (
@@ -35,8 +40,8 @@ export function FormSelect({
     </SelectItem>
   );
   return (
-    <Select name={name} defaultValue={defaultValue} disabled={disabled} required>
-      <SelectTrigger id={id} aria-label={ariaLabel} className={cn("w-full", className)}>
+    <Select name={name} defaultValue={defaultValue} disabled={disabled} required={required} onValueChange={onValueChange}>
+      <SelectTrigger id={id} aria-label={ariaLabel} className={cn("w-full min-w-0 *:data-[slot=select-value]:block! *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate", className)}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

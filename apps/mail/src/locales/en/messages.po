@@ -153,7 +153,7 @@ msgstr "{0} (not verified)"
 #. js-lingui-explicit-id
 #. placeholder {0}: num(account.max24h)
 #. placeholder {1}: num(account.maxPerSecond)
-#: src/app/components/sending-section.tsx:113
+#: src/app/components/sending-section.tsx:157
 msgid "ses.quota_value"
 msgstr "{0} a day · {1} a second"
 
@@ -242,7 +242,7 @@ msgstr "{0} removed."
 #. js-lingui-explicit-id
 #. placeholder {0}: num(account.sent24h)
 #. placeholder {1}: formatDate(account.checkedAt, true)
-#: src/app/components/sending-section.tsx:124
+#: src/app/components/sending-section.tsx:168
 msgid "ses.sent_checked"
 msgstr "{0} sent in the last 24 hours · checked {1}"
 
@@ -465,7 +465,7 @@ msgid "access.removed_domain"
 msgstr "a removed domain"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:62
+#: src/app/components/sending-section.tsx:106
 msgid "ses.no_key_title"
 msgstr "A secret is missing"
 
@@ -505,12 +505,12 @@ msgid "connections.access"
 msgstr "Access"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:98
+#: src/app/components/sending-section.tsx:142
 msgid "ses.access_key"
 msgstr "Access key"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:24
+#: src/app/components/sending-section.tsx:68
 msgid "ses.access_key_id"
 msgstr "Access key ID"
 
@@ -840,7 +840,7 @@ msgid "list_page.leave_sender_hint"
 msgstr "Also: {0}."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:54
+#: src/app/components/sending-section.tsx:98
 #: src/app/pages/campaign-settings.tsx:30
 msgid "ses.title"
 msgstr "Amazon SES"
@@ -851,7 +851,7 @@ msgid "senders.test_unavailable"
 msgstr "Amazon SES couldn't be reached. Try again in a moment."
 
 #. js-lingui-explicit-id
-#: src/app/actions/ses-errors.ts:17
+#: src/app/actions/ses-errors.ts:32
 msgid "ses.err_unreachable"
 msgstr "Amazon SES couldn't be reached. Try again in a moment."
 
@@ -907,7 +907,7 @@ msgid "campaigns.test_not_connected"
 msgstr "Amazon SES isn't ready to send yet: an admin connects it and verifies a sender in Campaigns → Settings."
 
 #. js-lingui-explicit-id
-#: src/app/actions/ses-errors.ts:19
+#: src/app/actions/ses-errors.ts:33
 msgid "ses.err_other"
 msgstr "Amazon SES refused the request. Check the region and the keys' permissions."
 
@@ -1058,14 +1058,19 @@ msgid "errors.attachments_limit"
 msgstr "Attachments are limited to 25 MB in total."
 
 #. js-lingui-explicit-id
-#: src/app/actions/ses-errors.ts:14
+#: src/app/actions/ses-errors.ts:17
 msgid "ses.err_keys"
 msgstr "AWS didn't accept these keys. Check the access key ID and the secret."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:76
+#: src/app/components/sending-section.tsx:120
 msgid "ses.paused_title"
 msgstr "AWS paused sending on this account"
+
+#. js-lingui-explicit-id
+#: src/app/actions/ses-errors.ts:23
+msgid "ses.err_permission_action"
+msgstr "AWS refused {action} in {region}. First check the region: SES is set up separately in each region, and the AWS console shows yours at the top right. If it's right, give the keys the IAM policy shown in Amazon SES → Change keys (How to create the keys)."
 
 #. js-lingui-explicit-id
 #: src/app/components/campaign-send-dialog.tsx:163
@@ -1097,6 +1102,11 @@ msgstr "Before it can be sent"
 #: src/app/components/update-notice.tsx:58
 msgid "updates.steps"
 msgstr "Before you update"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:50
+msgid "ses.help_region"
+msgstr "Below, choose the region your SES is set up in: the AWS console shows it at the top right. Keys that work are refused in another region."
 
 #. js-lingui-explicit-id
 #: src/app/pages/campaigns-views.tsx:102
@@ -1207,7 +1217,7 @@ msgid "do_not_send.remove_body"
 msgstr "Campaigns and confirmation emails can reach it again. It stays bounced on the lists it was on: the person subscribes again to get back on one."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:55
+#: src/app/components/sending-section.tsx:99
 msgid "ses.description"
 msgstr "Campaigns and confirmation emails go out through your Amazon SES account, never through Cloudflare. Mailbox mail isn't affected."
 
@@ -1286,8 +1296,8 @@ msgid "composer.cc_bcc"
 msgstr "Cc Bcc"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:134
-#: src/app/components/sending-section.tsx:137
+#: src/app/components/sending-section.tsx:178
+#: src/app/components/sending-section.tsx:181
 msgid "ses.change_keys"
 msgstr "Change keys"
 
@@ -1317,13 +1327,13 @@ msgid "senders.check_again"
 msgstr "Check again"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:129
+#: src/app/components/sending-section.tsx:173
 msgid "ses.check_again"
 msgstr "Check again"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:46
-#: src/app/components/sending-section.tsx:140
+#: src/app/components/sending-section.tsx:90
+#: src/app/components/sending-section.tsx:184
 msgid "ses.connect_submit"
 msgstr "Check and connect"
 
@@ -1581,8 +1591,8 @@ msgid "list_page.expired_body"
 msgstr "Confirmation links work for 7 days. Subscribe to {0} again to get a new one."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:42
-#: src/app/components/sending-section.tsx:43
+#: src/app/components/sending-section.tsx:86
+#: src/app/components/sending-section.tsx:87
 msgid "ses.connect"
 msgstr "Connect Amazon SES"
 
@@ -1920,8 +1930,8 @@ msgid "connections.disconnect"
 msgstr "Disconnect"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:147
-#: src/app/components/sending-section.tsx:152
+#: src/app/components/sending-section.tsx:191
+#: src/app/components/sending-section.tsx:196
 msgid "ses.disconnect"
 msgstr "Disconnect"
 
@@ -1932,7 +1942,7 @@ msgid "connections.disconnect_title"
 msgstr "Disconnect “{0}”?"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:150
+#: src/app/components/sending-section.tsx:194
 msgid "ses.disconnect_title"
 msgstr "Disconnect Amazon SES?"
 
@@ -2242,6 +2252,11 @@ msgid "admin.every_message_attachment_deleted"
 msgstr "Every message and attachment in it is deleted. Mail sent to the address afterwards is rejected."
 
 #. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:54
+msgid "ses.help_docs"
+msgstr "Every step, in the docs"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:586
 msgid "lists.filter_all"
 msgstr "Everyone"
@@ -2487,12 +2502,12 @@ msgid "updates.on_done"
 msgstr "GentleMail checks for new versions."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:44
+#: src/app/components/sending-section.tsx:88
 msgid "ses.connect_hint"
 msgstr "GentleMail checks the keys with SES before saving them."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:151
+#: src/app/components/sending-section.tsx:195
 msgid "ses.disconnect_body"
 msgstr "GentleMail deletes the keys and can't send campaigns or confirmation emails until SES is connected again. Nothing changes at AWS: delete the keys there too if you won't use them."
 
@@ -2621,6 +2636,11 @@ msgid "settings.preview"
 msgstr "How it looks"
 
 #. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:28
+msgid "ses.help_title"
+msgstr "How to create the keys"
+
+#. js-lingui-explicit-id
 #: src/app/components/update-notice.tsx:68
 msgid "updates.how"
 msgstr "How to update"
@@ -2697,12 +2717,17 @@ msgid "thread.in_spam"
 msgstr "In spam: {0}"
 
 #. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:32
+msgid "ses.help_user"
+msgstr "In the AWS console, open IAM → Users → Create user. Name it gentlemail, without console access."
+
+#. js-lingui-explicit-id
 #: src/app/pages/domains.tsx:145
 msgid "domains.catch_all_steps"
 msgstr "In the Cloudflare dashboard, open {d}, then Email, then Email Routing, then Routing rules. Edit the catch-all: action <0>Send to a Worker</0>, Worker <1>{worker}</1>, enabled."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:83
+#: src/app/components/sending-section.tsx:127
 msgid "ses.sandbox_title"
 msgstr "In the SES sandbox"
 
@@ -2991,7 +3016,7 @@ msgid "menu.theme_light"
 msgstr "Light"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:111
+#: src/app/components/sending-section.tsx:155
 msgid "ses.quota"
 msgstr "Limits"
 
@@ -3483,7 +3508,7 @@ msgid "senders.new"
 msgstr "New sender"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:85
+#: src/app/components/sending-section.tsx:129
 msgid "ses.sandbox_body"
 msgstr "New SES accounts only deliver to addresses verified in AWS, 200 a day. Ask AWS for production access before sending campaigns; it's usually granted quickly."
 
@@ -3786,7 +3811,7 @@ msgid "lists.page_closed"
 msgstr "Not accepting subscriptions yet: confirmation emails can't be sent."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:70
+#: src/app/components/sending-section.tsx:114
 msgid "ses.not_connected_body"
 msgstr "Not connected. You'll need an AWS account with SES, an access key for GentleMail, and its region."
 
@@ -3963,6 +3988,11 @@ msgstr "On"
 #: src/app/components/mfa-panel.tsx:85
 msgid "mfa.on_since"
 msgstr "On since {enabledAt}"
+
+#. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:37
+msgid "ses.help_policy"
+msgstr "On the user, Add permissions → Create inline policy → JSON, and paste this policy. It has everything GentleMail uses, nothing more."
 
 #. js-lingui-explicit-id
 #: src/app/components/update-check.tsx:16
@@ -4197,7 +4227,7 @@ msgid "campaigns.status_paused"
 msgstr "Paused"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:104
+#: src/app/components/sending-section.tsx:148
 msgid "ses.status_paused"
 msgstr "Paused by AWS"
 
@@ -4335,7 +4365,7 @@ msgid "segments.one_of_placeholder"
 msgstr "pro, team"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:106
+#: src/app/components/sending-section.tsx:150
 msgid "ses.status_production"
 msgstr "Production"
 
@@ -4479,9 +4509,9 @@ msgid "mfa.file_title"
 msgstr "Recovery codes for {email} on {host}"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:21
-#: src/app/components/sending-section.tsx:22
-#: src/app/components/sending-section.tsx:97
+#: src/app/components/sending-section.tsx:65
+#: src/app/components/sending-section.tsx:66
+#: src/app/components/sending-section.tsx:141
 msgid "ses.region"
 msgstr "Region"
 
@@ -4700,7 +4730,7 @@ msgid "thread.campaign_reply_from"
 msgstr "Reply to {0} from {1}"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:87
+#: src/app/components/sending-section.tsx:131
 msgid "ses.sandbox_link"
 msgstr "Request production access"
 
@@ -4831,7 +4861,7 @@ msgid "menu.theme_system"
 msgstr "Same as device"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:107
+#: src/app/components/sending-section.tsx:151
 msgid "ses.status_sandbox"
 msgstr "Sandbox"
 
@@ -4992,7 +5022,7 @@ msgid "mailbox.search_placeholder"
 msgstr "Search this mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:27
+#: src/app/components/sending-section.tsx:71
 msgid "ses.secret_access_key"
 msgstr "Secret access key"
 
@@ -5256,7 +5286,7 @@ msgid "senders.test_throttled"
 msgstr "SES is over its sending rate or daily quota. Try again later."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:64
+#: src/app/components/sending-section.tsx:108
 msgid "ses.no_key_body"
 msgstr "SES keys are stored encrypted with the SETTINGS_KEY secret, which this GentleMail doesn't have. Whoever runs it adds one, then SES can be connected."
 
@@ -5596,7 +5626,7 @@ msgid "lists.status"
 msgstr "Status"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:100
+#: src/app/components/sending-section.tsx:144
 msgid "ses.status"
 msgstr "Status"
 
@@ -5621,9 +5651,9 @@ msgid "developers.stops_all_deliveries_removes"
 msgstr "Stops all deliveries and removes their history."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:27
-msgid "ses.secret_hint"
-msgstr "Stored encrypted. Use keys made for GentleMail only, with the policy in the docs."
+#: src/app/components/sending-section.tsx:71
+msgid "ses.secret_hint_2"
+msgstr "Stored encrypted. Use keys made for GentleMail only, with the policy above."
 
 #. js-lingui-explicit-id
 #: src/app/components/rich-editor.tsx:476
@@ -5939,7 +5969,7 @@ msgid "errors.message_limit"
 msgstr "The message and its attachments exceed the 25 MB limit."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:138
+#: src/app/components/sending-section.tsx:182
 msgid "ses.change_keys_hint"
 msgstr "The new keys are checked with SES before they replace the saved ones."
 
@@ -5974,7 +6004,7 @@ msgid "campaigns.stopped_address"
 msgstr "The postal address was removed from Campaigns → Settings → Sending. Resume once it's back."
 
 #. js-lingui-explicit-id
-#: src/app/actions/ses-errors.ts:21
+#: src/app/actions/ses-errors.ts:35
 msgid "ses.err_sealed"
 msgstr "The saved keys can't be read with this SETTINGS_KEY (it changed). Connect SES again."
 
@@ -6014,14 +6044,19 @@ msgid "menu.theme"
 msgstr "Theme"
 
 #. js-lingui-explicit-id
+#: src/app/components/sending-section.tsx:46
+msgid "ses.help_key"
+msgstr "Then Security credentials → Create access key, for an application running outside AWS. Copy both keys: AWS shows the secret only once."
+
+#. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:23
 msgid "errors.page_body"
 msgstr "There's nothing at this address. The link may be mistyped or out of date."
 
 #. js-lingui-explicit-id
-#: src/app/actions/ses-errors.ts:16
-msgid "ses.err_permission"
-msgstr "These keys work, but aren't allowed to do this. Replace their IAM policy with the one in the docs, which has everything GentleMail uses."
+#: src/app/actions/ses-errors.ts:27
+msgid "ses.err_permission_region"
+msgstr "These keys work, but AWS refused this. First check the region: SES is set up separately in each region, and the AWS console shows yours at the top right. If it's right, give the keys the IAM policy shown in Amazon SES → Change keys (How to create the keys)."
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:194
@@ -6174,7 +6209,7 @@ msgid "campaigns.blocked_save"
 msgstr "This follows what's saved: after a change, Save, then Send."
 
 #. js-lingui-explicit-id
-#: src/app/actions/ses-errors.ts:7
+#: src/app/actions/ses-errors.ts:8
 msgid "ses.no_settings_key"
 msgstr "This GentleMail has no SETTINGS_KEY secret, which the SES keys are encrypted with. Whoever runs it sets one (see the docs), then you can connect SES."
 
@@ -6676,7 +6711,7 @@ msgid "admin.users"
 msgstr "Users"
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:77
+#: src/app/components/sending-section.tsx:121
 msgid "ses.paused_body"
 msgstr "Usually after too many bounces or complaints. Nothing can be sent until it's resumed in the AWS console."
 
@@ -6863,7 +6898,7 @@ msgid "admin.when_off_mail_rejected"
 msgstr "When off, mail to it is rejected and it can't send."
 
 #. js-lingui-explicit-id
-#: src/app/components/sending-section.tsx:21
+#: src/app/components/sending-section.tsx:65
 msgid "ses.region_hint"
 msgstr "Where your SES account is, as in the AWS console (eu-west-1, us-east-1…)."
 

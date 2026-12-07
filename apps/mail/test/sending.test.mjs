@@ -128,10 +128,22 @@ describe("connecting", () => {
     assert.deepEqual(await settings(), {});
   });
 
-  test("keys without the SES permission: refused, pointing to the policy", async () => {
+  test("keys without the SES permission: refused, pointing to the region first, then the policy", async () => {
     answer = refuse(403, "AccessDeniedException");
     const r = await connect();
-    assert.match(r.error, /policy/);
+    assert.match(r.error, /check the region/);
+    assert.match(r.error, /IAM policy/);
+    assert.deepEqual(await settings(), {});
+  });
+
+  test("a refusal that names what AWS refused says it, with the region the keys were tried in", async () => {
+    answer = () =>
+      WorkerResponse.json(
+        { message: "User: arn:aws:iam::123456789012:user/gentlemail is not authorized to perform: ses:GetAccount on resource: *" },
+        { status: 403, headers: { "x-amzn-errortype": "AccessDeniedException" } },
+      );
+    const r = await connect();
+    assert.match(r.error, /AWS refused ses:GetAccount in eu-west-1/);
     assert.deepEqual(await settings(), {});
   });
 

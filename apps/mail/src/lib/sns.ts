@@ -35,7 +35,7 @@ export async function snsCall(creds: AwsCredentials, action: string, params: Rec
     /InvalidClientTokenId|SignatureDoesNotMatch|IncompleteSignature|UnrecognizedClient/.test(code) ? "keys"
     : /AuthorizationError|AccessDenied/.test(code) || res.status === 403 ? "permission"
     : "other";
-  throw new SesError(kind, `SNS ${code || res.status}: ${message}`, res.status, code);
+  throw new SesError(kind, `SNS ${code || res.status}: ${message}`, res.status, code, creds.region);
 }
 
 /* ---------- Checking what SNS posts ---------- */

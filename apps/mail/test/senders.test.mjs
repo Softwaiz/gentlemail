@@ -604,7 +604,7 @@ describe("fixes from review", () => {
     override["PUT email.eu-west-1.amazonaws.com/v2/email/identities/news.example.com/mail-from"] = () => json({ message: "denied" }, 403, "AccessDeniedException");
     const r = await addSender();
     assert.equal(r.ok, false);
-    assert.match(r.error, /aren't allowed to do this/);
+    assert.match(r.error, /check the region/);
     assert.equal(sesAsked("DELETE", "/v2/email/identities/news.example.com").length, 1);
     assert.equal(await sender(), null);
   });

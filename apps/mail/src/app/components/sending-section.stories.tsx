@@ -33,6 +33,10 @@ export const NotConnected: Story = {
     const dialog = within(await page.findByRole("dialog"));
     await expect(dialog.getByRole("textbox", { name: "Access key ID" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Check and connect" })).toBeVisible();
+    // How to make the keys, with the policy to paste and its Copy button.
+    await expect(dialog.getByRole("heading", { name: "How to create the keys" })).toBeVisible();
+    await expect(dialog.getByTestId("ses-policy")).toHaveTextContent("ses:GetAccount");
+    await expect(dialog.getByRole("button", { name: /Copy/ })).toBeVisible();
   },
 };
 

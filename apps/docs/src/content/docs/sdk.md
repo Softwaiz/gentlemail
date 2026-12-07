@@ -1,6 +1,6 @@
 ---
-title: JavaScript SDK
-description: The gentlemail npm package sends, reads and replies to mail through your GentleMail and verifies its webhooks, on Workers, Node, Deno and Bun.
+title: JavaScript and TypeScript email SDK
+description: The gentlemail npm package for Cloudflare Workers, Node, Deno and Bun. Send and receive email, reply in threads, add subscribers to newsletter lists and verify webhooks through your own GentleMail.
 ---
 
 `gentlemail` is the official SDK for JavaScript and TypeScript. It wraps the [API](/docs/api/), verifies [webhooks](/docs/webhooks/), and types everything both send. It has no dependencies and runs on Cloudflare Workers, Node 20+, Deno and Bun.
@@ -115,6 +115,8 @@ await mail.subscribers.unsubscribe(LIST_ID, user.email);
 
 `verifyWebhook()` also types the `subscriber.subscribed` and `subscriber.unsubscribed` events, whose `data` is a `Subscriber`.
 
+Campaigns are written and sent in GentleMail, not through the SDK: there is no API to create or send one yet. The SDK keeps their lists up to date, and hears when someone replies to one.
+
 ## Webhooks
 
 <p class="since">Since 0.1.0</p>
@@ -154,6 +156,19 @@ app.post("/mail", express.raw({ type: "application/json" }), async (req, res) =>
 ```
 
 The same event can arrive twice: skip `event.id`s you've already handled. Change the age limit with `{ tolerance: seconds }`.
+
+## Campaign replies
+
+<p class="since">Since 0.2.1</p>
+
+`verifyWebhook()` types the `campaign.replied` event (GentleMail 0.11.0 and later), sent when someone replies to a [campaign](/docs/guides/campaigns/), not automatically. Its `data` is a `CampaignReply`: the `campaign` (`id`, `name`), the `subscriber` who replied (`id`, `email`, `first_name`, `last_name`) and the reply's `message` (`id` and its `mailbox`).
+
+```ts
+if (event.event === "campaign.replied") {
+  const reply = await mail.messages.get(event.data.message.id); // needs Read on that mailbox
+  await notifySales(event.data.subscriber.email, event.data.campaign.name, reply.text);
+}
+```
 
 ## Errors
 

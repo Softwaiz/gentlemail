@@ -3,15 +3,15 @@ title: Webhooks
 description: Get a signed GentleMail event the moment mail arrives or is sent, with retries and a delivery log.
 ---
 
-A webhook sends a signed JSON event to your URL when mail arrives (`message.received`) or is sent (`message.sent`), and when someone joins or leaves a [list](/docs/guides/lists/) (`subscriber.subscribed`, `subscriber.unsubscribed`).
+A webhook sends a signed JSON event to your URL when mail arrives (`message.received`) or is sent (`message.sent`), when someone joins or leaves a [list](/docs/guides/lists/) (`subscriber.subscribed`, `subscriber.unsubscribed`), and when someone replies to a [campaign](/docs/guides/campaigns/#replies) (`campaign.replied`).
 
 ## Add one
 
 In **Admin → Webhooks → New webhook**, enter:
 
 - the **URL** that receives events (https);
-- the **mailbox** to listen to, or all of them. It narrows message events only: subscriber events are sent whatever the mailbox;
-- the **events**: any of `message.received`, `message.sent`, `subscriber.subscribed` and `subscriber.unsubscribed`.
+- the **mailbox** to listen to, or all of them. It narrows message events only: subscriber and campaign events are sent whatever the mailbox;
+- the **events**: any of `message.received`, `message.sent`, `subscriber.subscribed`, `subscriber.unsubscribed` and `campaign.replied`.
 
 You get a signing secret starting with `whsec_`. [Check the signature](/docs/webhooks/verify/) on every delivery.
 

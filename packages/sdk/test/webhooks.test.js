@@ -49,3 +49,19 @@ test("a ping (Send test) verifies too", async () => {
   assert.equal(e.event, "ping");
   assert.equal(e.data.webhook, "Slack");
 });
+
+test("a campaign reply arrives as campaign.replied, with the campaign, the person and the message", async () => {
+  const reply = JSON.stringify({
+    id: "d2", event: "campaign.replied", created_at: "2026-12-07T10:00:00.000Z",
+    data: {
+      campaign: { id: "c1", name: "December newsletter" },
+      subscriber: { id: "s1", email: "anna@example.com", first_name: "Anna", last_name: null },
+      message: { id: "m2", mailbox: { id: "mb1", address: "hello@example.com" } },
+    },
+  });
+  const e = await verifyWebhook(request({ "X-GentleMail-Timestamp": String(ts), "X-GentleMail-Signature": sig(secret, ts, reply) }, reply), secret, { now });
+  assert.equal(e.event, "campaign.replied");
+  assert.equal(e.data.campaign.name, "December newsletter");
+  assert.equal(e.data.subscriber.email, "anna@example.com");
+  assert.equal(e.data.message.id, "m2");
+});

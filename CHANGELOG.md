@@ -10,6 +10,11 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+## 0.11.1 (2026-12-07)
+
+### Fixed
+- The [webhooks](https://gentlemail.dev/docs/webhooks/) docs list the `campaign.replied` event among those a webhook can send, and say that, like subscriber events, it's sent whatever the webhook's mailbox. ([#91](https://github.com/Softwaiz/gentlemail/pull/91))
+
 ## 0.11.0 (2026-12-07)
 
 ### Added

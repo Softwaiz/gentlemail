@@ -269,6 +269,8 @@ export type SendProblem =
   | "no_match"
   /** A condition on a field of these lists has no value, or one that doesn't fit (it would be ignored: more people). */
   | "condition_incomplete"
+  /** A condition on a field none of these lists has any more (a list unticked, a field deleted). */
+  | "condition_field_gone"
   | "no_sender"
   | "no_reply"
   | "no_subject"
@@ -294,9 +296,10 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
     const narrowed = conditions.some((k) => usable(k, fields));
     problems.push(narrowed && (await countRecipients(env.DB, listIds)) ? "no_match" : "no_recipients");
   }
-  // A condition left half-written would be ignored and the campaign would reach more people than meant: it stops
-  // the send. One on a field these lists don't have any more is shown struck through and ignored, as the PRD says.
+  // A condition that can't be used would be left out, and the campaign would reach more people than meant: half
+  // written, or on a field these lists don't have any more, it stops the send until it's fixed or removed.
   if (conditions.some((k) => kindOf(k.field, fields) && !usable(k, fields))) problems.push("condition_incomplete");
+  if (conditions.some((k) => !kindOf(k.field, fields))) problems.push("condition_field_gone");
   if (!sender) problems.push("no_sender");
   if (!reply) problems.push("no_reply");
   if (!versions.length || versions.some((v) => !v.subject.trim())) problems.push("no_subject");

@@ -98,7 +98,7 @@ export function CampaignConditions({ fields, languages, initial, disabled, onCha
                       <span className="text-muted-foreground line-through">
                         {r.field} {opLabel[r.op]} {r.value}
                       </span>{" "}
-                      <span className="text-muted-foreground">· {t({ id: "segments.gone", message: "This field isn't on these lists." })}</span>
+                      <span className="text-muted-foreground">· {t({ id: "segments.gone", message: "This field isn't on these lists: remove this condition to send." })}</span>
                     </p>
                   ) : (
                     <>

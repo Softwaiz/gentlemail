@@ -72,7 +72,7 @@ Text is compared without regard to case or spaces at the ends: "Female", "female
 The count follows the conditions as you change them: "430 people, of 1,240 on these lists". **Preview as** offers only people who match. When nobody matches, **Before it can be sent** says so. A condition left without a value (or with one that doesn't fit, such as letters for a number) stops the campaign from being sent until you finish or remove it: ignoring it would send to more people than you meant.
 
 - Who gets it is decided **when sending starts**: someone whose details change afterwards isn't added or removed.
-- A condition on a field none of the chosen lists has any more (a list taken off, a field deleted) is shown struck through and ignored. It stays saved until you remove it.
+- A condition on a field none of the chosen lists has any more (a list taken off, a field deleted) is shown struck through, and the campaign can't be sent until you remove it or choose a list that has the field again: leaving it out would send to more people than you meant.
 - **Duplicate** copies the conditions with the rest. Once a campaign has started, its conditions show read-only.
 
 ## The footer

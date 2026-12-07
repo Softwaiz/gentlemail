@@ -224,6 +224,19 @@ describe("campaigns with conditions", () => {
     assert.ok(!fixed.includes("Give every condition a value, or remove it."));
   });
 
+  test("a condition on a field these lists don't have any more stops the send", async () => {
+    const id = await newCampaign("Field gone");
+    const r = await call("saveCampaignAction", [
+      form({ id, name: "Field gone", languages: ["en"], default_language: "en", sender_id: "none", reply_mailbox_id: "none", batch_size: "", interval_minutes: "",
+        list_ids: ["news"], conditions: JSON.stringify([{ field: "gender", op: "is", value: "female" }]), subject_en: "Hello", preview_en: "", html_en: "<p>Hi</p>", button_label_en: "", button_url_en: "" }),
+    ]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const html = await (await request(`/campaigns/${id}`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.ok(html.includes("Remove the conditions on fields these lists"), "blocked");
+    // Kept, not lost: it's still saved until removed.
+    assert.equal((await stored(id)).length, 1);
+  });
+
   test("the editor's count follows the conditions, with the people to preview as", async () => {
     const r = await query("countRecipientsQuery", [["cust"], [{ field: "plan", op: "one_of", value: "pro, team" }]]);
     assert.equal(r.recipients, 5);

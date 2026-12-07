@@ -138,7 +138,7 @@ export const SegmentFieldGone: StoryObj<typeof CampaignView> = {
   args: { status: "draft", problems: [], editor: { ...editor, conditions: [{ field: "gender", op: "is", value: "female" }] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("This field isn't on these lists.", { exact: false })).toBeVisible();
+    await expect(canvas.getByText("This field isn't on these lists: remove this condition to send.", { exact: false })).toBeVisible();
   },
 };
 

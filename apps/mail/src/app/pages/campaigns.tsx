@@ -2,7 +2,8 @@ import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { Shell } from "@/app/components/shell";
 import { missing } from "@/app/pages/errors";
-import { someRecipients } from "@/lib/campaign-recipients";
+import { conditionsOf } from "@/lib/campaign-conditions";
+import { countRecipients, personOption, someRecipients } from "@/lib/campaign-recipients";
 import { openedCount } from "@/lib/campaign-opens";
 import { headerImageUrl } from "@/lib/campaign-render";
 import { READY_TEMPLATES } from "@/lib/campaign-templates";
@@ -60,10 +61,14 @@ export async function CampaignPage(ri: RequestInfo) {
     const chosenBox = await env.DB.prepare("SELECT id, address FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first<{ id: string; address: string }>();
     if (chosenBox) mailboxes.push(chosenBox);
   }
-  const [people, fieldRows] = await Promise.all([
-    someRecipients(env.DB, chosen),
-    env.DB.prepare("SELECT DISTINCT key, label FROM list_fields ORDER BY key").all<{ key: string; label: string }>(),
+  const conditions = await conditionsOf(env.DB, c.id);
+  const [people, fieldRows, onLists] = await Promise.all([
+    someRecipients(env.DB, chosen, 20, conditions),
+    env.DB.prepare("SELECT list_id, key, label, type FROM list_fields ORDER BY position, key").all<{ list_id: string; key: string; label: string; type: "text" | "number" | "date" }>(),
+    conditions.length ? countRecipients(env.DB, chosen) : null,
   ]);
+  const listFields: Record<string, { key: string; label: string; type: "text" | "number" | "date" }[]> = {};
+  for (const f of fieldRows.results) (listFields[f.list_id] ??= []).push({ key: f.key, label: f.label, type: f.type });
   const fields = [...new Map(fieldRows.results.map((f) => [f.key, f])).values()];
   const pace = await paceOf(env.DB, c);
   let progress: CampaignProgressProps | undefined;
@@ -133,7 +138,10 @@ export async function CampaignPage(ri: RequestInfo) {
           languages: LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] })),
           fields,
           recipients: check.recipients,
-          people: people.map((s) => ({ value: s.id, label: [s.first_name, s.last_name].filter(Boolean).join(" ") ? `${[s.first_name, s.last_name].filter(Boolean).join(" ")} <${s.email}>` : s.email })),
+          onLists: onLists ?? check.recipients,
+          listFields,
+          conditions,
+          people: people.map(personOption),
           pace: { ...settings.pace.pace, ...settings.pace.limits },
           listName: firstList?.name ?? "",
           senderName: sender?.name || sender?.email || "",

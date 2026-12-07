@@ -76,6 +76,15 @@ const editor: CampaignEditorProps = {
   ],
   fields: [{ key: "company", label: "Company" }],
   recipients: 1240,
+  onLists: 1240,
+  listFields: {
+    l1: [
+      { key: "company", label: "Company", type: "text" },
+      { key: "plan", label: "Plan", type: "text" },
+      { key: "seats", label: "Seats", type: "number" },
+    ],
+  },
+  conditions: [],
   people: [{ value: "p1", label: "Anna Diallo <anna@example.test>" }],
   pace: { batchSize: 50, intervalMinutes: 15, maxBatch: 100, minInterval: 1 },
   listName: "Product updates",
@@ -95,6 +104,41 @@ export const Editor: StoryObj<typeof CampaignView> = {
     await expect(canvas.getByDisplayValue("Les nouveautés du mois")).toBeVisible();
     // Opens are off unless turned on.
     await expect(canvas.getByRole("switch", { name: /Track opens/ })).not.toBeChecked();
+  },
+};
+
+/** A segment: only people on Pro or Team plans with more than 5 seats, of everyone on the list. */
+export const Segment: StoryObj<typeof CampaignView> = {
+  render: (args) => <CampaignView {...args} />,
+  args: {
+    status: "draft",
+    problems: [],
+    editor: {
+      ...editor,
+      recipients: 312,
+      onLists: 1240,
+      conditions: [
+        { field: "plan", op: "one_of", value: ["pro", "team"] },
+        { field: "seats", op: "more", value: "5" },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("312 people")).toBeVisible();
+    await expect(canvas.getByText("of 1,240 on these lists.")).toBeVisible();
+    await expect(canvas.getAllByTestId("condition")).toHaveLength(2);
+    await expect(canvas.getByDisplayValue("pro, team")).toBeVisible();
+  },
+};
+
+/** A condition on a field the chosen lists don't have any more: shown struck through, ignored when sending. */
+export const SegmentFieldGone: StoryObj<typeof CampaignView> = {
+  render: (args) => <CampaignView {...args} />,
+  args: { status: "draft", problems: [], editor: { ...editor, conditions: [{ field: "gender", op: "is", value: "female" }] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("This field isn't on these lists.", { exact: false })).toBeVisible();
   },
 };
 

@@ -1,5 +1,6 @@
 import { type Pace, effectivePace, readPaceSettings } from "./campaign-pace.ts";
-import { RECIPIENT_WHERE } from "./campaign-recipients.ts";
+import { conditionsOf } from "./campaign-conditions.ts";
+import { RECIPIENT_WHERE, recipientsWhere } from "./campaign-recipients.ts";
 import { type Footer, headerImageUrl, renderCampaign, versionFor } from "./campaign-render.ts";
 import type { OutgoingMail, Send, SendResult } from "./send";
 
@@ -80,9 +81,10 @@ export async function paceOf(db: D1Database, c: Pick<Campaign, "batch_size" | "i
 export async function startCampaign(db: D1Database, id: string, opts: { at: number; now: number }): Promise<{ ok: true; recipients: number; status: "sending" | "scheduled" } | { ok: false; reason: "not_draft" | "no_recipients" }> {
   const c = await db.prepare("SELECT c.*, s.domain FROM campaigns c LEFT JOIN senders s ON s.id = c.sender_id WHERE c.id = ?").bind(id).first<Campaign & { domain: string | null }>();
   if (!c || c.status !== "draft") return { ok: false, reason: "not_draft" };
-  const lists = JSON.stringify(
-    (await db.prepare("SELECT list_id FROM campaign_lists WHERE campaign_id = ?").bind(id).all<{ list_id: string }>()).results.map((r) => r.list_id),
-  );
+  const listIds = (await db.prepare("SELECT list_id FROM campaign_lists WHERE campaign_id = ?").bind(id).all<{ list_id: string }>()).results.map((r) => r.list_id);
+  const lists = JSON.stringify(listIds);
+  // Who matches now (PRD 19): someone whose fields change later isn't added or removed.
+  const where = await recipientsWhere(db, listIds, await conditionsOf(db, id));
   const domain = c.domain ?? "localhost";
   const later = opts.at > opts.now + MINUTE;
   const status = later ? "scheduled" : "sending";
@@ -94,10 +96,10 @@ export async function startCampaign(db: D1Database, id: string, opts: { at: numb
            (SELECT lm.list_id FROM list_members lm WHERE lm.subscriber_id = s.id AND lm.status = 'subscribed'
               AND lm.list_id IN (SELECT value FROM json_each(?)) ORDER BY lm.joined_at, lm.list_id LIMIT 1),
            'waiting', 'c' || CAST(? AS INTEGER) || '.' || s.id || '@' || ?, row_number() OVER (ORDER BY s.id)
-         FROM subscribers s WHERE ${RECIPIENT_WHERE} AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'
+         FROM subscribers s WHERE ${where.sql} AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'
          ON CONFLICT (campaign_id, subscriber_id) DO NOTHING`,
       )
-      .bind(id, lists, c.number, domain, lists, id),
+      .bind(id, lists, c.number, domain, ...where.binds, id),
     db
       .prepare("UPDATE campaigns SET status = ?, scheduled_at = ?, started_at = ?, next_batch_at = ?, stopped_reason = NULL, updated_at = ? WHERE id = ? AND status = 'draft'")
       .bind(status, later ? opts.at : null, opts.now, later ? opts.at : opts.now, opts.now, id),
@@ -241,7 +243,8 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
     )
     .bind(t, id, id, size)
     .run();
-  // Those who left every list, bounced or were put on the do-not-send list since it started are skipped.
+  // Those who left every list, bounced or were put on the do-not-send list since it started are skipped. Not those
+  // whose fields changed: who matched the conditions was decided when it started (PRD 19).
   const lists = JSON.stringify((await db.prepare("SELECT list_id FROM campaign_lists WHERE campaign_id = ?").bind(id).all<{ list_id: string }>()).results.map((r) => r.list_id));
   result.skipped = (
     await db

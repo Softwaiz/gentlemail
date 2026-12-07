@@ -189,6 +189,7 @@ export const problemText = (p: SendProblem) =>
   ({
     no_lists: t({ id: "campaigns.problem_lists", message: "Choose at least one list." }),
     no_recipients: t({ id: "campaigns.problem_recipients", message: "Nobody on these lists can receive it yet." }),
+    no_match: t({ id: "campaigns.problem_match", message: "Nobody matches these conditions." }),
     no_sender: t({ id: "campaigns.problem_sender", message: "Choose who it's from: a sender verified in Amazon SES." }),
     no_reply: t({ id: "campaigns.problem_reply", message: "Choose the mailbox replies go to." }),
     no_subject: t({ id: "campaigns.problem_subject", message: "Give every language version a subject." }),

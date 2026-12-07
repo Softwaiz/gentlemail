@@ -55,6 +55,7 @@ export function CampaignConditions({ fields, languages, initial, disabled, onCha
     before: t({ id: "segments.op_before", message: "is before" }),
     after: t({ id: "segments.op_after", message: "is after" }),
     ends_with: t({ id: "segments.op_ends_with", message: "ends with" }),
+    not_ends_with: t({ id: "segments.op_not_ends_with", message: "doesn't end with" }),
   };
 
   const change = (rs: Row[]) => {
@@ -158,7 +159,11 @@ export function CampaignConditions({ fields, languages, initial, disabled, onCha
                               r.op === "one_of"
                                 ? t({ id: "segments.one_of_placeholder", message: "pro, team" })
                                 : kind === "email"
-                                  ? "@example.com"
+                                  ? r.op === "is" || r.op === "is_not"
+                                    ? "anna@example.com"
+                                    : r.op === "contains"
+                                      ? "billing@"
+                                      : "@example.com"
                                   : kind === "number"
                                     ? "10"
                                     : ""

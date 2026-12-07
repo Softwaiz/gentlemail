@@ -65,7 +65,7 @@ Each condition is a field, a comparison and a value:
 | A number field | is, is more than, is less than, is empty, isn't empty |
 | A date field | is before, is after, is empty, isn't empty |
 | **Language** | is, isn't |
-| **Email** | ends with (`@example.com`) |
+| **Email** | is, isn't, is one of, contains (`billing@`), ends with, doesn't end with (`@example.com`) |
 
 Text is compared without regard to case or spaces at the ends: "Female", "female " and "FEMALE" all match "is female". Someone without a value doesn't match "is", and does match "isn't". The fields offered are those of the lists chosen; set them on each subscriber by hand, by [CSV import](/docs/guides/lists/) or through the [API](/docs/api/lists/).
 

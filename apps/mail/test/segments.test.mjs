@@ -90,10 +90,15 @@ describe("conditions", () => {
     );
   });
 
-  test("language and the end of the email address", async () => {
+  test("language, and the email address as text", async () => {
     assert.equal(await n([{ field: "@language", op: "is", value: "fr" }]), 2);
     assert.equal(await n([{ field: "@language", op: "is_not", value: "fr" }]), 4);
     assert.equal(await n([{ field: "@email", op: "ends_with", value: "@Beta.test" }]), 2);
+    assert.equal(await n([{ field: "@email", op: "not_ends_with", value: "@beta.test" }]), 4);
+    assert.equal(await n([{ field: "@email", op: "contains", value: "ACME" }]), 3);
+    assert.equal(await n([{ field: "@email", op: "is", value: " Ana@Acme.test " }]), 1);
+    assert.equal(await n([{ field: "@email", op: "is_not", value: "ana@acme.test" }]), 5);
+    assert.equal(await n([{ field: "@email", op: "one_of", value: ["ana@acme.test", "DAN@acme.test"] }]), 2);
   });
 
   test("unsubscribed and do-not-send people stay out, whatever matches", async () => {

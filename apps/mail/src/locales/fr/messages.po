@@ -966,7 +966,7 @@ msgid "campaigns.image_from_address"
 msgstr "Une image depuis une adresse web, choisie avant les envois de fichiers :"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:93
+#: src/app/components/campaign-conditions.tsx:94
 msgid "segments.and"
 msgstr "et"
 
@@ -1374,7 +1374,7 @@ msgid "csv.drop"
 msgstr "Choisissez un fichier CSV, ou déposez-le ici"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:139
+#: src/app/components/campaign-conditions.tsx:140
 msgid "segments.choose_language"
 msgstr "Choisissez une langue"
 
@@ -1529,7 +1529,7 @@ msgid "lists.field_name_example"
 msgstr "Entreprise"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:124
+#: src/app/components/campaign-conditions.tsx:125
 msgid "segments.how"
 msgstr "Comparaison"
 
@@ -1539,7 +1539,7 @@ msgid "do_not_send.reason_complaint"
 msgstr "Plainte"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:195
+#: src/app/components/campaign-conditions.tsx:200
 msgid "segments.add"
 msgstr "Condition"
 
@@ -1962,6 +1962,11 @@ msgid "do_not_send.title"
 msgstr "Ne pas envoyer"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:58
+msgid "segments.op_not_ends_with"
+msgstr "ne se termine pas par"
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:192
 msgid "admin.domain"
 msgstr "Domaine"
@@ -2241,7 +2246,7 @@ msgid "lists.filter_all"
 msgstr "Tout le monde"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:75
+#: src/app/components/campaign-conditions.tsx:76
 msgid "segments.everyone"
 msgstr "Tout le monde sur ces listes."
 
@@ -2271,7 +2276,7 @@ msgid "campaigns.stat_failed"
 msgstr "Échecs"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:112
+#: src/app/components/campaign-conditions.tsx:113
 msgid "segments.what"
 msgstr "Champ"
 
@@ -4004,7 +4009,7 @@ msgid "admin.only_applies_members_admins"
 msgstr "Ne concerne que les membres. Les administrateurs ouvrent toutes les boîtes mail."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:73
+#: src/app/components/campaign-conditions.tsx:74
 msgid "segments.title"
 msgstr "Seulement les personnes dont…"
 
@@ -4319,7 +4324,7 @@ msgid "pager.previous"
 msgstr "Page précédente"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:159
+#: src/app/components/campaign-conditions.tsx:160
 msgid "segments.one_of_placeholder"
 msgstr "pro, équipe"
 
@@ -4584,8 +4589,8 @@ msgid "campaigns.image_remove_title"
 msgstr "Retirer l'image d'en-tête ?"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:173
-#: src/app/components/campaign-conditions.tsx:179
+#: src/app/components/campaign-conditions.tsx:178
+#: src/app/components/campaign-conditions.tsx:184
 msgid "segments.remove"
 msgstr "Retirer cette condition"
 
@@ -5205,7 +5210,7 @@ msgid "campaigns.sent_column"
 msgstr "Envoyés"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:187
+#: src/app/components/campaign-conditions.tsx:192
 msgid "segments.one_of_hint"
 msgstr "Séparez les valeurs par des virgules."
 
@@ -6148,7 +6153,7 @@ msgid "drafts.gone"
 msgstr "Ce brouillon a été envoyé ou supprimé dans une autre fenêtre."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:100
+#: src/app/components/campaign-conditions.tsx:101
 msgid "segments.gone"
 msgstr "Ce champ n'est pas dans ces listes."
 
@@ -6675,7 +6680,7 @@ msgid "senders.record_value"
 msgstr "Valeur"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-conditions.tsx:81
+#: src/app/components/campaign-conditions.tsx:82
 msgid "segments.value"
 msgstr "Valeur"
 

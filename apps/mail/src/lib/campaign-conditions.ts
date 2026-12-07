@@ -18,7 +18,7 @@ export type Field = { key: string; label: string; type: FieldType };
 export const LANGUAGE = "@language";
 export const EMAIL = "@email";
 
-export type Operator = "is" | "is_not" | "one_of" | "contains" | "empty" | "not_empty" | "more" | "less" | "before" | "after" | "ends_with";
+export type Operator = "is" | "is_not" | "one_of" | "contains" | "empty" | "not_empty" | "more" | "less" | "before" | "after" | "ends_with" | "not_ends_with";
 export type Kind = FieldType | "language" | "email";
 export type Condition = { field: string; op: Operator; value: string | string[] };
 
@@ -32,7 +32,8 @@ export const OPERATORS: Record<Kind, Operator[]> = {
   number: ["is", "more", "less", "empty", "not_empty"],
   date: ["before", "after", "empty", "not_empty"],
   language: ["is", "is_not"],
-  email: ["ends_with"],
+  // Text too, without "empty": everyone on a list has an address.
+  email: ["is", "is_not", "one_of", "contains", "ends_with", "not_ends_with"],
 };
 
 /** Operators that take no value. */
@@ -103,9 +104,20 @@ export function conditionsWhere(conditions: Condition[], fields: Field[]): { sql
       continue;
     }
     if (kind === "email") {
-      const end = norm(value);
-      parts.push("substr(lower(s.email), -?) = ?");
-      binds.push(end.length, end);
+      const v = norm(value);
+      if (c.op === "one_of") {
+        parts.push("lower(s.email) IN (SELECT value FROM json_each(?))");
+        binds.push(JSON.stringify((c.value as string[]).map(norm)));
+      } else if (c.op === "ends_with" || c.op === "not_ends_with") {
+        parts.push(`substr(lower(s.email), -?) ${c.op === "ends_with" ? "=" : "<>"} ?`);
+        binds.push(v.length, v);
+      } else if (c.op === "contains") {
+        parts.push("instr(lower(s.email), ?) > 0");
+        binds.push(v);
+      } else {
+        parts.push(`lower(s.email) ${c.op === "is" ? "=" : "<>"} ?`);
+        binds.push(v);
+      }
       continue;
     }
     // The field's value as text (NULL when it has none), and as compared.
@@ -134,7 +146,7 @@ export function conditionsWhere(conditions: Condition[], fields: Field[]): { sql
         break;
       case "one_of":
         parts.push(`lower(${raw}) IN (SELECT value FROM json_each(?))`);
-        binds.push(JSON.stringify(c.value));
+        binds.push(JSON.stringify((c.value as string[]).map(norm)));
         break;
       case "contains":
         parts.push(`instr(lower(${raw}), ?) > 0`);

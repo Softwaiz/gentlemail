@@ -39,6 +39,26 @@ await mail.messages.reply(message, { text: "Thanks, we're on it." });
 const file = await mail.attachments.download(message.attachments[0].url); // a Response
 ```
 
+## Lists and subscribers
+
+Since 0.2.0, with a key that has the **Lists** permission (GentleMail 0.11.0 and later): add the people who sign up to your product to a list, keep them up to date and unsubscribe them.
+
+```ts
+const { result } = await mail.subscribers.add(LIST_ID, {
+  email: user.email,
+  first_name: user.firstName,
+  language: user.locale, // "en" or "fr"
+  fields: { company: user.company },
+});
+// "added", "updated", or "not_resubscribed" for someone who unsubscribed earlier: they stay off the list.
+
+await mail.subscribers.addMany(LIST_ID, users.map((u) => ({ email: u.email }))); // up to 100
+await mail.subscribers.update(LIST_ID, user.email, { last_name: "Diallo" });
+await mail.subscribers.unsubscribe(LIST_ID, user.email);
+```
+
+`subscribers.get()`, `subscribers.list()`, `lists.list()` and `lists.get()` read them. See [the SDK docs](https://gentlemail.dev/docs/sdk/#lists-and-subscribers).
+
 ## Webhooks
 
 ```ts

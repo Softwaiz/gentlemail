@@ -146,7 +146,8 @@ export function renderCampaign(c: VersionContent & { headerImage?: string; pixel
     parts.push(`<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapeHtml(preview)}${"&#847;&zwnj;&nbsp;".repeat(30)}</div>`);
   parts.push('<div style="max-width:600px;margin:0 auto;padding:24px 16px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1a1a1a">');
   if (image) parts.push(`<img src="${escapeHtml(image)}" alt="" width="568" style="display:block;width:100%;max-width:568px;height:auto;border:0;border-radius:8px;margin:0 0 24px">`);
-  parts.push(`<div>${body.replace(/<p style="margin:0">/g, '<p style="margin:0 0 12px">')}</div>`);
+  // Paragraphs as in the editor: Enter is a new line, an empty line is a gap. No space added between them.
+  parts.push(`<div>${body}</div>`);
   if (label && url)
     parts.push(
       `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1a1a1a;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:6px">${escapeHtml(label)}</a></p>`,

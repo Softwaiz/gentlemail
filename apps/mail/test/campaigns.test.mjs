@@ -455,6 +455,13 @@ describe("writing", () => {
     assert.equal((await db.prepare("SELECT name FROM campaigns WHERE id = ?").bind(id).first()).name, "Started");
   });
 
+  test("paragraphs are spaced as in the editor: a new line is a new line, only an empty line makes a gap", async () => {
+    const id = await newCampaign("Spacing");
+    const r = await call("previewCampaignQuery", [previewInput(id, { html: "<p>One</p><p>Two</p><p><br></p><p>Three</p>" })]);
+    assert.match(r.html, /<p style="margin:0">One<\/p><p style="margin:0">Two<\/p><p style="margin:0"><br><\/p><p style="margin:0">Three<\/p>/);
+    assert.doesNotMatch(r.html, /margin:0 0 12px/);
+  });
+
   test("the preview shows one subscriber's details, escaped, and the footer in their language", async () => {
     const id = await newCampaign("Preview");
     await call("saveCampaignAction", [editorForm(id)]);

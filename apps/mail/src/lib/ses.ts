@@ -40,6 +40,8 @@ export class SesError extends Error {
     readonly status?: number,
     /** AWS's error type, such as MessageRejected or TooManyRequestsException ("" when there's none). */
     readonly type = "",
+    /** The region the call went to ("" when unknown): a refusal is often the wrong region. */
+    readonly region = "",
   ) {
     super(message);
   }
@@ -78,7 +80,7 @@ export async function sesCall<T>(creds: AwsCredentials, method: "GET" | "POST" |
     /UnrecognizedClient|InvalidSignature|InvalidClientTokenId|SignatureDoesNotMatch|IncompleteSignature/.test(type) ? "keys"
     : /AccessDenied|NotAuthorized/.test(type) || res.status === 403 ? "permission"
     : "other";
-  throw new SesError(kind, `${type || res.status}: ${message}`, res.status, type);
+  throw new SesError(kind, `${type || res.status}: ${message}`, res.status, type, creds.region);
 }
 
 type GetAccount = {

@@ -14,6 +14,8 @@ Admins connect SES in **Campaigns → Settings**, in the sidebar. People with th
 
 ## Create keys for GentleMail
 
+The **Connect Amazon SES** dialog shows these steps too, with the policy and a **Copy** button.
+
 In the AWS console, open **IAM → Users → Create user**, named for example `gentlemail`, without console access. Give it this policy (**Add permissions → Create inline policy → JSON**):
 
 ```json
@@ -58,7 +60,7 @@ Use these keys for GentleMail only, so you can delete them without breaking anyt
 **Campaigns → Settings → Connect Amazon SES**, then the region, the access key ID and the secret. GentleMail asks SES about the account before saving anything:
 
 - Keys AWS doesn't know: "AWS didn't accept these keys". Nothing is saved.
-- Keys without `ses:GetAccount`: it says to add the policy above.
+- Keys AWS refuses (a 403): it says what AWS refused and in which region ("AWS refused ses:GetAccount in eu-west-1"), and to check the **region** first: SES is set up separately in each region, so keys that work are refused in a region where your SES isn't. If the region is right, the keys need the policy above. What AWS answered is also written to the Worker's logs.
 
 **Campaigns → Settings** has three tabs: **Amazon SES** (the account and bounce reports), **Senders** and **Do not send**.
 

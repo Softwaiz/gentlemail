@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { type Pace, type PaceSettings, readPaceSettings } from "./campaign-pace";
+import { type Condition, conditionsOf, fieldsOf, kindOf, usable } from "./campaign-conditions";
 import { countRecipients } from "./campaign-recipients";
 import { copyHeaderImage, isUploadedImage } from "./campaign-image";
 import { readyTemplate } from "./campaign-templates";
@@ -179,6 +180,9 @@ export async function duplicateCampaign(id: string, userId: string, name: string
       id,
       copy,
     ),
+    env.DB.prepare(
+      "INSERT INTO campaign_conditions (campaign_id, position, field, operator, value) SELECT ?, position, field, operator, value FROM campaign_conditions WHERE campaign_id = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?)",
+    ).bind(copy, id, copy),
   ]);
   if (!made.meta.changes) return null;
   const image = (await env.DB.prepare("SELECT header_image FROM campaigns WHERE id = ?").bind(copy).first<{ header_image: string }>())?.header_image ?? "";
@@ -194,6 +198,8 @@ export type CampaignInput = {
   trackOpens: boolean;
   pace: Partial<Pace> | null;
   listIds: string[];
+  /** Only people matching all of these (PRD 19). */
+  conditions: Condition[];
   versions: VersionInput[];
 };
 
@@ -215,6 +221,12 @@ export async function saveCampaign(id: string, c: CampaignInput): Promise<boolea
       `INSERT INTO campaign_lists (campaign_id, list_id) SELECT ?, l.id FROM lists l
        WHERE l.id IN (SELECT value FROM json_each(?)) AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'`,
     ).bind(id, JSON.stringify(c.listIds), id),
+    env.DB.prepare("DELETE FROM campaign_conditions WHERE campaign_id = ? AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'").bind(id, id),
+    ...c.conditions.map((k, i) =>
+      env.DB.prepare(
+        "INSERT INTO campaign_conditions (campaign_id, position, field, operator, value) SELECT ?, ?, ?, ?, ? WHERE (SELECT status FROM campaigns WHERE id = ?) = 'draft'",
+      ).bind(id, i, k.field, k.op, JSON.stringify(k.value), id),
+    ),
     env.DB.prepare(
       "DELETE FROM campaign_versions WHERE campaign_id = ? AND language NOT IN (SELECT value FROM json_each(?)) AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'",
     ).bind(id, langs, id),
@@ -253,6 +265,12 @@ export async function deleteCampaign(id: string): Promise<boolean> {
 export type SendProblem =
   | "no_lists"
   | "no_recipients"
+  /** People are on the lists, but none matches the conditions. */
+  | "no_match"
+  /** A condition on a field of these lists has no value, or one that doesn't fit (it would be ignored: more people). */
+  | "condition_incomplete"
+  /** A condition on a field none of these lists has any more (a list unticked, a field deleted). */
+  | "condition_field_gone"
   | "no_sender"
   | "no_reply"
   | "no_subject"
@@ -262,17 +280,26 @@ export type SendProblem =
 
 /** What stops this campaign from being sent, in the order to fix it. Empty when it's ready. */
 export async function sendProblems(c: CampaignRow, settings?: CampaignSettings): Promise<{ problems: SendProblem[]; recipients: number }> {
-  const [listIds, versions, s, sender, reply] = await Promise.all([
+  const [listIds, conditions, versions, s, sender, reply] = await Promise.all([
     listIdsOf(c.id),
+    conditionsOf(env.DB, c.id),
     versionsOf(c.id),
     settings ?? campaignSettings(),
     c.sender_id ? env.DB.prepare("SELECT 1 AS ok FROM senders WHERE id = ? AND status = 'verified'").bind(c.sender_id).first() : null,
     c.reply_mailbox_id ? env.DB.prepare("SELECT 1 AS ok FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first() : null,
   ]);
-  const recipients = await countRecipients(env.DB, listIds);
+  const recipients = await countRecipients(env.DB, listIds, conditions);
+  const fields = conditions.length ? await fieldsOf(env.DB, listIds) : [];
   const problems: SendProblem[] = [];
   if (!listIds.length) problems.push("no_lists");
-  else if (!recipients) problems.push("no_recipients");
+  else if (!recipients) {
+    const narrowed = conditions.some((k) => usable(k, fields));
+    problems.push(narrowed && (await countRecipients(env.DB, listIds)) ? "no_match" : "no_recipients");
+  }
+  // A condition that can't be used would be left out, and the campaign would reach more people than meant: half
+  // written, or on a field these lists don't have any more, it stops the send until it's fixed or removed.
+  if (conditions.some((k) => kindOf(k.field, fields) && !usable(k, fields))) problems.push("condition_incomplete");
+  if (conditions.some((k) => !kindOf(k.field, fields))) problems.push("condition_field_gone");
   if (!sender) problems.push("no_sender");
   if (!reply) problems.push("no_reply");
   if (!versions.length || versions.some((v) => !v.subject.trim())) problems.push("no_subject");

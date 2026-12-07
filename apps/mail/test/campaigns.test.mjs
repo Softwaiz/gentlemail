@@ -268,7 +268,7 @@ describe("recipients", () => {
   });
 
   test("counted for the editor, only for people with the right", async () => {
-    assert.equal(await query("countRecipientsQuery", [["l1", "l2"]]), 4);
+    assert.equal((await query("countRecipientsQuery", [["l1", "l2"]])).recipients, 4);
     assert.equal((await query("countRecipientsQuery", [["l1", "l2"]], MEMBER)).status, 403);
   });
 });

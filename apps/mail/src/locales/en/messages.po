@@ -30,7 +30,7 @@ msgid "drafts.no_recipient"
 msgstr "(no recipient)"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:525
+#: src/app/components/campaign-editor.tsx:562
 #: src/app/pages/campaigns-views.tsx:164
 msgid "campaigns.no_subject_yet"
 msgstr "(no subject yet)"
@@ -140,13 +140,13 @@ msgstr "{0, plural, one {Test sent to # address.} other {Test sent to # addresse
 
 #. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/actions/campaigns.ts:190
+#: src/app/actions/campaigns.ts:195
 msgid "campaigns.copy_name"
 msgstr "{0} (copy)"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: chosenSender.email
-#: src/app/pages/campaigns.tsx:129
+#: src/app/pages/campaigns.tsx:134
 msgid "campaigns.sender_not_verified"
 msgstr "{0} (not verified)"
 
@@ -177,7 +177,7 @@ msgstr "{0} deleted."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/actions/campaigns.ts:204
+#: src/app/actions/campaigns.ts:209
 msgid "campaigns.deleted"
 msgstr "{0} deleted."
 
@@ -216,14 +216,14 @@ msgstr "{0} MB"
 #. js-lingui-explicit-id
 #. placeholder {0}: num(l.sent)
 #. placeholder {1}: num(l.total)
-#: src/app/pages/campaigns-views.tsx:305
+#: src/app/pages/campaigns-views.tsx:308
 msgid "campaigns.language_progress"
 msgstr "{0} of {1}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: num(p.sent)
 #. placeholder {1}: num(p.total)
-#: src/app/pages/campaigns-views.tsx:256
+#: src/app/pages/campaigns-views.tsx:259
 msgid "campaigns.sent_of"
 msgstr "{0} of {1} sent"
 
@@ -254,7 +254,7 @@ msgstr "{0}, admin"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: p.sent + p.unknown ? Math.round((p.opened / (p.sent + p.unknown)) * 100) : 0
-#: src/app/pages/campaigns-views.tsx:287
+#: src/app/pages/campaigns-views.tsx:290
 msgid "campaigns.opened_rate"
 msgstr "{0}% of sent"
 
@@ -367,7 +367,7 @@ msgid "thread.people"
 msgstr "{people, plural, one {# person} other {# people}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:437
+#: src/app/components/campaign-editor.tsx:466
 #: src/app/components/campaign-send-dialog.tsx:60
 msgid "campaigns.recipients"
 msgstr "{recipients, plural, one {# person} other {# people}}"
@@ -419,7 +419,7 @@ msgid "mfa.step_code"
 msgstr "2. Enter the 6-digit code the app shows"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:127
+#: src/app/actions/campaigns.ts:128
 msgid "campaigns.pace_batch"
 msgstr "A batch is between 1 and {maxBatch} people: admins set the limit."
 
@@ -444,7 +444,7 @@ msgid "campaigns.template_newsletter_hint"
 msgstr "A greeting, a few stories and a sign-off."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:448
+#: src/app/components/campaign-editor.tsx:484
 msgid "campaigns.reply_to_hint"
 msgstr "A mailbox you can open. Replies land there, labelled with this campaign."
 
@@ -897,7 +897,7 @@ msgid "lists.problem_ses"
 msgstr "Amazon SES isn't connected. An admin connects it in Campaigns → Settings."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:225
+#: src/app/pages/campaigns-views.tsx:228
 msgid "campaigns.stopped_ses"
 msgstr "Amazon SES isn't ready to send (not connected, the sender isn't verified, or AWS paused the account). Resume once it's fixed."
 
@@ -927,12 +927,12 @@ msgid "ses.bad_key_id"
 msgstr "An access key ID is letters and digits, such as AKIA…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:196
+#: src/app/pages/campaigns-views.tsx:199
 msgid "campaigns.problem_address"
 msgstr "An admin adds your postal address in Campaigns → Settings → Sending: every campaign shows it."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:197
+#: src/app/pages/campaigns-views.tsx:200
 msgid "campaigns.problem_ses"
 msgstr "An admin connects Amazon SES in Campaigns → Settings: campaigns are sent through it."
 
@@ -965,6 +965,11 @@ msgstr "An event: what, when, where, and a button to say yes."
 #: src/app/components/campaign-header-image.tsx:109
 msgid "campaigns.image_from_address"
 msgstr "An image from a web address, chosen before uploads:"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:94
+msgid "segments.and"
+msgstr "and"
 
 #. js-lingui-explicit-id
 #: src/lib/campaign-templates.ts:49
@@ -1084,7 +1089,7 @@ msgid "composer.bcc"
 msgstr "Bcc"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:389
+#: src/app/pages/campaigns-views.tsx:392
 msgid "campaigns.before_sending"
 msgstr "Before it can be sent"
 
@@ -1134,19 +1139,19 @@ msgid "editor.bullets"
 msgstr "Bulleted list"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:405
-#: src/app/components/campaign-editor.tsx:406
+#: src/app/components/campaign-editor.tsx:434
+#: src/app/components/campaign-editor.tsx:435
 msgid "campaigns.button_label"
 msgstr "Button"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:408
-#: src/app/components/campaign-editor.tsx:409
+#: src/app/components/campaign-editor.tsx:437
+#: src/app/components/campaign-editor.tsx:438
 msgid "campaigns.button_url"
 msgstr "Button link"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:66
+#: src/app/actions/campaigns.ts:67
 msgid "campaigns.created"
 msgstr "Campaign created."
 
@@ -1156,7 +1161,7 @@ msgid "errors.campaign_title"
 msgstr "Campaign not found"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:140
+#: src/app/actions/campaigns.ts:145
 msgid "campaigns.saved"
 msgstr "Campaign saved."
 
@@ -1166,7 +1171,7 @@ msgid "campaign_settings.title"
 msgstr "Campaign settings"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:311
+#: src/app/actions/campaigns.ts:328
 msgid "campaign_settings.saved"
 msgstr "Campaign settings saved."
 
@@ -1177,7 +1182,7 @@ msgstr "Campaign settings sections"
 
 #. js-lingui-explicit-id
 #: src/app/pages/campaigns-views.tsx:127
-#: src/app/pages/campaigns-views.tsx:363
+#: src/app/pages/campaigns-views.tsx:366
 msgid "campaigns.title"
 msgstr "Campaigns"
 
@@ -1256,7 +1261,7 @@ msgid "campaigns.cancel_menu"
 msgstr "Cancel sending…"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:201
+#: src/app/actions/campaigns.ts:206
 msgid "campaigns.delete_sending"
 msgstr "Cancel the campaign before deleting it."
 
@@ -1370,7 +1375,12 @@ msgid "csv.drop"
 msgstr "Choose a CSV file, or drop it here"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:449
+#: src/app/components/campaign-conditions.tsx:140
+msgid "segments.choose_language"
+msgstr "Choose a language"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-editor.tsx:485
 msgid "campaigns.choose_mailbox"
 msgstr "Choose a mailbox"
 
@@ -1380,12 +1390,12 @@ msgid "switcher.choose"
 msgstr "Choose a mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:109
+#: src/app/actions/campaigns.ts:110
 msgid "campaigns.reply_not_yours"
 msgstr "Choose a mailbox you can open for replies."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:446
+#: src/app/components/campaign-editor.tsx:482
 msgid "campaigns.choose_sender"
 msgstr "Choose a sender"
 
@@ -1400,12 +1410,12 @@ msgid "campaigns.image_choose"
 msgstr "Choose an image"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:156
+#: src/app/actions/campaigns.ts:161
 msgid "campaigns.image_none"
 msgstr "Choose an image first."
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:104
+#: src/app/components/variable-picker.tsx:107
 msgid "campaigns.var_back"
 msgstr "Choose another variable"
 
@@ -1421,7 +1431,7 @@ msgid "csv.invalid_mapping"
 msgstr "Choose each column once, including one email column, then preview again."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:193
+#: src/app/pages/campaigns-views.tsx:196
 msgid "campaigns.problem_reply"
 msgstr "Choose the mailbox replies go to."
 
@@ -1432,12 +1442,12 @@ msgstr "Choose the region your SES account is in."
 
 #. js-lingui-explicit-id
 #: src/app/actions/campaign-sending.ts:40
-#: src/app/pages/campaigns-views.tsx:192
+#: src/app/pages/campaigns-views.tsx:195
 msgid "campaigns.problem_sender"
 msgstr "Choose who it's from: a sender verified in Amazon SES."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:530
+#: src/app/components/campaign-editor.tsx:567
 msgid "campaigns.preview_empty"
 msgstr "Choose who to preview as, then show the preview: variables are filled with their details."
 
@@ -1520,9 +1530,19 @@ msgid "lists.field_name_example"
 msgstr "Company"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:125
+msgid "segments.how"
+msgstr "Comparison"
+
+#. js-lingui-explicit-id
 #: src/app/pages/campaign-settings-views.tsx:296
 msgid "do_not_send.reason_complaint"
 msgstr "Complained"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:200
+msgid "segments.add"
+msgstr "Condition"
 
 #. js-lingui-explicit-id
 #: src/lib/list-pages.ts:76
@@ -1607,7 +1627,12 @@ msgid "csv.connection_retry"
 msgstr "Connection interrupted. Completed batches are kept. Retry the remaining rows."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:318
+#: src/app/components/campaign-conditions.tsx:50
+msgid "segments.op_contains"
+msgstr "contains"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-editor.tsx:347
 msgid "campaigns.content"
 msgstr "Content"
 
@@ -1721,7 +1746,7 @@ msgid "campaigns.name_placeholder"
 msgstr "December newsletter"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:333
+#: src/app/components/campaign-editor.tsx:362
 msgid "campaigns.default_short"
 msgstr "default"
 
@@ -1737,8 +1762,8 @@ msgid "campaign_settings.language"
 msgstr "Default language"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:453
-#: src/app/components/campaign-editor.tsx:461
+#: src/app/components/campaign-editor.tsx:489
+#: src/app/components/campaign-editor.tsx:497
 msgid "campaigns.default_language"
 msgstr "Default language"
 
@@ -1938,6 +1963,11 @@ msgid "do_not_send.title"
 msgstr "Do not send"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:58
+msgid "segments.op_not_ends_with"
+msgstr "doesn't end with"
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:192
 msgid "admin.domain"
 msgstr "Domain"
@@ -2022,7 +2052,7 @@ msgid "campaigns.duplicate"
 msgstr "Duplicate"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:192
+#: src/app/actions/campaigns.ts:197
 msgid "campaigns.duplicated"
 msgstr "Duplicated: this is the new draft."
 
@@ -2079,6 +2109,11 @@ msgid "lists.email"
 msgstr "Email"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:44
+msgid "segments.email"
+msgstr "Email"
+
+#. js-lingui-explicit-id
 #: src/app/components/variable-picker.tsx:23
 msgid "campaigns.var_email"
 msgstr "Email"
@@ -2106,9 +2141,14 @@ msgstr "Emails written once and sent to your lists, a few at a time. Replies com
 #. placeholder {1}: p.pace.intervalMinutes
 #. placeholder {2}: p.pace.maxBatch
 #. placeholder {3}: p.pace.minInterval
-#: src/app/components/campaign-editor.tsx:484
+#: src/app/components/campaign-editor.tsx:520
 msgid "campaigns.pace_hint"
 msgstr "Empty: the default, {0} every {1} minutes. At most {2} a batch and at least {3} minutes apart, as admins set."
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:57
+msgid "segments.op_ends_with"
+msgstr "ends with"
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:174
@@ -2207,6 +2247,11 @@ msgid "lists.filter_all"
 msgstr "Everyone"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:76
+msgid "segments.everyone"
+msgstr "Everyone on these lists."
+
+#. js-lingui-explicit-id
 #: src/app/components/campaign-defaults.tsx:34
 msgid "campaign_settings.postal_address_placeholder"
 msgstr "Example Ltd, 1 Main Street, 75001 Paris, France"
@@ -2227,9 +2272,14 @@ msgid "developers.status_failed"
 msgstr "failed"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:278
+#: src/app/pages/campaigns-views.tsx:281
 msgid "campaigns.stat_failed"
 msgstr "Failed"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:113
+msgid "segments.what"
+msgstr "Field"
 
 #. js-lingui-explicit-id
 #: src/app/actions/lists.ts:141
@@ -2268,7 +2318,7 @@ msgid "switcher.find"
 msgstr "Find a mailbox…"
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:129
+#: src/app/components/variable-picker.tsx:132
 msgid "campaigns.var_find"
 msgstr "Find a variable"
 
@@ -2315,7 +2365,7 @@ msgid "developers.mailbox_hint_lists"
 msgstr "For message events. Subscriber events are sent whatever the mailbox."
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:113
+#: src/app/components/variable-picker.tsx:116
 msgid "campaigns.var_default"
 msgstr "For people without it"
 
@@ -2330,7 +2380,7 @@ msgid "admin.someone_who_lost_their"
 msgstr "For someone who lost their phone and their recovery codes. Two-step is turned off and they're signed out everywhere; they sign in with their password and set it up again."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:421
+#: src/app/components/campaign-editor.tsx:450
 #: src/app/pages/campaigns-views.tsx:96
 msgid "campaigns.name_hint"
 msgstr "For your team only: subscribers never see it."
@@ -2375,8 +2425,8 @@ msgid "senders.record_ok"
 msgstr "Found"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:443
-#: src/app/components/campaign-editor.tsx:446
+#: src/app/components/campaign-editor.tsx:479
+#: src/app/components/campaign-editor.tsx:482
 msgid "campaigns.sender"
 msgstr "From"
 
@@ -2462,13 +2512,18 @@ msgid "keys.give_each_program_own"
 msgstr "Give each program its own key and only the access it needs. You can change it later."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:194
+#: src/app/pages/campaigns-views.tsx:193
+msgid "campaigns.problem_condition"
+msgstr "Give every condition a value, or remove it."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaigns-views.tsx:197
 msgid "campaigns.problem_subject"
 msgstr "Give every language version a subject."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:62
-#: src/app/actions/campaigns.ts:97
+#: src/app/actions/campaigns.ts:63
+#: src/app/actions/campaigns.ts:98
 msgid "campaigns.enter_name"
 msgstr "Give the campaign a name, such as December newsletter."
 
@@ -2505,12 +2560,12 @@ msgid "campaigns.header_image"
 msgstr "Header image"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:167
+#: src/app/actions/campaigns.ts:172
 msgid "campaigns.image_added"
 msgstr "Header image added."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:181
+#: src/app/actions/campaigns.ts:186
 msgid "campaigns.image_removed"
 msgstr "Header image removed."
 
@@ -2662,13 +2717,13 @@ msgid "keys.includes_mailboxes_added_domain"
 msgstr "Includes mailboxes added to this domain later"
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:124
+#: src/app/components/variable-picker.tsx:127
 msgid "campaigns.var_insert"
 msgstr "Insert"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:82
-#: src/app/components/campaign-editor.tsx:205
+#: src/app/components/campaign-editor.tsx:90
+#: src/app/components/campaign-editor.tsx:213
 msgid "campaigns.insert_variable"
 msgstr "Insert a variable"
 
@@ -2698,6 +2753,51 @@ msgid "developers.invoice_processor"
 msgstr "Invoice processor"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:47
+msgid "segments.op_is"
+msgstr "is"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:56
+msgid "segments.op_after"
+msgstr "is after"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:55
+msgid "segments.op_before"
+msgstr "is before"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:51
+msgid "segments.op_empty"
+msgstr "is empty"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:54
+msgid "segments.op_less"
+msgstr "is less than"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:53
+msgid "segments.op_more"
+msgstr "is more than"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:49
+msgid "segments.op_one_of"
+msgstr "is one of"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:48
+msgid "segments.op_is_not"
+msgstr "isn't"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:52
+msgid "segments.op_not_empty"
+msgstr "isn't empty"
+
+#. js-lingui-explicit-id
 #: src/app/components/connections.tsx:40
 msgid "connections.disconnect_body"
 msgstr "It is refused from its next request. To use it again, connect it again and sign in."
@@ -2723,17 +2823,17 @@ msgid "editor.italic"
 msgstr "Italic"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:229
+#: src/app/pages/campaigns-views.tsx:232
 msgid "campaigns.stopped_content"
 msgstr "Its default version is missing."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:227
+#: src/app/pages/campaigns-views.tsx:230
 msgid "campaigns.stopped_reply"
 msgstr "Its Reply-To mailbox was deleted. Duplicate the campaign to choose another."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:226
+#: src/app/pages/campaigns-views.tsx:229
 msgid "campaigns.stopped_sender"
 msgstr "Its sender is no longer verified. Resume once it is."
 
@@ -2777,7 +2877,12 @@ msgid "lists.language"
 msgstr "Language"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:358
+#: src/app/components/campaign-conditions.tsx:43
+msgid "segments.language"
+msgstr "Language"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-editor.tsx:387
 msgid "campaigns.add_version"
 msgstr "Language"
 
@@ -2787,7 +2892,7 @@ msgid "menu.language"
 msgstr "Language"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:319
+#: src/app/components/campaign-editor.tsx:348
 msgid "campaigns.versions"
 msgstr "Language versions"
 
@@ -2834,7 +2939,7 @@ msgid "campaigns.send_later"
 msgstr "Later, on"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:312
+#: src/app/pages/campaigns-views.tsx:315
 msgid "campaigns.latest_replies"
 msgstr "Latest replies"
 
@@ -2851,7 +2956,7 @@ msgid "list_page.leave_title"
 msgstr "Leave {0}?"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:128
+#: src/app/actions/campaigns.ts:129
 msgid "campaigns.pace_interval"
 msgstr "Leave at least {minInterval} minutes between batches: admins set the limit."
 
@@ -2871,7 +2976,7 @@ msgid "list_page.leave_sender"
 msgstr "Leave every list from this sender"
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:121
+#: src/app/components/variable-picker.tsx:124
 msgid "campaigns.var_default_hint"
 msgstr "Left empty, nothing is written for them."
 
@@ -2922,7 +3027,7 @@ msgid "lists.saved"
 msgstr "List saved."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:425
+#: src/app/components/campaign-editor.tsx:454
 #: src/app/pages/campaigns-views.tsx:152
 msgid "campaigns.lists"
 msgstr "Lists"
@@ -3126,8 +3231,8 @@ msgid "nav.menu"
 msgstr "Menu"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:390
-#: src/app/components/campaign-editor.tsx:396
+#: src/app/components/campaign-editor.tsx:419
+#: src/app/components/campaign-editor.tsx:425
 msgid "campaigns.body"
 msgstr "Message"
 
@@ -3169,12 +3274,12 @@ msgid "dock.label"
 msgstr "Messages being written"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:481
+#: src/app/components/campaign-editor.tsx:517
 msgid "campaigns.pace_minutes"
 msgstr "minutes"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:480
+#: src/app/components/campaign-editor.tsx:516
 msgid "campaigns.interval"
 msgstr "Minutes between batches"
 
@@ -3244,7 +3349,7 @@ msgid "senders.record_name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:421
+#: src/app/components/campaign-editor.tsx:450
 #: src/app/pages/campaigns-views.tsx:96
 #: src/app/pages/campaigns-views.tsx:150
 msgid "campaigns.name"
@@ -3423,7 +3528,7 @@ msgstr "Next"
 #. placeholder {0}: p.nextBatch
 #. placeholder {1}: p.pace.batchSize
 #. placeholder {2}: p.pace.intervalMinutes
-#: src/app/pages/campaigns-views.tsx:272
+#: src/app/pages/campaigns-views.tsx:275
 msgid "campaigns.next_batch"
 msgstr "Next batch {0}, {1} every {2} minutes."
 
@@ -3517,7 +3622,7 @@ msgid "lists.empty"
 msgstr "No lists yet"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:426
+#: src/app/components/campaign-editor.tsx:455
 msgid "campaigns.no_lists"
 msgstr "No lists yet. Create one in Lists first."
 
@@ -3587,12 +3692,12 @@ msgid "admin.no_users_yet"
 msgstr "No users yet."
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:131
+#: src/app/components/variable-picker.tsx:134
 msgid "campaigns.var_none"
 msgstr "No variable by that name."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:444
+#: src/app/components/campaign-editor.tsx:480
 msgid "campaigns.no_senders"
 msgstr "No verified sender yet: an admin adds one in Campaigns → Settings."
 
@@ -3623,6 +3728,11 @@ msgid "do_not_send.empty_title"
 msgstr "Nobody is on the list."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaigns-views.tsx:192
+msgid "campaigns.problem_match"
+msgstr "Nobody matches these conditions."
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:595
 msgid "lists.no_match"
 msgstr "Nobody matches."
@@ -3644,7 +3754,7 @@ msgid "lists.no_subscribers_hint"
 msgstr "Nobody yet. Add people who agreed to receive this list, or send them from your product through the API."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns.tsx:100
+#: src/app/pages/campaigns.tsx:105
 msgid "campaigns.none"
 msgstr "None"
 
@@ -3691,7 +3801,7 @@ msgid "senders.record_failed"
 msgstr "Not found"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-send-blocked.tsx:56
+#: src/app/components/campaign-send-blocked.tsx:74
 msgid "campaigns.blocked_title"
 msgstr "Not ready to send yet"
 
@@ -3728,12 +3838,12 @@ msgid "done.not_spam"
 msgstr "Not spam. Mail from this sender stays in the inbox."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:280
+#: src/app/pages/campaigns-views.tsx:283
 msgid "campaigns.stat_unknown"
 msgstr "Not sure it went"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:298
+#: src/app/pages/campaigns-views.tsx:301
 msgid "campaigns.unknown_hint"
 msgstr "Not sure it went: sending was interrupted between handing the email to Amazon SES and recording it. They are never sent it again, so nobody gets it twice."
 
@@ -3783,6 +3893,12 @@ msgid "editor.numbers"
 msgstr "Numbered list"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: num(onLists)
+#: src/app/components/campaign-editor.tsx:468
+msgid "campaigns.recipients_of"
+msgstr "of {0} on these lists."
+
+#. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:284
 msgid "admin.off"
 msgstr "Off"
@@ -3793,7 +3909,7 @@ msgid "developers.off"
 msgstr "Off"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:470
+#: src/app/components/campaign-editor.tsx:506
 msgid "campaigns.track_opens_hint"
 msgstr "Off by default. Each email loads its header image (or an invisible one) from an address of its own, and the first time it loads counts as opened. Approximate: Apple Mail loads images in advance, Gmail loads them once, many apps block them."
 
@@ -3899,6 +4015,11 @@ msgid "admin.only_applies_members_admins"
 msgstr "Only applies to members. Admins open every mailbox."
 
 #. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:74
+msgid "segments.title"
+msgstr "Only people where…"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:335
 msgid "lists.page_open"
 msgstr "Open"
@@ -3946,7 +4067,7 @@ msgid "thread.open_with_images"
 msgstr "Open with images"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:285
+#: src/app/pages/campaigns-views.tsx:288
 msgid "campaigns.stat_opened"
 msgstr "Opened"
 
@@ -3956,7 +4077,7 @@ msgid "dock.loading"
 msgstr "Opening…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:293
+#: src/app/pages/campaigns-views.tsx:296
 msgid "campaigns.opened_hint"
 msgstr "Opens are approximate. Apple Mail loads images in advance, so some count without being read; Gmail loads them once through its own server; many apps block images, so some people read without being counted."
 
@@ -3966,7 +4087,7 @@ msgid "list_page.optional"
 msgstr "optional"
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:119
+#: src/app/components/variable-picker.tsx:122
 msgid "campaigns.var_default_placeholder"
 msgstr "Optional, such as “there”"
 
@@ -3991,7 +4112,7 @@ msgid "developers.send_sdk_note"
 msgstr "Optional: {0}, {1}, {2}, {3}. To answer in the same thread, use {4}."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:405
+#: src/app/components/campaign-editor.tsx:434
 msgid "campaigns.button_hint"
 msgstr "Optional: a button after the message."
 
@@ -4021,7 +4142,7 @@ msgid "keys.other_mailboxes"
 msgstr "Other mailboxes"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:476
+#: src/app/components/campaign-editor.tsx:512
 msgid "campaigns.pace"
 msgstr "Pace"
 
@@ -4066,7 +4187,7 @@ msgid "ses.bad_secret"
 msgstr "Paste the secret access key that goes with it."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:353
+#: src/app/pages/campaigns-views.tsx:356
 msgid "campaigns.pause"
 msgstr "Pause"
 
@@ -4091,12 +4212,12 @@ msgid "developers.status_pending"
 msgstr "pending"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:479
+#: src/app/components/campaign-editor.tsx:515
 msgid "campaigns.pace_every"
 msgstr "people every"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:478
+#: src/app/components/campaign-editor.tsx:514
 msgid "campaigns.batch_size"
 msgstr "People per batch"
 
@@ -4116,7 +4237,7 @@ msgid "campaigns.cancel_body"
 msgstr "People still waiting won't get it. Those it was already sent to keep it. This can't be undone; duplicate it to send again."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:453
+#: src/app/components/campaign-editor.tsx:489
 msgid "campaigns.default_language_hint"
 msgstr "People without a language, or in one you didn't write, get this version."
 
@@ -4183,13 +4304,13 @@ msgid "list_page.confirm_ask_body"
 msgstr "Press the button to start receiving {0}. If you didn't ask for it, close this page: nothing happens."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:502
-#: src/app/components/campaign-editor.tsx:526
+#: src/app/components/campaign-editor.tsx:538
+#: src/app/components/campaign-editor.tsx:563
 msgid "campaigns.preview"
 msgstr "Preview"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:512
+#: src/app/components/campaign-editor.tsx:549
 msgid "campaigns.preview_as"
 msgstr "Preview as"
 
@@ -4199,7 +4320,7 @@ msgid "csv.preview"
 msgstr "Preview import"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:386
+#: src/app/components/campaign-editor.tsx:415
 msgid "campaigns.preview_text"
 msgstr "Preview text"
 
@@ -4207,6 +4328,11 @@ msgstr "Preview text"
 #: src/app/components/pager.tsx:42
 msgid "pager.previous"
 msgstr "Previous page"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:160
+msgid "segments.one_of_placeholder"
+msgstr "pro, team"
 
 #. js-lingui-explicit-id
 #: src/app/components/sending-section.tsx:106
@@ -4224,8 +4350,8 @@ msgid "keys.programs_using_key_keep"
 msgstr "Programs using this key keep the same key; the new access applies from their next request."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:251
-#: src/app/pages/campaigns-views.tsx:264
+#: src/app/pages/campaigns-views.tsx:254
+#: src/app/pages/campaigns-views.tsx:267
 msgid "campaigns.progress"
 msgstr "Progress"
 
@@ -4273,7 +4399,7 @@ msgid "developers.read_mail"
 msgstr "Read mail"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:406
+#: src/app/components/campaign-editor.tsx:435
 msgid "campaigns.button_placeholder"
 msgstr "Read more"
 
@@ -4289,7 +4415,7 @@ msgid "csv.reading"
 msgstr "Reading the file…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:401
+#: src/app/pages/campaigns-views.tsx:404
 msgid "campaigns.ready"
 msgstr "Ready to send."
 
@@ -4458,15 +4584,26 @@ msgstr "Remove star"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: nameOf(v)
-#: src/app/components/campaign-editor.tsx:336
-#: src/app/components/campaign-editor.tsx:342
+#: src/app/components/campaign-editor.tsx:365
+#: src/app/components/campaign-editor.tsx:371
 msgid "campaigns.remove_version"
 msgstr "Remove the {0} version"
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaigns-views.tsx:194
+msgid "campaigns.problem_condition_gone"
+msgstr "Remove the conditions on fields these lists don't have, or choose a list that has them."
 
 #. js-lingui-explicit-id
 #: src/app/components/campaign-header-image.tsx:141
 msgid "campaigns.image_remove_title"
 msgstr "Remove the header image?"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:178
+#: src/app/components/campaign-conditions.tsx:184
+msgid "segments.remove"
+msgstr "Remove this condition"
 
 #. js-lingui-explicit-id
 #: src/app/pages/admin.tsx:325
@@ -4499,13 +4636,13 @@ msgid "signature.logo_replace"
 msgstr "Replace logo"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:282
+#: src/app/pages/campaigns-views.tsx:285
 msgid "campaigns.stat_replies"
 msgstr "Replies"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:448
-#: src/app/components/campaign-editor.tsx:449
+#: src/app/components/campaign-editor.tsx:484
+#: src/app/components/campaign-editor.tsx:485
 msgid "campaigns.reply_to"
 msgstr "Replies go to"
 
@@ -4602,7 +4739,7 @@ msgid "mailbox.search_results"
 msgstr "Results for “{q}” in {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:357
+#: src/app/pages/campaigns-views.tsx:360
 msgid "campaigns.resume"
 msgstr "Resume"
 
@@ -4699,8 +4836,8 @@ msgid "ses.status_sandbox"
 msgstr "Sandbox"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:492
-#: src/app/pages/campaigns-views.tsx:345
+#: src/app/components/campaign-editor.tsx:528
+#: src/app/pages/campaigns-views.tsx:348
 msgid "campaigns.save"
 msgstr "Save"
 
@@ -4784,7 +4921,7 @@ msgstr "Saved. Emails you still get come in this language."
 #. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:110
 #: src/app/components/action-form.tsx:180
-#: src/app/components/campaign-editor.tsx:492
+#: src/app/components/campaign-editor.tsx:528
 #: src/app/components/key-dialog.tsx:420
 msgid "common.saving"
 msgstr "Saving…"
@@ -4978,7 +5115,7 @@ msgid "do_not_send.remove_title"
 msgstr "Send to {0} again?"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-send-blocked.tsx:50
+#: src/app/components/campaign-send-blocked.tsx:57
 #: src/app/components/campaign-send-dialog.tsx:72
 msgid "campaigns.send_button"
 msgstr "Send…"
@@ -5042,7 +5179,7 @@ msgid "campaigns.status_sending"
 msgstr "Sending"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:419
+#: src/app/components/campaign-editor.tsx:448
 msgid "campaigns.sending"
 msgstr "Sending"
 
@@ -5082,6 +5219,11 @@ msgstr "Sent"
 #: src/app/pages/campaigns-views.tsx:153
 msgid "campaigns.sent_column"
 msgstr "Sent"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:192
+msgid "segments.one_of_hint"
+msgstr "Separate the values with commas."
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:119
@@ -5225,13 +5367,13 @@ msgid "password.show_token"
 msgstr "Show setup token"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:515
-#: src/app/components/campaign-editor.tsx:516
+#: src/app/components/campaign-editor.tsx:552
+#: src/app/components/campaign-editor.tsx:553
 msgid "campaigns.preview_refresh"
 msgstr "Show the preview"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:386
+#: src/app/components/campaign-editor.tsx:415
 msgid "campaigns.preview_text_hint"
 msgstr "Shown after the subject in most inboxes."
 
@@ -5318,7 +5460,7 @@ msgid "csv.invalid_language"
 msgstr "Skip: language must be en or fr"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:279
+#: src/app/pages/campaigns-views.tsx:282
 msgid "campaigns.stat_skipped"
 msgstr "Skipped"
 
@@ -5348,7 +5490,7 @@ msgid "webhooks.event_campaign_replied"
 msgstr "Someone replied to a campaign"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:508
+#: src/app/components/campaign-editor.tsx:545
 msgid "campaigns.preview_sample"
 msgstr "Someone with no details (defaults)"
 
@@ -5429,7 +5571,7 @@ msgstr "Start from"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: p.startsAt
-#: src/app/pages/campaigns-views.tsx:270
+#: src/app/pages/campaigns-views.tsx:273
 msgid "campaigns.starts_at"
 msgstr "Starts {0}."
 
@@ -5494,8 +5636,8 @@ msgid "lists.embed_hint"
 msgstr "Style it as you like. After subscribing, people see a thank-you page here. last_name and language (en, fr) are accepted too; without language, the browser's is used."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:383
-#: src/app/components/campaign-editor.tsx:384
+#: src/app/components/campaign-editor.tsx:412
+#: src/app/components/campaign-editor.tsx:413
 msgid "campaigns.subject"
 msgstr "Subject"
 
@@ -5532,7 +5674,7 @@ msgid "lists.status_subscribed"
 msgstr "Subscribed"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:438
+#: src/app/components/campaign-editor.tsx:470
 msgid "campaigns.recipients_hint"
 msgstr "subscribed, each counted once, without addresses that bounced or are on the do-not-send list."
 
@@ -5663,7 +5805,7 @@ msgid "oauth.broken"
 msgstr "The app's sign-in request is broken ({detail}). Nothing was shared. Tell the app's makers, or try another app."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:76
+#: src/app/actions/campaigns.ts:77
 msgid "campaigns.button_url_invalid"
 msgstr "The button's link must be a web address starting with https://."
 
@@ -5678,17 +5820,17 @@ msgid "campaigns.header_image_alt"
 msgstr "The campaign's header image"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:300
+#: src/app/actions/campaigns.ts:317
 msgid "campaign_settings.batch_invalid"
 msgstr "The default batch can't be larger than the largest batch."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:102
+#: src/app/actions/campaigns.ts:103
 msgid "campaigns.default_missing"
 msgstr "The default language needs its own version."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:301
+#: src/app/actions/campaigns.ts:318
 msgid "campaign_settings.interval_invalid"
 msgstr "The default wait can't be shorter than the shortest wait."
 
@@ -5728,7 +5870,7 @@ msgid "senders.description"
 msgstr "The From addresses campaigns and confirmation emails are sent from, on domains verified in Amazon SES."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:157
+#: src/app/actions/campaigns.ts:162
 #: src/app/components/campaign-header-image.tsx:70
 msgid "campaigns.image_size"
 msgstr "The header image can be at most 2 MB."
@@ -5744,7 +5886,7 @@ msgid "campaign_settings.language_hint"
 msgstr "The language a new campaign is written in first."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:298
+#: src/app/actions/campaigns.ts:315
 msgid "campaign_settings.max_batch_invalid"
 msgstr "The largest batch is between 1 and 100 people."
 
@@ -5755,7 +5897,7 @@ msgstr "The last 30 attempts, newest first."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: p.expectedEnd
-#: src/app/pages/campaigns-views.tsx:274
+#: src/app/pages/campaigns-views.tsx:277
 msgid "campaigns.expected_end"
 msgstr "The last ones around {0}."
 
@@ -5776,7 +5918,7 @@ msgid "lists.problem_unverified"
 msgstr "The list's sender isn't verified yet. Check its records in Campaigns → Settings."
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:136
+#: src/app/components/variable-picker.tsx:139
 msgid "campaigns.var_fields"
 msgstr "The lists' fields"
 
@@ -5827,7 +5969,7 @@ msgid "admin.password_needs_least_10"
 msgstr "The password needs at least 10 characters."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:228
+#: src/app/pages/campaigns-views.tsx:231
 msgid "campaigns.stopped_address"
 msgstr "The postal address was removed from Campaigns → Settings → Sending. Resume once it's back."
 
@@ -5842,7 +5984,7 @@ msgid "spam.dmarc"
 msgstr "The sender's domain didn't confirm it sent this (DMARC failed)."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:299
+#: src/app/actions/campaigns.ts:316
 msgid "campaign_settings.min_interval_invalid"
 msgstr "The shortest wait between batches is at least 1 minute."
 
@@ -5933,8 +6075,8 @@ msgid "connections.already"
 msgstr "This assistant is already disconnected."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:164
-#: src/app/actions/campaigns.ts:179
+#: src/app/actions/campaigns.ts:169
+#: src/app/actions/campaigns.ts:184
 msgid "campaigns.image_changed"
 msgstr "This campaign changed meanwhile. Reload the page and try again."
 
@@ -5949,12 +6091,12 @@ msgid "errors.campaign_body"
 msgstr "This campaign doesn't exist. It may have been deleted, or the link is wrong."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:36
+#: src/app/actions/campaigns.ts:37
 msgid "campaigns.started"
 msgstr "This campaign has started: it can't be changed any more. Duplicate it to write a new one."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:73
+#: src/app/actions/campaigns.ts:74
 msgid "campaigns.too_long"
 msgstr "This campaign is too long. Make it shorter."
 
@@ -5965,7 +6107,7 @@ msgstr "This campaign isn't ready to send: see what's missing above the editor."
 
 #. js-lingui-explicit-id
 #: src/app/actions/campaign-sending.ts:22
-#: src/app/actions/campaigns.ts:35
+#: src/app/actions/campaigns.ts:36
 msgid "campaigns.gone"
 msgstr "This campaign no longer exists."
 
@@ -6022,7 +6164,12 @@ msgid "drafts.gone"
 msgstr "This draft was sent or discarded in another window."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-send-blocked.tsx:84
+#: src/app/components/campaign-conditions.tsx:101
+msgid "segments.gone"
+msgstr "This field isn't on these lists: remove this condition to send."
+
+#. js-lingui-explicit-id
+#: src/app/components/campaign-send-blocked.tsx:101
 msgid "campaigns.blocked_save"
 msgstr "This follows what's saved: after a change, Save, then Send."
 
@@ -6150,7 +6297,7 @@ msgid "senders.missing"
 msgstr "This sender doesn't exist any more."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:117
+#: src/app/actions/campaigns.ts:118
 msgid "campaigns.sender_unverified"
 msgstr "This sender isn't verified in Amazon SES yet."
 
@@ -6232,7 +6379,7 @@ msgid "flash.too_many_codes"
 msgstr "Too many wrong codes. Enter your password again."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:468
+#: src/app/components/campaign-editor.tsx:504
 msgid "campaigns.track_opens"
 msgstr "Track opens"
 
@@ -6415,7 +6562,7 @@ msgid "lists.unsubscribe_title"
 msgstr "Unsubscribe {0}?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:230
+#: src/app/pages/campaigns-views.tsx:233
 msgid "campaigns.stopped_link_key"
 msgstr "Unsubscribe links can't be signed: the SETTINGS_KEY secret is missing. Resume once it's set."
 
@@ -6430,7 +6577,7 @@ msgid "csv.kept_off"
 msgstr "Unsubscribed and bounced people stay off the list, even when their details are updated. Erased addresses are skipped."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:281
+#: src/app/pages/campaigns-views.tsx:284
 msgid "campaigns.stat_unsubscribed"
 msgstr "Unsubscribed since"
 
@@ -6487,7 +6634,7 @@ msgid "errors.logo_type"
 msgstr "Use a PNG, JPEG or GIF image for the logo."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:160
+#: src/app/actions/campaigns.ts:165
 #: src/app/components/campaign-header-image.tsx:69
 msgid "campaigns.image_type"
 msgstr "Use a PNG, JPEG, GIF or WebP image."
@@ -6544,17 +6691,22 @@ msgid "senders.record_value"
 msgstr "Value"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaign-conditions.tsx:82
+msgid "segments.value"
+msgstr "Value"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:436
 msgid "lists.field_variable"
 msgstr "Variable"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaign-editor.tsx:104
+#: src/app/components/campaign-editor.tsx:112
 msgid "campaigns.variable"
 msgstr "Variable"
 
 #. js-lingui-explicit-id
-#: src/app/components/variable-picker.tsx:132
+#: src/app/components/variable-picker.tsx:135
 msgid "campaigns.variables"
 msgstr "Variables"
 
@@ -6589,7 +6741,7 @@ msgid "senders.record_pending"
 msgstr "Waiting"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:277
+#: src/app/pages/campaigns-views.tsx:280
 msgid "campaigns.stat_waiting"
 msgstr "Waiting"
 
@@ -6759,13 +6911,13 @@ msgid "campaigns.empty_hint"
 msgstr "Write one with New campaign, from a blank page or a ready template, then send it to one or more lists."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:100
+#: src/app/actions/campaigns.ts:101
 msgid "campaigns.need_version"
 msgstr "Write the campaign in at least one language."
 
 #. js-lingui-explicit-id
 #: src/app/actions/campaign-sending.ts:41
-#: src/app/pages/campaigns-views.tsx:195
+#: src/app/pages/campaigns-views.tsx:198
 msgid "campaigns.problem_content"
 msgstr "Write the message of every language version."
 

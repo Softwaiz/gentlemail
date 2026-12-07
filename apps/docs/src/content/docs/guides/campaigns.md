@@ -15,7 +15,7 @@ A **campaign** is one email, written once and sent to one or more [lists](/docs/
 - **Message**, written in the same editor as mail, plus **Heading 1**, **Heading 2** and **Heading 3** at the start of its toolbar for titles and sections, and an optional **Button** (its text and link) after it. Headings are sent with their sizes written into the email (28, 22 and 18 pixels), so every mail app shows them alike; a heading pasted from elsewhere that's smaller than a heading 3 becomes one. In the plain-text version, each heading is a line of its own.
 - **Header image**: optional, an image shown above the message, full width. **Choose an image** picks a PNG, JPEG, GIF or WebP file of up to 2 MB from your computer; it's saved at once and shown in the editor, with **Replace** and **Remove**. GentleMail keeps it in its own storage (the R2 bucket) and serves it at a public address (`/campaign-image/…`), since people read your email without signing in to GentleMail; that address shows only the image. **Duplicate** gives the new draft its own copy. Once a campaign has started its image can't change, and it stays available even if the campaign is deleted later, so emails already delivered keep it.
 - **Track opens**: off by default. See [Opens](#opens).
-- **Lists**: one or more. The editor shows how many people that is (see [Who gets it](#who-gets-it)).
+- **Lists**: one or more. The editor shows how many people that is (see [Who gets it](#who-gets-it)). **Only people where…** narrows it to people whose details match (see [Segments](#segments-only-people-where)).
 - **From**: a sender verified in Amazon SES, or **None** while you don't know yet. If a chosen sender stops being verified, the draft still saves and shows it as not verified; the campaign can't be sent until you choose another.
 - **Replies go to**: a mailbox. There's no default, and only mailboxes you can open are offered. Replies land there, whatever address the campaign is sent from.
 - **Pace**: leave it empty for the instance's default, or go slower (see [Pace](#pace)). Each of its two fields can stay empty on its own: that one is the default.
@@ -52,6 +52,28 @@ The people **subscribed** on any of the chosen lists, **each once** even when th
 - addresses on the do-not-send list.
 
 The editor counts them as you choose the lists ("1,240 people").
+
+### Segments: only people where…
+
+Under the lists, **Only people where…** narrows a campaign to the people whose details match, such as "Gender is female" or "Plan is one of pro, team". It starts as **Everyone on these lists**; **+ Condition** adds a row, and the × removes it. A campaign has up to 10 conditions, and someone gets it only if they match **all** of them.
+
+Each condition is a field, a comparison and a value:
+
+| Field | Comparisons |
+|---|---|
+| A text field of the chosen lists | is, isn't, is one of (values separated by commas), contains, is empty, isn't empty |
+| A number field | is, is more than, is less than, is empty, isn't empty |
+| A date field | is before, is after, is empty, isn't empty |
+| **Language** | is, isn't |
+| **Email** | is, isn't, is one of, contains (`billing@`), ends with, doesn't end with (`@example.com`) |
+
+Text is compared without regard to case or spaces at the ends: "Female", "female " and "FEMALE" all match "is female". Someone without a value doesn't match "is", and does match "isn't". The fields offered are those of the lists chosen; set them on each subscriber by hand, by [CSV import](/docs/guides/lists/) or through the [API](/docs/api/lists/).
+
+The count follows the conditions as you change them: "430 people, of 1,240 on these lists". **Preview as** offers only people who match. When nobody matches, **Before it can be sent** says so. A condition left without a value (or with one that doesn't fit, such as letters for a number) stops the campaign from being sent until you finish or remove it: ignoring it would send to more people than you meant.
+
+- Who gets it is decided **when sending starts**: someone whose details change afterwards isn't added or removed.
+- A condition on a field none of the chosen lists has any more (a list taken off, a field deleted) is shown struck through, and the campaign can't be sent until you remove it or choose a list that has the field again: leaving it out would send to more people than you meant.
+- **Duplicate** copies the conditions with the rest. Once a campaign has started, its conditions show read-only.
 
 ## The footer
 

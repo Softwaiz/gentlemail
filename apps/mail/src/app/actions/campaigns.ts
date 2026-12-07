@@ -4,7 +4,8 @@ import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, adminOnly, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
 import { checkCampaignPace, checkPaceSettings } from "@/lib/campaign-pace";
-import { countRecipients } from "@/lib/campaign-recipients";
+import { readConditions } from "@/lib/campaign-conditions";
+import { type PreviewPerson, countRecipients, personOption, someRecipients } from "@/lib/campaign-recipients";
 import { HEADER_IMAGE_LIMIT, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaign-image";
 import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaign-render";
 import { campaignFooter } from "@/lib/campaign-footer";
@@ -130,13 +131,17 @@ export const saveCampaignAction = serverAction([
     }
 
     const listIds = [...new Set(form.getAll("list_ids").map(String))].slice(0, 500);
+    let conditions: unknown = [];
+    try {
+      conditions = JSON.parse(String(form.get("conditions") ?? "[]"));
+    } catch {}
     const versions: VersionInput[] = [];
     for (const language of languages) {
       const v = await readVersion(form, language);
       if ("error" in v) return fail(v.error);
       versions.push(v);
     }
-    if (!(await saveCampaign(id, { name, senderId, replyMailboxId, defaultLanguage, trackOpens: form.get("track_opens") === "on", pace: pace.pace, listIds, versions }))) return started();
+    if (!(await saveCampaign(id, { name, senderId, replyMailboxId, defaultLanguage, trackOpens: form.get("track_opens") === "on", pace: pace.pace, listIds, conditions: readConditions(conditions), versions }))) return started();
     return ok(t({ id: "campaigns.saved", message: "Campaign saved." }));
   },
 ]);
@@ -205,10 +210,22 @@ export const deleteCampaignAction = serverAction([
   },
 ]);
 
-/** How many people a campaign to these lists would reach, while the lists are being chosen. */
+/**
+ * While the lists and conditions are being chosen: how many people the campaign would reach, how many are on the
+ * lists before the conditions, and a few who match, to preview as.
+ */
 export const countRecipientsQuery = serverQuery([
   campaignsOnly,
-  async (listIds: string[]): Promise<number> => countRecipients(env.DB, Array.isArray(listIds) ? listIds.map(String).slice(0, 500) : []),
+  async (listIds: string[], rawConditions?: unknown): Promise<{ recipients: number; onLists: number; people: PreviewPerson[] }> => {
+    const ids = Array.isArray(listIds) ? listIds.map(String).slice(0, 500) : [];
+    const conditions = readConditions(rawConditions);
+    const [recipients, onLists, people] = await Promise.all([
+      countRecipients(env.DB, ids, conditions),
+      conditions.length ? countRecipients(env.DB, ids) : null,
+      someRecipients(env.DB, ids, 20, conditions),
+    ]);
+    return { recipients, onLists: onLists ?? recipients, people: people.map(personOption) };
+  },
 ]);
 
 /** One language version as the editor has it now. */

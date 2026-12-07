@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { countRecipientsQuery, previewCampaignQuery, saveCampaignAction } from "@/app/actions/campaigns";
 import { FormError, useServerAction } from "@/app/components/action-form";
+import { CampaignConditions } from "@/app/components/campaign-conditions";
 import { CampaignHeaderImage } from "@/app/components/campaign-header-image";
 import { FormSelect, type Option } from "@/app/components/form-select";
 import { Field } from "@/app/components/section";
@@ -18,6 +19,7 @@ import { Switch } from "@/app/components/ui/switch";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/app/components/ui/dropdown-menu";
 import { Hint } from "@/app/components/ui/tooltip";
 import { type EditorVariable, endsWithBraces, VariablePicker } from "@/app/components/variable-picker";
+import type { Condition, Field as ListField } from "@/lib/campaign-conditions";
 import type { Rendered } from "@/lib/campaign-render";
 import { dateLocale } from "@/lib/util";
 import { cn } from "@/lib/utils";
@@ -61,7 +63,13 @@ export type CampaignEditorProps = {
   /** The list fields people can be greeted with, besides first name, last name and email. */
   fields: EditorVariable[];
   recipients: number;
-  /** People on the chosen lists, to preview as. */
+  /** People on the chosen lists before the conditions. */
+  onLists: number;
+  /** Each list's fields, by list id: the conditions offer those of the lists chosen. */
+  listFields: Record<string, ListField[]>;
+  /** Only people matching all of these (PRD 19). */
+  conditions: Condition[];
+  /** People on the chosen lists who match, to preview as. */
   people: Option[];
   pace: { batchSize: number; intervalMinutes: number; maxBatch: number; minInterval: number };
   /** Names for the preview's footer. */
@@ -252,6 +260,13 @@ export function CampaignEditor(p: CampaignEditorProps) {
   const [lang, setLang] = useState(p.campaign.defaultLanguage);
   const [defaultLanguage, setDefaultLanguage] = useState(p.campaign.defaultLanguage);
   const [recipients, setRecipients] = useState(p.recipients);
+  const [onLists, setOnLists] = useState(p.onLists);
+  const [people, setPeople] = useState(p.people);
+  const [chosenLists, setChosenLists] = useState(p.chosen);
+  const conditions = useRef<Condition[]>(p.conditions);
+  const recountTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The fields of the lists chosen now, each key once.
+  const segmentFields = [...new Map(chosenLists.flatMap((id) => p.listFields[id] ?? []).map((f) => [f.key, f])).values()];
   const [counting, startCount] = useTransition();
   const [preview, setPreview] = useState<Rendered | null>(null);
   const [previewing, startPreview] = useTransition();
@@ -264,10 +279,21 @@ export function CampaignEditor(p: CampaignEditorProps) {
 
   const recount = () => {
     const ids = new FormData(form.current!).getAll("list_ids").map(String);
+    setChosenLists(ids);
     startCount(async () => {
-      const n = await countRecipientsQuery(ids);
-      if (typeof n === "number") setRecipients(n);
+      const r = await countRecipientsQuery(ids, conditions.current);
+      if (r && typeof r === "object" && "recipients" in r) {
+        setRecipients(r.recipients);
+        setOnLists(r.onLists);
+        setPeople(r.people);
+      }
     });
+  };
+  // While a value is typed, a moment after the last key.
+  const recountSoon = (c: Condition[]) => {
+    conditions.current = c;
+    if (recountTimer.current) clearTimeout(recountTimer.current);
+    recountTimer.current = setTimeout(recount, 350);
   };
 
   const refreshPreview = () => {
@@ -438,9 +464,16 @@ export function CampaignEditor(p: CampaignEditorProps) {
               </div>
               <p className={cn("text-sm transition-opacity", counting && "opacity-50")} aria-live="polite">
                 <span className="font-semibold tabular-nums">{t({ id: "campaigns.recipients", message: plural(recipients, { one: "# person", other: "# people" }) })}</span>{" "}
-                <span className="text-muted-foreground">{t({ id: "campaigns.recipients_hint", message: "subscribed, each counted once, without addresses that bounced or are on the do-not-send list." })}</span>
+                {onLists !== recipients ? (
+                  <span className="text-muted-foreground">{t({ id: "campaigns.recipients_of", message: `of ${num(onLists)} on these lists.` })}</span>
+                ) : (
+                  <span className="text-muted-foreground">{t({ id: "campaigns.recipients_hint", message: "subscribed, each counted once, without addresses that bounced or are on the do-not-send list." })}</span>
+                )}
               </p>
             </fieldset>
+            {(p.lists.length > 0 || p.conditions.length > 0) && (
+              <CampaignConditions fields={segmentFields} languages={p.languages} initial={p.conditions} disabled={ro} onChange={recountSoon} />
+            )}
             <div className="grid gap-4">
               <Field
                 label={t({ id: "campaigns.sender", message: "From" })}
@@ -508,7 +541,8 @@ export function CampaignEditor(p: CampaignEditorProps) {
               <div className="min-w-0 flex-1">
                 <FormSelect
                   name="preview_person"
-                  options={[{ value: "sample", label: t({ id: "campaigns.preview_sample", message: "Someone with no details (defaults)" }) }, ...p.people]}
+                  key={people.map((o) => o.value).join(",")}
+                  options={[{ value: "sample", label: t({ id: "campaigns.preview_sample", message: "Someone with no details (defaults)" }) }, ...people]}
                   defaultValue="sample"
                   onValueChange={setPerson}
                   required={false}

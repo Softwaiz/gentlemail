@@ -24,7 +24,7 @@ export function SesKeysHelp() {
   const step = "grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 text-sm leading-relaxed";
   const n = "flex size-5 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums text-muted-foreground";
   return (
-    <section className="grid gap-3 rounded-lg border bg-muted/30 p-3.5" aria-labelledby="ses-keys-help">
+    <section className="grid gap-3" aria-labelledby="ses-keys-help">
       <h3 id="ses-keys-help" className="text-sm font-semibold">{t({ id: "ses.help_title", message: "How to create the keys" })}</h3>
       <ol className="grid gap-2.5">
         <li className={step}>
@@ -36,8 +36,8 @@ export function SesKeysHelp() {
           <div className="grid min-w-0 gap-2">
             <span>{t({ id: "ses.help_policy", message: "On the user, Add permissions → Create inline policy → JSON, and paste this policy. It has everything GentleMail uses, nothing more." })}</span>
             <div className="relative min-w-0">
-              <pre className="max-h-44 overflow-auto rounded-md border bg-background p-3 pr-24 font-mono text-xs leading-relaxed" data-testid="ses-policy">{SES_IAM_POLICY_JSON}</pre>
-              <CopyButton text={SES_IAM_POLICY_JSON} className="absolute top-2 right-2" />
+              <pre className="max-h-44 overflow-auto rounded-md border bg-muted/40 p-3 pr-20 font-mono text-xs leading-relaxed" data-testid="ses-policy">{SES_IAM_POLICY_JSON}</pre>
+              <CopyButton text={SES_IAM_POLICY_JSON} className="absolute top-1.5 right-1.5 h-7 w-auto gap-1.5 bg-background px-2 text-xs" />
             </div>
           </div>
         </li>

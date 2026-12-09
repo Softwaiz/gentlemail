@@ -13,6 +13,7 @@ import {
 import { recoveryCodesLeft, verifySecondFactor } from "@/lib/mfa";
 import { field, flashText, redirect, safeNext, withFlash } from "@/app/http";
 import { LoginView, SetupView, VerifyView } from "@/app/pages/auth-views";
+import { forgetDevice } from "@/lib/notifications";
 import { plural, t } from "@lingui/core/macro";
 
 export { AuthCard } from "@/app/pages/auth-views";
@@ -90,7 +91,12 @@ export async function loginVerifyAction({ request, response }: RequestInfo) {
   return redirect(next, headers);
 }
 
-export async function logoutAction({ request }: RequestInfo) {
+export async function logoutAction({ request, ctx }: RequestInfo) {
+  // The browser sends its push subscription when it has one (SignOutForm): this device stops getting
+  // this person's notifications.
+  const form = await request.formData().catch(() => null);
+  const endpoint = form?.get("push_endpoint");
+  if (ctx.user && typeof endpoint === "string" && endpoint) await forgetDevice(ctx.user.id, endpoint);
   const cookie = await destroySession(request);
   return redirect("/login", { "Set-Cookie": cookie });
 }

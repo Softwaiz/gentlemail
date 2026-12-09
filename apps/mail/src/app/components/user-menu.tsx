@@ -16,6 +16,7 @@ import {
 import { THEME_COOKIE, THEMES, type Theme } from "@/lib/theme";
 import { LOCALE_NAMES, LOCALES, type Locale, i18n } from "@/lib/i18n";
 import { setLanguageAction } from "@/app/actions/language";
+import { signOutNow } from "@/app/components/push";
 import { msg, t } from "@lingui/core/macro";
 
 const themeLabel = {
@@ -49,13 +50,7 @@ export function UserMenu({ name, email, isAdmin, language }: { name: string; ema
   const [theme, setTheme] = useState<Theme>(() =>
     typeof document === "undefined" ? "dark" : ((document.documentElement.dataset.theme as Theme) ?? "dark"),
   );
-  const logout = () => {
-    const f = document.createElement("form");
-    f.method = "post";
-    f.action = "/logout";
-    document.body.appendChild(f);
-    f.submit();
-  };
+  const logout = signOutNow;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-violet">

@@ -1,7 +1,8 @@
 -- Notifications on phones and computers (Web Push).
+-- IF NOT EXISTS: a server that ran this pull request before it was numbered 0021 already has these tables.
 
 -- One row per browser or installed app that said yes to notifications.
-CREATE TABLE push_subscriptions (
+CREATE TABLE IF NOT EXISTS push_subscriptions (
   id           TEXT PRIMARY KEY,
   user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   endpoint     TEXT NOT NULL UNIQUE,            -- the push service address of that browser
@@ -13,10 +14,10 @@ CREATE TABLE push_subscriptions (
   last_sent_at INTEGER,
   last_error   TEXT
 );
-CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions(user_id);
 
 -- A person's notification settings, for every mailbox. No row = the defaults.
-CREATE TABLE notification_prefs (
+CREATE TABLE IF NOT EXISTS notification_prefs (
   user_id     TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   preview     INTEGER NOT NULL DEFAULT 1,       -- 1 = show sender and subject; 0 = only "New message in …"
   quiet_start INTEGER,                          -- minutes after midnight; NULL = no quiet hours
@@ -25,8 +26,9 @@ CREATE TABLE notification_prefs (
   updated_at  INTEGER NOT NULL
 );
 
--- What a person is told about, for one mailbox. No row = every message that reaches the inbox.
-CREATE TABLE notification_rules (
+-- What a person is told about, for one mailbox. No row = every message that reaches the inbox for a
+-- member, nothing for an admin who isn't one.
+CREATE TABLE IF NOT EXISTS notification_rules (
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
   mode       TEXT NOT NULL DEFAULT 'all' CHECK (mode IN ('all', 'important', 'none')),
@@ -38,7 +40,7 @@ CREATE TABLE notification_rules (
 );
 
 -- Conversations a person asked not to be notified about.
-CREATE TABLE muted_threads (
+CREATE TABLE IF NOT EXISTS muted_threads (
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
   thread_id  TEXT NOT NULL,

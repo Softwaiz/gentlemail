@@ -8,6 +8,7 @@ const devices = [
   { id: "dev1", label: "Chrome · Android", active: true, lastSentAt: "10:42", lastError: null, createdAt: "Nov 20" },
   { id: "dev2", label: "Firefox · Linux", active: false, lastSentAt: null, lastError: null, createdAt: "Nov 12" },
   { id: "dev3", label: "Safari · iPhone", active: true, lastSentAt: "Nov 30", lastError: "HTTP 500", createdAt: "Nov 2" },
+  { id: "dev4", label: "", active: true, lastSentAt: null, lastError: null, createdAt: "Oct 28" },
 ];
 
 const meta = {
@@ -17,7 +18,7 @@ const meta = {
     email: "anna@acme.test",
     devices,
     prefs: DEFAULT_PREFS,
-    support: "ok",
+    story: { support: "ok" },
     mailboxes: [
       { id: "hello", address: "hello@acme.test", rule: DEFAULT_RULE },
       { id: "billing", address: "billing@acme.test", rule: { mode: "important", senders: ["boss@acme.test", "@bank.test"], keywords: ["invoice", "urgent"], replies: true } },
@@ -37,6 +38,32 @@ export const Devices: Story = {
     await expect(canvas.getAllByRole("switch", { name: "Notifications on this device" })[1]).toHaveAttribute("aria-checked", "false");
     await expect(canvas.getByRole("button", { name: "Turn on notifications" })).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "billing@acme.test" })).toBeVisible();
+    // A browser the server couldn't name is shown with a translated word.
+    await expect(canvas.getByText("Browser")).toBeVisible();
+  },
+};
+
+/** This device is one of the list and notifications are on: it can be tested or turned off. */
+export const OnForThisDevice: Story = {
+  args: { story: { support: "ok", here: "dev1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Notifications are on.")).toBeVisible();
+    await expect(canvas.getByText("(this device)")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Send a test" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Turn off" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Turn on notifications" })).toBeNull();
+  },
+};
+
+/** The person blocked notifications for this site: it says where to allow them, and there's no button. */
+export const BlockedForThisSite: Story = {
+  args: { story: { support: "ok", denied: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Notifications are blocked for this site/)).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Turn on notifications" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Turn off" })).toBeNull();
   },
 };
 
@@ -50,7 +77,7 @@ export const NoDevice: Story = {
 
 /** On an iPhone in Safari: notifications need the webmail on the Home Screen first, so there's no button. */
 export const IphoneInSafari: Story = {
-  args: { support: "install-first" },
+  args: { story: { support: "install-first" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/add this webmail to your Home Screen first/)).toBeVisible();
@@ -59,7 +86,7 @@ export const IphoneInSafari: Story = {
 };
 
 export const Unsupported: Story = {
-  args: { support: "unsupported" },
+  args: { story: { support: "unsupported" } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/This browser can't show notifications/)).toBeVisible();
   },

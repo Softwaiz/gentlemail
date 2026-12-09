@@ -1,10 +1,10 @@
 "use client";
 
 import { BellRing, Laptop, Smartphone, Trash2 } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useState, useTransition } from "react";
 import { navigate } from "rwsdk/client";
 import { toast } from "sonner";
-import { pushPublicKey, registerDevice, removeDevice, sendTestNotification, setDeviceActive } from "@/app/actions/notifications";
+import { checkDevice, pushPublicKey, registerDevice, removeDevice, sendTestNotification, setDeviceActive } from "@/app/actions/notifications";
 import { ActionButton, ActionSwitch } from "@/app/components/action-form";
 import { Button } from "@/app/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -67,6 +67,68 @@ async function subscribe(): Promise<string | null> {
 }
 
 /**
+ * What a visit does with this browser's subscription: asks the server whether it still has it for the
+ * person signed in. Removed there (or someone else's): the browser unsubscribes, so the device stays
+ * removed. Keys changed by the browser: saved. Returns the device's id when it's on.
+ */
+async function reconcile(sub: PushSubscription): Promise<string | null> {
+  const state = await checkDevice(sub.toJSON());
+  if (state.status === "unknown") {
+    await sub.unsubscribe().catch(() => {});
+    return null;
+  }
+  if (state.status === "stale") await registerDevice(sub.toJSON());
+  return state.id;
+}
+
+/**
+ * Signing out: the form carries this browser's subscription, so the server stops sending this
+ * person's notifications here, and the browser unsubscribes. Without push, a plain sign out.
+ */
+async function signOut(form: HTMLFormElement) {
+  try {
+    const sub = await currentSubscription();
+    if (sub) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "push_endpoint";
+      input.value = sub.endpoint;
+      form.appendChild(input);
+      await sub.unsubscribe();
+    }
+  } catch {
+    // Signing out never waits on notifications.
+  }
+  form.submit();
+}
+
+/** Signs out from the user menu. */
+export function signOutNow() {
+  const f = document.createElement("form");
+  f.method = "post";
+  f.action = "/logout";
+  document.body.appendChild(f);
+  void signOut(f);
+}
+
+/** A sign-out form (POST /logout) that also turns this device's notifications off. */
+export function SignOutForm({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <form
+      method="post"
+      action="/logout"
+      className={className}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void signOut(e.currentTarget);
+      }}
+    >
+      {children}
+    </form>
+  );
+}
+
+/**
  * In every signed-in page (ShellView): keeps the service worker and this device's subscription up to
  * date, shows the unread count in the tab and on the app's icon, and draws a mail list again when a
  * notification says new mail came in. Renders nothing.
@@ -81,12 +143,12 @@ export function PushSync({ unread, appName }: { unread: number; appName: string 
   useEffect(() => {
     if (pushSupport() !== "ok") return;
     let cancelled = false;
-    // Already allowed on this device: make sure the server has its subscription as it is now.
+    // Subscribed on this device: check the server still has it for this person (a read, most visits).
     (async () => {
       if (Notification.permission !== "granted") return;
       const reg = await registration();
       const sub = await reg.pushManager.getSubscription();
-      if (sub && !cancelled) await registerDevice(sub.toJSON());
+      if (sub && !cancelled) await reconcile(sub);
     })().catch(() => {});
 
     const onMessage = (e: MessageEvent) => {
@@ -114,14 +176,15 @@ export type DeviceView = { id: string; label: string; active: boolean; lastSentA
 const DeviceIcon = ({ label }: { label: string }) =>
   /Android|iPhone|iPad/.test(label) ? <Smartphone className="size-4 text-muted-foreground" /> : <Laptop className="size-4 text-muted-foreground" />;
 
-/**
- * This device (turn on, turn off, test) and the list of this person's devices. `support` is for
- * stories; in the browser it's read from the device.
- */
-export function DevicesPanel({ devices, support: forced }: { devices: DeviceView[]; support?: PushSupport }) {
+/** How this device stands, given to the panel by stories; in the browser it's read from the device. */
+export type DeviceStory = { support: PushSupport; here?: string; denied?: boolean };
+
+/** This device (turn on, turn off, test) and the list of this person's devices. */
+export function DevicesPanel({ devices, story }: { devices: DeviceView[]; story?: DeviceStory }) {
+  const forced = story?.support;
   const [support, setSupport] = useState<PushSupport | null>(forced ?? null);
-  const [here, setHere] = useState<string | null>(null);
-  const [denied, setDenied] = useState(false);
+  const [here, setHere] = useState<string | null>(story?.here ?? null);
+  const [denied, setDenied] = useState(story?.denied ?? false);
   // Until the browser says whether it's subscribed, neither button shows (no "Turn on" flashing by).
   const [checked, setChecked] = useState(!!forced);
   const [pending, start] = useTransition();
@@ -135,8 +198,7 @@ export function DevicesPanel({ devices, support: forced }: { devices: DeviceView
     currentSubscription()
       .then(async (sub) => {
         if (!sub || Notification.permission !== "granted") return;
-        const r = await registerDevice(sub.toJSON());
-        if (r.ok) setHere(r.id);
+        setHere(await reconcile(sub));
       })
       .catch(() => {})
       .finally(() => setChecked(true));
@@ -155,7 +217,7 @@ export function DevicesPanel({ devices, support: forced }: { devices: DeviceView
         }
         setHere(id);
         toast.success(t({ id: "notify.on_here", message: "Notifications are on for this device." }));
-        await navigate(location.pathname, { history: "replace" });
+        await navigate(location.pathname + location.search, { history: "replace" });
       } catch {
         failed();
       }
@@ -169,7 +231,7 @@ export function DevicesPanel({ devices, support: forced }: { devices: DeviceView
         if (here) await removeDevice(here);
         setHere(null);
         toast.success(t({ id: "notify.off_here", message: "Notifications are off for this device." }));
-        await navigate(location.pathname, { history: "replace" });
+        await navigate(location.pathname + location.search, { history: "replace" });
       } catch {
         failed();
       }
@@ -235,7 +297,7 @@ export function DevicesPanel({ devices, support: forced }: { devices: DeviceView
                 <DeviceIcon label={d.label} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">
-                    {d.label}
+                    {d.label || t({ id: "notify.device_browser", message: "Browser" })}
                     {d.id === here && <span className="ml-2 text-xs font-normal text-muted-foreground">{t({ id: "notify.this_one", message: "(this device)" })}</span>}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">

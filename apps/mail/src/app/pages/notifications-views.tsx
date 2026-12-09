@@ -1,7 +1,7 @@
 import { saveNotificationPrefs, saveNotificationRule } from "@/app/actions/notifications";
 import { ActionForm } from "@/app/components/action-form";
 import { FormSelect } from "@/app/components/form-select";
-import { type DeviceView, DevicesPanel, type PushSupport, TimeZoneInput } from "@/app/components/push";
+import { type DeviceStory, type DeviceView, DevicesPanel, TimeZoneInput } from "@/app/components/push";
 import { Field, Section } from "@/app/components/section";
 import { PageHeader } from "@/app/components/shell-view";
 import { Input } from "@/app/components/ui/input";
@@ -21,7 +21,7 @@ export type NotificationsViewProps = {
   prefs: NotificationPrefs;
   mailboxes: { id: string; address: string; rule: NotificationRule }[];
   /** For stories: what the browser can do, instead of asking it. */
-  support?: PushSupport;
+  story?: DeviceStory;
 };
 
 /** 1350 → "22:30". */
@@ -40,7 +40,7 @@ function SwitchRow({ name, defaultChecked, title, hint }: { name: string; defaul
   );
 }
 
-export function NotificationsView({ email, devices, prefs, mailboxes, support }: NotificationsViewProps) {
+export function NotificationsView({ email, devices, prefs, mailboxes, story }: NotificationsViewProps) {
   const quiet = prefs.quietStart !== null && prefs.quietEnd !== null;
   const modes = [
     { value: "all", label: t({ id: "notify.mode_all", message: "Every new message" }) },
@@ -58,7 +58,7 @@ export function NotificationsView({ email, devices, prefs, mailboxes, support }:
             message: "Turn notifications on from each phone or computer you use. Pause one here without losing it.",
           })}
         >
-          <DevicesPanel devices={devices} support={support} />
+          <DevicesPanel devices={devices} story={story} />
         </Section>
 
         <Section

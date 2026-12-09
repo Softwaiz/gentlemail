@@ -8,7 +8,9 @@ import {
   type DeviceRow,
   type NotifyMode,
   NOTIFY_MODES,
+  type DeviceState,
   deviceLabel,
+  deviceState,
   listLines,
   pushToDevices,
   saveDevice,
@@ -24,40 +26,58 @@ import { t } from "@lingui/core/macro";
 const me = () => requestInfo.ctx.user!;
 
 /**
- * The key a browser subscribes with (its applicationServerKey). Made the first time anyone turns
- * notifications on, so it's a POST: it may write.
+ * The key a browser subscribes with (its applicationServerKey). Asked for when someone turns
+ * notifications on; the first time anyone does, it's made and saved, so it's an action.
  */
-export const pushPublicKey = serverQuery(
-  [
-    signedIn,
-    async (): Promise<string> => {
-      const origin = publicUrl() || new URL(requestInfo.request.url).origin;
-      return (await vapidKeys(origin)).publicKey;
-    },
-  ],
-  { method: "POST" },
-);
+export const pushPublicKey = serverAction([
+  signedIn,
+  async (): Promise<string> => {
+    const origin = publicUrl() || new URL(requestInfo.request.url).origin;
+    return (await vapidKeys(origin)).publicKey;
+  },
+]);
 
 type SubscriptionInput = { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
 
+/** A browser's subscription as sent, checked: a known push service and keys of the right shape. */
+function subscriptionFrom(sub: SubscriptionInput) {
+  const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : "";
+  const p256dh = typeof sub?.keys?.p256dh === "string" ? sub.keys.p256dh : "";
+  const auth = typeof sub?.keys?.auth === "string" ? sub.keys.auth : "";
+  if (!isPushEndpoint(endpoint) || endpoint.length > 1000 || !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth)) {
+    return null;
+  }
+  return { endpoint, p256dh, auth };
+}
+
 /**
- * Saves this browser's subscription for the person signed in. Called when they turn notifications on,
- * and again quietly on each visit, since a browser may change its subscription without telling.
+ * Turning notifications on for this browser: saves its subscription for the person signed in. The
+ * only way a device is added; also how the browser's new keys are saved when it changed them.
  */
-export const registerDevice = serverQuery(
+export const registerDevice = serverAction([
+  signedIn,
+  async (input: SubscriptionInput): Promise<{ ok: true; id: string } | { ok: false }> => {
+    const sub = subscriptionFrom(input);
+    if (!sub) return { ok: false };
+    const id = await saveDevice(me().id, sub, deviceLabel(requestInfo.request.headers.get("User-Agent") ?? ""));
+    return { ok: true, id };
+  },
+]);
+
+/**
+ * On each visit, the browser asks whether the server still has its subscription for this person. A
+ * read: it never adds a device back. "unknown" (removed, or someone else's) tells the browser to
+ * unsubscribe; "stale" (the browser changed its keys) tells it to save them with `registerDevice`.
+ */
+export const checkDevice = serverQuery(
   [
     signedIn,
-    async (sub: SubscriptionInput): Promise<{ ok: true; id: string } | { ok: false }> => {
-      const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : "";
-      const p256dh = typeof sub?.keys?.p256dh === "string" ? sub.keys.p256dh : "";
-      const auth = typeof sub?.keys?.auth === "string" ? sub.keys.auth : "";
-      if (!isPushEndpoint(endpoint) || endpoint.length > 1000 || !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth)) {
-        return { ok: false };
-      }
-      const id = await saveDevice(me().id, { endpoint, p256dh, auth }, deviceLabel(requestInfo.request.headers.get("User-Agent") ?? ""));
-      return { ok: true, id };
+    async (input: SubscriptionInput): Promise<DeviceState> => {
+      const sub = subscriptionFrom(input);
+      return sub ? deviceState(me().id, sub) : { status: "unknown" };
     },
   ],
+  // A read, sent as a POST: a GET would put the subscription's address and secret in the URL (and in logs).
   { method: "POST" },
 );
 

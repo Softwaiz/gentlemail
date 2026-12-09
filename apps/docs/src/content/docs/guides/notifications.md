@@ -14,7 +14,9 @@ On the device you want notified, open **Notifications** and press **Turn on noti
 - **Android, Windows, Mac, Linux, ChromeOS**: Chrome, Edge, Firefox, Opera, Samsung Internet and Safari (on a Mac) all work, in the browser or with the webmail installed as an app.
 - **iPhone and iPad** (iOS 16.4 or later): Safari only sends notifications to web apps on the Home Screen. Open the webmail in Safari, tap **Share**, then **Add to Home Screen**, open it from there, and turn notifications on in that app.
 
-**Send a test** checks that the device gets them. Under **Your devices**, each one has a switch to pause it without forgetting it, and a button to remove it. A device that the browser stops accepting notifications for (cleared site data, uninstalled app) is removed by itself.
+**Send a test** checks that the device gets them. Under **Your devices**, each one has a switch to pause it without forgetting it, and a button to remove it. A removed device stays removed: opening the webmail on it again doesn't turn notifications back on, only **Turn on notifications** does. A device that the browser stops accepting notifications for (cleared site data, uninstalled app) is removed by itself.
+
+**Log out** turns notifications off on that device, so a shared or borrowed computer doesn't keep showing your mail. Turn them on again after signing back in.
 
 If the browser blocked notifications for the site, allow them again in its site settings (the padlock or icon left of the address), then come back to the page.
 
@@ -35,7 +37,9 @@ Each mailbox you can open has its own card:
 - **Important words in the subject**: one per line, such as `invoice` or `urgent`. Upper and lower case don't matter.
 - **Replies are important**: a reply in a conversation this mailbox wrote in.
 
-These are yours: in a shared mailbox, each person chooses their own. Spam never notifies, and neither does mail a rule moved to spam.
+These are yours: in a shared mailbox, each person chooses their own.
+
+An admin can open every mailbox, but is only told about the mailboxes they're a member of. The other mailboxes' cards start on **Nothing**: choose **Every new message** or **Only important messages** on the ones you want to hear about. Spam never notifies, and neither does mail a rule moved to spam.
 
 To stop hearing about one conversation, open it and press **Mute** (in the inbox or archive). **Unmute** brings its notifications back. Muting is only for you.
 

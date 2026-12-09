@@ -5,6 +5,7 @@
  * through the same server functions the webmail calls.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
@@ -13,7 +14,9 @@ import { BASE, q, sha256, startWorker } from "./harness.mjs";
 let mf, db, request;
 const S1 = "session-notify-1"; // member of mb1, English
 const S2 = "session-notify-2"; // member of mb2 only
-const S3 = "session-notify-3"; // admin, French
+const S3 = "session-notify-3"; // admin, French, member of no mailbox
+const S4 = "session-notify-4"; // u1 again, on a device that signs out
+const S5 = "session-notify-5"; // u1 again, signing out while sending someone else's device
 
 /** What the push services received: one entry per request. */
 let pushes = [];
@@ -33,6 +36,8 @@ before(async () => {
         [S1, "u1"],
         [S2, "u2"],
         [S3, "u3"],
+        [S4, "u1"],
+        [S5, "u1"],
       ].map(([s, u]) => `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (${q(sha256(s))}, '${u}', ${t + 3600e3}, ${t});`),
       `INSERT INTO mailbox_members (mailbox_id, user_id) VALUES ('mb1', 'u1');`,
       `INSERT INTO mailbox_members (mailbox_id, user_id) VALUES ('mb2', 'u2');`,
@@ -203,8 +208,87 @@ describe("devices", () => {
   });
 });
 
+describe("a device stays as the person left it", () => {
+  const rowOf = (b) => db.prepare("SELECT * FROM push_subscriptions WHERE endpoint = ?").bind(b.endpoint).first();
+
+  test("a visit checks the device without writing: a delivery error stays shown", async () => {
+    const b = browser("visit-check");
+    const { id } = await call("registerDevice", [b.json]);
+    await db.prepare("UPDATE push_subscriptions SET last_error = 'HTTP 500' WHERE id = ?").bind(id).run();
+    assert.deepEqual(await call("checkDevice", [b.json]), { status: "ok", id });
+    assert.equal((await rowOf(b)).last_error, "HTTP 500");
+  });
+
+  test("a device removed from the list isn't added back by a visit", async () => {
+    const b = browser("removed");
+    const { id } = await call("registerDevice", [b.json]);
+    assert.equal((await call("removeDevice", [id])).ok, true);
+    // The browser still holds its subscription and visits again: the server says it doesn't know it.
+    assert.deepEqual(await call("checkDevice", [b.json]), { status: "unknown" });
+    assert.equal(await rowOf(b), null);
+  });
+
+  test("new keys from the browser are reported, not saved, until it turns notifications on", async () => {
+    const b = browser("rekeyed");
+    const { id } = await call("registerDevice", [b.json]);
+    const c = browser("rekeyed");
+    assert.deepEqual(await call("checkDevice", [c.json]), { status: "stale", id });
+    assert.equal((await rowOf(b)).p256dh, b.json.keys.p256dh);
+    await call("registerDevice", [c.json]);
+    assert.equal((await rowOf(b)).p256dh, c.json.keys.p256dh);
+  });
+
+  test("someone else's device is unknown to a visit", async () => {
+    assert.deepEqual(await call("checkDevice", [B2.json], S1), { status: "unknown" });
+    assert.equal((await rowOf(B2)).user_id, "u2");
+  });
+
+  const signOut = (session, endpoint) => {
+    const body = new URLSearchParams(endpoint ? { push_endpoint: endpoint } : {});
+    return request("/logout", {
+      method: "POST",
+      headers: { Cookie: `kb_session=${session}`, Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      redirect: "manual",
+    });
+  };
+
+  test("signing out turns notifications off on that device", async () => {
+    const b = browser("signs-out");
+    assert.equal((await call("registerDevice", [b.json], S4)).ok, true);
+    const res = await signOut(S4, b.endpoint);
+    assert.equal(res.status, 303);
+    assert.equal(await rowOf(b), null);
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE id = ?").bind(sha256(S4)).first("n"), 0);
+  });
+
+  test("signing out forgets only one's own device, and only when signed in", async () => {
+    await signOut(S5, B2.endpoint);
+    assert.equal((await rowOf(B2)).user_id, "u2", "someone else's device stays");
+    await signOut("no-such-session", B1.endpoint);
+    assert.equal((await rowOf(B1)).user_id, "u1", "a signed-out visitor removes nothing");
+  });
+
+  after(async () => {
+    // Only the three browsers of the tests below stay.
+    await db.prepare("DELETE FROM push_subscriptions WHERE endpoint NOT IN (?, ?, ?)").bind(B1.endpoint, B2.endpoint, B3.endpoint).run();
+  });
+});
+
 describe("new mail", () => {
-  test("reaches the members of the mailbox and admins, signed with the server key", async () => {
+  test("an admin isn't told about a mailbox they aren't a member of, until they choose it", async () => {
+    await deliver("hello@alpha.test", { subject: "Before" });
+    assert.equal((await pushesTo(B1.endpoint)).length, 1, "the member is told");
+    assert.equal((await pushesTo(B3.endpoint, 0)).length, 0, "the admin isn't, by default");
+    const r = await call("saveNotificationRule", [form({ mailbox_id: "mb1", mode: "all", replies: true })], S3);
+    assert.equal(r.ok, true);
+    pushes = [];
+    await deliver("hello@alpha.test", { subject: "After" });
+    assert.equal((await pushesTo(B3.endpoint)).length, 1, "chosen: the admin is told");
+    await pushesTo(B1.endpoint);
+  });
+
+  test("reaches the members of the mailbox and admins who chose it, signed with the server key", async () => {
     await deliver("hello@alpha.test", { subject: "Lunch", text: "Are you free on Friday?" });
     const [p1] = await pushesTo(B1.endpoint);
     const [p3] = await pushesTo(B3.endpoint);
@@ -215,7 +299,8 @@ describe("new mail", () => {
     assert.match(m.body, /^Lunch\nAre you free on Friday\?/);
     assert.match(m.url, /^\/mb\/mb1\/thread\/.+/, "a path, opened on the webmail's own origin");
     assert.match(m.tag, /^thread-/);
-    assert.equal(m.badge, 1);
+    const unread = await db.prepare("SELECT COUNT(*) AS n FROM messages WHERE mailbox_id = 'mb1' AND folder = 'inbox' AND is_read = 0").first("n");
+    assert.equal(m.badge, unread, "the inbox unread count of u1's mailboxes");
 
     // VAPID: a JWT for the push service's origin, signed with the key browsers subscribed with.
     const [, jwt, k] = p1.headers.authorization.match(/^vapid t=([^,]+), k=(.+)$/);
@@ -292,7 +377,7 @@ describe("rules", () => {
     await deliver("hello@alpha.test", { from: "nobody@example.com", subject: "Only for u1" });
     // Counted by subject: a push still on its way from an earlier test doesn't count.
     const got = await pushesTo(B3.endpoint, 1, (p) => decrypt(B3, p.body).body.startsWith("Only for u1"));
-    assert.equal(got.length, 1, "the admin keeps the default");
+    assert.equal(got.length, 1, "the admin keeps their own rule");
     await rule({ mode: "all" });
   });
 
@@ -362,6 +447,28 @@ describe("muted conversations", () => {
     const thread = (await db.prepare("SELECT thread_id FROM messages WHERE mailbox_id = 'mb1' LIMIT 1").first()).thread_id;
     assert.equal((await call("muteThread", [{ mailboxId: "mb1", threadId: thread, muted: true }], S2)).ok, false);
     assert.equal((await call("muteThread", [{ mailboxId: "mb2", threadId: thread, muted: true }], S2)).ok, false);
+  });
+});
+
+describe("the migration", () => {
+  test("applies again over a server that ran this before it was numbered 0021", async () => {
+    const devices = await db.prepare("SELECT COUNT(*) AS n FROM push_subscriptions").first("n");
+    const sql = readFileSync(new URL("../migrations/0021_notifications.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
+    for (const statement of sql.split(";").map((x) => x.trim()).filter(Boolean)) await db.prepare(statement).run();
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM push_subscriptions").first("n"), devices, "nothing lost");
+  });
+});
+
+describe("before the migration is applied", () => {
+  test("a conversation still opens", async () => {
+    const thread = (await db.prepare("SELECT thread_id FROM messages WHERE mailbox_id = 'mb1' LIMIT 1").first()).thread_id;
+    await db.prepare("ALTER TABLE muted_threads RENAME TO muted_threads_away").run();
+    try {
+      const res = await request(`/mb/mb1/thread/${thread}`, { headers: { Cookie: `kb_session=${S1}` } });
+      assert.equal(res.status, 200);
+    } finally {
+      await db.prepare("ALTER TABLE muted_threads_away RENAME TO muted_threads").run();
+    }
   });
 });
 

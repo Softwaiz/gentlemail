@@ -23,6 +23,12 @@ export type NotificationRule = { mode: NotifyMode; senders: string[]; keywords: 
 
 export const DEFAULT_PREFS: NotificationPrefs = { preview: true, quietStart: null, quietEnd: null, timeZone: null };
 export const DEFAULT_RULE: NotificationRule = { mode: "all", senders: [], keywords: [], replies: true };
+/**
+ * An admin can open every mailbox, but on a server with many domains that's every tenant's mail. So an
+ * admin is only told about mailboxes they're a member of, unless they choose otherwise for one.
+ */
+export const NOT_MEMBER_RULE: NotificationRule = { ...DEFAULT_RULE, mode: "none" };
+export const defaultRule = (member: boolean) => (member ? DEFAULT_RULE : NOT_MEMBER_RULE);
 
 /** Lines of a list field: trimmed, lower case, no blanks or repeats, 100 at most. */
 export const listLines = (s: string) => [...new Set(s.split(/[\n,;]+/).map((l) => l.trim().toLowerCase()).filter(Boolean))].slice(0, 100);
@@ -123,10 +129,16 @@ export async function saveRule(userId: string, mailboxId: string, r: Notificatio
     .run();
 }
 
+/** Whether one person muted this conversation. False until the notifications migration is applied, so conversations still open. */
 export async function isThreadMuted(userId: string, mailboxId: string, threadId: string) {
-  return !!(await env.DB.prepare("SELECT 1 FROM muted_threads WHERE user_id = ? AND mailbox_id = ? AND thread_id = ?")
-    .bind(userId, mailboxId, threadId)
-    .first());
+  try {
+    return !!(await env.DB.prepare("SELECT 1 FROM muted_threads WHERE user_id = ? AND mailbox_id = ? AND thread_id = ?")
+      .bind(userId, mailboxId, threadId)
+      .first());
+  } catch (e) {
+    if (/no such table/i.test(String(e))) return false;
+    throw e;
+  }
 }
 
 export async function setThreadMuted(userId: string, mailboxId: string, threadId: string, muted: boolean) {
@@ -160,7 +172,11 @@ export async function listDevices(userId: string) {
   return (await env.DB.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC").bind(userId).all<DeviceRow>()).results;
 }
 
-/** A short name for a device from its user agent: "Chrome on Android", "Safari on iPhone". */
+/**
+ * A short name for a device from its user agent: "Chrome · Android", "Safari · iPhone". Only names of
+ * browsers and systems, never a word in a language: "" when neither is known (the page shows a
+ * translated "Browser").
+ */
 export function deviceLabel(ua: string) {
   const browser = /Edg\//.test(ua)
     ? "Edge"
@@ -174,7 +190,7 @@ export function deviceLabel(ua: string) {
             ? "Chrome"
             : /Safari\//.test(ua)
               ? "Safari"
-              : "Browser";
+              : "";
   const os = /iPhone/.test(ua)
     ? "iPhone"
     : /iPad/.test(ua)
@@ -190,10 +206,13 @@ export function deviceLabel(ua: string) {
               : /Linux/.test(ua)
                 ? "Linux"
                 : "";
-  return os ? `${browser} · ${os}` : browser;
+  return [browser, os].filter(Boolean).join(" · ");
 }
 
-/** Saves a device, or moves an existing one (same endpoint) to this person: a shared computer follows who signed in last. */
+/**
+ * Turning notifications on (the person pressed the button on this device): saves it, or moves an
+ * existing one (same endpoint) to this person. The only way a device is added.
+ */
 export async function saveDevice(userId: string, sub: PushSubscriptionKeys, label: string) {
   const id = crypto.randomUUID();
   await env.DB.prepare(
@@ -204,6 +223,25 @@ export async function saveDevice(userId: string, sub: PushSubscriptionKeys, labe
     .bind(id, userId, sub.endpoint, sub.p256dh, sub.auth, label.slice(0, 80), now())
     .run();
   return (await env.DB.prepare("SELECT id FROM push_subscriptions WHERE endpoint = ?").bind(sub.endpoint).first<{ id: string }>())!.id;
+}
+
+export type DeviceState = { status: "ok"; id: string } | { status: "stale"; id: string } | { status: "unknown" };
+
+/**
+ * Whether the server has this browser's subscription for this person, and with the browser's current
+ * keys. Only reads: a device is added or updated by turning notifications on, never by a visit.
+ */
+export async function deviceState(userId: string, sub: PushSubscriptionKeys): Promise<DeviceState> {
+  const row = await env.DB.prepare("SELECT id, p256dh, auth FROM push_subscriptions WHERE endpoint = ? AND user_id = ?")
+    .bind(sub.endpoint, userId)
+    .first<{ id: string; p256dh: string; auth: string }>();
+  if (!row) return { status: "unknown" };
+  return row.p256dh === sub.p256dh && row.auth === sub.auth ? { status: "ok", id: row.id } : { status: "stale", id: row.id };
+}
+
+/** Signing out on a device: its subscription for this person is forgotten. */
+export async function forgetDevice(userId: string, endpoint: string) {
+  await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?").bind(endpoint, userId).run();
 }
 
 /* ---------- Sending ---------- */
@@ -251,61 +289,70 @@ export function testText(language: string | null) {
   return { title: i18n._(T.testTitle), body: i18n._(T.testBody) };
 }
 
-/** Inbox unread across the mailboxes this person can open. */
-async function unreadFor(user: { id: string; role: string }) {
-  const row =
-    user.role === "admin"
-      ? await env.DB.prepare("SELECT COUNT(*) AS n FROM messages WHERE folder = 'inbox' AND is_read = 0").first<{ n: number }>()
-      : await env.DB.prepare(
-          `SELECT COUNT(*) AS n FROM messages x JOIN mailbox_members mm ON mm.mailbox_id = x.mailbox_id AND mm.user_id = ?
-           WHERE x.folder = 'inbox' AND x.is_read = 0`,
-        )
-          .bind(user.id)
-          .first<{ n: number }>();
-  return row?.n ?? 0;
-}
-
-/** Sends to each of these devices; forgets those the browser dropped, notes errors on the others. */
-export async function pushToDevices(devices: DeviceRow[], payload: PushPayload, important = false) {
+/**
+ * Sends one payload to each device; forgets those the browser dropped, notes errors on the others. The
+ * outcomes are written in one batch at the end.
+ */
+async function deliver(items: { device: DeviceRow; payload: PushPayload; important: boolean }[]) {
   const keys = await savedVapidKeys();
-  if (!keys || !devices.length) return { sent: 0, failed: devices.length };
-  let sent = 0;
-  await Promise.all(
-    devices.map(async (d) => {
+  if (!keys || !items.length) return { sent: 0, failed: items.length };
+  const at = now();
+  const outcomes = await Promise.all(
+    items.map(async ({ device: d, payload, important }) => {
       const r = await sendPush(d, payload, keys, { urgency: important ? "high" : "normal", topic: payload.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) });
-      if (r.ok) {
-        sent++;
-        await env.DB.prepare("UPDATE push_subscriptions SET last_sent_at = ?, last_error = NULL WHERE id = ?").bind(now(), d.id).run();
-      } else if (r.gone) {
-        console.warn("push subscription gone", r.status, r.error, "age ms", now() - d.created_at);
-        await env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(d.id).run();
-      } else {
-        console.error("push failed", r.status, r.error);
-        await env.DB.prepare("UPDATE push_subscriptions SET last_error = ? WHERE id = ?").bind(r.error.slice(0, 300), d.id).run();
+      if (r.ok) return { ok: true, write: env.DB.prepare("UPDATE push_subscriptions SET last_sent_at = ?, last_error = NULL WHERE id = ?").bind(at, d.id) };
+      if (r.gone) {
+        console.warn("push subscription gone", r.status, r.error);
+        return { ok: false, write: env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(d.id) };
       }
+      console.error("push failed", r.status, r.error);
+      return { ok: false, write: env.DB.prepare("UPDATE push_subscriptions SET last_error = ? WHERE id = ?").bind(r.error.slice(0, 300), d.id) };
     }),
   );
-  return { sent, failed: devices.length - sent };
+  await env.DB.batch(outcomes.map((o) => o.write));
+  const sent = outcomes.filter((o) => o.ok).length;
+  return { sent, failed: items.length - sent };
 }
 
-/** After a message reached an inbox: tell everyone who should be told. Never throws into mail delivery. */
+/** Sends the same payload to some of one person's devices (the test notification). */
+export async function pushToDevices(devices: DeviceRow[], payload: PushPayload, important = false) {
+  return deliver(devices.map((device) => ({ device, payload, important })));
+}
+
+type Recipient = PrefsRow &
+  Omit<RuleRow, "mailbox_id" | "mode"> & { id: string; role: string; language: string | null; mode: NotifyMode | null; muted: number; member: number };
+
+/**
+ * After a message reached an inbox: tell everyone who should be told. A fixed number of queries
+ * whatever the number of people: the message, who is concerned (with their settings, rule and mute in
+ * one query), their devices, their unread counts, then one batch of delivery outcomes. Never throws into
+ * mail delivery.
+ */
 export async function notifyNewMessage(messageId: string) {
   if (!(await savedVapidKeys())) return; // Nobody has turned notifications on yet.
-  const msgRow = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(messageId).first<MessageRow>();
-  if (!msgRow || msgRow.folder !== "inbox") return;
-  const mailbox = await env.DB.prepare("SELECT address, display_name FROM mailboxes WHERE id = ?")
-    .bind(msgRow.mailbox_id)
-    .first<{ address: string; display_name: string }>();
-  if (!mailbox) return;
-
-  // Who can open this mailbox (its members, and every admin) and has a device turned on.
-  const { results: people } = await env.DB.prepare(
-    `SELECT DISTINCT u.id, u.role, u.language FROM users u
-     JOIN push_subscriptions s ON s.user_id = u.id AND s.active = 1
-     WHERE u.role = 'admin' OR EXISTS (SELECT 1 FROM mailbox_members mm WHERE mm.mailbox_id = ? AND mm.user_id = u.id)`,
+  const msgRow = await env.DB.prepare(
+    "SELECT m.*, b.address AS mailbox_address FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE m.id = ?",
   )
-    .bind(msgRow.mailbox_id)
-    .all<{ id: string; role: string; language: string | null }>();
+    .bind(messageId)
+    .first<MessageRow & { mailbox_address: string }>();
+  if (!msgRow || msgRow.folder !== "inbox") return;
+
+  // Members of the mailbox, and admins who chose to be told about it, with a device turned on.
+  const { results: people } = await env.DB.prepare(
+    `SELECT u.id, u.role, u.language,
+            p.preview, p.quiet_start, p.quiet_end, p.time_zone,
+            r.mode, r.senders, r.keywords, r.replies,
+            (mt.thread_id IS NOT NULL) AS muted, (mm.user_id IS NOT NULL) AS member
+     FROM users u
+     LEFT JOIN mailbox_members mm ON mm.user_id = u.id AND mm.mailbox_id = ?1
+     LEFT JOIN notification_rules r ON r.user_id = u.id AND r.mailbox_id = ?1
+     LEFT JOIN notification_prefs p ON p.user_id = u.id
+     LEFT JOIN muted_threads mt ON mt.user_id = u.id AND mt.mailbox_id = ?1 AND mt.thread_id = ?2
+     WHERE EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = u.id AND s.active = 1)
+       AND (mm.user_id IS NOT NULL OR (u.role = 'admin' AND r.mode IS NOT NULL AND r.mode != 'none'))`,
+  )
+    .bind(msgRow.mailbox_id, msgRow.thread_id)
+    .all<Recipient>();
   if (!people.length) return;
 
   // A reply in a conversation this mailbox wrote in.
@@ -314,36 +361,55 @@ export async function notifyNewMessage(messageId: string) {
     .first());
   const at = now();
 
-  await Promise.all(
-    people.map(async (p) => {
-      const [prefs, rule, muted] = await Promise.all([
-        getPrefs(p.id),
-        env.DB.prepare("SELECT * FROM notification_rules WHERE user_id = ? AND mailbox_id = ?").bind(p.id, msgRow.mailbox_id).first<RuleRow>(),
-        isThreadMuted(p.id, msgRow.mailbox_id, msgRow.thread_id),
-      ]);
-      const verdict = decide(ruleFrom(rule), prefs, { from: msgRow.from_addr, subject: msgRow.subject, isReply, muted, at });
-      if (!verdict.notify) return;
-      const { results: devices } = await env.DB.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? AND active = 1").bind(p.id).all<DeviceRow>();
-      const text = notificationText(p.language, prefs.preview, {
+  const told = people.flatMap((p) => {
+    const prefs = p.preview === null ? DEFAULT_PREFS : prefsFrom(p);
+    const rule = p.mode === null ? defaultRule(!!p.member) : ruleFrom({ ...p, mailbox_id: msgRow.mailbox_id, mode: p.mode });
+    const verdict = decide(rule, prefs, { from: msgRow.from_addr, subject: msgRow.subject, isReply, muted: !!p.muted, at });
+    return verdict.notify ? [{ person: p, prefs, important: verdict.important }] : [];
+  });
+  if (!told.length) return;
+  const ids = JSON.stringify(told.map((x) => x.person.id));
+
+  const [{ results: devices }, unread] = await Promise.all([
+    env.DB.prepare("SELECT * FROM push_subscriptions WHERE active = 1 AND user_id IN (SELECT value FROM json_each(?))").bind(ids).all<DeviceRow>(),
+    unreadCounts(ids, told.some((x) => x.person.role === "admin")),
+  ]);
+
+  const items = told.flatMap(({ person, prefs, important }) => {
+    const payload: PushPayload = {
+      ...notificationText(person.language, prefs.preview, {
         fromName: msgRow.from_name,
         fromAddr: msgRow.from_addr,
         subject: msgRow.subject,
         snippet: msgRow.snippet,
-        mailbox: mailbox.address,
-      });
-      await pushToDevices(
-        devices,
-        {
-          ...text,
-          // A path, not a full address: the service worker opens it on the webmail's own origin,
-          // whatever PUBLIC_URL says (a wrong one would make the tap do nothing).
-          url: `/mb/${msgRow.mailbox_id}/thread/${msgRow.thread_id}`,
-          tag: `thread-${msgRow.thread_id}`,
-          badge: await unreadFor(p),
-          important: verdict.important,
-        },
-        verdict.important,
-      );
-    }),
-  );
+        mailbox: msgRow.mailbox_address,
+      }),
+      // A path, not a full address: the service worker opens it on the webmail's own origin,
+      // whatever PUBLIC_URL says (a wrong one would make the tap do nothing).
+      url: `/mb/${msgRow.mailbox_id}/thread/${msgRow.thread_id}`,
+      tag: `thread-${msgRow.thread_id}`,
+      badge: person.role === "admin" ? unread.admin : (unread.members.get(person.id) ?? 0),
+      important,
+    };
+    return devices.filter((d) => d.user_id === person.id).map((device) => ({ device, payload, important }));
+  });
+  await deliver(items);
+}
+
+/**
+ * Inbox unread messages across the mailboxes each person can open, for the app icon's badge: every
+ * mailbox for an admin (one count shared by all of them), the ones they're a member of otherwise.
+ */
+async function unreadCounts(ids: string, anyAdmin: boolean) {
+  const [members, admin] = await Promise.all([
+    env.DB.prepare(
+      `SELECT mm.user_id, COUNT(x.id) AS n FROM mailbox_members mm
+       LEFT JOIN messages x ON x.mailbox_id = mm.mailbox_id AND x.folder = 'inbox' AND x.is_read = 0
+       WHERE mm.user_id IN (SELECT value FROM json_each(?)) GROUP BY mm.user_id`,
+    )
+      .bind(ids)
+      .all<{ user_id: string; n: number }>(),
+    anyAdmin ? env.DB.prepare("SELECT COUNT(*) AS n FROM messages WHERE folder = 'inbox' AND is_read = 0").first<{ n: number }>() : null,
+  ]);
+  return { members: new Map(members.results.map((r) => [r.user_id, r.n])), admin: admin?.n ?? 0 };
 }

@@ -44,6 +44,9 @@ You need a Cloudflare account on Workers Paid and a domain whose DNS is on Cloud
 ## No Cloudflare API token
 GentleMail never asks for a Cloudflare API token or account ID: it reaches D1, R2 and Email Service through Worker bindings. [More on why](apps/mail/README.md#gentlemail).
 
+## What it contacts
+Your mail stays in your account. Once a day GentleMail reads the list of releases on gentlemail.dev to tell admins about new versions (nothing about your instance is sent, and you can turn it off in **Admin → Updates**). Apart from that it contacts only what you set up: your webhooks, Amazon SES if you connect it, and Cloudflare's public DNS when you check a domain. [The full list](https://gentlemail.dev/docs/deploy/#what-gentlemail-contacts).
+
 ## Repository
 A small [pnpm workspace](https://pnpm.io/workspaces) monorepo with one app today.
 
@@ -74,6 +77,10 @@ The lockfile is the workspace's `pnpm-lock.yaml`, so pnpm is the tool for this r
 ## Fork it
 
 Missing something your product needs, like a mailboxes API, forwarding, or delivery to Telegram? Fork it and add it: mail comes in through `apps/mail/src/lib/inbound.ts` and goes out through `apps/mail/src/lib/outbound.ts`. Issues, discussions and pull requests are welcome.
+
+## Contributing
+
+Bug fixes are welcome as pull requests; a new feature starts as a [Feature proposal](https://github.com/Softwaiz/gentlemail/issues/new?template=feature_proposal.yml), agreed before it's built. Every change comes with tests, and access is always tested. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and what a pull request needs; security problems go to [SECURITY.md](SECURITY.md), never a public issue. Questions: [Discord](https://discord.gg/ZBbky2Nb6) or [Discussions](https://github.com/Softwaiz/gentlemail/discussions).
 
 ## Star History
 

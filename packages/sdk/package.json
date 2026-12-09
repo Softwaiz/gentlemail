@@ -1,7 +1,7 @@
 {
   "name": "gentlemail",
-  "version": "0.1.0",
-  "description": "Send and read mail through your GentleMail instance, and verify its webhooks. No dependencies; runs on Cloudflare Workers, Node 20+, Deno and Bun.",
+  "version": "0.2.1",
+  "description": "TypeScript email SDK for Cloudflare Workers and Node: send and receive email, reply in threads, add subscribers to newsletter lists and verify webhooks, through your own open-source GentleMail. No dependencies; Workers, Node 20+, Deno, Bun.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -13,10 +13,20 @@
   "bugs": "https://github.com/Softwaiz/gentlemail/issues",
   "keywords": [
     "email",
-    "webmail",
-    "cloudflare",
-    "workers",
+    "email-api",
+    "send-email",
+    "transactional-email",
+    "receive-email",
+    "newsletter",
+    "mailing-list",
+    "subscribers",
     "webhooks",
+    "webhook-verification",
+    "cloudflare",
+    "cloudflare-workers",
+    "typescript",
+    "self-hosted",
+    "open-source",
     "gentlemail"
   ],
   "exports": {

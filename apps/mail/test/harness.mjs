@@ -33,9 +33,10 @@ function migrationStatements(app) {
 /**
  * Starts the Worker with the migrations and `seed` (SQL statements, one per line ending in ";") applied.
  * `app` is the built apps/mail folder to run (this one by default), `bindings` adds to its settings,
- * `outbound(request)` answers what it fetches from the internet.
+ * `outbound(request)` answers what it fetches from the internet, and `serviceBindings` adds fakes the Worker
+ * calls by binding (TEST_SEND: the fake Send for confirmation emails).
  */
-export async function startWorker(seed, { app = APP, bindings = {}, outbound } = {}) {
+export async function startWorker(seed, { app = APP, bindings = {}, outbound, serviceBindings } = {}) {
   const config = JSON.parse(readFileSync(join(app, "dist/worker/wrangler.json"), "utf8"));
   const mf = new Miniflare({
     scriptPath: join(app, "dist/worker", config.main),
@@ -47,9 +48,11 @@ export async function startWorker(seed, { app = APP, bindings = {}, outbound } =
     d1Databases: { DB: "test" },
     r2Buckets: { MAIL_BUCKET: "test" },
     ...(outbound && { outboundService: outbound }),
+    ...(serviceBindings && { serviceBindings }),
     // Lets tests deliver mail to the Worker's email handler (POST /cdn-cgi/local/email).
     unsafeTriggerHandlers: true,
     email: { send_email: [{ name: "EMAIL" }] },
+    durableObjects: Object.fromEntries((config.durable_objects?.bindings ?? []).map((b) => [b.name, b.class_name])),
     ratelimits: Object.fromEntries((config.ratelimits ?? []).map((r) => [r.name, { namespace_id: r.namespace_id, simple: r.simple }])),
   });
   const db = await mf.getD1Database("DB");

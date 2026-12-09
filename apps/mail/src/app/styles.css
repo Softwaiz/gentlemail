@@ -67,6 +67,22 @@
   color-scheme: light dark;
 }
 
+/* The lime in shades, from OKLCH with the brand lime (#ebff01) as 300: same hue, lightness and chroma stepped
+   around it. For quieter accents than the full lime: a 100 or 200 fill with 800 text (700 is under 4.5:1 on them). */
+@theme {
+  --color-lime-50: #f9fee0;
+  --color-lime-100: #f2fdbd;
+  --color-lime-200: #ecfc7e;
+  --color-lime-300: #ebff01;
+  --color-lime-400: #d4e601;
+  --color-lime-500: #baca05;
+  --color-lime-600: #95a301;
+  --color-lime-700: #727c00;
+  --color-lime-800: #565e01;
+  --color-lime-900: #414700;
+  --color-lime-950: #252a00;
+}
+
 @theme inline {
   --font-sans: "Google Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -131,6 +147,13 @@
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--sidebar-border) transparent;
+  }
+  /* Scrolls without showing a bar (the tab row on API & webhooks: a fade shows there's more). */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -223,6 +246,11 @@ input::-ms-reveal { display: none; }
   padding-left: 0.75rem;
   color: var(--muted-foreground);
 }
+/* Campaigns' headings, the sizes the server sends (28, 22 and 18px). */
+.composer-h1, .composer-h2, .composer-h3 { margin: 0 0 0.3em; font-weight: 700; letter-spacing: -0.01em; }
+.composer-h1 { font-size: 1.75rem; line-height: 1.25; }
+.composer-h2 { font-size: 1.375rem; line-height: 1.3; }
+.composer-h3 { font-size: 1.125rem; line-height: 1.35; }
 .composer-ul, .composer-ol { margin: 0.25rem 0; padding-left: 1.5rem; }
 .composer-ul { list-style: disc; }
 .composer-ol { list-style: decimal; }
@@ -249,4 +277,9 @@ input::-ms-reveal { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .composer-card { animation: none; }
+}
+
+/* The dashed line in the empty Connected assistants picture (components/connections.tsx) drifts toward the server. */
+@keyframes dash-drift {
+  to { stroke-dashoffset: -18; }
 }

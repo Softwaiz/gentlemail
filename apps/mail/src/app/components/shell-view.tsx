@@ -1,4 +1,4 @@
-import { Archive, FileText, Inbox, OctagonAlert, PenLine, Send, Settings, Shield, Trash2, Webhook } from "lucide-react";
+import { Archive, FileText, Megaphone, Inbox, Newspaper, OctagonAlert, PenLine, Send, Settings, Shield, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { UpdateNews } from "@/lib/updates";
 import { FOLDERS, type Folder, type SwitcherGroup, folderName } from "@/lib/db";
@@ -20,7 +20,7 @@ import { UserMenu } from "./user-menu";
 
 export type ShellViewProps = {
   /** Who is signed in, and the language saved on the account. Admins also see Admin, API & webhooks and the version. */
-  user: Pick<User, "name" | "email" | "role" | "language"> & { id?: string };
+  user: Pick<User, "name" | "email" | "role" | "language"> & { id?: string; campaigns?: boolean };
   /** The mailboxes this person can open, by domain, with their inbox unread counts. */
   groups: SwitcherGroup[];
   /** The mailbox open now, if any: its folders show. */
@@ -29,7 +29,7 @@ export type ShellViewProps = {
   unread?: Partial<Record<Folder, number>>;
   /** This person's drafts in the open mailbox. */
   drafts?: number;
-  /** The selected sidebar item: a folder, "settings", "admin", "api", "security" or "notifications". */
+  /** The selected sidebar item: a folder, "settings", "lists", "campaigns", "campaign-settings", "admin" (also API keys and webhooks), "security" or "notifications". */
   folder?: string;
   flash?: { msg?: string | null; err?: string | null };
   /** A newer GentleMail, for admins. */
@@ -79,18 +79,22 @@ function NavItem({
       className={cn(
         i !== undefined && "nav-item",
         "group relative flex h-9 items-center gap-3 rounded-md px-3 text-[13.5px] text-sidebar-foreground/80 transition-colors",
-        "hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-violet",
-        active && "bg-sidebar-accent font-semibold text-sidebar-foreground",
+        "focus-visible:outline-2 focus-visible:outline-violet",
+        // The open page: a lime-500 tint (10%) on the ink, with the text and icon in lime. No side bar.
+        active ? "bg-lime-500/10 font-semibold text-lime-300 hover:bg-lime-500/15" : "hover:bg-sidebar-accent hover:text-sidebar-foreground",
       )}
     >
-      {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-lime" aria-hidden="true" />}
-      {Icon && <Icon className={cn("size-4 shrink-0 text-sidebar-muted", active && "text-lime")} />}
+      {Icon && <Icon className={cn("size-4 shrink-0", active ? "text-lime-300" : "text-sidebar-muted")} />}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {!!count && (
         <span
           className={cn(
             "rounded-sm px-1.5 text-[11px] leading-[18px] font-bold tabular-nums",
-            strong ? "bg-lime text-lime-ink" : "bg-sidebar-accent text-sidebar-foreground/80 group-hover:bg-sidebar",
+            active
+              ? "bg-lime-500/20 text-lime-200"
+              : strong
+                ? "bg-lime text-lime-ink"
+                : "bg-sidebar-accent text-sidebar-foreground/80 group-hover:bg-sidebar",
           )}
           aria-label={countLabel ?? t({ id: "shell.unread_count", message: plural(count, { one: "# unread", other: "# unread" }) })}
         >
@@ -184,15 +188,35 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
             className="nav-item mt-auto flex flex-col gap-1 border-t border-sidebar-border pt-3"
             style={{ "--i": 4 + FOLDERS.length } as React.CSSProperties}
           >
+            {/* Everything about campaigns in one group: Lists and Campaigns for people with the right, Settings (Amazon SES) for admins.
+                A light panel sets it apart, so its Settings reads as the campaigns' and not the app's. */}
+            {(user.campaigns || user.role === "admin") && (
+              <nav
+                aria-labelledby="nav-campaigns"
+                data-slot="nav-group"
+                className="mb-2 flex flex-col gap-0.5 rounded-lg border border-sidebar-border bg-sidebar-accent/40 p-1"
+              >
+                <span id="nav-campaigns" className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-sidebar-muted uppercase">
+                  {t({ id: "shell.campaigns", message: "Campaigns" })}
+                </span>
+                <NavItem href="/lists" active={folder === "lists"} icon={Newspaper}>
+                  {t({ id: "shell.lists", message: "Lists" })}
+                </NavItem>
+                <NavItem href="/campaigns" active={folder === "campaigns"} icon={Megaphone}>
+                  {t({ id: "shell.campaigns_item", message: "Campaigns" })}
+                </NavItem>
+                {user.role === "admin" && (
+                  <NavItem href="/campaigns/settings" active={folder === "campaign-settings"} icon={SlidersHorizontal}>
+                    {t({ id: "shell.campaign_settings", message: "Settings" })}
+                  </NavItem>
+                )}
+              </nav>
+            )}
+            {/* Admin holds API keys, assistants and webhooks too, as tabs. */}
             {user.role === "admin" && (
-              <>
-                <NavItem href="/admin" active={folder === "admin"} icon={Shield}>
-                  {t({ id: "shell.admin", message: "Admin" })}
-                </NavItem>
-                <NavItem href="/admin/api" active={folder === "api"} icon={Webhook}>
-                  {t({ id: "shell.api", message: "API & webhooks" })}
-                </NavItem>
-              </>
+              <NavItem href="/admin" active={folder === "admin"} icon={Shield}>
+                {t({ id: "shell.admin", message: "Admin" })}
+              </NavItem>
             )}
             <UserMenu name={user.name} email={user.email} isAdmin={user.role === "admin"} language={user.language} />
             {user.role === "admin" && (
@@ -250,12 +274,14 @@ export function PageHeader({
   sub,
   children,
   className,
+  actionsClassName,
 }: {
   title: React.ReactNode;
   back?: { href: string; label: string };
   sub?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  actionsClassName?: string;
 }) {
   return (
     <header className={cn("mb-6 flex flex-wrap items-end justify-between gap-4", className)}>
@@ -271,7 +297,7 @@ export function PageHeader({
         <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
         {sub && <div className="mt-1 text-sm text-muted-foreground">{sub}</div>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className={cn("flex flex-wrap items-center gap-2", actionsClassName)}>{children}</div>}
     </header>
   );
 }

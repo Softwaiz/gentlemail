@@ -4,6 +4,7 @@ import { PageHeader, Shell } from "@/app/components/shell";
 import { Section, StatusBadge } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { cn } from "@/lib/utils";
+import { itemCard } from "@/app/components/bottom-bar";
 import { deleteDomain, setDomainActive } from "@/app/actions/admin";
 import { ActionSwitch, ConfirmAction } from "@/app/components/action-form";
 import { missing } from "@/app/pages/errors";
@@ -23,20 +24,15 @@ export async function listDomainsWithCounts(): Promise<DomainWithCount[]> {
 
 /* ---------- Grid on the admin overview ---------- */
 
+/** The domains as cards; Admin's Domains tab shows its own empty state when there are none. */
 export function DomainsGrid({ domains }: { domains: DomainWithCount[] }) {
-  if (domains.length === 0)
-    return (
-      <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-        {t({ id: "domains.no_domains_yet_use", message: "No domains yet. Use “New domain” to add the first one." })}
-      </p>
-    );
   return (
     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
       {domains.map((d) => (
         <li key={d.id}>
           <a
             href={`/admin/domains/${d.id}`}
-            className="group flex h-full flex-col justify-between gap-4 rounded-md border p-4 transition-colors hover:border-foreground/30 hover:bg-accent/40"
+            className={cn(itemCard, "group flex h-full flex-col justify-between gap-4 p-4 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none")}
           >
             <div className="flex items-start justify-between gap-2">
               <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">{d.name}</span>
@@ -157,7 +153,7 @@ export async function AdminDomainPage(ri: RequestInfo) {
 
   return (
     <Shell user={ctx.user!} folder="admin">
-      <PageHeader title={d} back={{ href: "/admin", label: t({ id: "domains.admin", message: "Admin" }) }}>
+      <PageHeader title={d} back={{ href: "/admin/domains", label: t({ id: "admin.domains", message: "Domains" }) }}>
         <label className="flex items-center gap-2.5 rounded-md border bg-card px-3 py-2 text-sm">
           <ActionSwitch action={setDomainActive} id={domain.id} checked={!!domain.active} label={t({ id: "domains.active_label", message: `${d} active` })} />
           {domain.active ? t({ id: "domains.active", message: "Active" }) : t({ id: "domains.turned_off", message: "Turned off" })}

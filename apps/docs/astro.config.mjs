@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+import tailwindcss from "@tailwindcss/vite";
 
 const repo = "https://github.com/Softwaiz/gentlemail";
 
@@ -10,6 +11,7 @@ export default defineConfig({
   base: "/docs",
   outDir: "./dist/docs",
   trailingSlash: "ignore",
+  vite: { plugins: [tailwindcss()] },
   integrations: [
     starlight({
       title: "GentleMail docs",
@@ -25,21 +27,44 @@ export default defineConfig({
         { tag: "meta", attrs: { property: "og:image:alt", content: "GentleMail docs: deploy it, then send, read and catch mail in code." } },
         { tag: "meta", attrs: { name: "twitter:image", content: "https://gentlemail.dev/docs/og.png" } },
       ],
-      // The phone menu and the footer, in the website's style (src/components).
+      // The header, phone menu and footer in the website's style, and light only (src/components).
       components: {
+        Header: "./src/components/Header.astro",
         Footer: "./src/components/Footer.astro",
         MobileMenuToggle: "./src/components/MobileMenuToggle.astro",
+        ThemeProvider: "./src/components/ThemeProvider.astro",
+        ThemeSelect: "./src/components/ThemeSelect.astro",
+      },
+      // Code samples are small ink panels, like on the website: one dark theme, rounded, a soft shadow, no frame line.
+      expressiveCode: {
+        themes: ["github-dark-default"],
+        styleOverrides: {
+          borderRadius: "16px",
+          borderColor: "transparent",
+          codeBackground: "#05070b",
+          frames: {
+            editorBackground: "#05070b",
+            terminalBackground: "#05070b",
+            editorTabBarBackground: "#05070b",
+            editorActiveTabBackground: "#05070b",
+            editorActiveTabIndicatorTopColor: "#ebff01",
+            editorTabBarBorderBottomColor: "transparent",
+            terminalTitlebarBackground: "#05070b",
+            terminalTitlebarBorderBottomColor: "transparent",
+            frameBoxShadowCssValue: "0 14px 40px #080b101f",
+          },
+        },
       },
       social: [{ icon: "github", label: "GitHub", href: repo }],
       editLink: { baseUrl: `${repo}/edit/main/apps/docs/` },
-      customCss: ["@fontsource-variable/google-sans", "./src/styles/theme.css"],
+      customCss: ["@fontsource-variable/google-sans", "./src/styles/global.css", "./src/styles/theme.css"],
       lastUpdated: true,
       sidebar: [
         { label: "Start here", items: ["index", "deploy", "updating"] },
-        { label: "Using GentleMail", items: ["guides/drafts", "guides/notifications", "guides/signatures", "guides/two-step", "guides/spam", "guides/languages", "mcp"] },
+        { label: "Using GentleMail", items: ["guides/drafts", "guides/notifications", "guides/signatures", "guides/lists", "guides/subscribe-pages", "guides/campaigns", "guides/sending", "guides/two-step", "guides/spam", "guides/languages", "mcp"] },
         {
           label: "API",
-          items: ["api", "sdk", { label: "SDK changelog", link: "/sdk/changelog/" }, "api/keys", "api/send", "api/read", "api/errors"],
+          items: ["api", "sdk", { label: "SDK changelog", link: "/sdk/changelog/" }, "api/keys", "api/send", "api/read", "api/lists", "api/errors"],
         },
         { label: "Webhooks", items: ["webhooks", "webhooks/verify", "webhooks/recipes"] },
         { label: "Changelog", link: "/changelog/" },

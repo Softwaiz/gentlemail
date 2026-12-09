@@ -9,7 +9,7 @@ Every release is listed in the [changelog](/docs/changelog/) and on [GitHub rele
 
 Admins see a notice when a newer version is out, with what changed, the **Upgrading** notes of every release in between and how to update. **Later** closes it for that version; the line by the version number, at the bottom of the sidebar, stays. Members see neither. Nothing is ever installed by itself.
 
-To know, GentleMail reads [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json) about once a day. GentleMail adds nothing about your instance, your mail or your users to that request. Cloudflare adds the name of the domain your Worker belongs to, as it does to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). To stop it, turn off **Check for new versions** at the bottom of **Admin**.
+To know, GentleMail reads [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json) about once a day. GentleMail adds nothing about your instance, your mail or your users to that request. Cloudflare adds the name of the domain your Worker belongs to, as it does to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). gentlemail.dev doesn't record or count these requests. To stop it, turn off **Check for new versions** in **Admin → Updates**. Everything else GentleMail contacts is in [What GentleMail contacts](/docs/deploy/#what-gentlemail-contacts).
 
 ## Pull the release
 
@@ -47,6 +47,21 @@ Later updates merge normally: `git pull --no-rebase -X subtree=apps/mail upstrea
 
 To stop needing this, move to a clone: follow [Deploy](/docs/deploy/#a-clone-in-your-own-repository-recommended) with your own `wrangler.jsonc` in `apps/mail` (same Worker name, same database and bucket), skip its step 3, and connect the new repository to your Worker in place of the old one.
 
+### A conflict in wrangler.jsonc
+
+If `wrangler.jsonc` conflicts, keep your own file and put it in the layout of ours. On a clone or fork, from `apps/mail`:
+
+```sh
+git checkout --ours wrangler.jsonc
+pnpm install && npm run config:format
+git diff upstream/main -- wrangler.jsonc    # what differs from ours
+git add wrangler.jsonc && git commit --no-edit && git push
+```
+
+That comparison should show only your own settings. If an entry of ours is missing from your file, copy it before you commit. In a repository made by the Deploy button, run the same commands from its root with `npm install`; compare with [our file](https://github.com/Softwaiz/gentlemail/blob/main/apps/mail/wrangler.jsonc) instead.
+
+Expect this once, in the first release after 0.8.1, if you edited the file before: that release changed its layout (spaces, line breaks), not its settings.
+
 ## Deploy it, migrations first
 
 Some releases add a database migration (a numbered file in `migrations/`). **The new code needs it**: deploy the code without it and pages fail until it's applied.
@@ -66,6 +81,8 @@ Skipping releases is fine: the same command applies every pending migration, old
 
 | Release | Migration | What it adds |
 |---|---|---|
+| Next release | `0013_lists.sql`, `0014_list_grants.sql` | [Lists](/docs/guides/lists/) and their subscribers, the **Lists and campaigns** right on people, and the **Lists** permission on [API keys](/docs/api/lists/). Until they're applied, signing in fails. |
+| 0.9.0 | `0012_drafts.sql` | [Drafts](/docs/guides/drafts/) and their files. Until it's applied, sending works but drafts aren't saved. |
 | 0.8.0 | `0011_signatures.sql` | Formatted [signatures](/docs/guides/signatures/) and their logo. Until it's applied, mailbox settings can't be saved. |
 | 0.7.0 | `0010_user_language.sql` | Each person's [language](/docs/guides/languages/), saved on their account. Until it's applied, signing in fails. |
 | 0.6.1 | `0009_organize_permission.sql` | The **Organize** permission for API keys and assistants. Existing ones don't get it. |

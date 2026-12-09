@@ -143,7 +143,7 @@ Your repository shares GentleMail's history. From your clone, with GentleMail as
 git pull --no-rebase upstream main && git push
 ```
 
-Your `wrangler.jsonc` is kept. If a release changes the same lines as you, Git shows a conflict there: keep your values and take the new lines. On a fork, **Sync fork** on GitHub does the same without a terminal.
+Your `wrangler.jsonc` is kept. If a release changes the same lines as you, Git shows a conflict there: keep your values and take the new lines. Once, in the first release after 0.8.1, it can conflict on the whole file if you edited it: see [a conflict in wrangler.jsonc](https://gentlemail.dev/docs/updating/#a-conflict-in-wranglerjsonc). On a fork, **Sync fork** on GitHub does the same without a terminal.
 
 ### A repository made by the Deploy button
 
@@ -158,6 +158,7 @@ Git reports every file changed since you deployed as a conflict. Keep GentleMail
 
 ```sh
 git checkout --theirs . && git checkout --ours wrangler.jsonc
+pnpm install && npm run config:format
 git add -A && git commit --no-edit && git push
 ```
 
@@ -304,6 +305,7 @@ Run from `apps/mail` with `npm run <script>` (or `pnpm <script>`).
 | `db:migrate:local` / `db:migrate:remote` | Apply migrations to the local or the remote database |
 | `db:seed:local` | Fill the local database with made-up mailboxes, mail, an API key and a webhook, to look at every screen; the sign-in details are at the top of `scripts/seed-local.mjs`. Rerunning replaces that data; nothing else is touched |
 | `i18n` | Update the translation catalogs (`src/locales/<language>/messages.po`) from the keys in the code, compile them for the app, and count what each language is missing. Run it after changing text on screen; see [Languages](https://gentlemail.dev/docs/guides/languages/) |
+| `config:format` | Put `wrangler.jsonc` in the layout Wrangler writes; values and comments don't change. Run it after editing the template |
 | `generate` | Regenerate `worker-configuration.d.ts` from `wrangler.jsonc` (after changing bindings or vars) |
 | `types` | Type-check with `tsc` |
 | `check` | `generate`, then `types` (calls pnpm) |

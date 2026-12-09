@@ -1,11 +1,17 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { env } from "cloudflare:workers";
 import { type AttachmentRow, type MessageRow, listAttachments, parseAddrs } from "./db";
-import { newId, now } from "./util";
+import { chunks, newId, now } from "./util";
 
-export type WebhookEvent = "message.received" | "message.sent";
-export const EVENTS: { id: WebhookEvent; label: string }[] = [
-  { id: "message.received", label: "Message received" },
-  { id: "message.sent", label: "Message sent" },
+export type WebhookEvent = "message.received" | "message.sent" | "subscriber.subscribed" | "subscriber.unsubscribed" | "campaign.replied";
+/** The events a webhook can be sent. `label` is shown in the app: read it with i18n._(). */
+export const EVENTS: { id: WebhookEvent; label: MessageDescriptor }[] = [
+  { id: "message.received", label: msg({ id: "webhooks.event_received", message: "Message received" }) },
+  { id: "message.sent", label: msg({ id: "webhooks.event_sent", message: "Message sent" }) },
+  { id: "subscriber.subscribed", label: msg({ id: "webhooks.event_subscribed", message: "Someone joined a list" }) },
+  { id: "subscriber.unsubscribed", label: msg({ id: "webhooks.event_unsubscribed", message: "Someone left a list" }) },
+  { id: "campaign.replied", label: msg({ id: "webhooks.event_campaign_replied", message: "Someone replied to a campaign" }) },
 ];
 
 export type WebhookRow = {
@@ -87,6 +93,19 @@ async function sign(secret: string, timestamp: string, body: string) {
 
 /** One HTTP attempt. Updates the delivery row with the outcome. */
 export async function attemptDelivery(d: DeliveryRow, hook: WebhookRow) {
+  // A delivery about a subscriber is sent only while they exist. Erased (or removed with their last list) since it
+  // was recorded, it's dropped unsent, with what it held about them.
+  if (d.event.startsWith("subscriber.")) {
+    const still = await env.DB.prepare(
+      "SELECT 1 FROM webhook_deliveries d WHERE d.id = ? AND EXISTS (SELECT 1 FROM subscribers s WHERE s.id = json_extract(d.payload, '$.data.id'))",
+    )
+      .bind(d.id)
+      .first();
+    if (!still) {
+      await env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(d.id).run();
+      return false;
+    }
+  }
   const timestamp = String(Math.floor(Date.now() / 1000));
   let status: number | null = null;
   let error: string | null = null;
@@ -174,6 +193,72 @@ export async function emitMessageEvent(event: WebhookEvent, messageId: string) {
       await attemptDelivery(d, hook);
     }),
   );
+}
+
+/** Deliveries tried as soon as they're recorded; the rest go out with the next cron run, within a minute. */
+const TRY_AT_ONCE = 5;
+
+/**
+ * Records events that aren't about a message (a subscriber joined or left a list) for every active webhook that
+ * asked for them, whatever its mailbox. A few are tried at once; the rest, and any that fail, by the cron.
+ */
+export async function emitEvents(events: { event: WebhookEvent; data: unknown; /** About this subscriber: recorded only while they exist. */ subscriberId?: string }[]) {
+  if (!events.length) return;
+  const { results: hooks } = await env.DB.prepare("SELECT * FROM webhooks WHERE active = 1").all<WebhookRow>();
+  const deliveries: [DeliveryRow, WebhookRow, string | null][] = [];
+  for (const hook of hooks) {
+    const wanted = new Set(hook.events.split(","));
+    for (const { event, data, subscriberId } of events) {
+      if (!wanted.has(event)) continue;
+      const id = newId();
+      const created = now();
+      // The delivery id doubles as the idempotency key for receivers.
+      const payload = JSON.stringify({ id, event, created_at: new Date(created).toISOString(), data });
+      deliveries.push([
+        { id, webhook_id: hook.id, event, message_id: null, payload, status: "pending", attempts: 0, last_status: null, last_error: null, next_attempt_at: created, created_at: created, delivered_at: null },
+        hook,
+        subscriberId ?? null,
+      ]);
+    }
+  }
+  // The first few are tried right away: they're due a little later, so the cron, if it runs meanwhile, doesn't send
+  // them too. A failed try sets its own next attempt.
+  for (const [d] of deliveries.slice(0, TRY_AT_ONCE)) d.next_attempt_at = d.created_at + 5 * 60_000;
+  // A delivery about a subscriber is recorded only if they still exist (an erase in between leaves nothing to send).
+  const recorded = new Set<string>();
+  for (const part of chunks(deliveries, 50)) {
+    const results = await env.DB.batch<{ id: string }>(
+      part.map(([d, , subscriberId]) =>
+        env.DB.prepare(
+          `INSERT INTO webhook_deliveries (id, webhook_id, event, message_id, payload, status, attempts, next_attempt_at, created_at)
+           SELECT ?, ?, ?, NULL, ?, 'pending', 0, ?, ?
+           WHERE ? IS NULL OR EXISTS (SELECT 1 FROM subscribers WHERE id = ?)
+           RETURNING id`,
+        ).bind(d.id, d.webhook_id, d.event, d.payload, d.next_attempt_at, d.created_at, subscriberId, subscriberId),
+      ),
+    );
+    for (const r of results) for (const row of r.results ?? []) recorded.add(row.id);
+  }
+  await Promise.all(deliveries.slice(0, TRY_AT_ONCE).filter(([d]) => recorded.has(d.id)).map(([d, hook]) => attemptDelivery(d, hook)));
+}
+
+/** Tells webhooks that someone replied to a campaign (not an automatic reply). Call it in waitUntil(). */
+export async function emitCampaignReply(
+  match: { campaignId: string; campaignName: string; subscriberId: string; email: string; firstName: string; lastName: string },
+  messageId: string,
+  mailboxId: string,
+) {
+  const mailbox = await env.DB.prepare("SELECT address FROM mailboxes WHERE id = ?").bind(mailboxId).first<{ address: string }>();
+  await emitEvents([
+    {
+      event: "campaign.replied",
+      data: {
+        campaign: { id: match.campaignId, name: match.campaignName },
+        subscriber: { id: match.subscriberId, email: match.email, first_name: match.firstName || null, last_name: match.lastName || null },
+        message: { id: messageId, mailbox: { id: mailboxId, address: mailbox?.address ?? null } },
+      },
+    },
+  ]);
 }
 
 /** Sends a sample event so the receiver can be checked from the admin page. */

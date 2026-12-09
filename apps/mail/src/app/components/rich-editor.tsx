@@ -14,7 +14,7 @@ import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
-import { $createQuoteNode, $isQuoteNode, QuoteNode } from "@lexical/rich-text";
+import { $createHeadingNode, $createQuoteNode, $isHeadingNode, $isQuoteNode, HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { $setBlocksType } from "@lexical/selection";
 import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
 import {
@@ -48,6 +48,9 @@ import {
 import {
   Bold,
   Code,
+  Heading1,
+  Heading2,
+  Heading3,
   Italic,
   Link as LinkIcon,
   List,
@@ -77,6 +80,7 @@ import { t } from "@lingui/core/macro";
 const THEME = {
   paragraph: "composer-p",
   quote: "composer-quote",
+  heading: { h1: "composer-h1", h2: "composer-h2", h3: "composer-h3" },
   link: "composer-link",
   list: { ul: "composer-ul", ol: "composer-ol", listitem: "composer-li", nested: { listitem: "composer-li-nested" } },
   text: {
@@ -126,7 +130,10 @@ function normalizeUrl(input: string) {
   return `https://${v.replace(/^\/+/, "")}`;
 }
 
-/** The editor's children are more Lexical plugins. `initialHtml` is what it starts with: HTML the server cleaned. */
+/**
+ * The editor's children are more Lexical plugins. `initialHtml` is what it starts with: HTML the server cleaned.
+ * `headings` adds Heading 1 to 3 (campaigns: the server keeps them there, and nowhere else).
+ */
 export function RichEditor({
   name = "html",
   label,
@@ -134,6 +141,8 @@ export function RichEditor({
   initialHtml,
   bodyClassName = "min-h-72",
   autoFocus = false,
+  headings = false,
+  toolbarEnd,
   children,
 }: {
   name?: string;
@@ -142,6 +151,9 @@ export function RichEditor({
   initialHtml?: string;
   bodyClassName?: string;
   autoFocus?: boolean;
+  headings?: boolean;
+  /** More toolbar buttons, after the formatting (campaigns: Variable). Inside the editor, so they can use it. */
+  toolbarEnd?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const area = useRef<HTMLDivElement>(null);
@@ -152,11 +164,11 @@ export function RichEditor({
         initialConfig={{
           namespace: "composer",
           theme: THEME,
-          nodes: [ListNode, ListItemNode, QuoteNode, LinkNode, AutoLinkNode],
+          nodes: [ListNode, ListItemNode, QuoteNode, LinkNode, AutoLinkNode, ...(headings ? [HeadingNode] : [])],
           onError: (e: Error) => console.error(e),
         }}
       >
-        <Toolbar />
+        <Toolbar headings={headings} end={toolbarEnd} />
         <div ref={area} className="relative">
           <RichTextPlugin
             contentEditable={
@@ -171,7 +183,7 @@ export function RichEditor({
           />
           <LinkCard area={area} />
         </div>
-        <OnlySentFormatting />
+        <OnlySentFormatting headings={headings} />
         {initialHtml && <InitialHtml html={initialHtml} />}
         <HistoryPlugin />
         <ListPlugin />
@@ -269,10 +281,10 @@ const UNSENT_FORMATS: TextFormatType[] = ["highlight", "lowercase", "uppercase",
  * Pasted text can bring formatting that isn't sent (highlight, colours, alignment,
  * indent): clear it as it arrives, so the editor shows what the recipient will get.
  */
-function OnlySentFormatting() {
+function OnlySentFormatting({ headings }: { headings: boolean }) {
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
-    const block = (node: ParagraphNode | QuoteNode) => {
+    const block = (node: ParagraphNode | QuoteNode | HeadingNode) => {
       if (node.getFormatType()) node.setFormat("");
       if (node.getIndent()) node.setIndent(0);
     };
@@ -283,6 +295,13 @@ function OnlySentFormatting() {
       }),
       editor.registerNodeTransform(ParagraphNode, block),
       editor.registerNodeTransform(QuoteNode, block),
+      headings
+        ? editor.registerNodeTransform(HeadingNode, (node) => {
+            block(node);
+            // A pasted heading 4 to 6 becomes a heading 3, as the server sends it.
+            if (!["h1", "h2", "h3"].includes(node.getTag())) node.replace($createHeadingNode("h3"), true);
+          })
+        : () => {},
       // Pasted links to anything but web and email addresses (tel:, sms:…) aren't sent as links.
       editor.registerNodeTransform(LinkNode, unwrapUnsendable),
       editor.registerNodeTransform(AutoLinkNode, unwrapUnsendable),
@@ -291,7 +310,7 @@ function OnlySentFormatting() {
         if (node.getFormatType()) node.setFormat("");
       }),
     );
-  }, [editor]);
+  }, [editor, headings]);
   return null;
 }
 
@@ -305,7 +324,9 @@ type Formats = Record<"bold" | "italic" | "underline" | "strikethrough" | "subsc
   link: string | null;
   list: "bullet" | "number" | null;
   quote: boolean;
+  heading: HeadingLevel | null;
 };
+type HeadingLevel = "h1" | "h2" | "h3";
 const NO_FORMATS: Formats = {
   bold: false,
   italic: false,
@@ -317,6 +338,7 @@ const NO_FORMATS: Formats = {
   link: null,
   list: null,
   quote: false,
+  heading: null,
 };
 
 /** Opens the link card on the selection: the toolbar's link button and Ctrl/⌘ K. */
@@ -340,10 +362,11 @@ function readFormats(): Formats {
     link: link ? link.getURL() : null,
     list: $isListNode(list) ? (list.getListType() === "number" ? "number" : "bullet") : null,
     quote: $isQuoteNode(top),
+    heading: $isHeadingNode(top) ? (top.getTag() as HeadingLevel) : null,
   };
 }
 
-function Toolbar() {
+function Toolbar({ headings, end }: { headings: boolean; end?: React.ReactNode }) {
   const [editor] = useLexicalComposerContext();
   const [formats, setFormats] = useState<Formats>(NO_FORMATS);
   const [mod, setMod] = useState("Ctrl+");
@@ -415,6 +438,12 @@ function Toolbar() {
       if ($isRangeSelection(selection)) $setBlocksType(selection, () => (formats.quote ? $createParagraphNode() : $createQuoteNode()));
     });
 
+  const toggleHeading = (level: HeadingLevel) =>
+    editor.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) $setBlocksType(selection, () => (formats.heading === level ? $createParagraphNode() : $createHeadingNode(level)));
+    });
+
   const clear = () =>
     editor.update(() => {
       const selection = $getSelection();
@@ -431,6 +460,15 @@ function Toolbar() {
     );
 
   const groups: { icon: LucideIcon; label: string; keys?: string; active?: boolean; run: () => void }[][] = [
+    ...(headings
+      ? [
+          [
+            { icon: Heading1, label: t({ id: "editor.heading1", message: "Heading 1" }), active: formats.heading === "h1", run: () => toggleHeading("h1") },
+            { icon: Heading2, label: t({ id: "editor.heading2", message: "Heading 2" }), active: formats.heading === "h2", run: () => toggleHeading("h2") },
+            { icon: Heading3, label: t({ id: "editor.heading3", message: "Heading 3" }), active: formats.heading === "h3", run: () => toggleHeading("h3") },
+          ],
+        ]
+      : []),
     [
       { icon: Bold, label: t({ id: "editor.bold", message: "Bold" }), keys: `${mod}B`, active: formats.bold, run: () => format("bold") },
       { icon: Italic, label: t({ id: "editor.italic", message: "Italic" }), keys: `${mod}I`, active: formats.italic, run: () => format("italic") },
@@ -481,6 +519,7 @@ function Toolbar() {
           ))}
         </div>
       ))}
+      {end && <div className="ml-1 flex shrink-0 items-center border-l pl-1.5">{end}</div>}
     </div>
   );
 }

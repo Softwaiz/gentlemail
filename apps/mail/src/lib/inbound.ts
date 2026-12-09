@@ -1,8 +1,9 @@
 import { env, waitUntil } from "cloudflare:workers";
 import PostalMime, { type Address } from "postal-mime";
+import { campaignTag, isAutoReply, matchReply, recordReply } from "./campaign-replies";
 import { resolveThreadId } from "./threads";
 import { spamVerdict } from "./spam";
-import { emitMessageEvent } from "./webhooks";
+import { emitCampaignReply, emitMessageEvent } from "./webhooks";
 import { notifyNewMessage } from "./notifications";
 import { type Addr, D1_TEXT_LIMIT, byteLength, makeSnippet, newId, now, rowText, stripBrackets } from "./util";
 
@@ -24,12 +25,16 @@ const extFor = (mime: string) => {
 export async function handleInbound(message: ForwardableEmailMessage) {
   const recipient = message.to.toLowerCase();
   // Both the mailbox and its domain must be active.
-  const mailbox = await env.DB.prepare(
-    `SELECT m.id FROM mailboxes m JOIN domains d ON d.name = ? AND d.active = 1
-     WHERE m.address = ? COLLATE NOCASE AND m.active = 1`,
-  )
-    .bind(recipient.slice(recipient.lastIndexOf("@") + 1), recipient)
-    .first<{ id: string }>();
+  const find = (address: string) =>
+    env.DB.prepare(
+      `SELECT m.id FROM mailboxes m JOIN domains d ON d.name = ? AND d.active = 1
+       WHERE m.address = ? COLLATE NOCASE AND m.active = 1`,
+    )
+      .bind(address.slice(address.lastIndexOf("@") + 1), address)
+      .first<{ id: string }>();
+  // A reply to a campaign comes to its tagged address (hello+c42@…): it lands in hello@…, unless a mailbox has that very address.
+  const tag = campaignTag(recipient);
+  const mailbox = (await find(recipient)) ?? (tag ? await find(tag.base) : null);
 
   if (!mailbox) {
     message.setReject("550 5.1.1 No such mailbox here");
@@ -133,6 +138,24 @@ export async function handleInbound(message: ForwardableEmailMessage) {
   }
 
   await env.DB.batch(stmts);
+
+  // A reply to a campaign: labelled with it and the subscriber; counted, and told to webhooks, unless it's automatic.
+  if (!spamFlag) {
+    try {
+      const match = await matchReply(env.DB, {
+        mailboxId: mailbox.id,
+        ids: [stripBrackets(email.inReplyTo), ...(email.references ?? "").split(/\s+/).map(stripBrackets)].filter((x): x is string => !!x),
+        number: tag?.number ?? null,
+        from: from.address,
+      });
+      if (match && (await recordReply(env.DB, id, match, isAutoReply(email.headers), ts))) {
+        waitUntil(emitCampaignReply(match, id, mailbox.id).catch((e) => console.error("campaign reply webhook failed", e)));
+      }
+    } catch (e) {
+      // Labelling never stops mail from arriving.
+      console.error("campaign reply match failed", e);
+    }
+  }
 
   // Spam doesn't wake up webhooks or notifications; everything that reaches the inbox does.
   if (!spamFlag) {

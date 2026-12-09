@@ -1,6 +1,6 @@
 ---
-title: JavaScript SDK
-description: The gentlemail npm package sends, reads and replies to mail through your GentleMail and verifies its webhooks, on Workers, Node, Deno and Bun.
+title: JavaScript and TypeScript email SDK
+description: The gentlemail npm package for Cloudflare Workers, Node, Deno and Bun. Send and receive email, reply in threads, add subscribers to newsletter lists and verify webhooks through your own GentleMail.
 ---
 
 `gentlemail` is the official SDK for JavaScript and TypeScript. It wraps the [API](/docs/api/), verifies [webhooks](/docs/webhooks/), and types everything both send. It has no dependencies and runs on Cloudflare Workers, Node 20+, Deno and Bun.
@@ -17,7 +17,7 @@ The SDK has its own versions, apart from the app's. This page describes the late
 
 <p class="since">Since 0.1.0</p>
 
-Create a key in **Admin → API & webhooks** with the access the program needs (see [API keys](/docs/api/keys/)), and keep it in your secrets.
+Create a key in **Admin → API keys** with the access the program needs (see [API keys](/docs/api/keys/)), and keep it in your secrets.
 
 ```ts
 import { GentleMail } from "gentlemail";
@@ -91,6 +91,32 @@ const file = await mail.attachments.download(message.attachments[0].url);
 await env.FILES.put(message.attachments[0].filename, file.body); // stream to R2
 ```
 
+## Lists and subscribers
+
+<p class="since">Since 0.2.0</p>
+
+With a key that has the **Lists** permission (GentleMail 0.11.0 and later), add the people who sign up to your product to a [list](/docs/guides/lists/), keep them up to date and unsubscribe them:
+
+```ts
+const { result } = await mail.subscribers.add(LIST_ID, {
+  email: user.email,
+  first_name: user.firstName,
+  language: user.locale, // "en" or "fr"
+  fields: { company: user.company },
+});
+// "added", "updated", or "not_resubscribed" for someone who unsubscribed earlier: they stay off the list.
+
+await mail.subscribers.addMany(LIST_ID, users.map((u) => ({ email: u.email }))); // up to 100
+await mail.subscribers.update(LIST_ID, user.email, { last_name: "Diallo" });
+await mail.subscribers.unsubscribe(LIST_ID, user.email);
+```
+
+`subscribers.get(listId, idOrEmail)` reads one person, and `subscribers.list(listId, { status, q, page, limit })` a page of them. `lists.list()` and `lists.get(id)` read lists, their counts and fields. Adding someone who asked to be erased throws a `GentleMailError` with code `erased`. See [Lists and subscribers](/docs/api/lists/) for every field and answer.
+
+`verifyWebhook()` also types the `subscriber.subscribed` and `subscriber.unsubscribed` events, whose `data` is a `Subscriber`.
+
+Campaigns are written and sent in GentleMail, not through the SDK: there is no API to create or send one yet. The SDK keeps their lists up to date, and hears when someone replies to one.
+
 ## Webhooks
 
 <p class="since">Since 0.1.0</p>
@@ -130,6 +156,19 @@ app.post("/mail", express.raw({ type: "application/json" }), async (req, res) =>
 ```
 
 The same event can arrive twice: skip `event.id`s you've already handled. Change the age limit with `{ tolerance: seconds }`.
+
+## Campaign replies
+
+<p class="since">Since 0.2.1</p>
+
+`verifyWebhook()` types the `campaign.replied` event (GentleMail 0.11.0 and later), sent when someone replies to a [campaign](/docs/guides/campaigns/), not automatically. Its `data` is a `CampaignReply`: the `campaign` (`id`, `name`), the `subscriber` who replied (`id`, `email`, `first_name`, `last_name`) and the reply's `message` (`id` and its `mailbox`).
+
+```ts
+if (event.event === "campaign.replied") {
+  const reply = await mail.messages.get(event.data.message.id); // needs Read on that mailbox
+  await notifySales(event.data.subscriber.email, event.data.campaign.name, reply.text);
+}
+```
 
 ## Errors
 

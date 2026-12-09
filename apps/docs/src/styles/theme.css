@@ -15,42 +15,214 @@
   --gm-display: "Bricolage Grotesque", "Google Sans Variable", sans-serif;
 }
 
-/* Dark (the default, like the website): ink background, paper text, lime accent. */
+/* Light only (components/ThemeProvider.astro): paper background, ink text, the lime scale for accents.
+ * Starlight reads these variables; they can't be Tailwind classes. Lime is unreadable as text on
+ * paper, so the accent (used for text) is a deep olive and lime is used for fills. */
 :root,
-::backdrop {
-  --sl-color-accent-low: #2b3000;
-  --sl-color-accent: #ebff01;
-  --sl-color-accent-high: #f3ff7a;
-  --sl-color-white: #f5f5f0;
-  --sl-color-gray-1: #e9eae3;
-  --sl-color-gray-2: #c4c8c2;
-  --sl-color-gray-3: #858d96;
-  --sl-color-gray-4: #4a525b;
-  --sl-color-gray-5: #1d242b;
-  --sl-color-gray-6: #10151c;
-  --sl-color-black: #080b10;
-}
-
-/* Light: lime is unreadable on white, so links and accents use a deep olive. */
 :root[data-theme="light"],
-[data-theme="light"] ::backdrop {
-  --sl-color-accent-low: #f6ffb3;
+::backdrop {
+  color-scheme: light;
+  --sl-color-accent-low: #efff89;
   --sl-color-accent: #5c6600;
-  --sl-color-accent-high: #3a4000;
+  --sl-color-accent-high: #2f3600;
   --sl-color-white: #080b10;
   --sl-color-gray-1: #10151c;
   --sl-color-gray-2: #1d242b;
   --sl-color-gray-3: #4a525b;
   --sl-color-gray-4: #858d96;
-  --sl-color-gray-5: #e9eae3;
-  --sl-color-gray-6: #f5f5f0;
+  --sl-color-gray-5: #e3e4dc;
+  --sl-color-gray-6: #ecede6;
   --sl-color-gray-7: #fafaf7;
-  --sl-color-black: #ffffff;
+  --sl-color-black: #f5f5f0;
+  --sl-color-bg-nav: rgb(245 245 240 / 0.86);
+  --sl-color-bg-sidebar: #f5f5f0;
+  /* No 1px lines between the page's areas: spacing and soft shadows separate them. */
+  --sl-color-hairline-light: transparent;
+  --sl-color-hairline: transparent;
+  --sl-color-hairline-shade: transparent;
 }
 
-/* Lime buttons need ink text. */
-:root:not([data-theme="light"]) .sl-link-button.primary,
-:root:not([data-theme="light"]) .action.primary {
+/* The header: frosted paper with a soft shadow instead of a bottom line, like the site's. */
+header.header {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom-color: transparent;
+  box-shadow: 0 10px 30px #080b100f;
+}
+/* Search: a white pill with a soft shadow; lifts a little on hover. */
+site-search > button[data-open-modal] {
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 3px 12px #080b100d;
+  transition: translate 200ms ease, box-shadow 200ms ease;
+}
+site-search > button[data-open-modal]:hover {
+  translate: 0 -1px;
+  box-shadow: 0 6px 16px #080b1014;
+}
+
+/* ---------- Sidebar ----------
+ * No dividing line: the header's shadow separates it. Group labels are the site's mono eyebrows;
+ * links are pills that tint lime on hover, and the current page is a lime pill with ink text. */
+.sidebar-pane {
+  border-inline-end: 0;
+}
+.sidebar-content summary .group-label .large,
+.sidebar-content .top-level > li > a.large {
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #768300;
+}
+.sidebar-content a {
+  border-radius: 999px;
+  transition: background-color 150ms ease, color 150ms ease, translate 200ms ease;
+}
+.sidebar-content a:hover {
+  background-color: #f5ffc0;
+  color: #080b10;
+  translate: 2px 0;
+}
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover {
+  background-color: #efff89;
+  color: #080b10;
+  font-weight: 600;
+  translate: none;
+}
+
+/* ---------- Page ----------
+ * The title takes the site's grey-to-ink gradient and soft shadow; section headings use the display face. */
+.content-panel h1#_top {
+  background: linear-gradient(to bottom, #59616a, #252b32, #080b10);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 7px 6px #080b1026);
+  padding-bottom: 0.08em;
+}
+.sl-markdown-content :is(h2, h3) {
+  color: #080b10;
+}
+/* Links: ink with a lime underline that turns into a lime highlight on hover (never just an underline). */
+.sl-markdown-content a:not(:where(.not-content *, .sl-link-card *, .sl-link-button)) {
+  border-radius: 3px;
+  color: #080b10;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #d3e600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  transition: background-color 200ms ease, text-decoration-color 200ms ease, box-shadow 200ms ease;
+}
+.sl-markdown-content a:not(:where(.not-content *, .sl-link-card *, .sl-link-button)):is(:hover, :focus-visible) {
+  background-color: #efff89;
+  text-decoration-color: #768300;
+  box-shadow: 0 0 0 3px #efff89;
+  outline: none;
+}
+/* Inline code: small white chips, no outline. */
+.sl-markdown-content :not(pre) > code {
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 5px #080b1010;
+  color: #080b10;
+}
+/* Callouts: no edge line; each kind is its own see-through tint on the paper, with a soft shadow. */
+.starlight-aside {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px #080b100a;
+}
+.starlight-aside--note,
+.starlight-aside--tip {
+  --sl-color-asides-text-accent: #505a00;
+  background: rgb(235 255 1 / 0.16);
+}
+.starlight-aside--caution {
+  --sl-color-asides-text-accent: #8a4b00;
+  background: rgb(255 170 0 / 0.14);
+}
+.starlight-aside--danger {
+  --sl-color-asides-text-accent: #b42318;
+  background: rgb(240 68 56 / 0.1);
+}
+/* Inline code inside a callout stays a white chip, so it reads on the tint. */
+/* Tables: a white card, rows split by a quiet line. */
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px #080b100a;
+}
+.sl-markdown-content :is(th, td) {
+  border-bottom: 1px solid #ecede6;
+}
+.sl-markdown-content tr:last-child td {
+  border-bottom: 0;
+}
+.sl-markdown-content :is(th, td):first-child {
+  padding-inline-start: 1.1rem;
+}
+.sl-markdown-content :is(th, td):last-child {
+  padding-inline-end: 1.1rem;
+}
+.sl-markdown-content th {
+  background: #fafaf7;
+  font-family: var(--sl-font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4a525b;
+}
+/* Link cards (docs home) and previous/next: white cards that lift on hover. */
+.sl-link-card,
+.pagination-links > a {
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 28px #080b1009;
+  transition: translate 300ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease, background-color 200ms ease;
+}
+.sl-link-card:hover,
+.pagination-links > a:hover {
+  translate: 0 -4px;
+  background: #fff;
+  box-shadow: 0 18px 40px #080b1017;
+}
+.pagination-links > a:hover .link-title {
+  color: #080b10;
+}
+.sl-link-card:hover .icon,
+.pagination-links > a:hover svg {
+  color: #5c6600;
+}
+/* The table of contents: the current section in olive. */
+starlight-toc a[aria-current="true"],
+starlight-toc a[aria-current="true"]:hover {
+  color: #5c6600;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-content a,
+  .sl-link-card,
+  .pagination-links > a,
+  site-search > button[data-open-modal] {
+    transition: none;
+  }
+}
+
+/* Lime fills need ink text. */
+.sl-link-button.primary,
+.action.primary {
   color: #080b10;
 }
 
@@ -58,7 +230,7 @@ h1,
 .sl-markdown-content h2,
 .site-title {
   font-family: var(--gm-display);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
 }
 h1 {
   font-weight: 800;
@@ -78,11 +250,11 @@ h1 {
   display: inline-block;
   margin-top: 0.25rem;
   padding: 0.05rem 0.55rem;
-  border: 1px solid var(--sl-color-gray-5);
   border-radius: 999px;
+  background: #efff89;
   font-family: var(--sl-font-mono);
   font-size: var(--sl-text-xs);
-  color: var(--sl-color-gray-3);
+  color: #2f3600;
 }
 
 /* ---------- Phone menu ----------
@@ -92,7 +264,7 @@ h1 {
  * it simply appears. The button is src/components/MobileMenuToggle.astro. */
 @media (max-width: 49.999rem) {
   .sidebar-pane {
-    background-color: var(--sl-color-black);
+    background-color: #f5f5f0;
   }
   .sidebar-pane .top-level > li > a.large,
   .sidebar-pane .top-level > li > details > summary .large {
@@ -161,14 +333,29 @@ h1 {
   margin-inline-start: 0.6rem;
   padding: 0.05rem 0.5rem 0.15rem;
   border-radius: 0.35rem;
-  background: var(--sl-color-accent);
-  color: var(--sl-color-black);
+  background: #ebff01;
+  box-shadow: inset 0 0 0 1.5px #a3b300;
+  color: #080b10;
   font-family: var(--sl-font);
   font-size: 0.85rem;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0;
 }
-:root[data-theme="light"] .site-title::after {
-  color: #ffffff;
+
+/* ---------- Page entrance ----------
+ * The page body rises in once on load, so moving between pages doesn't feel like a hard cut. */
+@media (prefers-reduced-motion: no-preference) {
+  .main-pane .content-panel {
+    animation: gm-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .main-pane .content-panel + .content-panel {
+    animation-delay: 70ms;
+  }
+}
+@keyframes gm-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
 }

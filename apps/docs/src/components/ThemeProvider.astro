@@ -1,0 +1,12 @@
+---
+/*
+ * The docs are light only, like gentlemail.dev. Starlight's theme provider would pick dark from the
+ * visitor's system or a stored choice; this one always sets light. Inlined so there's no flash.
+ * updatePickers stays as a no-op because Starlight's scripts may call it.
+ */
+---
+
+<script is:inline>
+	document.documentElement.dataset.theme = "light";
+	window.StarlightThemeProvider = { updatePickers() {} };
+</script>

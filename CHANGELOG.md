@@ -10,6 +10,8 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+## 0.11.2 (2026-12-09)
+
 ### Changed
 - The [docs](https://gentlemail.dev/docs/) have the website's light design: light only, the same header and footer, lime highlights for links and the current page, white cards for tables and tinted notes. ([#94](https://github.com/Softwaiz/gentlemail/pull/94))
 

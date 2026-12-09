@@ -1,0 +1,30 @@
+/* Tailwind for the docs' own components (header, footer, menu button), on top of Starlight.
+ * Starlight's layers come first, so utilities win where they're used. */
+@layer base, starlight, theme, components, utilities;
+
+@import "@astrojs/starlight-tailwind";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* The same tokens as gentlemail.dev (site/src/app/styles.css). */
+@theme {
+  --font-sans: "Google Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Google Sans Variable", sans-serif;
+  --color-ink: #080b10;
+  --color-ink-2: #10151c;
+  --color-ink-3: #1d242b;
+  --color-paper: #f5f5f0;
+  --color-paper-2: #e9eae3;
+  --color-lime: #ebff01;
+  --color-lime-50: #fbffe6;
+  --color-lime-100: #f5ffc0;
+  --color-lime-200: #efff89;
+  --color-lime-300: #eaff4a;
+  --color-lime-400: #e8ff1a;
+  --color-lime-500: #ebff01;
+  --color-lime-600: #d3e600;
+  --color-lime-700: #a3b300;
+  --color-lime-800: #768300;
+  --color-lime-900: #505a00;
+  --color-lime-950: #2f3600;
+}

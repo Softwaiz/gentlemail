@@ -10,6 +10,9 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+### Fixed
+- The **Softwaiz** link at the bottom of the docs opens the company's website instead of its GitHub page. ([#97](https://github.com/Softwaiz/gentlemail/pull/97))
+
 ## 0.11.2 (2026-12-09)
 
 ### Changed

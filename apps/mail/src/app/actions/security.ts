@@ -80,16 +80,15 @@ export const disableMfaAction = serverAction([
 export const setRequireMfaAction = serverAction([
   adminOnly,
   async (_id: string, on: boolean): Promise<ActionResult> => {
+    // Required at once for everyone, this admin included: without their own, they'd be locked out of the page they're on.
+    if (on && !me().mfa) return fail(t({ id: "mfa.yours_first", message: "Set up two-step verification for yourself first, then require it for everyone." }));
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('require_mfa', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
       .bind(on ? "1" : "0")
       .run();
     return ok(
       on
-        ? me().mfa
-          ? t({ id: "mfa.required_now_others", message: "Two-step verification is now required. People without it set it up the next time they open a page." })
-          : t({ id: "mfa.required_now_you", message: "Two-step verification is now required, starting with you." })
+        ? t({ id: "mfa.required_now_others", message: "Two-step verification is now required. People without it set it up the next time they open a page." })
         : t({ id: "mfa.optional_now", message: "Two-step verification is now optional." }),
-      on && !me().mfa ? { redirect: "/account/security" } : undefined,
     );
   },
 ]);

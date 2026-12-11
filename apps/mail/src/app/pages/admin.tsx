@@ -243,17 +243,30 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
               description={t({ id: "admin.members_only_see_mailboxes", message: "Members only see the mailboxes you give them. Admins see every mailbox." })}
               action={newUser}
             />
-            <label className={cn(itemCard, "mb-4 flex cursor-pointer items-start gap-3")}>
-              <ActionSwitch action={setRequireMfaAction} id="require_mfa" checked={mfaRequired} label={t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })} />
-              <span className="text-sm">
-                <span className="block font-medium">{t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })}</span>
-                <span className="block text-muted-foreground">
-                  {mfaRequired
-                    ? t({ id: "admin.require_on", message: "On: people without it must set it up before they can open their mail." })
-                    : t({ id: "admin.require_off", message: "Off: each person can still turn it on for themselves in Security." })}
+            {mfaRequired || user.mfa ? (
+              <label className={cn(itemCard, "mb-4 flex cursor-pointer items-start gap-3")}>
+                <ActionSwitch action={setRequireMfaAction} id="require_mfa" checked={mfaRequired} label={t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })} />
+                <span className="text-sm">
+                  <span className="block font-medium">{t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })}</span>
+                  <span className="block text-muted-foreground">
+                    {mfaRequired
+                      ? t({ id: "admin.require_on", message: "On: people without it must set it up before they can open their mail." })
+                      : t({ id: "admin.require_off", message: "Off: each person can still turn it on for themselves in Security." })}
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+            ) : (
+              // Turned on now, it would stop this admin too, at once.
+              <div className={cn(itemCard, "mb-4 flex flex-wrap items-center justify-between gap-3 text-sm")}>
+                <span className="min-w-0 flex-1 basis-64">
+                  <span className="block font-medium">{t({ id: "admin.require_two_step_verification", message: "Require two-step verification for everyone" })}</span>
+                  <span className="block text-muted-foreground">{t({ id: "admin.require_yours_first", message: "Set up your own first. Then you can require it for everyone without being stopped yourself." })}</span>
+                </span>
+                <Button variant="outline" asChild>
+                  <a href={`/account/security?next=${encodeURIComponent("/admin/users")}`}>{t({ id: "admin.set_up_yours", message: "Set up yours" })}</a>
+                </Button>
+              </div>
+            )}
             {/* The table is the card; the area around it stays the page. */}
             <div className={tableCard}>
               <Table pin={1}>

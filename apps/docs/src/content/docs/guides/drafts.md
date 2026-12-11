@@ -42,7 +42,7 @@ If the same draft is open twice and you write in both, nothing is overwritten. T
 
 ## Sending and discarding
 
-Sending removes the draft, and its files go with the message. If sending fails, the draft stays.
+**Send**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) from anywhere in the message. Sending removes the draft, and its files go with the message. If sending fails, the draft stays.
 
 **Discard**, in the composer, deletes the draft and its files, after asking when there's something in it. A draft with nothing in it is never kept.
 

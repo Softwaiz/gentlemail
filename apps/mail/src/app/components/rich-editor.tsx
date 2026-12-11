@@ -495,10 +495,10 @@ function Toolbar({ headings, end }: { headings: boolean; end?: React.ReactNode }
       role="toolbar"
       aria-label={t({ id: "editor.formatting", message: "Formatting" })}
       style={{ maskImage: mask, WebkitMaskImage: mask }}
-      className="flex items-center gap-x-0.5 gap-y-1 overflow-x-auto overscroll-x-contain border-b px-3 py-1.5 [scrollbar-width:none] md:flex-wrap md:overflow-x-visible [&::-webkit-scrollbar]:hidden"
+      className="mx-3 mt-2 flex items-center gap-x-0.5 gap-y-1 overflow-x-auto overscroll-x-contain rounded-xl bg-foreground/4 px-1.5 py-1 [scrollbar-width:none] md:flex-wrap md:overflow-x-visible [&::-webkit-scrollbar]:hidden"
     >
       {groups.map((group, i) => (
-        <div key={i} className={cn("flex shrink-0 items-center gap-0.5", i > 0 && "ml-1 border-l pl-1.5")}>
+        <div key={i} className={cn("flex shrink-0 items-center gap-0.5", i > 0 && "ml-1 pl-1.5 shadow-[inset_1px_0_0_color-mix(in_oklab,var(--color-foreground)_12%,transparent)]")}>
           {group.map(({ icon: Icon, label, keys, active, run }) => (
             <Hint key={label} label={label} keys={keys}>
             <button
@@ -509,17 +509,17 @@ function Toolbar({ headings, end }: { headings: boolean; end?: React.ReactNode }
               onMouseDown={(e) => e.preventDefault()}
               onClick={run}
               className={cn(
-                "grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-                active && "bg-accent text-foreground",
+                "grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-90",
+                active && "bg-card text-foreground shadow-[0_1px_2px_light-dark(#080b101f,#00000099)] hover:bg-card",
               )}
             >
-              <Icon className="size-3.5" />
+              <Icon className="size-4" />
             </button>
             </Hint>
           ))}
         </div>
       ))}
-      {end && <div className="ml-1 flex shrink-0 items-center border-l pl-1.5">{end}</div>}
+      {end && <div className="ml-1 flex shrink-0 items-center pl-1.5 shadow-[inset_1px_0_0_color-mix(in_oklab,var(--color-foreground)_12%,transparent)]">{end}</div>}
     </div>
   );
 }

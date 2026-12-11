@@ -1,8 +1,10 @@
-import { ShakeCard } from "@/app/components/auth-motion";
-import { LogoMark, Wordmark, appName, hasLogo } from "@/app/components/brand";
+import { LettersBehind, ShakeCard } from "@/app/components/auth-motion";
+import { Wordmark, appName, hasLogo } from "@/app/components/brand";
 import { PasswordInput } from "@/app/components/password-input";
 import { Button } from "@/app/components/ui/button";
+import { CodeInput } from "@/app/components/ui/code-input";
 import { Input } from "@/app/components/ui/input";
+import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 
@@ -15,27 +17,43 @@ import { Trans } from "@lingui/react/macro";
 const AUTH_ERROR = "auth-error";
 
 /**
- * Full-bleed ink screen in the Softwaiz manner: grid texture, oversized
- * display wordmark, and a paper card holding the form.
+ * The name on the left, the form on a raised card with letters under it on the right. Follows the
+ * theme, on the app's frame colour. The grid and the lime light are behind everything (-z-10).
  */
-export function AuthCard({ title, children, err }: { title: string; children: React.ReactNode; err?: string | null }) {
+export function AuthCard({
+  title,
+  children,
+  err,
+  art,
+  wide,
+}: {
+  title: string;
+  children: React.ReactNode;
+  err?: string | null;
+  /** Above the title. */
+  art?: React.ReactNode;
+  /** For someone signed in with something to decide or set up: a wider card, and on a phone it comes first. */
+  wide?: boolean;
+}) {
   return (
-    <div className="bg-grid relative min-h-screen overflow-hidden bg-sidebar text-sidebar-foreground">
-      <div className="mx-auto grid min-h-screen max-w-[1180px] items-center gap-10 px-5 py-10 md:grid-cols-[minmax(0,1fr)_400px] md:px-10">
+    <div className="app-frame relative isolate min-h-dvh overflow-hidden bg-frame text-sidebar-foreground [--wordmark-dot:light-dark(#a3b300,#ebff01)]">
+      <div aria-hidden="true" className="bg-grid absolute inset-0 -z-10 mask-[radial-gradient(90%_80%_at_70%_50%,#000_20%,transparent)]" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-[72%] -z-10 size-[1100px] -translate-1/2 bg-[radial-gradient(closest-side,light-dark(#ebff0166,#ebff0126),light-dark(#ebff0138,#ebff0114)_35%,light-dark(#ebff0112,#ebff0107)_68%,transparent)] max-md:top-[62%] max-md:left-1/2"
+      />
+      <div className={cn("mx-auto grid min-h-dvh max-w-[1180px] items-center gap-x-16 px-6 py-10 md:px-10", wide ? "content-start gap-y-8 max-lg:px-4 lg:content-center lg:grid-cols-[minmax(0,1fr)_500px]" : "content-center gap-y-12 md:grid-cols-[minmax(0,1fr)_400px]")}>
         <div className="min-w-0">
-          <div className="mb-8 flex items-center gap-3 text-[15px]">
-            <LogoMark className="size-9 ring-1 ring-sidebar-border rounded-[10px]" />
-            <span className="text-sidebar-muted">{t({ id: "auth.tagline", message: "Mail for every domain you run" })}</span>
-          </div>
           {hasLogo() ? (
-            <Wordmark className="h-[clamp(44px,7vw,92px)] max-w-full" />
+            <Wordmark shaded className={cn("h-[clamp(40px,7vw,92px)] max-w-full", wide && "max-lg:h-8 lg:h-[clamp(40px,5vw,72px)]")} />
           ) : (
-            <div aria-hidden="true" className="text-[clamp(48px,8vw,104px)] leading-[0.95] font-bold tracking-[-0.045em] break-words">
+            <div aria-hidden="true" className={cn("text-[clamp(44px,8vw,104px)] leading-[0.95] font-bold tracking-[-0.045em] break-words", wide && "text-3xl lg:text-7xl")}>
               {appName()}
-              <span className="text-lime">.</span>
+              <span className="text-(--wordmark-dot)">.</span>
             </div>
           )}
-          <p className="mt-6 max-w-md text-[15px] leading-relaxed text-sidebar-muted">
+          <p className={cn("mt-5 text-lg font-semibold tracking-[-0.01em] md:mt-8 md:text-2xl", wide && "max-lg:hidden")}>{t({ id: "auth.tagline", message: "Mail for every domain you run" })}</p>
+          <p className={cn("mt-2 max-w-md text-[15px] leading-relaxed text-sidebar-muted", wide && "max-lg:hidden")}>
             {t({
               id: "auth.pitch",
               message: "Receive, read and answer mail for all your domains in one place. Your messages stay on your own Cloudflare account.",
@@ -43,24 +61,23 @@ export function AuthCard({ title, children, err }: { title: string; children: Re
           </p>
         </div>
 
-        <ShakeCard
-          error={err}
-          className="rounded-lg border border-sidebar-border bg-background p-7 text-foreground shadow-[0_30px_80px_-20px_rgb(0_0_0/60%)]"
-        >
-          <h1 className="text-xl font-semibold tracking-[-0.02em]">{title}</h1>
-          {err && (
-            <div
-              id={AUTH_ERROR}
-              role="alert"
-              className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
-            >
-              {err}
-            </div>
-          )}
-          <div className="mt-5">{children}</div>
-        </ShakeCard>
+        <div className="relative isolate min-w-0">
+          <LettersBehind />
+          <ShakeCard
+            error={err}
+            className="rounded-2xl bg-card p-5 text-foreground sm:p-7 shadow-[0_1px_0_light-dark(#ffffff,#ffffff14)_inset,0_2px_4px_light-dark(#080b1014,#00000066),0_24px_56px_-8px_light-dark(#080b1038,#000000cc)]"
+          >
+            {art && <div className="mb-5">{art}</div>}
+            <h1 className="text-2xl font-bold tracking-[-0.025em]">{title}</h1>
+            {err && (
+              <div id={AUTH_ERROR} role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+                {err}
+              </div>
+            )}
+            <div className="mt-5">{children}</div>
+          </ShakeCard>
+        </div>
       </div>
-      <div aria-hidden="true" className="pointer-events-none absolute -right-24 -bottom-40 size-[420px] rounded-full bg-lime/10 blur-3xl" />
     </div>
   );
 }
@@ -105,7 +122,7 @@ export function LoginView({ next, email, err, wrong }: LoginViewProps) {
             autoFocus={!email}
             aria-invalid={wrong || undefined}
             aria-describedby={wrong ? AUTH_ERROR : undefined}
-            className="h-10"
+            variant="inset"
           />
         </Field>
         <Field label={t({ id: "signin.password", message: "Password" })}>
@@ -116,10 +133,10 @@ export function LoginView({ next, email, err, wrong }: LoginViewProps) {
             autoFocus={!!email}
             aria-invalid={wrong || undefined}
             aria-describedby={wrong ? AUTH_ERROR : undefined}
-            className="h-10"
+            variant="inset"
           />
         </Field>
-        <Button type="submit" size="lg" className="mt-1 w-full">
+        <Button type="submit" variant="raised" className="mt-2 h-11 w-full text-[15px]">
           {t({ id: "signin.submit", message: "Sign in" })}
         </Button>
       </form>
@@ -144,20 +161,9 @@ export function VerifyView({ email, err }: VerifyViewProps) {
       </p>
       <form method="post" className="grid gap-4">
         <Field label={t({ id: "verify.code", message: "Code" })}>
-          <Input
-            name="code"
-            required
-            autoFocus
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            maxLength={20}
-            placeholder="123456"
-            aria-invalid={err ? true : undefined}
-            aria-describedby={err ? AUTH_ERROR : undefined}
-            className="h-11 font-mono text-lg tracking-[0.3em]"
-          />
+          <CodeInput autoFocus aria-invalid={err ? true : undefined} aria-describedby={err ? AUTH_ERROR : undefined} />
         </Field>
-        <Button type="submit" size="lg" className="w-full">
+        <Button type="submit" variant="raised" className="mt-1 h-11 w-full text-[15px]">
           {t({ id: "verify.submit", message: "Verify" })}
         </Button>
       </form>
@@ -206,18 +212,18 @@ export function SetupView({ hasToken, err, bad, name, email }: SetupViewProps) {
     <AuthCard title={t({ id: "setup.title", message: "Create the admin account" })} err={err}>
       <form method="post" className="grid gap-4">
         <Field label={t({ id: "setup.token", message: "Setup token" })}>
-          <PasswordInput name="token" kind="token" required className="h-10" {...invalid("token")} />
+          <PasswordInput name="token" kind="token" required variant="inset" {...invalid("token")} />
         </Field>
         <Field label={t({ id: "setup.name", message: "Your name" })}>
-          <Input name="name" required defaultValue={name} className="h-10" />
+          <Input name="name" required defaultValue={name} variant="inset" />
         </Field>
         <Field label={t({ id: "setup.email", message: "Login email" })}>
-          <Input name="email" type="email" required defaultValue={email} className="h-10" />
+          <Input name="email" type="email" required defaultValue={email} variant="inset" />
         </Field>
         <Field label={t({ id: "setup.password", message: "Password (10 characters or more)" })}>
-          <PasswordInput name="password" minLength={10} required autoComplete="new-password" className="h-10" {...invalid("password")} />
+          <PasswordInput name="password" minLength={10} required autoComplete="new-password" variant="inset" {...invalid("password")} />
         </Field>
-        <Button type="submit" size="lg" className="mt-1 w-full">
+        <Button type="submit" variant="raised" className="mt-2 h-11 w-full text-[15px]">
           {t({ id: "setup.submit", message: "Create admin account" })}
         </Button>
       </form>

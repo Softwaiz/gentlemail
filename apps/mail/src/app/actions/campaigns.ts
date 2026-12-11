@@ -63,7 +63,10 @@ export const createCampaignAction = serverAction([
     if (!name) return fail(t({ id: "campaigns.enter_name", message: "Give the campaign a name, such as December newsletter." }));
     const template = text(form, "template");
     const settings = await campaignSettings();
+    const first = !(await env.DB.prepare("SELECT 1 FROM campaigns LIMIT 1").first());
     const id = await createCampaign({ name, userId: user().id, language: settings.language, template: template && template !== "blank" ? template : null });
+    // The instance's first campaign: its page congratulates instead of the notice.
+    if (first) return ok(undefined, { redirect: `/campaigns/${id}?first=1` });
     return ok(t({ id: "campaigns.created", message: "Campaign created." }), { redirect: `/campaigns/${id}` });
   },
 ]);

@@ -2,6 +2,7 @@
 
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { IconButton } from "@/app/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
 
@@ -16,13 +17,13 @@ import { t } from "@lingui/core/macro";
  */
 export function SidebarNav({
   brand,
-  action,
+  bar,
   children,
 }: {
   /** Logo and name, linking home. Shown in the top bar and again at the top of the open menu. */
   brand: React.ReactNode;
-  /** A button next to the menu button on phones (New message). */
-  action?: React.ReactNode;
+  /** Phones: what the top bar shows instead of the logo (the open mailbox, to switch it). The logo is in the menu. */
+  bar?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -44,16 +45,14 @@ export function SidebarNav({
     };
   }, [open]);
 
-  const iconButton = "grid size-9 place-items-center rounded-full text-sidebar-foreground hover:bg-sidebar-accent";
-
   return (
     <>
-      <div className="flex items-center gap-2 px-2 pt-1 md:pb-3">
-        <div className="flex flex-1">{brand}</div>
-        {action}
-        <button type="button" aria-label={t({ id: "nav.open", message: "Open menu" })} aria-expanded={open} aria-controls="nav-panel" onClick={() => setOpen(true)} className={cn(iconButton, "md:hidden")}>
+      <div className="flex items-center gap-2 md:px-3 md:pt-2 md:pb-3">
+        <div className={cn("flex min-w-0 flex-1 max-md:pl-2", bar && "max-md:hidden")}>{brand}</div>
+        {bar && <div className="flex min-w-0 flex-1 md:hidden">{bar}</div>}
+        <IconButton hint={false} label={t({ id: "nav.open", message: "Open menu" })} aria-expanded={open} aria-controls="nav-panel" onClick={() => setOpen(true)} className="text-foreground md:hidden">
           <Menu className="size-5" />
-        </button>
+        </IconButton>
       </div>
 
       <div
@@ -69,9 +68,9 @@ export function SidebarNav({
         {/* Phones only: the open menu's own top bar, the close button where the menu button was. */}
         <div className="nav-item flex items-center gap-2 px-2 pt-1 pb-4 md:hidden" style={{ "--i": 0 } as React.CSSProperties}>
           <div className="flex flex-1">{brand}</div>
-          <button type="button" aria-label={t({ id: "nav.close", message: "Close menu" })} onClick={() => setOpen(false)} className={iconButton}>
+          <IconButton hint={false} label={t({ id: "nav.close", message: "Close menu" })} onClick={() => setOpen(false)} className="text-foreground">
             <X className="size-5" />
-          </button>
+          </IconButton>
         </div>
         {children}
       </div>

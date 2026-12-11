@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import { type ListItem, MessageList } from "./message-list";
+import { type ListItem, MailProvider } from "./mail-context";
+import { MessageList } from "./message-list";
 
 /** Made-up threads. Dates are fixed strings, so screenshots don't change from one day to the next. */
 const thread = (n: number, over: Partial<ListItem> = {}): ListItem => ({
@@ -8,6 +9,7 @@ const thread = (n: number, over: Partial<ListItem> = {}): ListItem => ({
   threadId: `t${n}`,
   folder: "inbox",
   who: ["Ada Lovelace", "Grace Hopper", "Linus Torvalds", "Margaret Hamilton", "Alan Turing"][n % 5],
+  initials: ["AL", "GH", "LT", "MH", "AT"][n % 5],
   subject: ["Quarterly numbers", "Lunch on Friday?", "Re: the build is red", "Invoice 2026-114", "Your domain is verified"][n % 5],
   snippet: "Here are the figures you asked for. Let me know if anything looks off before the meeting.",
   date: ["09:41", "Yesterday", "Nov 19", "Nov 18", "Nov 2"][n % 5],
@@ -28,19 +30,25 @@ const inbox: ListItem[] = [
 
 const meta = {
   title: "App/Message list",
-  component: MessageList,
-  args: { mailboxId: "mb1", folder: "inbox", scope: "thread", items: inbox, showFolder: false },
+  component: MailProvider,
+  args: { mailboxId: "mb1", folder: "inbox", scope: "thread", items: inbox, showFolder: false, children: <MessageList /> },
   argTypes: {
     folder: { control: "select", options: ["inbox", "sent", "archive", "spam", "trash"] },
     scope: { control: "inline-radio", options: ["thread", "message"] },
   },
   decorators: [(Story) => <div className="flex min-h-screen flex-col bg-background text-foreground"><Story /></div>],
-} satisfies Meta<typeof MessageList>;
+} satisfies Meta<typeof MailProvider>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Inbox: Story = {};
+
+/** Beside an open email: the rows fold onto two lines, and the open one stays marked. */
+export const BesideAnEmail: Story = {
+  args: { openId: "t2" },
+  decorators: [(Story) => <div className="max-w-[400px]"><Story /></div>],
+};
 
 export const AllRead: Story = { args: { items: inbox.map((i) => ({ ...i, unread: false })) } };
 

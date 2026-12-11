@@ -20,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
-import { Button } from "@/app/components/ui/button";
+import { Button, buttonVariants } from "@/app/components/ui/button";
 import type { ComposerData, ComposerOpen } from "@/lib/composer";
 import { cn } from "@/lib/utils";
 import { plural, t } from "@lingui/core/macro";
@@ -351,26 +351,26 @@ function Panel({ panel, userId }: { panel: DockPanel; userId: string }) {
       }
       exit={{ opacity: 0, y: 32, transition: { duration: 0.18, ease: "easeIn" } }}
       className={cn(
-        "pointer-events-auto flex flex-col overflow-hidden border bg-card shadow-2xl shadow-black/40",
-        "md:w-[540px] md:rounded-t-xl md:border-b-0",
+        "pointer-events-auto flex flex-col overflow-hidden bg-card shadow-[0_0_0_1px_light-dark(#080b100d,#ffffff0f),0_-4px_12px_light-dark(#080b100f,#00000066),0_24px_64px_-8px_light-dark(#080b1052,#000000cc)]",
+        "md:w-[540px] md:rounded-t-2xl",
         // A phone: the sheet covers the screen; collapsed, its header is a bar along the bottom.
         "max-md:w-full",
-        min ? "max-md:rounded-t-xl" : "max-md:border-0",
+        min && "max-md:rounded-t-2xl",
         sending && "pointer-events-none",
       )}
     >
       <header
         ref={header}
         className={cn(
-          "flex h-11 shrink-0 cursor-pointer items-center gap-1 pr-1.5 pl-4 transition-colors select-none",
-          min ? "bg-sidebar hover:bg-sidebar-accent" : "border-b bg-muted/60 hover:bg-muted",
+          "flex h-12 shrink-0 cursor-pointer items-center gap-1 pr-2 pl-4 transition-colors select-none",
+          min ? "hover:bg-foreground/5" : "hover:bg-foreground/3",
         )}
         onClick={(e) => {
           if ((e.target as Element).closest("button")) return;
           dock.minimize(panel.key, !min);
         }}
       >
-        <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <h2 id={titleId} className="min-w-0 flex-1 truncate text-[15px] font-semibold">
           {title}
         </h2>
         {min && saveState !== "idle" && (
@@ -443,7 +443,7 @@ function HeaderButton({ label, onClick, className, children }: { label: string; 
       onClick={onClick}
       aria-label={label}
       className={cn(
-        "grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-violet active:scale-95 [&_svg]:size-4",
+        "grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:outline-2 focus-visible:outline-violet active:scale-95 [&_svg]:size-4",
         className,
       )}
     >
@@ -557,10 +557,7 @@ export function ComposeFab({ mailboxId }: { mailboxId: string }) {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.12 } }}
             transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
-            className={cn(
-              "fixed right-4 z-30 inline-flex h-12 items-center bg-lime px-3.5 font-semibold text-lime-ink shadow-lg shadow-black/40 md:hidden",
-              "transition-colors hover:bg-[#f0ff5b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet active:scale-95",
-            )}
+            className={buttonVariants({ variant: "raised", className: "fixed right-4 z-30 h-12 gap-0 px-3.5 has-[>svg]:px-3.5 md:hidden" })}
           >
             <motion.span layout="position" className="grid shrink-0 place-items-center">
               <PenLine className="size-5" />

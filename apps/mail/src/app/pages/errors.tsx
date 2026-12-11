@@ -1,6 +1,7 @@
 import { Lock, SearchX } from "lucide-react";
 import type { RequestInfo } from "rwsdk/worker";
 import { Shell } from "@/app/components/shell";
+import { SignOutForm } from "@/app/components/push";
 import { Button } from "@/app/components/ui/button";
 import { AuthCard } from "@/app/pages/auth";
 import type { User } from "@/lib/auth";
@@ -112,9 +113,9 @@ export function ErrorPage({ kind, user, mailboxId }: { kind: ErrorKind; user: Us
               <a href="/">{t({ id: "oauth.back", message: "Back to your mail" })}</a>
             </Button>
             {restricted && (
-              <form method="post" action="/logout">
+              <SignOutForm>
                 <Button variant="outline">{t({ id: "errors.switch_user", message: "Sign in as someone else" })}</Button>
-              </form>
+              </SignOutForm>
             )}
           </div>
         </div>

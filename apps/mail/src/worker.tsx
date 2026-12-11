@@ -23,6 +23,7 @@ import { pageNotFound, requireAdmin, requireCampaigns, requireFolder, requireMai
 import { AdminMailboxPage, AdminPage } from "@/app/pages/admin";
 import { AdminDomainPage } from "@/app/pages/domains";
 import { Button } from "@/app/components/ui/button";
+import { SignOutForm } from "@/app/components/push";
 import { AuthCard, LoginPage, LoginVerifyPage, SetupPage, loginAction, loginVerifyAction, logoutAction, setupAction } from "@/app/pages/auth";
 import { SecurityPage } from "@/app/pages/security";
 import { ComposePage, SettingsPage } from "@/app/pages/compose";
@@ -55,6 +56,8 @@ import {
 } from "@/app/api";
 import { DevelopersPage, WebhookPage } from "@/app/pages/developers";
 import { mcpHandler } from "@/app/mcp";
+import { manifestHandler } from "@/app/manifest";
+import { NotificationsPage } from "@/app/pages/notifications";
 import {
   AuthorizePage,
   authorizationServerMetadata,
@@ -109,6 +112,8 @@ const app = defineApp([
 
   // Raw (non-HTML-document) endpoints
   route("/logout", { post: logoutAction }),
+  // The web app manifest (install on a phone or computer; notifications on an iPhone need it).
+  route("/manifest.webmanifest", { get: manifestHandler }),
   route("/attachments/:id", [requireUser, attachmentHandler]),
   route("/lists/:id/export.csv", [requireUser, requireCampaigns, exportListCsv]),
   route("/raw/:id", [requireUser, rawHandler]),
@@ -149,17 +154,18 @@ const app = defineApp([
     route("/u/:token", { get: UnsubscribePage, post: unsubscribePost }),
     // Open even when two-step is required and not set up yet: it's where it gets set up.
     route("/account/security", [requireSignedIn, SecurityPage]),
+    route("/account/notifications", [requireUser, NotificationsPage]),
     route("/", [requireUser, home]),
     route("/no-mailbox", [
       requireUser,
       () => (
         <AuthCard title={t({ id: "nomailbox.title", message: "No mailbox yet" })}>
           <p className="text-sm text-muted-foreground">{t({ id: "nomailbox.body", message: "Ask an admin to give you access to a mailbox, then sign in again." })}</p>
-          <form method="post" action="/logout" className="mt-5">
+          <SignOutForm className="mt-5">
             <Button variant="outline" className="w-full">
               {t({ id: "menu.logout", message: "Log out" })}
             </Button>
-          </form>
+          </SignOutForm>
         </AuthCard>
       ),
     ]),

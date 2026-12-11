@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Languages, LogOut, Monitor, Moon, Shield, Sun } from "lucide-react";
+import { Bell, KeyRound, Languages, LogOut, Monitor, Moon, Shield, Sun } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -19,6 +19,7 @@ import { initials } from "@/lib/util";
 import { FRAME, THEME_COOKIE, THEMES, type Theme } from "@/lib/theme";
 import { LOCALE_NAMES, LOCALES, type Locale, i18n } from "@/lib/i18n";
 import { setLanguageAction } from "@/app/actions/language";
+import { signOutNow } from "@/app/components/push";
 import { msg, t } from "@lingui/core/macro";
 
 const themeLabel = {
@@ -55,13 +56,7 @@ export function UserMenu({ name, email, isAdmin, language }: { name: string; ema
   const [theme, setTheme] = useState<Theme>(() =>
     typeof document === "undefined" ? "dark" : ((document.documentElement.dataset.theme as Theme) ?? "dark"),
   );
-  const logout = () => {
-    const f = document.createElement("form");
-    f.method = "post";
-    f.action = "/logout";
-    document.body.appendChild(f);
-    f.submit();
-  };
+  const logout = signOutNow;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -84,6 +79,11 @@ export function UserMenu({ name, email, isAdmin, language }: { name: string; ema
         <DropdownMenuItem asChild>
           <a href="/account/security">
             <KeyRound /> {t({ id: "menu.security", message: "Security" })}
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href="/account/notifications">
+            <Bell /> {t({ id: "menu.notifications", message: "Notifications" })}
           </a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

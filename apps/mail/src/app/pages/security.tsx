@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { SignOutForm } from "@/app/components/push";
 import type { RequestInfo } from "rwsdk/worker";
 import { targetNames } from "@/app/components/access-summary";
 import { Connections } from "@/app/components/connections";
@@ -87,12 +88,13 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
         )}
         <div className="peer">{panel}</div>
         <div className="mt-7 flex peer-has-data-codes:*:[a]:hidden flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px]">
-          <form method="post" action="/logout" className="flex min-w-0 flex-wrap items-center gap-x-2 text-muted-foreground">
+          {/* SignOutForm: logging out here also turns this device's notifications off. */}
+          <SignOutForm className="flex min-w-0 flex-wrap items-center gap-x-2 text-muted-foreground">
             <span className="truncate">{user.email}</span>
             <button type="submit" className={quietLink}>
               {t({ id: "menu.logout", message: "Log out" })}
             </button>
-          </form>
+          </SignOutForm>
           {!user.mustSetUpMfa && (
             <a href={back} className={quietLink}>
               {!on

@@ -5,6 +5,7 @@ import { signatureProblemText } from "@/app/actions/signature-errors";
 import { readSignature } from "@/lib/signature";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
+import { forgetAllDevices } from "@/lib/notifications";
 import { createApiKey, endConnections, grantsFromForm, listGrantsFromForm, setApiKeyGrants } from "@/lib/apikeys";
 import { createUser, currentSessionId, hashPassword } from "@/lib/auth";
 import { type Domain, type Mailbox, isDomainActive } from "@/lib/db";
@@ -215,6 +216,8 @@ export const updateUserAction = serverAction([
     } catch {
       return fail(t({ id: "admin.someone_else_already_signs", message: "Someone else already signs in with that email." }));
     }
+    // A new password also turns off notifications on every device that had them: a lost phone stops showing this mail.
+    if (password) await forgetAllDevices(id);
     return ok(t({ id: "admin.user_saved", message: "User saved." }));
   },
 ]);

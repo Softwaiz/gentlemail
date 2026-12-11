@@ -7,6 +7,7 @@ import { appName } from "@/app/components/brand";
 import { formatSecret, newTotpSecret, otpauthUri, qrDataUrl, replaceRecoveryCodes, verifySecondFactor } from "@/lib/mfa";
 import { now } from "@/lib/util";
 import { endConnections } from "@/lib/apikeys";
+import { forgetAllDevices } from "@/lib/notifications";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -101,10 +102,11 @@ export const resetUserMfaAction = serverAction([
     const user = await env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(userId).first<{ name: string }>();
     if (!user) return fail(t({ id: "errors.user_gone", message: "This user no longer exists." }));
     await env.DB.batch([...clearMfa(userId), env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId), ...endConnections(userId)]);
+    await forgetAllDevices(userId);
     return ok(
       t({
         id: "mfa.reset_done",
-        message: `Two-step verification reset for ${user.name}. They sign in with their password and set it up again; their assistants are disconnected.`,
+        message: `Two-step verification reset for ${user.name}. They sign in with their password and set it up again; their assistants are disconnected and their devices stop getting notifications.`,
       }),
     );
   },

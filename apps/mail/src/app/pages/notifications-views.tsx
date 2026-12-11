@@ -50,8 +50,9 @@ export function NotificationsView({ email, devices, prefs, mailboxes, story }: N
   return (
     <>
       <PageHeader title={t({ id: "notify.title", message: "Notifications" })} sub={email} />
-      <div className="grid max-w-3xl gap-6">
+      <div className="grid gap-3">
         <Section
+          raised
           title={t({ id: "notify.devices_title", message: "Devices" })}
           description={t({
             id: "notify.devices_body",
@@ -62,6 +63,7 @@ export function NotificationsView({ email, devices, prefs, mailboxes, story }: N
         </Section>
 
         <Section
+          raised
           title={t({ id: "notify.prefs_title", message: "On every device" })}
           description={t({ id: "notify.prefs_body", message: "What notifications show, and when they stay quiet." })}
         >
@@ -95,6 +97,7 @@ export function NotificationsView({ email, devices, prefs, mailboxes, story }: N
 
         {mailboxes.map((m) => (
           <Section
+          raised
             key={m.id}
             title={m.address}
             description={t({ id: "notify.mailbox_body", message: "What you're told about in this mailbox. Spam never notifies." })}

@@ -489,3 +489,35 @@ describe("install", () => {
     assert.match(await res.text(), /hello@alpha\.test/);
   });
 });
+
+describe("a reset by an admin", () => {
+  // A person who lost their phone: the admin resets their password or two-step, and the phone stops showing their mail.
+  const lost = (who) => db.batch([
+    db.prepare("INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES (?, ?, ?, 'x', 'member', ?)").bind(who, `${who}@alpha.test`, who, Date.now()),
+    db.prepare("INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, 'k', 'a', ?)").bind(`dev-${who}`, who, `${FCM}/${who}`, Date.now()),
+  ]);
+  const devices = (who) => db.prepare("SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?").bind(who).first("n");
+
+  test("a new password turns off notifications on every device of that person, and nobody else's", async () => {
+    await lost("lostpw");
+    const before = await db.prepare("SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id <> 'lostpw'").first("n");
+    const r = await call("updateUserAction", [form({ id: "lostpw", name: "lostpw", email: "lostpw@alpha.test", role: "member", password: "a-new-password-1" })], S3, "/admin/users", "admin");
+    assert.equal(r.ok, true);
+    assert.equal(await devices("lostpw"), 0);
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id <> 'lostpw'").first("n"), before);
+  });
+
+  test("saving the person without a new password keeps their devices", async () => {
+    await lost("samepw");
+    await call("updateUserAction", [form({ id: "samepw", name: "Same", email: "samepw@alpha.test", role: "member" })], S3, "/admin/users", "admin");
+    assert.equal(await devices("samepw"), 1);
+  });
+
+  test("resetting two-step turns them off too; a member can't do it", async () => {
+    await lost("lostmfa");
+    assert.notEqual((await call("resetUserMfaAction", ["lostmfa"], S1, "/account/notifications", "security"))?.ok, true);
+    assert.equal(await devices("lostmfa"), 1);
+    assert.equal((await call("resetUserMfaAction", ["lostmfa"], S3, "/admin/users", "security")).ok, true);
+    assert.equal(await devices("lostmfa"), 0);
+  });
+});

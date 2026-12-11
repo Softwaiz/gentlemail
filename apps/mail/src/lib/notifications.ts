@@ -141,6 +141,19 @@ export async function isThreadMuted(userId: string, mailboxId: string, threadId:
   }
 }
 
+/**
+ * Removes every device of this person: their password or two-step was reset, so a lost or stolen phone stops
+ * showing their mail. Each browser unsubscribes on its next visit (the device is unknown). Nothing to do before the
+ * notifications migration is applied.
+ */
+export async function forgetAllDevices(userId: string) {
+  try {
+    await env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id = ?").bind(userId).run();
+  } catch (e) {
+    if (!/no such table/i.test(String(e))) throw e;
+  }
+}
+
 export async function setThreadMuted(userId: string, mailboxId: string, threadId: string, muted: boolean) {
   await (muted
     ? env.DB.prepare("INSERT INTO muted_threads (user_id, mailbox_id, thread_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(
@@ -293,12 +306,21 @@ export function testText(language: string | null) {
  * Sends one payload to each device; forgets those the browser dropped, notes errors on the others. The
  * outcomes are written in one batch at the end.
  */
+/**
+ * How many devices one message may wake, and how many pushes go out at once. Each push is a request from the
+ * Worker, which has a limit per invocation (the email handler also makes its own): past the cap the rest are
+ * skipped and logged, and the outcomes of those sent are always saved.
+ */
+const MAX_PUSHES = 200;
+const AT_ONCE = 6;
+
 async function deliver(items: { device: DeviceRow; payload: PushPayload; important: boolean }[]) {
   const keys = await savedVapidKeys();
   if (!keys || !items.length) return { sent: 0, failed: items.length };
+  if (items.length > MAX_PUSHES) console.warn("push: too many devices for one message, skipped", items.length - MAX_PUSHES);
   const at = now();
-  const outcomes = await Promise.all(
-    items.map(async ({ device: d, payload, important }) => {
+  const send = async ({ device: d, payload, important }: (typeof items)[number]) => {
+    try {
       const r = await sendPush(d, payload, keys, { urgency: important ? "high" : "normal", topic: payload.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) });
       if (r.ok) return { ok: true, write: env.DB.prepare("UPDATE push_subscriptions SET last_sent_at = ?, last_error = NULL WHERE id = ?").bind(at, d.id) };
       if (r.gone) {
@@ -307,9 +329,16 @@ async function deliver(items: { device: DeviceRow; payload: PushPayload; importa
       }
       console.error("push failed", r.status, r.error);
       return { ok: false, write: env.DB.prepare("UPDATE push_subscriptions SET last_error = ? WHERE id = ?").bind(r.error.slice(0, 300), d.id) };
-    }),
-  );
-  await env.DB.batch(outcomes.map((o) => o.write));
+    } catch (e) {
+      // Out of requests or time, or the push service unreachable: noted on the device, the rest still go.
+      console.error("push failed", e);
+      return { ok: false, write: env.DB.prepare("UPDATE push_subscriptions SET last_error = ? WHERE id = ?").bind(String(e).slice(0, 300), d.id) };
+    }
+  };
+  const outcomes: Awaited<ReturnType<typeof send>>[] = [];
+  const todo = items.slice(0, MAX_PUSHES);
+  for (let i = 0; i < todo.length; i += AT_ONCE) outcomes.push(...(await Promise.all(todo.slice(i, i + AT_ONCE).map(send))));
+  if (outcomes.length) await env.DB.batch(outcomes.map((o) => o.write));
   const sent = outcomes.filter((o) => o.ok).length;
   return { sent, failed: items.length - sent };
 }

@@ -241,7 +241,7 @@ export function DevicesPanel({ devices, story }: { devices: DeviceView[]; story?
 
   return (
     <div className="grid gap-5">
-      <div className="rounded-md border px-4 py-3">
+      <div className="rounded-xl bg-foreground/4 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-medium">{t({ id: "notify.this_device", message: "This device" })}</p>
@@ -277,7 +277,7 @@ export function DevicesPanel({ devices, story }: { devices: DeviceView[]; story?
                   </Button>
                 </>
               ) : (
-                <Button size="sm" disabled={pending} onClick={turnOn}>
+                <Button variant="raised" disabled={pending} onClick={turnOn}>
                   <BellRing /> {t({ id: "notify.turn_on", message: "Turn on notifications" })}
                 </Button>
               )}
@@ -291,7 +291,7 @@ export function DevicesPanel({ devices, story }: { devices: DeviceView[]; story?
         {devices.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t({ id: "notify.no_devices", message: "No device yet. Turn notifications on from each phone or computer you use." })}</p>
         ) : (
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-y divide-foreground/8 rounded-xl bg-foreground/4">
             {devices.map((d) => (
               <li key={d.id} className={cn("flex items-center gap-3 px-3 py-2.5 text-sm", !d.active && "text-muted-foreground")}>
                 <DeviceIcon label={d.label} />

@@ -18,6 +18,8 @@ On the device you want notified, open **Notifications** and press **Turn on noti
 
 **Log out** turns notifications off on that device, so a shared or borrowed computer doesn't keep showing your mail. Turn them on again after signing back in.
 
+Lost a phone? When an admin resets your password or your two-step verification, notifications stop on every one of your devices. Turn them on again on each device you still use.
+
 If the browser blocked notifications for the site, allow them again in its site settings (the padlock or icon left of the address), then come back to the page.
 
 ## What a notification shows

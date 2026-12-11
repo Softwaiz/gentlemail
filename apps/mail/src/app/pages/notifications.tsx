@@ -19,7 +19,7 @@ export async function NotificationsPage({ ctx, request }: RequestInfo) {
   const first = new URL(request.url).searchParams.get("mailbox");
   const ordered = [...mailboxes].sort((a, b) => Number(b.id === first) - Number(a.id === first));
   return (
-    <Shell user={user} folder="notifications">
+    <Shell open user={user} folder="notifications">
       <NotificationsView
         email={user.email}
         devices={devices.map((d) => ({

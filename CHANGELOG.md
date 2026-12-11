@@ -11,15 +11,15 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 ## Unreleased
 
 ### Added
-- **Message details**, from the ⓘ on a message or **⋮ → Message details**: who sent it and to whom, whether SPF, DKIM and DMARC passed when Cloudflare received it (only Cloudflare's own result counts, never one the sender wrote), and all its headers. Only people who can open the mailbox can read them. See [Spam and blocking](https://gentlemail.dev/docs/guides/spam/#checking-where-a-message-came-from). ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
-- **Ctrl+Enter** (**⌘+Enter** on a Mac) sends the message you're writing. ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
-- A short burst of confetti when you make your first list and your first campaign. ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
+- **Message details**, from the ⓘ on a message or **⋮ → Message details**: who sent it and to whom, whether SPF, DKIM and DMARC passed when Cloudflare received it (only Cloudflare's own result counts, never one the sender wrote), and all its headers. Only people who can open the mailbox can read them. See [Spam and blocking](https://gentlemail.dev/docs/guides/spam/#checking-where-a-message-came-from). ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- **Ctrl+Enter** (**⌘+Enter** on a Mac) sends the message you're writing. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- A short burst of confetti when you make your first list and your first campaign. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
 
 ### Changed
-- The webmail has a new look, in light and dark, closer to the website: the new logo and Parkinsans titles; a grey frame with the inbox, the open email and its messages as cards on it; the list and the open email side by side, with selection, actions and folders that animate; drawings for empty folders; a new mailbox switcher and user menu; and a new sign-in, two-step, Security and AI-assistant access screens. Writing an email has a lighter window and formatting bar, a raised **Send** and a signature that fades when unticked. Notices have no outline, and code blocks are dark in both themes. ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
-- Times in an email are shown in your own time zone. ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
-- Admins set up two-step verification for themselves before they can require it for everyone, so they can't lock themselves out; **Admin → Users** shows **Set up yours** until they have. After setting it up from a link that sent you there, **Continue** appears only once the recovery codes are saved. See [Two-step verification](https://gentlemail.dev/docs/guides/two-step/#for-admins). ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
-- The README shows screenshots of the new look. ([#PR](https://github.com/Softwaiz/gentlemail/pull/PR))
+- The webmail has a new look, in light and dark, closer to the website: the new logo and Parkinsans titles; a grey frame with the inbox, the open email and its messages as cards on it; the list and the open email side by side, with selection, actions and folders that animate; drawings for empty folders; a new mailbox switcher and user menu; and a new sign-in, two-step, Security and AI-assistant access screens. Writing an email has a lighter window and formatting bar, a raised **Send** and a signature that fades when unticked. Notices have no outline, and code blocks are dark in both themes. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- Times in an email are shown in your own time zone. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- Admins set up two-step verification for themselves before they can require it for everyone, so they can't lock themselves out; **Admin → Users** shows **Set up yours** until they have. After setting it up from a link that sent you there, **Continue** appears only once the recovery codes are saved. See [Two-step verification](https://gentlemail.dev/docs/guides/two-step/#for-admins). ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- The README shows screenshots of the new look. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
 
 ### Fixed
 - The **Softwaiz** link at the bottom of the docs opens the company's website instead of its GitHub page. ([#97](https://github.com/Softwaiz/gentlemail/pull/97))

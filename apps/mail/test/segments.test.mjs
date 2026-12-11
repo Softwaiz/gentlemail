@@ -163,7 +163,7 @@ const form = (fields) => {
 async function newCampaign(name) {
   const r = await call("createCampaignAction", [form({ name, template: "blank" })]);
   assert.equal(r.ok, true, JSON.stringify(r));
-  return r.redirect.split("/").pop();
+  return r.redirect.split("/").pop().split("?")[0]; // the first one has ?first=1
 }
 
 const save = (id, conditions, session) =>

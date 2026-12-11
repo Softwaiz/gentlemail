@@ -2,7 +2,6 @@ import { disconnectAssistantAction } from "@/app/actions/connections";
 import { ConfirmAction } from "@/app/components/action-form";
 import { AccessSummary } from "@/app/components/access-summary";
 import { TabHeading, itemCard } from "@/app/components/bottom-bar";
-import { Code } from "@/app/components/code-samples";
 import { CopyButton } from "@/app/components/copy-button";
 import { EmptyState, NoAssistantArt } from "@/app/components/empty-state";
 import { Section } from "@/app/components/section";
@@ -158,6 +157,7 @@ export function Connections({
   const listsByKey = byConnection(listGrants);
   return (
     <Section
+      raised
       id={id}
       title={t({ id: "connections.title", message: "Connected assistants" })}
       description={
@@ -171,7 +171,23 @@ export function Connections({
       }
     >
       <div className="grid gap-4">
-        <Code>{mcpUrl}</Code>
+        <div className="flex items-center gap-3 rounded-xl bg-field py-2 pr-2 pl-4">
+          <span className="min-w-0 flex-1 truncate font-mono text-[13px]" title={mcpUrl}>
+            {mcpUrl}
+          </span>
+          <CopyButton text={mcpUrl} className="shrink-0" />
+        </div>
+        {connections.length === 0 ? (
+          <EmptyState
+            className="py-6"
+            art={<NoAssistantArt />}
+            title={t({ id: "connections.none", message: "No assistant connected yet." })}
+            hint={t({
+              id: "connections.none_hint",
+              message: "Add the address above to Claude, ChatGPT or another assistant, then sign in from it. It shows up here, with what it can reach.",
+            })}
+          />
+        ) : (
         <Table pin={1}>
           <TableHeader>
             <TableRow>
@@ -202,15 +218,9 @@ export function Connections({
                 </TableCell>
               </TableRow>
             ))}
-            {connections.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="py-6 text-center whitespace-normal text-muted-foreground">
-                  {t({ id: "connections.none", message: "No assistant connected yet." })}
-                </TableCell>
-              </TableRow>
-            )}
           </TableBody>
         </Table>
+        )}
       </div>
       {footer}
     </Section>

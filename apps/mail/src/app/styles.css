@@ -30,8 +30,15 @@
   color-scheme: dark;
   --radius: 0.5rem;
 
-  --background: light-dark(#f5f5f0, #0b0f15);
-  --foreground: light-dark(#080b10, #f1f2ec);
+  --background: light-dark(#f9f9f6, #0d1218);
+  /* Around the sheet the page sits on: the sidebar's side of the app. */
+  --frame: light-dark(#e9eae3, #040609);
+  /* A row of a list (a card on the frame) under the pointer, and a selected one. Solid: a row's buttons cover its text with them. */
+  --row-hover: light-dark(#ffffff, #18202a);
+  /* A field pressed into its surface (Input variant="inset"). */
+  --field: light-dark(#f6f7f2, #090d12);
+  --row-picked: light-dark(#ffffff, #1f2935);
+  --foreground: light-dark(#080b10, #f7f8f2);
   --card: light-dark(#ffffff, #10151c);
   --card-foreground: light-dark(#080b10, #f1f2ec);
   --popover: light-dark(#ffffff, #10151c);
@@ -41,7 +48,7 @@
   --secondary: light-dark(#e8e9e2, #18202a);
   --secondary-foreground: light-dark(#080b10, #f1f2ec);
   --muted: light-dark(#ecece6, #161d26);
-  --muted-foreground: light-dark(#63686d, #8f98a2);
+  --muted-foreground: light-dark(#535a61, #9ba5b0);
   --accent: light-dark(#ebebe4, #18202a);
   --accent-foreground: light-dark(#080b10, #f1f2ec);
   --destructive: light-dark(#d92d20, #ff6b5e);
@@ -59,6 +66,14 @@
   --sidebar-muted: #858d96;
   --sidebar-accent: light-dark(#141a21, #121820);
   --sidebar-border: light-dark(#1d242b, #171d24);
+}
+/* The app's frame follows the theme. Other ink pieces (sign-in, code, the writing panel) keep the colours above. */
+.app-frame {
+  --sidebar: var(--frame);
+  --sidebar-foreground: light-dark(#080b10, #f7f8f2);
+  --sidebar-muted: light-dark(#535a61, #9ba5b0);
+  --sidebar-accent: light-dark(#dddfd5, #131a22);
+  --sidebar-border: light-dark(#d3d5ca, #1b232c);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -81,6 +96,8 @@
   --color-lime-800: #565e01;
   --color-lime-900: #414700;
   --color-lime-950: #252a00;
+  /* The solid edge under and around raised lime pieces, the same as on gentlemail.dev. */
+  --color-lime-edge: #505a00;
 }
 
 @theme inline {
@@ -115,6 +132,10 @@
   --color-lime-ink: var(--lime-ink);
   --color-violet: var(--violet);
   --color-unread: var(--unread);
+  --color-frame: var(--frame);
+  --color-field: var(--field);
+  --color-row-hover: var(--row-hover);
+  --color-row-picked: var(--row-picked);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted: var(--sidebar-muted);
@@ -140,8 +161,8 @@
   /* Faint grid from the Softwaiz site, used on the sign-in screen. */
   .bg-grid {
     background-image:
-      linear-gradient(#ffffff08 1px, transparent 1px),
-      linear-gradient(90deg, #ffffff08 1px, transparent 1px);
+      linear-gradient(light-dark(#080b100d, #ffffff0b) 1px, transparent 1px),
+      linear-gradient(90deg, light-dark(#080b100d, #ffffff0b) 1px, transparent 1px);
     background-size: 64px 64px;
   }
   .scrollbar-thin {

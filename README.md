@@ -15,17 +15,25 @@ One deployment serves any number of domains, mailboxes and people for the $5/mon
 - **AI assistants (MCP)**: connect Claude, ChatGPT or Cursor by signing in; they search, read and answer mail in the mailboxes you tick, and ask before sending.
 - **Your infrastructure**: mail is stored in your own D1 database and R2 bucket, and sent with Cloudflare Email Service.
 
-<p align="center"><img src=".github/assets/inbox.png" alt="The GentleMail inbox: a mailbox switcher, folders and a list of conversations"></p>
+<p align="center"><img src=".github/assets/inbox-light.png" alt="The GentleMail inbox: mailboxes and folders on the left, conversations as cards on the right"></p>
 
 <table>
   <tr>
-    <td width="60%"><img src=".github/assets/api.png" alt="API &amp; webhooks: API keys with per-mailbox access, and webhooks with their delivery status"></td>
-    <td width="20%"><img src=".github/assets/phone-inbox.png" alt="The inbox on a phone"></td>
-    <td width="20%"><img src=".github/assets/phone-menu.png" alt="The menu on a phone"></td>
+    <td width="60%"><img src=".github/assets/reply-light.png" alt="A conversation open beside the inbox, with the reply being written under it"></td>
+    <td width="20%"><img src=".github/assets/phone-inbox-light.png" alt="The inbox on a phone"></td>
+    <td width="20%"><img src=".github/assets/phone-conversation-dark.png" alt="A conversation on a phone, in dark mode"></td>
   </tr>
   <tr>
-    <td align="center">API keys and webhooks</td>
-    <td align="center" colspan="2">On a phone</td>
+    <td align="center">Reading and answering</td>
+    <td align="center" colspan="2">On a phone, light or dark</td>
+  </tr>
+  <tr>
+    <td width="60%"><img src=".github/assets/admin-api-keys-dark.png" alt="Admin, API keys: each key with the mailboxes it can read, organize or send from"></td>
+    <td width="20%" colspan="2"><img src=".github/assets/phone-menu-dark.png" alt="The menu on a phone: mailbox, folders, campaigns and admin"></td>
+  </tr>
+  <tr>
+    <td align="center">API keys, per mailbox</td>
+    <td align="center" colspan="2">Everything one tap away</td>
   </tr>
 </table>
 

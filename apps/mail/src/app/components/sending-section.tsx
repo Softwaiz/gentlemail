@@ -94,6 +94,7 @@ export function SendingSection({ account, canConnect, regions }: { account: SesA
   );
   return (
     <Section
+      raised
       id="sending"
       title={t({ id: "ses.title", message: "Amazon SES" })}
       description={t({ id: "ses.description", message: "Campaigns and confirmation emails go out through your Amazon SES account, never through Cloudflare. Mailbox mail isn't affected." })}

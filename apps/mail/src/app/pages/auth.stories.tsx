@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
+import { MailProvider } from "@/app/components/mail-context";
 import { MessageList } from "@/app/components/message-list";
 import { LoginView, VerifyView } from "./auth-views";
 
@@ -89,14 +90,16 @@ function SignInFlow() {
       {step.at === "inbox" && (
         <div className="flex min-h-screen flex-col bg-background text-foreground">
           <h1 className="px-6 py-4 text-lg font-semibold">Inbox</h1>
-          <MessageList
+          <MailProvider
             mailboxId="mb1"
             folder="inbox"
             scope="thread"
             items={[
-              { key: "t1", threadId: "t1", folder: "inbox", who: "Grace Hopper", subject: "Welcome back", snippet: "You're signed in.", date: "09:41", unread: true, starred: false, attachments: false, count: 1 },
+              { key: "t1", threadId: "t1", folder: "inbox", who: "Grace Hopper", initials: "GH", subject: "Welcome back", snippet: "You're signed in.", date: "09:41", unread: true, starred: false, attachments: false, count: 1 },
             ]}
-          />
+          >
+            <MessageList />
+          </MailProvider>
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { readerZone } from "./timezone";
 import { t } from "@lingui/core/macro";
 import { i18n } from "@/lib/i18n";
 export type Addr = { name: string; address: string };
@@ -87,20 +88,21 @@ export function formatBytes(n: number): string {
 /** The locale dates and numbers are written in: the reader's language (day before month in English, as before). */
 export const dateLocale = () => (i18n.locale === "fr" ? "fr-FR" : "en-GB");
 
+/** In the reader's time zone (lib/timezone.ts). Until it's known, in UTC: a full date then says so. */
 export function formatDate(ms: number, full = false): string {
   const d = new Date(ms);
-  if (full) {
-    return d.toLocaleString(dateLocale(), {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "UTC",
-    }) + " UTC";
-  }
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) {
-    return d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-  }
-  return d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", timeZone: "UTC" });
+  const zone = readerZone();
+  const timeZone = zone ?? "UTC";
+  if (full) return d.toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short", timeZone }) + (zone ? "" : " UTC");
+  const day = (x: Date) => x.toLocaleDateString("en-CA", { timeZone });
+  if (day(d) === day(new Date())) return d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit", timeZone });
+  return d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", timeZone });
+}
+
+/** "Anna Lopez" → "AL", "billing@acme.example" → "B", "李娜" → "李": for a person's circle. "?" without a name. */
+export function initials(name: string): string {
+  const words = name.replace(/@.*$/, "").split(/\s+/).map((w) => w.match(/[\p{L}\p{N}]/u)?.[0]).filter((c) => c !== undefined);
+  return ((words[0] ?? "?") + (words.length > 1 ? words[words.length - 1] : "")).toUpperCase();
 }
 
 /** A date written into mail that goes out: always in English, like the words around it, whoever's language the page is in. */

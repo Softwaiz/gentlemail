@@ -4,11 +4,24 @@ import { cn } from "@/lib/utils";
  * A tab with nothing in it yet: a picture, what's missing, and how to get it. Pictures are drawn in the muted text
  * colour with one lime accent; their dashed link drifts (CSS `dash-drift`, only when motion is allowed).
  */
-export function EmptyState({ art, title, hint, className }: { art: React.ReactNode; title: string; hint: React.ReactNode; className?: string }) {
+export function EmptyState({
+  art,
+  title,
+  hint,
+  page,
+  className,
+}: {
+  art: React.ReactNode;
+  title: string;
+  hint: React.ReactNode;
+  /** It's all there is on the page (an empty folder): centred in it, with a bigger title. */
+  page?: boolean;
+  className?: string;
+}) {
   return (
-    <div className={cn("flex flex-col items-center px-4 py-12 text-center", className)}>
+    <div className={cn("flex flex-col items-center px-4 py-12 text-center", page && "flex-1 justify-center pb-[12vh]", className)}>
       {art}
-      <p className="mt-5 font-medium">{title}</p>
+      <p className={cn("mt-5 font-medium", page && "mt-7 text-xl font-bold tracking-[-0.02em]")}>{title}</p>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">{hint}</p>
     </div>
   );

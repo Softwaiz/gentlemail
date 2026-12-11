@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { appName } from "@/app/components/brand";
+import { Button } from "@/app/components/ui/button";
 import type { AccessTargets } from "@/app/components/key-dialog";
 import { AuthorizeView } from "./oauth-views";
 import { flashText, json, redirect, requireUser, withFlash } from "@/app/http";
@@ -246,9 +247,9 @@ export async function AuthorizePage(ri: RequestInfo) {
   if ("fatal" in req)
     return (
       <AuthCard title={t({ id: "oauth.cant_connect", message: "Can't connect this app" })} err={req.fatal}>
-        <a href="/" className="text-sm font-medium underline-offset-4 hover:underline">
-          {t({ id: "oauth.back", message: "Back to your mail" })}
-        </a>
+        <Button variant="raised" className="h-11 w-full text-[15px]" asChild>
+          <a href="/">{t({ id: "oauth.back", message: "Back to your mail" })}</a>
+        </Button>
       </AuthCard>
     );
 

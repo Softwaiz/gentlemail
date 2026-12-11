@@ -1,6 +1,5 @@
 "use client";
 
-import { Hint } from "@/app/components/ui/tooltip";
 import { Forward, Reply, ReplyAll, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { navigate } from "rwsdk/client";
@@ -9,6 +8,7 @@ import { openComposer } from "@/app/actions/composer";
 import type { ComposerApi } from "@/app/components/compose-form";
 import { Composer } from "@/app/components/composer";
 import { Button } from "@/app/components/ui/button";
+import { IconButton } from "@/app/components/ui/icon-button";
 import type { ComposerData, ComposerOpen } from "@/lib/composer";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
@@ -139,23 +139,14 @@ export function ThreadReply({ mailboxId, userId, replyTo, forward, draftId }: { 
       {open && (
         <div
           ref={box}
-          className="mt-3 overflow-hidden rounded-lg border bg-card shadow-lg shadow-black/20 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
+          className="mt-1.5 mb-2 scroll-mb-2 overflow-hidden rounded-2xl bg-card shadow-[0_2px_4px_light-dark(#080b1014,#00000066),0_12px_32px_-8px_light-dark(#080b1033,#000000b3)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
         >
-          <div className="flex h-10 items-center gap-2 border-b bg-muted/60 pr-1.5 pl-4 text-sm">
+          <div className="flex h-12 items-center gap-2 pr-2 pl-4 text-sm">
             {shown?.mode === "forward" ? <Forward className="size-4 text-muted-foreground" /> : <Reply className="size-4 text-muted-foreground" />}
             <span className="min-w-0 flex-1 truncate font-medium">
               {shown?.mode === "forward" ? t({ id: "composer.title_forward", message: "Forward" }) : t({ id: "composer.title_reply", message: "Reply" })}
             </span>
-            <Hint label={t({ id: "dock.close", message: "Close (kept in Drafts)" })}>
-            <button
-              type="button"
-              onClick={close}
-              aria-label={t({ id: "dock.close", message: "Close (kept in Drafts)" })}
-              className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-violet active:scale-95"
-            >
-              <X className="size-4" />
-            </button>
-            </Hint>
+            <IconButton size="sm" label={t({ id: "dock.close", message: "Close (kept in Drafts)" })} onClick={close}><X /></IconButton>
           </div>
           {shown ? (
             <Composer
@@ -184,18 +175,24 @@ export function ThreadReply({ mailboxId, userId, replyTo, forward, draftId }: { 
           )}
         </div>
       )}
-      <div className={cn("mt-5 flex flex-wrap gap-2", open && "hidden")}>
-        <Button asChild>
+      {/* Always in reach: at the bottom of the pane (of the screen, on a phone), over the end of a long conversation. */}
+      <div
+        className={cn(
+          "pointer-events-none sticky bottom-0 z-10 mt-auto flex gap-2 bg-linear-to-t from-frame from-65% to-transparent px-1 pt-8 pb-[calc(0.75rem+env(safe-area-inset-bottom))] *:pointer-events-auto",
+          open && "hidden",
+        )}
+      >
+        <Button variant="raised" className="h-11 px-5 max-sm:flex-1" asChild>
           <ReplyLink mailboxId={mailboxId} open={{ reply: replyTo }}>
             <Reply /> {t({ id: "thread.reply", message: "Reply" })}
           </ReplyLink>
         </Button>
-        <Button variant="outline" asChild>
+        <Button variant="surface" className="h-11 max-sm:px-3" asChild>
           <ReplyLink mailboxId={mailboxId} open={{ reply: replyTo, all: true }}>
             <ReplyAll /> {t({ id: "thread.reply_all", message: "Reply all" })}
           </ReplyLink>
         </Button>
-        <Button variant="outline" asChild>
+        <Button variant="surface" className="h-11 max-sm:px-3" asChild>
           <ReplyLink mailboxId={mailboxId} open={{ forward }}>
             <Forward /> {t({ id: "thread.forward", message: "Forward" })}
           </ReplyLink>

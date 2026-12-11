@@ -10,6 +10,7 @@ export function Section({
   className,
   tone,
   id,
+  raised,
 }: {
   title: string;
   description?: React.ReactNode;
@@ -19,13 +20,15 @@ export function Section({
   tone?: "danger";
   /** To link to the section (`#id`); it stops a little below the top of the screen. */
   id?: string;
+  /** On the frame itself (Shell `open`), not on a sheet: the new look, which pages take one by one. */
+  raised?: boolean;
 }) {
   return (
-    <section id={id} className={cn("min-w-0 scroll-mt-4 rounded-lg border bg-card", tone === "danger" && "border-destructive/35", className)}>
+    <section id={id} className={cn("min-w-0 scroll-mt-4 bg-card", raised ? "rounded-2xl shadow-[0_1px_2px_light-dark(#080b1012,#00000000)]" : "rounded-lg border", tone === "danger" && "border-destructive/35", className)}>
       {/* Title and description on the left, the button on the right; on a phone the button goes under them, full width. */}
       <div className="flex flex-col gap-3 px-4 pt-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6 sm:px-6">
         <div className="min-w-0 sm:flex-1">
-          <h2 className={cn("text-base font-semibold tracking-[-0.01em]", tone === "danger" && "text-destructive")}>{title}</h2>
+          <h2 className={cn("text-base font-semibold tracking-[-0.01em]", raised && "text-lg font-bold tracking-[-0.02em]", tone === "danger" && "text-destructive")}>{title}</h2>
           {description && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>}
         </div>
         {action && <div className="shrink-0 max-sm:*:w-full">{action}</div>}

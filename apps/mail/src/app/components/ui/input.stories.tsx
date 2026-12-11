@@ -14,6 +14,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = {};
 export const Filled: Story = { args: { defaultValue: "ada@alpha.test" } };
+/** Pressed into its card, next to a raised button. */
+export const Inset: Story = { args: { variant: "inset" } };
 export const Disabled: Story = { args: { defaultValue: "ada@alpha.test", disabled: true } };
 export const Invalid: Story = { args: { defaultValue: "ada@", "aria-invalid": true } };
 export const Password: Story = { args: { type: "password", defaultValue: "correct horse", placeholder: undefined } };

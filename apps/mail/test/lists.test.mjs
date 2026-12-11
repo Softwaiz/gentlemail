@@ -346,3 +346,12 @@ describe("fixes from the second review", () => {
     assert.equal(r.ok, false);
   });
 });
+
+test("the first list's page congratulates; the next ones just open", async () => {
+  await db.prepare("DELETE FROM lists").run();
+  const first = await call("createListAction", [form({ name: "First" })]);
+  assert.match(first.redirect, /^\/lists\/[^/?]+\?first=1$/);
+  assert.equal(first.message, undefined, "no notice on top of it");
+  const second = await call("createListAction", [form({ name: "Second" })]);
+  assert.match(second.redirect, /^\/lists\/[^/?]+$/);
+});

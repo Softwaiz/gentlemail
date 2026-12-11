@@ -238,10 +238,10 @@ export function SesReports({ events, connected }: { events: SesEvents | null; co
   if (!connected) return null;
   const state = !events ? "off" : events.confirmed ? "on" : "waiting";
   return (
-    <section id="reports" className="min-w-0 scroll-mt-4 rounded-lg border bg-card px-4 py-4 sm:px-6">
+    <section id="reports" className="min-w-0 scroll-mt-4 rounded-2xl bg-card px-4 pt-5 pb-5 shadow-[0_1px_2px_light-dark(#080b1012,#00000000)] sm:px-6 sm:pb-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold tracking-[-0.01em]">
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold tracking-[-0.02em]">
             {t({ id: "ses_reports.title", message: "Bounce and complaint reports" })}
             <span
               className={cn(

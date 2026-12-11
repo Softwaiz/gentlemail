@@ -27,7 +27,7 @@ const STORAGE_KEY = "quick-reference";
  * the same either way, so copying it gives the code.
  */
 export const Code = ({ children, tokens }: { children: string; tokens?: CodeTokens }) => (
-  <pre className="overflow-x-auto rounded-md bg-sidebar px-4 py-3 font-mono text-[12.5px] leading-relaxed text-sidebar-foreground">
+  <pre className="scrollbar-thin overflow-x-auto rounded-xl bg-[#080b10] px-4 py-3.5 font-mono text-[12.5px] leading-relaxed text-[#e6edf3] [color-scheme:dark] dark:bg-black/45">
     {tokens
       ? tokens.map((line, i) => (
           <span key={i}>

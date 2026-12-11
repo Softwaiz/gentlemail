@@ -156,7 +156,7 @@ const headerOf = async (id) => (await db.prepare("SELECT header_image FROM campa
 async function newCampaign(name = "Test campaign", template = "blank", session = CAMPAIGNER) {
   const r = await call("createCampaignAction", [form({ name, template })], session);
   assert.equal(r.ok, true, JSON.stringify(r));
-  return r.redirect.split("/").pop();
+  return r.redirect.split("/").pop().split("?")[0]; // the first one has ?first=1
 }
 
 describe("variables", () => {

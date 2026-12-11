@@ -66,7 +66,7 @@ export function Composer({
       {data.mode && <input type="hidden" name="mode" value={data.mode} />}
 
       {!(variant === "inline" && data.mode === "reply") && (
-        <div className={cn("flex items-center gap-3 border-b bg-muted/40 text-sm", compact ? "px-4 py-2" : "px-5 py-3")}>
+        <div className={cn("flex h-10 items-center gap-3 text-sm", compact ? "mx-4" : "mx-5")}>
           <span className="w-14 shrink-0 text-muted-foreground">{t({ id: "composer.from", message: "From" })}</span>
           <span className="min-w-0 truncate">
             <span className="font-medium">{data.from.name}</span> <span className="text-muted-foreground">{data.from.address}</span>
@@ -85,7 +85,7 @@ export function Composer({
           <button
             type="button"
             onClick={() => setCopies(true)}
-            className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-violet"
+            className="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:outline-2 focus-visible:outline-violet active:scale-95"
           >
             {t({ id: "composer.cc_bcc", message: "Cc Bcc" })}
           </button>
@@ -101,22 +101,26 @@ export function Composer({
         </ComposeRow>
       </div>
       <ComposeRow label={t({ id: "composer.subject", message: "Subject" })} compact={compact}>
-        <input name="subject" defaultValue={data.subject} onInput={(e) => onSubject?.(e.currentTarget.value)} className={cn(fieldCls(compact), "font-medium")} />
+        <input name="subject" defaultValue={data.subject} onInput={(e) => onSubject?.(e.currentTarget.value)} className={cn(fieldCls(compact), "text-[15px] font-semibold")} />
       </ComposeRow>
 
       <RichEditor autoFocus={!!data.to} initialHtml={data.html || undefined} bodyClassName={variant === "panel" ? "min-h-48" : variant === "inline" ? "min-h-40" : undefined} />
 
       {data.signature && (
-        <div className={cn("border-t border-dashed py-3", compact ? "px-4" : "px-5")}>
-          <label className="flex items-center gap-2 text-sm">
+        // Left out, the signature stays in sight, faded: one click puts it back.
+        <div className={cn("group/sig pt-1 pb-4", compact ? "px-4" : "px-5")}>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full py-1 pr-2.5 pl-1 text-[13px] text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground">
             <Checkbox name="signature" defaultChecked={data.signature.on} /> {t({ id: "composer.add_signature", message: "Add signature" })}
           </label>
-          <div className="signature-view mt-3 overflow-x-auto" dangerouslySetInnerHTML={{ __html: data.signature.html }} />
+          <div
+            className="signature-view mt-2 overflow-x-auto transition-opacity duration-300 group-has-[button[data-state=unchecked]]/sig:opacity-35"
+            dangerouslySetInnerHTML={{ __html: data.signature.html }}
+          />
         </div>
       )}
 
       {data.quote && (
-        <div className={cn("mb-4 max-h-56 overflow-auto border-l-2 border-input pl-4", compact ? "mx-4" : "mx-5")}>
+        <div className={cn("scrollbar-thin mb-4 max-h-56 overflow-auto rounded-xl bg-foreground/4 px-4 py-3", compact ? "mx-4" : "mx-5")}>
           <div className="text-xs text-muted-foreground">
             {data.mode === "reply" ? (
               <span lang="en">{data.quote.intro}</span>
@@ -145,8 +149,8 @@ const fieldCls = (compact: boolean) => cn("w-full min-w-0 bg-transparent text-sm
 
 function ComposeRow({ label, compact, children }: { label: string; compact: boolean; children: React.ReactNode }) {
   return (
-    <label className={cn("flex items-center gap-3 border-b focus-within:bg-accent/30", compact ? "px-4" : "px-5")}>
-      <span className="w-14 shrink-0 text-sm text-muted-foreground">{label}</span>
+    <label className={cn("flex items-center gap-3 border-b border-foreground/8 transition-colors duration-200 focus-within:border-foreground/40", compact ? "mx-4" : "mx-5")}>
+      <span className="w-14 shrink-0 text-sm text-muted-foreground transition-colors in-focus-within:text-foreground">{label}</span>
       {children}
     </label>
   );

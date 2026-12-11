@@ -7,6 +7,7 @@ import { type DeleteResult, deleteDrafts, restoreDrafts } from "@/app/actions/dr
 import { dock } from "@/app/components/compose-dock";
 import { threadReply, useInlineDraftId } from "@/app/components/thread-reply";
 import { Checkbox } from "@/app/components/ui/checkbox";
+import { RowCard } from "@/app/components/ui/row-card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/app/components/ui/tooltip";
 import type { DraftItem } from "@/app/pages/drafts-views";
 import { cn } from "@/lib/utils";
@@ -110,7 +111,7 @@ export function DraftsList({ mailboxId, items }: { mailboxId: string; items: Dra
 
   return (
     <TooltipProvider delayDuration={400}>
-      <div className="sticky top-0 z-10 flex h-12 items-center gap-1 border-b bg-background/95 px-4 backdrop-blur md:px-6">
+      <div className="sticky top-0 z-10 flex h-12 items-center gap-1 bg-frame px-5 md:px-[22px]">
         <Checkbox
           checked={all ? true : some ? "indeterminate" : false}
           onCheckedChange={(v) => setSelected(v ? new Set(visible.map((i) => i.id)) : new Set())}
@@ -136,7 +137,7 @@ export function DraftsList({ mailboxId, items }: { mailboxId: string; items: Dra
         )}
       </div>
 
-      <ul>
+      <ul className="@container px-1 pb-2 md:px-0.5">
         {items.map((d) => {
           const gone = hidden.has(d.id);
           return (
@@ -149,13 +150,9 @@ export function DraftsList({ mailboxId, items }: { mailboxId: string; items: Dra
                 gone ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100 motion-safe:animate-in motion-safe:fade-in-0",
               )}
             >
-              <div className="min-h-0 overflow-hidden">
-                <div
-                  className={cn(
-                    "group relative flex items-center gap-3 border-b pr-2 pl-4 transition-colors hover:bg-accent/60 md:pl-6",
-                    selected.has(d.id) && "bg-accent/70",
-                  )}
-                >
+              {/* The gap under a card closes with it; the sides leave room for the shadow. */}
+              <div className="min-h-0 overflow-hidden px-1">
+                <RowCard className="mb-1.5" picked={selected.has(d.id)}>
                   <Checkbox
                     checked={selected.has(d.id)}
                     onCheckedChange={(v) => toggle(d.id, !!v)}
@@ -197,7 +194,7 @@ export function DraftsList({ mailboxId, items }: { mailboxId: string; items: Dra
                   <div className="absolute top-1/2 right-2 -translate-y-1/2 transition-opacity md:right-4 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
                     <DeleteButton onClick={() => remove([d.id])} />
                   </div>
-                </div>
+                </RowCard>
               </div>
             </li>
           );
@@ -247,7 +244,7 @@ export function ThreadDraft({ mailboxId, draft }: { mailboxId: string; draft: Dr
     >
       <div className="min-h-0 overflow-hidden">
         <TooltipProvider delayDuration={400}>
-          <div className="group relative rounded-lg border border-dashed bg-card transition-colors hover:bg-accent/40">
+          <div className="group relative rounded-2xl bg-card shadow-[0_1px_2px_light-dark(#080b1012,#00000000)] transition-[background-color,box-shadow] hover:bg-row-hover hover:shadow-[0_2px_5px_light-dark(#080b1029,#00000000)]">
             <a
               href={`/mb/${mailboxId}/compose?draft=${draft.id}`}
               // Opens inline: rwsdk's navigation leaves the click to the handler below.
@@ -257,7 +254,7 @@ export function ThreadDraft({ mailboxId, draft }: { mailboxId: string; draft: Dr
                 e.preventDefault();
                 threadReply.open({ draftId: draft.id });
               }}
-              className="block rounded-lg px-5 py-4 pr-14 focus-visible:outline-2 focus-visible:outline-violet"
+              className="block rounded-2xl px-4 py-4 pr-14 focus-visible:outline-2 focus-visible:outline-violet"
             >
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-semibold text-destructive">{t({ id: "drafts.label", message: "Draft" })}</span>

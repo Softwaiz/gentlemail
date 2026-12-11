@@ -12,4 +12,8 @@ Unwanted mail can be stopped at four levels, from the widest to the narrowest.
 
 A message also goes to Spam when it arrives flagged `X-Spam-Flag: YES`, or when DMARC failed but the sender's policy didn't enforce it (`p=none` or `p=quarantine`).
 
+## Checking where a message came from
+
+**Message details** (the ⓘ on a message, or **⋮ → Message details**) shows who sent it and to whom, and what Cloudflare found when it received it: whether **SPF**, **DKIM** and **DMARC** passed, and for which domain. Only Cloudflare's own result counts: a sender can write any header into their mail, so a result that came with the message is never shown as a pass. Below are all the headers, as they arrived, and **Original .eml** downloads the whole message.
+
 Spam never triggers [webhooks](/docs/webhooks/) and is deleted after 30 days.

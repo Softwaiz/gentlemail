@@ -10,9 +10,10 @@ import {
 } from "@/app/api-lists";
 import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { render, route } from "rwsdk/router";
+import { layout, render, route } from "rwsdk/router";
 import { defineApp, requestInfo, type RequestInfo } from "rwsdk/worker";
 import type { I18n } from "@lingui/core";
+import { followRequestZone, zoneFrom } from "@/lib/timezone";
 import { chooseLocale, createI18n, followRequestI18n, isLocale, localeCookie, localeFromCookie } from "@/lib/i18n";
 
 import { Document } from "@/app/document";
@@ -22,6 +23,7 @@ import { pageNotFound, requireAdmin, requireCampaigns, requireFolder, requireMai
 import { AdminMailboxPage, AdminPage } from "@/app/pages/admin";
 import { AdminDomainPage } from "@/app/pages/domains";
 import { Button } from "@/app/components/ui/button";
+import { SignOutForm } from "@/app/components/push";
 import { AuthCard, LoginPage, LoginVerifyPage, SetupPage, loginAction, loginVerifyAction, logoutAction, setupAction } from "@/app/pages/auth";
 import { SecurityPage } from "@/app/pages/security";
 import { ComposePage, SettingsPage } from "@/app/pages/compose";
@@ -34,7 +36,8 @@ import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
 import { sesHookHandler } from "@/app/ses-hook";
 import { attachmentHandler, bodyHandler, campaignImageHandler, openHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
-import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
+import { FolderPage, MailLayout } from "@/app/pages/mail-layout";
+import { ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
 import { listMailboxesForUser } from "@/lib/db";
 import { handleInbound } from "@/lib/inbound";
@@ -53,6 +56,8 @@ import {
 } from "@/app/api";
 import { DevelopersPage, WebhookPage } from "@/app/pages/developers";
 import { mcpHandler } from "@/app/mcp";
+import { manifestHandler } from "@/app/manifest";
+import { NotificationsPage } from "@/app/pages/notifications";
 import {
   AuthorizePage,
   authorizationServerMetadata,
@@ -78,6 +83,8 @@ export type AppContext = {
 
 // Translations follow the request being answered (lib/i18n.ts).
 followRequestI18n(() => requestInfo.ctx.i18n ?? createI18n("en"));
+// So do dates, in the reader's time zone (lib/timezone.ts).
+followRequestZone(() => zoneFrom(requestInfo.request.headers.get("Cookie")));
 
 async function home({ ctx }: RequestInfo) {
   const boxes = await listMailboxesForUser(ctx.user!);
@@ -105,6 +112,8 @@ const app = defineApp([
 
   // Raw (non-HTML-document) endpoints
   route("/logout", { post: logoutAction }),
+  // The web app manifest (install on a phone or computer; notifications on an iPhone need it).
+  route("/manifest.webmanifest", { get: manifestHandler }),
   route("/attachments/:id", [requireUser, attachmentHandler]),
   route("/lists/:id/export.csv", [requireUser, requireCampaigns, exportListCsv]),
   route("/raw/:id", [requireUser, rawHandler]),
@@ -145,17 +154,18 @@ const app = defineApp([
     route("/u/:token", { get: UnsubscribePage, post: unsubscribePost }),
     // Open even when two-step is required and not set up yet: it's where it gets set up.
     route("/account/security", [requireSignedIn, SecurityPage]),
+    route("/account/notifications", [requireUser, NotificationsPage]),
     route("/", [requireUser, home]),
     route("/no-mailbox", [
       requireUser,
       () => (
         <AuthCard title={t({ id: "nomailbox.title", message: "No mailbox yet" })}>
           <p className="text-sm text-muted-foreground">{t({ id: "nomailbox.body", message: "Ask an admin to give you access to a mailbox, then sign in again." })}</p>
-          <form method="post" action="/logout" className="mt-5">
+          <SignOutForm className="mt-5">
             <Button variant="outline" className="w-full">
               {t({ id: "menu.logout", message: "Log out" })}
             </Button>
-          </form>
+          </SignOutForm>
         </AuthCard>
       ),
     ]),
@@ -190,8 +200,11 @@ const app = defineApp([
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),
     route("/mb/:mailboxId/drafts", [requireUser, requireMailbox, DraftsPage]),
-    route("/mb/:mailboxId/thread/:threadId", [requireUser, requireMailbox, requireThread, ThreadPage]),
-    route("/mb/:mailboxId/:folder", [requireUser, requireMailbox, requireFolder, FolderPage]),
+    // The list and the open email share a layout, so the list stays while emails open beside it.
+    layout(MailLayout, [
+      route("/mb/:mailboxId/thread/:threadId", [requireUser, requireMailbox, requireThread, ThreadPage]),
+      route("/mb/:mailboxId/:folder", [requireUser, requireMailbox, requireFolder, FolderPage]),
+    ]),
 
     // Anything else: "Page not found" (signed in or not).
     route("/*", pageNotFound),

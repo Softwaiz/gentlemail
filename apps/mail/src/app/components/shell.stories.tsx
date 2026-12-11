@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { SwitcherGroup } from "@/lib/db";
 import type { UpdateNews } from "@/lib/updates";
-import { type ListItem, MessageList } from "./message-list";
+import { type ListItem, MailProvider } from "./mail-context";
+import { MessageList } from "./message-list";
 import { PageHeader, ShellView } from "./shell-view";
 
 /** Made-up mailboxes over two domains, one of them turned off. */
@@ -191,6 +192,7 @@ const threads: ListItem[] = [
   threadId: `t${n}`,
   folder: "inbox",
   who: who as string,
+  initials: (who as string).slice(0, 1),
   subject: subject as string,
   snippet: "Here are the figures you asked for. Let me know if anything looks off.",
   date: date as string,
@@ -202,6 +204,6 @@ const threads: ListItem[] = [
 
 /** The sidebar around the message list. Not yet the inbox page itself: mailbox.tsx isn't split, so its header and search are missing. */
 export const WithMessageList: Story = {
-  args: { bleed: true, children: <MessageList mailboxId="hello" folder="inbox" scope="thread" items={threads} /> },
+  args: { bleed: true, children: <MailProvider mailboxId="hello" folder="inbox" scope="thread" items={threads}><MessageList /></MailProvider> },
 };
 export const WithMessageListOnPhone: Story = { ...WithMessageList, globals: { viewport: { value: "phone" } } };

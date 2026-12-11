@@ -73,9 +73,12 @@ export const createListAction = serverAction([
     if (!name) return fail(t({ id: "lists.enter_name", message: "Give the list a name, such as Product updates." }));
     const id = newId();
     const at = now();
+    const first = !(await env.DB.prepare("SELECT 1 FROM lists LIMIT 1").first());
     await env.DB.prepare("INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(id, name, text(form, "description").slice(0, 1000), form.get("confirm") ? 1 : 0, at, at)
       .run();
+    // The instance's first list: its page congratulates instead of the notice.
+    if (first) return ok(undefined, { redirect: `/lists/${id}?first=1` });
     return ok(t({ id: "lists.created", message: "List created." }), { redirect: `/lists/${id}` });
   },
 ]);

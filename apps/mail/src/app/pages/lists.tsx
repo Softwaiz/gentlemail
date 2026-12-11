@@ -65,6 +65,7 @@ export async function ListPage(ri: RequestInfo) {
           options: verified.results.map((s) => ({ value: s.id, label: senderLabel(s) })),
           canChoose: ctx.user!.role === "admin",
         }}
+        first={url.searchParams.get("first") === "1"}
         subscribe={{ url: `${publicUrl() || url.origin}/l/${list.id}`, problem }}
       />
     </Shell>

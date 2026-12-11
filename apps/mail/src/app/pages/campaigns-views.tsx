@@ -10,9 +10,9 @@ import { CampaignMenu } from "@/app/components/campaign-menu";
 import { EmptyState, NoCampaignArt } from "@/app/components/empty-state";
 import { Pager } from "@/app/components/pager";
 import { Field } from "@/app/components/section";
+import { NameInput } from "@/app/components/ui/name-input";
 import { PageHeader } from "@/app/components/shell-view";
 import { Button } from "@/app/components/ui/button";
-import { Input } from "@/app/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import type { CampaignStatus, SendProblem } from "@/lib/campaigns";
 import { cn } from "@/lib/utils";
@@ -94,7 +94,7 @@ function NewCampaignDialog({ templates, big }: { templates: TemplateOption[]; bi
       wide
     >
       <Field label={t({ id: "campaigns.name", message: "Name" })} hint={t({ id: "campaigns.name_hint", message: "For your team only: subscribers never see it." })}>
-        <Input name="name" required autoFocus maxLength={120} placeholder={t({ id: "campaigns.name_placeholder", message: "December newsletter" })} />
+        <NameInput name="name" required autoFocus maxLength={120} placeholder={t({ id: "campaigns.name_placeholder", message: "December newsletter" })} />
       </Field>
       <fieldset className="grid gap-2">
         <legend className="mb-1.5 text-sm font-medium">{t({ id: "campaigns.start_from", message: "Start from" })}</legend>

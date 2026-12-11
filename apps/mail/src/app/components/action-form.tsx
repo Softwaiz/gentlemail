@@ -72,7 +72,7 @@ export function useServerAction<A extends unknown[], T>(
 export function FormError({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+    <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-2.5 text-sm font-medium text-destructive">
       {error}
     </p>
   );
@@ -205,6 +205,20 @@ export function ActionButton<A extends unknown[]>({
   );
 }
 
+/** "Type [name] to confirm", with the exact text in a box of its own, so it's clear where it starts and ends. A click selects all of it. */
+function TypeToConfirm({ text }: { text: string }) {
+  // The sentence in the reader's language, cut where the name goes.
+  const confirmText = "\u0000";
+  const [before, after = ""] = t({ id: "common.type_to_confirm", message: `Type ${confirmText} to confirm` }).split(confirmText);
+  return (
+    <span className="leading-7 font-normal">
+      {before}
+      <span className="rounded-md bg-foreground/10 box-decoration-clone px-1.5 py-0.5 font-semibold break-words text-foreground select-all">{text}</span>
+      {after}
+    </span>
+  );
+}
+
 /** Asks for confirmation before running a destructive server action. */
 export function ConfirmAction({
   trigger,
@@ -249,7 +263,7 @@ export function ConfirmAction({
         </AlertDialogHeader>
         {confirmText !== undefined && (
           <label className="grid gap-1.5 text-sm font-medium">
-            {t({ id: "common.type_to_confirm", message: `Type ${confirmText} to confirm` })}
+            <TypeToConfirm text={confirmText} />
             <input
               value={typed}
               onChange={(e) => setTyped(e.target.value)}

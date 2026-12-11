@@ -163,3 +163,16 @@ describe("mail that goes out stays in English", () => {
     await check(`On ${WHEN}, Ada`);
   });
 });
+
+test("dates are in the reader's time zone; in UTC, and saying so, while it isn't known", async () => {
+  await account("en");
+  try {
+    const { thread_id } = await db.prepare("SELECT thread_id FROM messages WHERE id = 'm1'").first();
+    const html = async (tz) => (await request(`/mb/mb1/thread/${thread_id}?f=inbox`, { headers: { Cookie: `${SIGNED_IN}${tz ? `; tz=${tz}` : ""}` } })).text();
+    assert.match(await html(), /18 Feb 2026, 11:06 UTC/);
+    assert.match(await html("Asia/Tokyo"), /18 Feb 2026, 20:06(?! UTC)/);
+    assert.match(await html("Not/AZone"), /18 Feb 2026, 11:06 UTC/);
+  } finally {
+    await account(null);
+  }
+});

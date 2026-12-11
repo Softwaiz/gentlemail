@@ -7,6 +7,7 @@ import { appName } from "@/app/components/brand";
 import { formatSecret, newTotpSecret, otpauthUri, qrDataUrl, replaceRecoveryCodes, verifySecondFactor } from "@/lib/mfa";
 import { now } from "@/lib/util";
 import { endConnections } from "@/lib/apikeys";
+import { forgetAllDevices } from "@/lib/notifications";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -80,16 +81,15 @@ export const disableMfaAction = serverAction([
 export const setRequireMfaAction = serverAction([
   adminOnly,
   async (_id: string, on: boolean): Promise<ActionResult> => {
+    // Required at once for everyone, this admin included: without their own, they'd be locked out of the page they're on.
+    if (on && !me().mfa) return fail(t({ id: "mfa.yours_first", message: "Set up two-step verification for yourself first, then require it for everyone." }));
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('require_mfa', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
       .bind(on ? "1" : "0")
       .run();
     return ok(
       on
-        ? me().mfa
-          ? t({ id: "mfa.required_now_others", message: "Two-step verification is now required. People without it set it up the next time they open a page." })
-          : t({ id: "mfa.required_now_you", message: "Two-step verification is now required, starting with you." })
+        ? t({ id: "mfa.required_now_others", message: "Two-step verification is now required. People without it set it up the next time they open a page." })
         : t({ id: "mfa.optional_now", message: "Two-step verification is now optional." }),
-      on && !me().mfa ? { redirect: "/account/security" } : undefined,
     );
   },
 ]);
@@ -102,10 +102,11 @@ export const resetUserMfaAction = serverAction([
     const user = await env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(userId).first<{ name: string }>();
     if (!user) return fail(t({ id: "errors.user_gone", message: "This user no longer exists." }));
     await env.DB.batch([...clearMfa(userId), env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId), ...endConnections(userId)]);
+    await forgetAllDevices(userId);
     return ok(
       t({
         id: "mfa.reset_done",
-        message: `Two-step verification reset for ${user.name}. They sign in with their password and set it up again; their assistants are disconnected.`,
+        message: `Two-step verification reset for ${user.name}. They sign in with their password and set it up again; their assistants are disconnected and their devices stop getting notifications.`,
       }),
     );
   },

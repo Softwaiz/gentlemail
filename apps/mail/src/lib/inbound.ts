@@ -4,6 +4,7 @@ import { campaignTag, isAutoReply, matchReply, recordReply } from "./campaign-re
 import { resolveThreadId } from "./threads";
 import { spamVerdict } from "./spam";
 import { emitCampaignReply, emitMessageEvent } from "./webhooks";
+import { notifyNewMessage } from "./notifications";
 import { type Addr, D1_TEXT_LIMIT, byteLength, makeSnippet, newId, now, rowText, stripBrackets } from "./util";
 
 
@@ -156,8 +157,9 @@ export async function handleInbound(message: ForwardableEmailMessage) {
     }
   }
 
-  // Spam doesn't wake up webhooks; everything that reaches the inbox does.
+  // Spam doesn't wake up webhooks or notifications; everything that reaches the inbox does.
   if (!spamFlag) {
     waitUntil(emitMessageEvent("message.received", id).catch((e) => console.error("webhook emit failed", e)));
+    waitUntil(notifyNewMessage(id).catch((e) => console.error("notifications failed", e)));
   }
 }

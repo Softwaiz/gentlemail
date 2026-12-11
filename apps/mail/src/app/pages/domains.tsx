@@ -186,7 +186,7 @@ export async function AdminDomainPage(ri: RequestInfo) {
                 <div className="min-w-0">
                   <div className="pt-0.5 text-sm font-medium">{s.title}</div>
                   {s.cmd ? (
-                    <pre className="mt-2 overflow-x-auto rounded-md bg-sidebar px-4 py-3 font-mono text-[12.5px] text-sidebar-foreground">
+                    <pre className="mt-2 overflow-x-auto rounded-xl bg-[#080b10] px-4 py-3 font-mono text-[12.5px] text-[#e6edf3] [color-scheme:dark] dark:bg-black/45">
                       <span className="text-lime select-none">$ </span>
                       {s.cmd}
                     </pre>

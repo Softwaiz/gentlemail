@@ -49,6 +49,8 @@ export async function startWorker(seed, { app = APP, bindings = {}, outbound, se
     r2Buckets: { MAIL_BUCKET: "test" },
     ...(outbound && { outboundService: outbound }),
     ...(serviceBindings && { serviceBindings }),
+    // Lets tests deliver mail to the Worker's email handler (POST /cdn-cgi/local/email).
+    unsafeTriggerHandlers: true,
     email: { send_email: [{ name: "EMAIL" }] },
     durableObjects: Object.fromEntries((config.durable_objects?.bindings ?? []).map((b) => [b.name, b.class_name])),
     ratelimits: Object.fromEntries((config.ratelimits ?? []).map((r) => [r.name, { namespace_id: r.namespace_id, simple: r.simple }])),

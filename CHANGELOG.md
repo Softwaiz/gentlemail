@@ -10,6 +10,28 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+## 0.12.0 (2026-12-11)
+
+### Added
+- Notifications on phones and computers, even when the webmail is closed. Turn them on from **Notifications** in the menu under your name, once on each device: Chrome, Edge, Firefox, Opera and Safari, on Android, Windows, Mac and Linux, and on an iPhone or iPad from the webmail added to the Home Screen. Each mailbox has its own choice (every new message, only important ones, or nothing), where important means a sender or domain on your list, a word of your list in the subject, or a reply in a conversation the mailbox wrote in. Quiet hours hold back everything but important mail, a conversation can be muted (**Mute**, above it), and the preview can be turned off so nothing shows on a locked screen. Notifications are sent by your Worker with Web Push, encrypted for each device: no third-party service, nothing for an admin to set up. Spam never notifies. Admins are told only about the mailboxes they're a member of, unless they choose others, and logging out turns notifications off on that device. An admin resetting someone's password or two-step verification turns them off on all of that person's devices. See [Notifications](https://gentlemail.dev/docs/guides/notifications/). ([#62](https://github.com/Softwaiz/gentlemail/pull/62))
+- The webmail can be installed as an app on a phone or computer. The number of unread messages shows in the browser tab and on the app's icon, and a mail list shows new mail as it comes, without reloading. ([#62](https://github.com/Softwaiz/gentlemail/pull/62))
+- **Message details**, from the ⓘ on a message or **⋮ → Message details**: who sent it and to whom, whether SPF, DKIM and DMARC passed when Cloudflare received it (only Cloudflare's own result counts, never one the sender wrote), and all its headers. Only people who can open the mailbox can read them. See [Spam and blocking](https://gentlemail.dev/docs/guides/spam/#checking-where-a-message-came-from). ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- **Ctrl+Enter** (**⌘+Enter** on a Mac) sends the message you're writing. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- A short burst of confetti when you make your first list and your first campaign. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+
+### Changed
+- Buttons follow one rule across the whole webmail: the main action of a screen or dialog is raised lime (**Save**, **Add user**…), a second action is soft and tinted (**Cancel**, **Send a test**), a quiet one is only text that tints under the pointer. ([#100](https://github.com/Softwaiz/gentlemail/pull/100))
+- The webmail has a new look, in light and dark, closer to the website: the new logo and Parkinsans titles; a grey frame with the inbox, the open email and its messages as cards on it; the list and the open email side by side, with selection, actions and folders that animate; drawings for empty folders; a new mailbox switcher and user menu; and a new sign-in, two-step, Security and AI-assistant access screens. Writing an email has a lighter window and formatting bar, a raised **Send** and a signature that fades when unticked. Notices have no outline, and code blocks are dark in both themes. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- Times in an email are shown in your own time zone. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- Admins set up two-step verification for themselves before they can require it for everyone, so they can't lock themselves out; **Admin → Users** shows **Set up yours** until they have. After setting it up from a link that sent you there, **Continue** appears only once the recovery codes are saved. See [Two-step verification](https://gentlemail.dev/docs/guides/two-step/#for-admins). ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+- The README shows screenshots of the new look. ([#99](https://github.com/Softwaiz/gentlemail/pull/99))
+
+### Fixed
+- The **Softwaiz** link at the bottom of the docs opens the company's website instead of its GitHub page. ([#97](https://github.com/Softwaiz/gentlemail/pull/97))
+
+### Upgrading
+- Migration `0021_notifications.sql` (devices and notification settings). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying. Until then, mail is received and conversations open as usual, but notifications can't be turned on. ([#62](https://github.com/Softwaiz/gentlemail/pull/62))
+
 ## 0.11.2 (2026-12-09)
 
 ### Changed

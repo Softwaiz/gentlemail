@@ -5,6 +5,7 @@ import { MessageCard } from "@/app/components/message-card";
 import { Pane, threadTitle } from "@/app/components/pane";
 import { MarkThreadRead, ThreadBar } from "@/app/components/thread-actions";
 import { IconButton } from "@/app/components/ui/icon-button";
+import { isThreadMuted } from "@/lib/notifications";
 import { MailFrame } from "@/app/components/mail-frame";
 import { draftItem } from "@/app/pages/drafts";
 import { ThreadDraft } from "@/app/pages/drafts-views";
@@ -55,6 +56,7 @@ export async function ThreadPage(ri: RequestInfo) {
   const last = msgs[msgs.length - 1];
   const lastIncoming = [...msgs].reverse().find((m) => m.direction === "in") ?? last;
   const drafts = await threadDrafts(user, mailbox.id, params.threadId);
+  const muted = await isThreadMuted(user.id, mailbox.id, params.threadId);
   const people = new Set(msgs.map((m) => m.from_addr.toLowerCase())).size;
   // Replies to campaigns: which campaign, and which subscriber wrote it.
   const replies = msgs.filter((m) => m.campaign_id);
@@ -72,7 +74,7 @@ export async function ThreadPage(ri: RequestInfo) {
   }
 
   return (
-    <Pane open key={params.threadId} label={t({ id: "mail.email", message: "Email" })} top={<ThreadBar folder={folder} />}>
+    <Pane open key={params.threadId} label={t({ id: "mail.email", message: "Email" })} top={<ThreadBar folder={folder} mute={{ mailboxId: mailbox.id, threadId: params.threadId, muted }} />}>
       <div className="flex w-full flex-1 flex-col px-1 md:px-0.5">
         <h1 className={threadTitle}>{last.subject || t({ id: "common.no_subject", message: "(no subject)" })}</h1>
         <p className="mt-1 mb-5 px-3 text-[13px] text-muted-foreground md:px-4">

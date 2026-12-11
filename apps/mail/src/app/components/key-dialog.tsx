@@ -57,16 +57,16 @@ const breakAfterAt = (text: string) => {
 /** Narrower on phones, where a name may wrap rather than be cut off (see row()). */
 /*
  * The access grids scroll both ways inside one box: the header row stays at the top, the name column stays on the
- * left (about 40% of the width, never narrower than 9.5rem) and the permission columns share the rest. Below their
+ * left (about 40% of the width, never narrower than 7rem, so that all three permissions show on most phones) and the permission columns share the rest. Below their
  * minimum width (a phone) the permissions scroll sideways under the names. Pinned cells need an opaque background.
  */
-const COLUMNS = "grid-cols-[minmax(9.5rem,2fr)_repeat(3,minmax(4.25rem,1fr))] min-w-[22.5rem]";
+const COLUMNS = "grid-cols-[minmax(7rem,2fr)_repeat(3,minmax(3.6rem,1fr))] min-w-[17.8rem]";
 const LIST_COLUMNS = "grid-cols-[minmax(9.5rem,2fr)_repeat(2,minmax(4.25rem,1fr))] min-w-[18rem]";
 const SCROLL_BOX = "scrollbar-thin overflow-auto overscroll-contain";
 /** A group's line (All mailboxes, a domain, All lists): a light fill, opaque so pinned cells hide what scrolls under. */
-const GROUP_BG = "bg-[color-mix(in_oklab,var(--color-muted)_40%,var(--color-background))]";
-const HEAD = "sticky top-0 z-20 border-b bg-background text-[11px] font-medium text-muted-foreground sm:text-xs";
-const PIN = "sticky left-0 z-10 self-stretch flex flex-col justify-center shadow-[inset_-1px_0_0_var(--color-border)]";
+const GROUP_BG = "bg-[color-mix(in_oklab,var(--color-foreground)_6%,var(--color-field))]";
+const HEAD = "sticky top-0 z-20 border-b border-foreground/8 bg-field text-[11px] font-medium text-muted-foreground sm:text-xs";
+const PIN = "sticky left-0 z-10 self-stretch flex flex-col justify-center shadow-[inset_-1px_0_0_color-mix(in_oklab,var(--color-foreground)_8%,transparent)]";
 
 /**
  * Read / Organize / Send per line: every mailbox, each domain (mailboxes added
@@ -133,8 +133,8 @@ export function AccessEditor({
     level: 0 | 1;
     hidden?: boolean;
   }) => (
-    <div key={target} className={cn("grid items-center", COLUMNS, level === 0 ? GROUP_BG : "bg-background", hidden && "hidden")}>
-      <div className={cn("min-w-0 py-2 pr-2", PIN, level === 0 ? cn(GROUP_BG, "pl-3") : "bg-background pl-5")}>
+    <div key={target} className={cn("grid items-center", COLUMNS, level === 0 ? GROUP_BG : "bg-field", hidden && "hidden")}>
+      <div className={cn("min-w-0 py-2 pr-2", PIN, level === 0 ? cn(GROUP_BG, "pl-3") : "bg-field pl-5")}>
         <div className={cn("text-sm [overflow-wrap:anywhere]", level === 0 && "font-medium")}>{breakAfterAt(title)}</div>
         {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
       </div>
@@ -155,16 +155,16 @@ export function AccessEditor({
           <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t({ id: "keys.filter_mailboxes", message: "Filter mailboxes" })} aria-label={t({ id: "keys.filter_mailboxes", message: "Filter mailboxes" })} className="pl-8" />
         </div>
       )}
-      <div className={cn("max-h-[45vh] rounded-md border", SCROLL_BOX)}>
+      <div className={cn("max-h-[45vh] rounded-xl bg-field", SCROLL_BOX)}>
         <div className={cn("grid", COLUMNS, HEAD)}>
-          <span className={cn(PIN, "bg-background py-1.5 pl-3")}>{t({ id: "keys.access", message: "Access to" })}</span>
+          <span className={cn(PIN, "bg-field py-1.5 pl-3")}>{t({ id: "keys.access", message: "Access to" })}</span>
           {PERMS.map(({ perm, label }) => (
             <span key={perm} className="py-1.5 text-center">
               {i18n._(label)}
             </span>
           ))}
         </div>
-        <div className={cn("divide-y", COLUMNS.split(" ").pop())}>
+        <div className={cn("divide-y divide-foreground/8", COLUMNS.split(" ").pop())}>
           {allowAll &&
             row({ target: "all", title: t({ id: "keys.all_mailboxes", message: "All mailboxes" }), hint: t({ id: "keys.every_mailbox_now_later", message: "Every mailbox, now and later" }), inherited: NONE, level: 0 })}
           {groups.map((g) => {
@@ -177,7 +177,7 @@ export function AccessEditor({
             const matches = (m: { address: string }) => !q || m.address.toLowerCase().includes(q);
             const groupHidden = !!q && !g.mailboxes.some(matches) && !g.domain?.name.toLowerCase().includes(q);
             return (
-              <div key={dKey || "other"} className={cn("divide-y", groupHidden && "hidden")}>
+              <div key={dKey || "other"} className={cn("divide-y divide-foreground/8", groupHidden && "hidden")}>
                 {g.domain ? (
                   row({
                     target: dKey,
@@ -228,8 +228,8 @@ export function ListAccessEditor({ lists, initial }: { lists: ListTarget[]; init
     { perm: "write" as const, name: "list_write", label: t({ id: "keys.write", message: "Write" }) },
   ];
   const row = (target: string, title: string, hint?: string) => (
-    <div key={target} className={cn("grid items-center", LIST_COLUMNS, target === "all" ? GROUP_BG : "bg-background")}>
-      <div className={cn("min-w-0 py-2 pr-2", PIN, target === "all" ? cn(GROUP_BG, "pl-3") : "bg-background pl-5")}>
+    <div key={target} className={cn("grid items-center", LIST_COLUMNS, target === "all" ? GROUP_BG : "bg-field")}>
+      <div className={cn("min-w-0 py-2 pr-2", PIN, target === "all" ? cn(GROUP_BG, "pl-3") : "bg-field pl-5")}>
         <div className={cn("text-sm [overflow-wrap:anywhere]", target === "all" && "font-medium")}>{title}</div>
         {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
       </div>
@@ -252,16 +252,16 @@ export function ListAccessEditor({ lists, initial }: { lists: ListTarget[]; init
   );
   return (
     <div className="grid gap-2">
-      <div className={cn("max-h-[30vh] rounded-md border", SCROLL_BOX)}>
+      <div className={cn("max-h-[30vh] rounded-xl bg-field", SCROLL_BOX)}>
         <div className={cn("grid", LIST_COLUMNS, HEAD)}>
-          <span className={cn(PIN, "bg-background py-1.5 pl-3")}>{t({ id: "keys.lists_access", message: "Lists" })}</span>
+          <span className={cn(PIN, "bg-field py-1.5 pl-3")}>{t({ id: "keys.lists_access", message: "Lists" })}</span>
           {perms.map(({ perm, label }) => (
             <span key={perm} className="py-1.5 text-center">
               {label}
             </span>
           ))}
         </div>
-        <div className={cn("divide-y", LIST_COLUMNS.split(" ").pop())}>
+        <div className={cn("divide-y divide-foreground/8", LIST_COLUMNS.split(" ").pop())}>
           {row("all", t({ id: "keys.all_lists", message: "All lists" }), t({ id: "keys.every_list_now_later", message: "Every list, now and later" }))}
           {lists.map((l) => row(`list:${l.id}`, l.name))}
         </div>

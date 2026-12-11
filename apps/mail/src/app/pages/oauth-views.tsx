@@ -1,4 +1,7 @@
+import { ShieldAlert } from "lucide-react";
 import { AccessEditor, type AccessTargets, ListAccessEditor } from "@/app/components/key-dialog";
+import { appName } from "@/app/components/brand";
+import { ConnectArt } from "@/app/components/connect-art";
 import { Button } from "@/app/components/ui/button";
 import { AuthCard } from "./auth-views";
 import { t } from "@lingui/core/macro";
@@ -14,8 +17,8 @@ export function AuthorizeView({ clientName, userEmail, targets, allowAll, lists,
   const shareable = shareableMail || !!lists;
   const strong = "font-medium text-foreground";
   return (
-    <AuthCard title={t({ id: "oauth.title", message: "Connect an assistant" })} err={err}>
-      <p className="text-sm leading-relaxed text-muted-foreground">
+    <AuthCard wide art={<ConnectArt from={clientName} to={appName()} />} title={t({ id: "oauth.title", message: "Connect an assistant" })} err={err}>
+      <p className="text-[15px] leading-relaxed text-muted-foreground">
         {shareableMail ? (
           <Trans id="oauth.intro">
             An app that calls itself <span className={strong}>“{clientName}”</span> wants to use mail as{" "}
@@ -31,10 +34,12 @@ export function AuthorizeView({ clientName, userEmail, targets, allowAll, lists,
         )}
       </p>
       {/* Anyone can register an app under any name, so the address is what to check. */}
-      <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-sm">
-        <div className="text-xs text-muted-foreground">{t({ id: "oauth.given_to", message: "If you allow it, access is given to" })}</div>
-        <div className="mt-1 break-all font-mono text-base font-semibold text-foreground">{dest.where}</div>
-        <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
+      <div className="mt-5 flex gap-3 rounded-xl bg-amber-500/12 p-4 text-sm">
+        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+        <div className="min-w-0">
+        <div className="text-[13px] text-muted-foreground">{t({ id: "oauth.given_to", message: "If you allow it, access is given to" })}</div>
+        <div className="mt-0.5 font-mono text-lg font-semibold break-all text-foreground">{dest.where}</div>
+        <div className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
           {dest.note}{" "}
           {dest.site
             ? t({
@@ -46,8 +51,9 @@ export function AuthorizeView({ clientName, userEmail, targets, allowAll, lists,
                 message: "The app picks its own name, so check this address instead. If you didn't just start connecting an assistant yourself, choose Cancel.",
               })}
         </div>
+        </div>
       </div>
-      <form method="post" className="mt-4 grid gap-4">
+      <form method="post" className="mt-6 grid gap-6">
         {params.map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
@@ -56,11 +62,11 @@ export function AuthorizeView({ clientName, userEmail, targets, allowAll, lists,
         {!shareable && (
           <p className="text-sm text-muted-foreground">{t({ id: "oauth.nothing", message: "You can't open any mailbox yet, so there is nothing to share. Ask an admin." })}</p>
         )}
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="submit" name="decision" value="allow" size="lg" disabled={!shareable}>
+        <div className="grid grid-cols-2 gap-3">
+          <Button type="submit" name="decision" value="allow" variant="raised" className="h-11 text-[15px]" disabled={!shareable}>
             {t({ id: "oauth.allow", message: "Allow" })}
           </Button>
-          <Button type="submit" name="decision" value="deny" size="lg" variant="outline">
+          <Button type="submit" name="decision" value="deny" variant="secondary" className="h-11 text-[15px]">
             {t({ id: "common.cancel", message: "Cancel" })}
           </Button>
         </div>

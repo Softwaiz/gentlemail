@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
+import { FirstTime } from "@/app/components/first-time";
 import { Shell } from "@/app/components/shell";
 import { missing } from "@/app/pages/errors";
 import { conditionsOf } from "@/lib/campaign-conditions";
@@ -106,6 +107,17 @@ export async function CampaignPage(ri: RequestInfo) {
   const firstList = lists.find((l) => chosen.includes(l.id));
   return (
     <Shell user={user} folder="campaigns">
+      <FirstTime
+        show={new URL(ri.request.url).searchParams.get("first") === "1"}
+        title={t({ id: "first.campaign_title", message: "You created your first campaign!" })}
+        hint={t({ id: "first.campaign_hint", message: `${c.name} is a draft: nothing goes out until you send it.` })}
+        steps={[
+          { title: t({ id: "first.step_create", message: "Create a campaign" }), hint: "" },
+          { title: t({ id: "first.step_write", message: "Write it" }), hint: t({ id: "first.step_write_hint", message: "The subject, the message, and a button if you want one." }) },
+          { title: t({ id: "first.step_send", message: "Choose who gets it, then send" }), hint: t({ id: "first.step_send_hint", message: "Pick one or more lists. You can send yourself a test first." }) },
+        ]}
+        next={{ label: t({ id: "first.write", message: "Start writing" }) }}
+      />
       <CampaignView
         status={c.status}
         problems={check.problems}

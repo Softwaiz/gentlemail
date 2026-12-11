@@ -1222,3 +1222,30 @@ describe("lists for assistants", () => {
     assert.match((await tool(key, "find_subscribers", { list_id: "l1" })).error, /No such list/);
   });
 });
+
+describe("requiring two-step verification", () => {
+  const required = async () => (await db.prepare("SELECT value FROM settings WHERE key = 'require_mfa'").first())?.value ?? null;
+  const set = (on) => action("security.ts", "setRequireMfaAction", "uAdmin", ["require_mfa", on]);
+
+  test("an admin without their own can't require it, so they aren't locked out; with it, they can", async () => {
+    assert.match(await set(true), /for yourself first/);
+    assert.equal(await required(), null);
+    await db.prepare("UPDATE users SET mfa_enabled_at = 1 WHERE id = 'uAdmin'").run();
+    try {
+      await set(true);
+      assert.equal(await required(), "1");
+      // Someone without it gets the setup on a screen of its own, which then leads to their mail.
+      const res = await request("/account/security", { headers: { Cookie: cookie("uMember") }, redirect: "manual" });
+      assert.equal(res.headers.get("location"), "/account/security?next=%2F");
+      const html = await (await request("/account/security?next=%2F", { headers: { Cookie: cookie("uMember") } })).text();
+      assert.match(html, /Your admin requires two-step verification/);
+      assert.match(html, /action="\/logout"/);
+      assert.doesNotMatch(html, /Not now/);
+      await set(false);
+      assert.equal(await required(), "0");
+    } finally {
+      await db.prepare("DELETE FROM settings WHERE key = 'require_mfa'").run();
+      await db.prepare("UPDATE users SET mfa_enabled_at = NULL WHERE id = 'uAdmin'").run();
+    }
+  });
+});

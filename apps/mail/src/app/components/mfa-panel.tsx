@@ -10,30 +10,22 @@ import {
 } from "@/app/actions/security";
 import { FormDialog, FormError, useServerAction } from "@/app/components/action-form";
 import { Button } from "@/app/components/ui/button";
-import { Input } from "@/app/components/ui/input";
+import { CodeInput } from "@/app/components/ui/code-input";
 import { Label } from "@/app/components/ui/label";
+import { StepNumber } from "@/app/components/ui/step-number";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 
 type Setup = { secret: string; qr: string; uri: string };
 
-const CodeInput = ({ id, recovery }: { id: string; recovery?: boolean }) => (
+const CodeField = ({ id, recovery }: { id: string; recovery?: boolean }) => (
   <div className="grid gap-1.5">
     <Label htmlFor={id}>
       {recovery
         ? t({ id: "mfa.code_or_recovery", message: "Code from your app, or a recovery code" })
         : t({ id: "mfa.code", message: "Code from your app" })}
     </Label>
-    <Input
-      id={id}
-      name="code"
-      required
-      autoComplete="one-time-code"
-      inputMode={recovery ? "text" : "numeric"}
-      maxLength={20}
-      placeholder="123456"
-      className="h-10 max-w-56 font-mono tracking-[0.2em]"
-    />
+    <CodeInput id={id} recovery={recovery} className="max-w-72" />
   </div>
 );
 
@@ -77,11 +69,11 @@ export function MfaPanel({
     return (
       <div className="grid gap-5">
         <div className="flex items-start gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lime/25 text-foreground dark:bg-lime/15 dark:text-lime">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-lime text-lime-ink">
             <ShieldCheck className="size-5" />
           </span>
           <div className="text-sm">
-            <div className="font-medium">
+            <div className="text-[15px] font-semibold">
               {enabledAt ? t({ id: "mfa.on_since", message: `On since ${enabledAt}` }) : t({ id: "mfa.on", message: "On" })}
             </div>
             <div className="text-muted-foreground">
@@ -94,7 +86,7 @@ export function MfaPanel({
         <div className="flex flex-wrap gap-2">
           <FormDialog
             trigger={
-              <Button variant="outline">
+              <Button variant="secondary">
                 <KeyRound /> {t({ id: "mfa.new_codes", message: "New recovery codes" })}
               </Button>
             }
@@ -107,10 +99,10 @@ export function MfaPanel({
             }}
             submitLabel={t({ id: "mfa.make_codes", message: "Make new codes" })}
           >
-            <CodeInput id="regen-code" />
+            <CodeField id="regen-code" />
           </FormDialog>
           <FormDialog
-            trigger={<Button variant="ghost" className="text-destructive hover:text-destructive">{t({ id: "mfa.turn_off", message: "Turn off" })}</Button>}
+            trigger={<Button variant="ghost-destructive">{t({ id: "mfa.turn_off", message: "Turn off" })}</Button>}
             title={t({ id: "mfa.turn_off_title", message: "Turn off two-step verification?" })}
             description={
               required
@@ -123,7 +115,7 @@ export function MfaPanel({
             action={disableMfaAction}
             submitLabel={t({ id: "mfa.turn_off", message: "Turn off" })}
           >
-            <CodeInput id="off-code" recovery />
+            <CodeField id="off-code" recovery />
           </FormDialog>
         </div>
       </div>
@@ -141,7 +133,7 @@ export function MfaPanel({
           })}
         </p>
         <div>
-          <Button onClick={() => start.run()} disabled={start.pending}>
+          <Button variant="raised" className="h-11 px-5" onClick={() => start.run()} disabled={start.pending}>
             <ShieldCheck /> {start.pending ? t({ id: "mfa.preparing", message: "Preparing…" }) : t({ id: "mfa.set_up", message: "Set up two-step verification" })}
           </Button>
         </div>
@@ -158,33 +150,47 @@ export function MfaPanel({
         confirm.run(new FormData(e.currentTarget));
       }}
     >
-      <ol className="grid gap-5 text-sm">
-        <li className="grid gap-3">
-          <span className="font-medium">{t({ id: "mfa.step_scan", message: "1. Scan this QR code with your authenticator app" })}</span>
-          <div className="flex flex-wrap items-start gap-5">
-            <img src={setup.qr} alt={t({ id: "mfa.qr_alt", message: "QR code for your authenticator app" })} width={180} height={180} className="rounded-md border bg-white p-1" />
-            <div className="grid max-w-xs gap-1.5 text-muted-foreground">
-              <span>{t({ id: "mfa.no_scan", message: "Can't scan it? Choose “Enter a setup key” in the app and type:" })}</span>
-              <code className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-[13px] break-all text-foreground select-all">{setup.secret}</code>
-              <span className="text-xs">
-                <Trans id="mfa.key_hint">
-                  Time-based, 6 digits. On a phone, you can also <a href={setup.uri} className="underline underline-offset-4">open it in your app</a>.
-                </Trans>
-              </span>
+      <ol className="grid gap-7 text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-300">
+        <li className="flex gap-3">
+          <StepNumber n={1} state="now" />
+          <div className="grid min-w-0 flex-1 gap-4 pt-0.5">
+            <span className="text-[15px] leading-6 font-semibold">{t({ id: "mfa.scan", message: "Scan this QR code with your authenticator app" })}</span>
+            <div className="flex flex-wrap items-start gap-5">
+              <img
+                src={setup.qr}
+                alt={t({ id: "mfa.qr_alt", message: "QR code for your authenticator app" })}
+                width={180}
+                height={180}
+                className="rounded-2xl bg-white p-2 shadow-[0_0_0_1px_#080b1014,0_4px_12px_#080b1014]"
+              />
+              <div className="grid max-w-xs min-w-40 flex-1 gap-2 text-[13px] text-muted-foreground">
+                <span>{t({ id: "mfa.no_scan", message: "Can't scan it? Choose “Enter a setup key” in the app and type:" })}</span>
+                <code className="rounded-lg bg-foreground/6 px-2.5 py-1.5 font-mono break-all text-foreground select-all">{setup.secret}</code>
+                <span>
+                  <Trans id="mfa.key_hint">
+                    Time-based, 6 digits. On a phone, you can also <a href={setup.uri} className="font-medium text-foreground underline underline-offset-4 hover:no-underline">open it in your app</a>.
+                  </Trans>
+                </span>
+              </div>
             </div>
           </div>
         </li>
-        <li className="grid gap-3">
-          <span className="font-medium">{t({ id: "mfa.step_code", message: "2. Enter the 6-digit code the app shows" })}</span>
-          <CodeInput id="setup-code" />
+        <li className="flex gap-3">
+          <StepNumber n={2} state="now" />
+          <div className="grid min-w-0 flex-1 gap-3 pt-0.5">
+            <label htmlFor="setup-code" className="text-[15px] leading-6 font-semibold">
+              {t({ id: "mfa.enter", message: "Enter the 6-digit code the app shows" })}
+            </label>
+            <CodeInput id="setup-code" aria-invalid={confirm.error ? true : undefined} className="max-w-72" />
+          </div>
         </li>
       </ol>
       <FormError error={confirm.error} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={confirm.pending}>
+      <div className="flex gap-2 pl-10">
+        <Button type="submit" variant="raised" className="h-11 px-5" disabled={confirm.pending}>
           {confirm.pending ? t({ id: "mfa.checking", message: "Checking…" }) : t({ id: "mfa.turn_on", message: "Turn on" })}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setSetup(null)}>
+        <Button type="button" variant="ghost" className="h-11" onClick={() => setSetup(null)}>
           {t({ id: "common.cancel", message: "Cancel" })}
         </Button>
       </div>
@@ -215,9 +221,10 @@ function RecoveryCodes({ codes, email, host, onDone }: { codes: string[]; email:
   };
 
   return (
-    <div className="grid gap-5">
+    // data-codes: the page hides its own way out until they're saved.
+    <div data-codes className="grid gap-5">
       <div>
-        <div className="text-sm font-medium">{t({ id: "mfa.save_codes", message: "Save your recovery codes" })}</div>
+        <div className="text-lg font-bold tracking-[-0.02em]">{t({ id: "mfa.save_codes", message: "Save your recovery codes" })}</div>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
           {t({
             id: "mfa.save_codes_body",
@@ -226,18 +233,19 @@ function RecoveryCodes({ codes, email, host, onDone }: { codes: string[]; email:
           })}
         </p>
       </div>
-      <ul className="grid max-w-md grid-cols-2 gap-x-6 gap-y-1.5 rounded-md border bg-muted/40 px-4 py-3 font-mono text-sm">
+      <ul className="grid max-w-md grid-cols-2 gap-x-6 gap-y-2 rounded-xl bg-field px-5 py-4 font-mono text-[15px] max-sm:px-4 max-sm:text-sm">
         {codes.map((c) => (
           <li key={c}>{c}</li>
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={download}>
+        <Button type="button" variant={saved ? "secondary" : "raised"} className="h-11" onClick={download}>
           <Download /> {t({ id: "mfa.download", message: "Download .txt" })}
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
+          className="h-11"
           onClick={() =>
             navigator.clipboard.writeText(codes.join("\n")).then(() => {
               setCopied(true);
@@ -247,7 +255,7 @@ function RecoveryCodes({ codes, email, host, onDone }: { codes: string[]; email:
         >
           {copied ? <Check /> : <Copy />} {copied ? t({ id: "common.copied", message: "Copied" }) : t({ id: "common.copy", message: "Copy" })}
         </Button>
-        <Button type="button" variant="ghost" disabled={!saved} onClick={onDone} title={saved ? undefined : t({ id: "mfa.save_first", message: "Download or copy them first" })}>
+        <Button type="button" variant={saved ? "raised" : "ghost"} className="h-11" disabled={!saved} onClick={onDone} title={saved ? undefined : t({ id: "mfa.save_first", message: "Download or copy them first" })}>
           {t({ id: "mfa.saved", message: "I've saved them" })}
         </Button>
       </div>

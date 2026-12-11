@@ -146,6 +146,8 @@ export function ComposeForm({
   const [theirs, setTheirs] = useState<(DraftFields & { version: number }) | null>(null);
   const [uploading, setUploading] = useState(0);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [mod, setMod] = useState("Ctrl+");
+  useEffect(() => setMod(/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl+"), []);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [discarding, setDiscarding] = useState(false);
 
@@ -448,7 +450,7 @@ export function ComposeForm({
   return (
     <form
       ref={form}
-      className={cn(variant === "panel" ? "flex min-h-0 flex-1 flex-col" : "overflow-hidden rounded-lg border bg-card")}
+      className={cn(variant === "panel" ? "flex min-h-0 flex-1 flex-col" : variant === "page" ? "overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_light-dark(#080b1012,#00000000)]" : "")}
       onSubmit={async (e) => {
         e.preventDefault();
         clearTimeout(timer.current);
@@ -467,6 +469,12 @@ export function ComposeForm({
       }}
       // Enter in a field (To, Subject…) must not send the message: only the Send button does.
       onKeyDown={(e) => {
+        // Ctrl+Enter (⌘+Enter on a Mac) sends, from anywhere in the message.
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          if (!pending && uploading === 0) e.currentTarget.requestSubmit();
+          return;
+        }
         if (e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.type !== "file") e.preventDefault();
       }}
     >
@@ -555,11 +563,11 @@ export function ComposeForm({
         </div>
       )}
       </div>
-      <div className={cn("flex flex-wrap items-center gap-3 border-t bg-muted/40 py-3", variant === "panel" ? "px-3" : "px-5")}>
+      <div className={cn("flex flex-wrap items-center gap-2 pt-2 pb-3", variant === "panel" ? "px-3" : "px-4")}>
         <Hint label={t({ id: "composer.attach", message: "Attach files" })}>
         <label
           className={cn(
-            "inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring/50",
+            "inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-[color,background-color,scale] hover:bg-foreground/8 hover:text-foreground focus-within:ring-2 focus-within:ring-ring/50 active:scale-95",
             // Only the icon in a panel: a circle, like the other icon buttons.
             variant === "panel" && "size-9 justify-center rounded-full p-0",
           )}
@@ -595,14 +603,16 @@ export function ComposeForm({
           disabled={discarding}
           onClick={() => (hasContent() ? setConfirmDiscard(true) : discard())}
           aria-label={t({ id: "composer.discard", message: "Discard" })}
-          className={cn("text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:text-destructive", variant === "panel" && "size-9 rounded-full px-0")}
+          className={cn("rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:text-destructive", variant === "panel" && "size-9 px-0")}
         >
           {variant === "panel" ? <Trash2 /> : t({ id: "composer.discard", message: "Discard" })}
         </Button>
         </Hint>
-        <Button type="submit" className={cn(variant === "panel" ? "min-w-24" : "min-w-28")} disabled={pending || uploading > 0}>
-          <Send /> {pending ? t({ id: "composer.sending", message: "Sending…" }) : t({ id: "composer.send", message: "Send" })}
-        </Button>
+        <Hint label={t({ id: "composer.send", message: "Send" })} keys={`${mod}Enter`}>
+          <Button type="submit" variant="raised" className="h-10 min-w-26 px-5" disabled={pending || uploading > 0}>
+            <Send /> {pending ? t({ id: "composer.sending", message: "Sending…" }) : t({ id: "composer.send", message: "Send" })}
+          </Button>
+        </Hint>
       </div>
       <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <AlertDialogContent>

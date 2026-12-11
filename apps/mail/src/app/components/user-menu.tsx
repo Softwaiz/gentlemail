@@ -13,7 +13,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
-import { THEME_COOKIE, THEMES, type Theme } from "@/lib/theme";
+import { Initials } from "@/app/components/ui/initials";
+import { MenuButton } from "@/app/components/ui/menu-button";
+import { initials } from "@/lib/util";
+import { FRAME, THEME_COOKIE, THEMES, type Theme } from "@/lib/theme";
 import { LOCALE_NAMES, LOCALES, type Locale, i18n } from "@/lib/i18n";
 import { setLanguageAction } from "@/app/actions/language";
 import { signOutNow } from "@/app/components/push";
@@ -42,6 +45,9 @@ async function applyLanguage(language: Locale | null) {
 /** Applies at once and is remembered for a year in this browser; the server reads it on the next page load. */
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
+  // The phone's status bar takes the frame's colour.
+  const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) m.content = dark ? FRAME.dark : FRAME.light;
   const secure = location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${THEME_COOKIE}=${theme}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
 }
@@ -53,21 +59,16 @@ export function UserMenu({ name, email, isAdmin, language }: { name: string; ema
   const logout = signOutNow;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-violet">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-lime text-[13px] font-bold text-lime-ink">
-          {name.slice(0, 1).toUpperCase()}
-        </span>
+      <DropdownMenuTrigger asChild>
+        <MenuButton className="w-full">
+        <Initials letters={initials(name)} tone="me" className="size-8" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold text-sidebar-foreground">{name}</span>
+          <span className="block truncate text-sm leading-5 font-semibold text-sidebar-foreground">{name}</span>
           <span className="block truncate text-xs text-sidebar-muted">{email}</span>
         </span>
+        </MenuButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <div className="truncate font-semibold">{name}</div>
-          <div className="truncate text-xs text-muted-foreground">{email}</div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
+      <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={12} className="w-(--radix-dropdown-menu-trigger-width) min-w-58">
         {isAdmin && (
           <DropdownMenuItem asChild>
             <a href="/admin">

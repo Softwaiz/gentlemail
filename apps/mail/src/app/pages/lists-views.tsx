@@ -12,6 +12,7 @@ import {
   updateSubscriberAction,
 } from "@/app/actions/lists";
 import { ActionButton, ConfirmAction, FormDialog } from "@/app/components/action-form";
+import { FirstTime } from "@/app/components/first-time";
 import { FormSelect } from "@/app/components/form-select";
 import { Field, Section } from "@/app/components/section";
 import { Pager } from "@/app/components/pager";
@@ -20,6 +21,7 @@ import { PageHeader } from "@/app/components/shell-view";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
+import { NameInput } from "@/app/components/ui/name-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { Textarea } from "@/app/components/ui/textarea";
 import type { SendingProblem } from "@/lib/list-pages";
@@ -171,7 +173,7 @@ function listFields(list?: { name: string; description: string; confirm: boolean
   return (
     <>
       <Field label={t({ id: "lists.name", message: "Name" })} hint={t({ id: "lists.name_hint", message: "People see it on the subscribe page and in every campaign's footer." })}>
-        <Input name="name" defaultValue={list?.name} required autoFocus maxLength={120} />
+        <NameInput name="name" defaultValue={list?.name} required autoFocus maxLength={120} />
       </Field>
       <Field label={t({ id: "lists.description", message: "Description" })} hint={t({ id: "lists.description_hint", message: "What subscribers get, and how often. Shown on the subscribe page." })}>
         <Textarea name="description" defaultValue={list?.description} rows={3} maxLength={1000} />
@@ -280,6 +282,8 @@ export type ListViewProps = {
   sender: SenderChoice;
   /** The public subscribe page, and why it can't take subscriptions if it can't. */
   subscribe: { url: string; problem: SendingProblem | null };
+  /** Just created, and the first one: congratulates. */
+  first?: boolean;
 };
 
 /** The form to paste on another site: it posts to the list's subscribe page. Its words are the reader's language. */
@@ -479,7 +483,7 @@ function FieldsSection({ listId, fields }: { listId: string; fields: ListField[]
 }
 
 /** A list: its counts, its subscribers (searched, filtered, a page at a time), its fields and settings. */
-export function ListView({ list, counts, fields, members, total, page, pageSize, q, status, languages, sender, subscribe }: ListViewProps) {
+export function ListView({ list, counts, fields, members, total, page, pageSize, q, status, languages, sender, subscribe, first }: ListViewProps) {
   const all = counts.subscribed + counts.pending + counts.unsubscribed + counts.bounced;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const href = (p: { q?: string; status?: MemberStatus | null; page?: number }) => {
@@ -493,10 +497,39 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
     return `/lists/${list.id}${s ? `?${s}` : ""}`;
   };
   const languageName = (code: string | null) => languages.find((l) => l.value === code)?.label ?? "";
+  const addForm = {
+    title: t({ id: "lists.add_subscriber", message: "Add subscriber" }),
+    description: t({ id: "lists.add_subscriber_hint", message: "They're subscribed at once, with no confirmation email." }),
+    action: addSubscriberAction,
+    submitLabel: t({ id: "lists.add", message: "Add" }),
+    wide: true,
+    children: (
+      <>
+        {subscriberFields(list.id, fields, languages)}
+        <ConfirmBox name="consent">
+          <span className="font-medium">{t({ id: "lists.consent", message: "This person agreed to receive this list" })}</span>
+          <span className="text-xs text-muted-foreground">
+            {t({ id: "lists.consent_hint", message: "For example by signing up in your product. Mailing people who never agreed gets your domain filtered as spam." })}
+          </span>
+        </ConfirmBox>
+      </>
+    ),
+  };
   const filters: (MemberStatus | null)[] = [null, "subscribed", "pending", "unsubscribed", "bounced"];
 
   return (
     <>
+      <FirstTime
+        show={!!first}
+        title={t({ id: "first.list_title", message: "You created your first list!" })}
+        hint={t({ id: "first.list_hint", message: `${list.name} is ready. Here is the way to your first campaign.` })}
+        steps={[
+          { title: t({ id: "first.step_list", message: "Create a list" }), hint: "" },
+          { title: t({ id: "first.step_people", message: "Add the people who agreed to receive it" }), hint: t({ id: "first.step_people_hint", message: "By hand, from a CSV file, or with the list's subscribe page." }) },
+          { title: t({ id: "first.step_campaign", message: "Write a campaign and send it to them" }), hint: t({ id: "first.step_campaign_hint", message: "In Campaigns, from a blank page or a ready template." }) },
+        ]}
+        next={{ label: t({ id: "first.add_people", message: "Add your first subscriber" }), form: addForm }}
+      />
       {/* One main action and ⋮ for the rest: on a phone the main one fills the width; from sm, both sit right of the title. */}
       <PageHeader
         className="sm:flex-nowrap"
@@ -511,20 +544,8 @@ export function ListView({ list, counts, fields, members, total, page, pageSize,
               <Plus /> {t({ id: "lists.add_subscriber", message: "Add subscriber" })}
             </Button>
           }
-          title={t({ id: "lists.add_subscriber", message: "Add subscriber" })}
-          description={t({ id: "lists.add_subscriber_hint", message: "They're subscribed at once, with no confirmation email." })}
-          action={addSubscriberAction}
-          submitLabel={t({ id: "lists.add", message: "Add" })}
-          wide
-        >
-          {subscriberFields(list.id, fields, languages)}
-          <ConfirmBox name="consent">
-            <span className="font-medium">{t({ id: "lists.consent", message: "This person agreed to receive this list" })}</span>
-            <span className="text-xs text-muted-foreground">
-              {t({ id: "lists.consent_hint", message: "For example by signing up in your product. Mailing people who never agreed gets your domain filtered as spam." })}
-            </span>
-          </ConfirmBox>
-        </FormDialog>
+          {...addForm}
+        />
         <ListMenu
           listId={list.id}
           listName={list.name}

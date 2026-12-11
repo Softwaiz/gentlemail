@@ -1,30 +1,16 @@
 "use client";
 
-import { Archive, Bell, BellOff, Inbox, Mail, OctagonAlert, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, Bell, BellOff, Inbox, Mail, OctagonAlert, ShieldCheck, Trash2, X } from "lucide-react";
 import { useEffect, useTransition } from "react";
-import { navigate } from "rwsdk/client";
 import { toast } from "sonner";
-import { type MailAction, markThreadRead, updateMessages } from "@/app/actions/mail";
+import { type MailAction, markThreadRead } from "@/app/actions/mail";
 import { muteThread } from "@/app/actions/notifications";
-import { Button } from "@/app/components/ui/button";
-import { cn } from "@/lib/utils";
+import { useMail } from "@/app/components/mail-context";
+import { movesFor } from "@/app/components/message-list";
+import { DropdownMenuItem } from "@/app/components/ui/dropdown-menu";
+import { IconButton } from "@/app/components/ui/icon-button";
+import { MoreMenu } from "@/app/components/ui/more-menu";
 import { t } from "@lingui/core/macro";
-
-function useMailAction(mailboxId: string) {
-  const [pending, start] = useTransition();
-  const run = (input: { ids: string[]; scope: "thread" | "message"; folder?: string; action: MailAction }, then?: string) =>
-    start(async () => {
-      try {
-        const r = await updateMessages({ mailboxId, ...input });
-        if (r && !r.ok) return void toast.error(r.error);
-        if (r?.message) toast.success(r.message);
-        if (then) await navigate(then);
-      } catch {
-        toast.error(t({ id: "common.failed_connection", message: "That didn't work. Check your connection and try again." }));
-      }
-    });
-  return { run, pending };
-}
 
 /**
  * Marks the conversation read once it's on screen, through a server action
@@ -41,10 +27,11 @@ export function MarkThreadRead({ mailboxId, threadId, folder }: { mailboxId: str
 }
 
 /**
+/**
  * Mutes or unmutes notifications for this conversation, for the person signed in only. The action's
  * re-render brings the new state back.
  */
-export function MuteButton({ mailboxId, threadId, muted, className }: { mailboxId: string; threadId: string; muted: boolean; className?: string }) {
+export function MuteButton({ mailboxId, threadId, muted }: { mailboxId: string; threadId: string; muted: boolean }) {
   const [pending, start] = useTransition();
   const toggle = () =>
     start(async () => {
@@ -57,73 +44,47 @@ export function MuteButton({ mailboxId, threadId, muted, className }: { mailboxI
       }
     });
   return (
-    <Button variant="ghost" size="sm" className={className} disabled={pending} aria-pressed={muted} onClick={toggle}>
+    <IconButton label={muted ? t({ id: "action.unmute", message: "Unmute" }) : t({ id: "action.mute", message: "Mute" })} aria-pressed={muted} disabled={pending} onClick={toggle}>
       {muted ? <BellOff /> : <Bell />}
-      {muted ? t({ id: "action.unmute", message: "Unmute" }) : t({ id: "action.mute", message: "Mute" })}
-    </Button>
+    </IconButton>
   );
 }
 
-/** Actions above a conversation. Moving it away returns to the folder. `muted` shows the Mute button (not in Sent, Spam or Trash). */
-export function ThreadToolbar({ mailboxId, threadId, folder, muted }: { mailboxId: string; threadId: string; folder: string; muted?: boolean }) {
-  const { run, pending } = useMailAction(mailboxId);
-  const back = `/mb/${mailboxId}/${folder}`;
-  const act = (action: MailAction, leave = true) => run({ ids: [threadId], scope: "thread", folder, action }, leave ? back : undefined);
-  const btn = "h-8 text-[13px] text-muted-foreground";
+/**
+ * Above the open email: back to the list (an arrow where the email covers it, a cross where it's beside
+ * it), and what can be done with the conversation. Without a folder, only the way back. `mute` shows
+ * Mute (only in Inbox and Archive).
+ */
+export function ThreadBar({ folder, mute }: { folder?: string; mute?: { mailboxId: string; threadId: string; muted: boolean } }) {
+  const { close, runOnOpen } = useMail();
+  const m = folder ? movesFor(folder) : null;
+  const act = (action: MailAction) => () => runOnOpen(action, folder!);
   return (
-    <div className={cn("flex flex-wrap items-center gap-1", pending && "pointer-events-none opacity-60")}>
-      {folder === "spam" ? (
-        <Button variant="ghost" size="sm" className={btn} onClick={() => act("inbox")}>
-          <ShieldCheck /> {t({ id: "action.not_spam", message: "Not spam" })}
-        </Button>
-      ) : (
-        folder !== "inbox" &&
-        folder !== "sent" && (
-          <Button variant="ghost" size="sm" className={btn} onClick={() => act("inbox")}>
-            <Inbox /> {t({ id: "action.to_inbox", message: "Move to inbox" })}
-          </Button>
-        )
-      )}
-      {folder !== "archive" && folder !== "sent" && folder !== "spam" && folder !== "trash" && (
-        <Button variant="ghost" size="sm" className={btn} onClick={() => act("archive")}>
-          <Archive /> {t({ id: "action.archive", message: "Archive" })}
-        </Button>
-      )}
-      {muted !== undefined && (folder === "inbox" || folder === "archive") && (
-        <MuteButton mailboxId={mailboxId} threadId={threadId} muted={muted} className={btn} />
-      )}
-      <Button variant="ghost" size="sm" className={btn} onClick={() => act("unread")}>
-        <Mail /> {t({ id: "action.mark_unread", message: "Mark unread" })}
-      </Button>
-      {(folder === "inbox" || folder === "archive") && (
-        <Button variant="ghost" size="sm" className={btn} onClick={() => act("spam")}>
-          <OctagonAlert /> {t({ id: "action.spam", message: "Spam" })}
-        </Button>
-      )}
-      {folder === "trash" || folder === "spam" ? (
-        <Button variant="ghost" size="sm" className={cn(btn, "text-destructive hover:text-destructive")} onClick={() => act("delete")}>
-          <Trash2 /> {t({ id: "action.delete_forever", message: "Delete forever" })}
-        </Button>
-      ) : (
-        <Button variant="ghost" size="sm" className={cn(btn, "text-destructive hover:text-destructive")} onClick={() => act("trash")}>
-          <Trash2 /> {t({ id: "action.trash", message: "Trash" })}
-        </Button>
+    <div className="flex h-14 items-center gap-1 px-2 md:px-4">
+      <IconButton label={t({ id: "thread.back", message: "Back to the list" })} onClick={close} className="xl:hidden">
+        <ArrowLeft className="size-5" />
+      </IconButton>
+      <IconButton label={t({ id: "thread.close", message: "Close" })} onClick={close} className="max-xl:hidden">
+        <X className="size-5" />
+      </IconButton>
+      <span className="flex-1" />
+      {m && (
+        <>
+          {m.notSpam && <IconButton label={t({ id: "action.not_spam", message: "Not spam" })} onClick={act("inbox")}><ShieldCheck /></IconButton>}
+          {m.inbox && <IconButton label={t({ id: "action.to_inbox", message: "Move to inbox" })} onClick={act("inbox")}><Inbox /></IconButton>}
+          {mute && (folder === "inbox" || folder === "archive") && <MuteButton {...mute} />}
+          {m.archive && <IconButton label={t({ id: "action.archive", message: "Archive" })} onClick={act("archive")}><Archive /></IconButton>}
+          {m.forever ? (
+            <IconButton danger label={t({ id: "action.delete_forever", message: "Delete forever" })} onClick={act("delete")}><Trash2 /></IconButton>
+          ) : (
+            <IconButton danger label={t({ id: "action.trash", message: "Trash" })} onClick={act("trash")}><Trash2 /></IconButton>
+          )}
+          <MoreMenu label={t({ id: "thread.more", message: "More" })}>
+            <DropdownMenuItem onSelect={act("unread")}><Mail /> {t({ id: "action.mark_unread", message: "Mark unread" })}</DropdownMenuItem>
+            {m.spam && <DropdownMenuItem onSelect={act("spam")}><OctagonAlert /> {t({ id: "action.spam", message: "Spam" })}</DropdownMenuItem>}
+          </MoreMenu>
+        </>
       )}
     </div>
-  );
-}
-
-export function StarButton({ mailboxId, messageId, starred }: { mailboxId: string; messageId: string; starred: boolean }) {
-  const { run, pending } = useMailAction(mailboxId);
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={pending}
-      className="text-muted-foreground"
-      onClick={() => run({ ids: [messageId], scope: "message", action: starred ? "unstar" : "star" })}
-    >
-      <Star className={cn(starred && "fill-violet text-violet")} /> {starred ? t({ id: "action.starred", message: "Starred" }) : t({ id: "action.star", message: "Star" })}
-    </Button>
   );
 }

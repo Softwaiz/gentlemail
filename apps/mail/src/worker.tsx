@@ -10,9 +10,10 @@ import {
 } from "@/app/api-lists";
 import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { render, route } from "rwsdk/router";
+import { layout, render, route } from "rwsdk/router";
 import { defineApp, requestInfo, type RequestInfo } from "rwsdk/worker";
 import type { I18n } from "@lingui/core";
+import { followRequestZone, zoneFrom } from "@/lib/timezone";
 import { chooseLocale, createI18n, followRequestI18n, isLocale, localeCookie, localeFromCookie } from "@/lib/i18n";
 
 import { Document } from "@/app/document";
@@ -35,7 +36,8 @@ import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
 import { sesHookHandler } from "@/app/ses-hook";
 import { attachmentHandler, bodyHandler, campaignImageHandler, openHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
-import { FolderPage, ThreadPage } from "@/app/pages/mailbox";
+import { FolderPage, MailLayout } from "@/app/pages/mail-layout";
+import { ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
 import { listMailboxesForUser } from "@/lib/db";
 import { handleInbound } from "@/lib/inbound";
@@ -81,6 +83,8 @@ export type AppContext = {
 
 // Translations follow the request being answered (lib/i18n.ts).
 followRequestI18n(() => requestInfo.ctx.i18n ?? createI18n("en"));
+// So do dates, in the reader's time zone (lib/timezone.ts).
+followRequestZone(() => zoneFrom(requestInfo.request.headers.get("Cookie")));
 
 async function home({ ctx }: RequestInfo) {
   const boxes = await listMailboxesForUser(ctx.user!);
@@ -196,8 +200,11 @@ const app = defineApp([
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),
     route("/mb/:mailboxId/drafts", [requireUser, requireMailbox, DraftsPage]),
-    route("/mb/:mailboxId/thread/:threadId", [requireUser, requireMailbox, requireThread, ThreadPage]),
-    route("/mb/:mailboxId/:folder", [requireUser, requireMailbox, requireFolder, FolderPage]),
+    // The list and the open email share a layout, so the list stays while emails open beside it.
+    layout(MailLayout, [
+      route("/mb/:mailboxId/thread/:threadId", [requireUser, requireMailbox, requireThread, ThreadPage]),
+      route("/mb/:mailboxId/:folder", [requireUser, requireMailbox, requireFolder, FolderPage]),
+    ]),
 
     // Anything else: "Page not found" (signed in or not).
     route("/*", pageNotFound),

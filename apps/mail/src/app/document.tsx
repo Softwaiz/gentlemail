@@ -1,11 +1,14 @@
 import { env } from "cloudflare:workers";
 import { requestInfo } from "rwsdk/worker";
-import { themeFrom } from "@/lib/theme";
+import { FRAME, themeFrom } from "@/lib/theme";
+import { zoneFrom } from "@/lib/timezone";
 import styles from "./styles.css?url";
 
+/** The theme cookie is read here, so the first paint already has the right colours. */
+const currentTheme = () => requestInfo.ctx.theme ?? themeFrom(requestInfo.request.headers.get("Cookie"));
+
 export const Document: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  // The theme cookie is read here, so the first paint already has the right colours.
-  <html lang={requestInfo.ctx.i18n?.locale ?? "en"} data-theme={requestInfo.ctx.theme ?? themeFrom(requestInfo.request.headers.get("Cookie"))}>
+  <html lang={requestInfo.ctx.i18n?.locale ?? "en"} data-theme={currentTheme()} data-tz={zoneFrom(requestInfo.request.headers.get("Cookie")) ?? undefined}>
     <head>
       <meta charSet="utf-8" />
       {/* Fields are 14px like the rest of the app. Safari on iPhone and iPad zooms into any field under 16px
@@ -19,7 +22,8 @@ export const Document: React.FC<{ children: React.ReactNode }> = ({ children }) 
             : "width=device-width, initial-scale=1"
         }
       />
-      <meta name="theme-color" content="#080b10" />
+      <meta name="theme-color" media="(prefers-color-scheme: light)" content={currentTheme() === "dark" ? FRAME.dark : FRAME.light} />
+      <meta name="theme-color" media="(prefers-color-scheme: dark)" content={currentTheme() === "light" ? FRAME.light : FRAME.dark} />
       <meta name="robots" content="noindex, nofollow" />
       <title>{env.APP_NAME || "Mail"}</title>
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

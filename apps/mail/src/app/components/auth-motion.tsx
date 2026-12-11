@@ -1,6 +1,6 @@
 "use client";
 
-import { MotionConfig, motion } from "motion/react";
+import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import type * as React from "react";
 
 /**
@@ -21,5 +21,31 @@ export function ShakeCard({ error, className, children }: { error?: string | nul
         {children}
       </motion.div>
     </MotionConfig>
+  );
+}
+
+/**
+ * Two letters under the card, like mail waiting. On arrival they slide out from behind it, once.
+ * Before JavaScript, or with reduced motion, they are already in place.
+ */
+export function LettersBehind() {
+  const still = useReducedMotion();
+  const letter = "absolute inset-0 -z-10 rounded-2xl";
+  const out = (delay: number) => ({ type: "spring" as const, duration: 0.8, bounce: 0.25, delay });
+  return (
+    <div aria-hidden="true" className="contents">
+      <motion.div
+        className={`${letter} bg-[light-dark(#d9dccf,#151c24)] shadow-[0_18px_40px_light-dark(#080b101a,#00000080)]`}
+        style={{ rotate: 5, x: 14, y: 10 }}
+        animate={still ? undefined : { rotate: [0, 5], x: [0, 14], y: [0, 10] }}
+        transition={out(0.2)}
+      />
+      <motion.div
+        className={`${letter} border-2 border-lime-edge bg-lime`}
+        style={{ rotate: -3, x: -8, y: 6 }}
+        animate={still ? undefined : { rotate: [0, -3], x: [0, -8], y: [0, 6] }}
+        transition={out(0.1)}
+      />
+    </div>
   );
 }

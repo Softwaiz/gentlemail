@@ -13,7 +13,7 @@ import { addSender, releaseSender } from "@/app/actions/add-sender";
 import { sesMessage } from "@/app/actions/ses-errors";
 import { normalizeEmail } from "@/lib/lists";
 import { type MailboxSending, mailboxSending } from "@/lib/route";
-import { checkDomain, senderByEmail } from "@/lib/senders";
+import { recheckDomain, senderByEmail } from "@/lib/senders";
 import { sesAccount, sesCredentials } from "@/lib/ses";
 import { forgetUpdateNews } from "@/lib/updates";
 import { isEmail, newId, now } from "@/lib/util";
@@ -99,7 +99,7 @@ async function senderFor(address: string, name: string): Promise<{ added: boolea
   if (!(await sesAccount())) return { error: t({ id: "route.needs_ses", message: "To send through Amazon SES, connect your SES account first." }) };
   const email = normalizeEmail(address);
   if (await senderByEmail(email)) return { added: false };
-  const r = await addSender(email, name.slice(0, 100));
+  const r = await addSender(email, name.slice(0, 100), true);
   // Added by someone else meanwhile: it's a sender, which is what's needed.
   if (!r.ok && !(await senderByEmail(email))) return { error: r.error };
   return { added: r.ok, problem: r.ok ? r.problem : null };
@@ -210,7 +210,7 @@ export const checkMailboxSending = serverAction([
     try {
       const creds = await sesCredentials();
       if (!creds) return fail(t({ id: "route.needs_ses", message: "To send through Amazon SES, connect your SES account first." }));
-      await checkDomain(creds, domainOf(mailbox.address).toLowerCase());
+      await recheckDomain(creds, domainOf(mailbox.address).toLowerCase());
     } catch (e) {
       return fail(sesMessage(e));
     }

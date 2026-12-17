@@ -8,7 +8,7 @@ import { sesMessage } from "@/app/actions/ses-errors";
 import { block, isBlocked, unblock } from "@/lib/do-not-send";
 import { normalizeEmail } from "@/lib/lists";
 import {
-  checkDomain,
+  recheckDomain,
   getSender,
   isSenderAddress,
   senderByEmail,
@@ -30,7 +30,12 @@ export const createSenderAction = serverAction([
     const email = normalizeEmail(text(form, "email"));
     const name = text(form, "name").replace(/\s+/g, " ").slice(0, 100);
     if (!isSenderAddress(email)) return fail(t({ id: "senders.bad_email", message: "Enter the From address, such as news@news.example.com." }));
-    if (await senderByEmail(email)) return fail(t({ id: "senders.exists", message: "This address is already a sender." }));
+    const existing = await senderByEmail(email);
+    if (existing?.for_mailbox) {
+      await env.DB.prepare("UPDATE senders SET for_mailbox = 0, name = ?, updated_at = ? WHERE id = ?").bind(name || existing.name, Date.now(), existing.id).run();
+      return ok(t({ id: "senders.shared", message: "Everyone with the Campaigns right can now send campaigns from this address." }));
+    }
+    if (existing) return fail(t({ id: "senders.exists", message: "This address is already a sender." }));
     const r = await addSender(email, name);
     if (!r.ok) return fail(r.error);
     const { problem } = r;
@@ -52,7 +57,7 @@ export const checkSenderAction = serverAction([
     try {
       const creds = await sesCredentials();
       if (!creds) return fail(notConnected());
-      const { status } = await checkDomain(creds, sender.domain);
+      const { status } = await recheckDomain(creds, sender.domain);
       return ok(
         status === "verified"
           ? t({ id: "senders.checked_verified", message: "Verified: this sender can send." })

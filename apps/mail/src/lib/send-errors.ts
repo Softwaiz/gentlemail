@@ -21,11 +21,14 @@ export function sendErrorKind(e: { kind: string; status?: number; type: string }
 /** Why a message took Cloudflare although its mailbox sends through SES. Kept in messages.fallback_reason. */
 export type FallbackReason = "not_connected" | "keys" | "paused" | "pending" | "unverified" | "sandbox" | "quota" | "rate" | "unavailable" | "too_large";
 
-export type RouteFailure = { retry: boolean; fallback: FallbackReason | null };
+/** `uncertain`: SES may have taken the message, so no other route may send it. */
+export type RouteFailure = { retry: boolean; fallback: FallbackReason | null; uncertain?: boolean };
 
 /** What to do about SES's error: try again (`retry`), then Cloudflare (`fallback`), or neither (null: refused for good). */
 export function routeFailure(e: { kind: string; status?: number; type: string; message: string }): RouteFailure {
   const to = (fallback: FallbackReason, retry = false) => ({ retry, fallback });
+  // Only 503 says it wasn't taken. After any other server error (a gateway that lost the answer) it may have been sent.
+  if ((e.status ?? 0) >= 500 && e.status !== 503) return { retry: false, fallback: null, uncertain: true };
   if (e.kind === "unreachable" || (e.status ?? 0) >= 500) return to("unavailable");
   if (e.kind === "keys" || e.kind === "permission") return to("keys");
   if (/AccountSuspended|SendingPaused/.test(e.type)) return to("paused");

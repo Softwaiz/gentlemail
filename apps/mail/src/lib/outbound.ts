@@ -9,6 +9,7 @@ import { emitMessageEvent } from "./webhooks";
 import {
   type Addr,
   D1_TEXT_LIMIT,
+  asciiAddress,
   byteLength,
   escapeHtml,
   formatAddr,
@@ -189,7 +190,7 @@ export async function sendMail(input: SendInput): Promise<string> {
   if (recipients.length > 50) throw new SendError("Maximum 50 recipients per email.");
   // Before any route: an address that bounced isn't tried again, through SES or through Cloudflare instead.
   if (mailbox.send_via === "ses") {
-    const blocked = await blockedAmong(recipients.map((a) => a.address));
+    const blocked = await blockedAmong(recipients.flatMap((a) => [a.address, asciiAddress(a.address)]));
     if (blocked.size) throw new SendError(`On the do-not-send list: ${[...blocked].join(", ")}`, "recipient_blocked");
   }
 

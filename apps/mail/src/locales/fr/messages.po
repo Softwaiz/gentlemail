@@ -144,13 +144,13 @@ msgstr "{0, plural, one {abonné} other {abonnés}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: to.length
-#: src/app/actions/campaign-sending.ts:51
+#: src/app/actions/campaign-sending.ts:53
 msgid "campaigns.test_sent"
 msgstr "{0, plural, one {Test envoyé à # adresse.} other {Test envoyé à # adresses.}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/actions/campaigns.ts:198
+#: src/app/actions/campaigns.ts:201
 msgid "campaigns.copy_name"
 msgstr "{0} (copie)"
 
@@ -199,7 +199,7 @@ msgstr "{0} supprimée."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/actions/campaigns.ts:212
+#: src/app/actions/campaigns.ts:215
 msgid "campaigns.deleted"
 msgstr "{0} supprimée."
 
@@ -237,13 +237,13 @@ msgstr "{0} n'est pas une adresse valide."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: num(n / 1024, 0)
-#: src/lib/util.ts:84
+#: src/lib/util.ts:96
 msgid "size.kb"
 msgstr "{0} Ko"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: num(n / 1024 / 1024, 1)
-#: src/lib/util.ts:85
+#: src/lib/util.ts:97
 msgid "size.mb"
 msgstr "{0} Mo"
 
@@ -432,7 +432,7 @@ msgid "lists.count_subscribed"
 msgstr "{n, plural, one {# abonné} other {# abonnés}}"
 
 #. js-lingui-explicit-id
-#: src/lib/util.ts:83
+#: src/lib/util.ts:95
 msgid "size.bytes"
 msgstr "{n} o"
 
@@ -494,7 +494,7 @@ msgid "keys.list_perms_help"
 msgstr "<0>Lire</0> : voir les listes et leurs abonnés. <1>Écrire</1> : ajouter, modifier et désabonner des personnes, par exemple depuis l'inscription à votre produit."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:131
+#: src/app/actions/campaigns.ts:134
 msgid "campaigns.pace_batch"
 msgstr "Un envoi compte entre 1 et {maxBatch} personnes : les admins fixent la limite."
 
@@ -550,7 +550,7 @@ msgid "ses.no_key_title"
 msgstr "Il manque un secret"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:35
+#: src/app/actions/campaign-sending.ts:37
 msgid "campaigns.test_too_many"
 msgstr "Un test part vers {TEST_MAX} adresses au plus."
 
@@ -659,8 +659,8 @@ msgid "admin.add_domain"
 msgstr "Ajouter un domaine"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:244
-#: src/app/pages/campaign-settings-views.tsx:247
+#: src/app/pages/campaign-settings-views.tsx:245
+#: src/app/pages/campaign-settings-views.tsx:248
 msgid "do_not_send.new"
 msgstr "Ajouter une adresse"
 
@@ -752,17 +752,17 @@ msgstr "Ajouter les personnes qui ont accepté de la recevoir"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: s.domain
-#: src/app/pages/campaign-settings-views.tsx:153
+#: src/app/pages/campaign-settings-views.tsx:154
 msgid "senders.add_records"
 msgstr "Ajoutez ces enregistrements chez le fournisseur DNS de {0}, puis vérifiez à nouveau. Une modification DNS peut prendre de quelques minutes à quelques heures."
 
 #. js-lingui-explicit-id
 #: src/app/components/mailbox-sending.tsx:105
 msgid "route.dns_hint"
-msgstr "Ajoutez-les là où se trouve le DNS de votre domaine. Dans Cloudflare, réglez les CNAME sur « DNS uniquement ». Gardez les enregistrements MX que vous avez déjà : ils reçoivent votre courrier."
+msgstr "Ajoutez-les là où se trouve le DNS de votre domaine. Dans Cloudflare, réglez les CNAME sur « DNS uniquement ». Gardez les enregistrements MX que vous avez déjà : ils reçoivent votre courrier. Si votre domaine a déjà un enregistrement DMARC (_dmarc), gardez-le et laissez celui-ci de côté : avec deux, aucun ne compte."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:250
+#: src/app/pages/campaign-settings-views.tsx:251
 msgid "do_not_send.add"
 msgstr "Ajouter à la liste"
 
@@ -798,7 +798,7 @@ msgid "signature.hint"
 msgstr "Ajoutée sous les nouveaux messages, les réponses et les transferts, logo compris. Vous pouvez la retirer de chaque message."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:236
+#: src/app/pages/campaign-settings-views.tsx:237
 msgid "do_not_send.reason_manual"
 msgstr "Ajoutée à la main"
 
@@ -819,17 +819,17 @@ msgid "admin.address"
 msgstr "Adresse"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:304
+#: src/app/pages/campaign-settings-views.tsx:305
 msgid "do_not_send.address"
 msgstr "Adresse"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:270
+#: src/app/pages/campaign-settings-views.tsx:271
 msgid "do_not_send.description"
 msgstr "Les adresses auxquelles rien n'est envoyé, sur aucune liste : elles ont rebondi définitivement, se sont plaintes, ou un admin les a ajoutées. Tout ce qui envoie les ignore."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:296
+#: src/app/pages/campaign-settings-views.tsx:297
 msgid "do_not_send.empty_hint"
 msgstr "Les adresses qui rebondissent définitivement ou se plaignent arrivent ici d'elles-mêmes. Vous pouvez en ajouter une à la main avec Ajouter une adresse."
 
@@ -975,7 +975,7 @@ msgid "route.why_unavailable"
 msgstr "Amazon SES n'a pas pu être joint"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:101
+#: src/app/actions/senders.ts:106
 msgid "senders.test_unavailable"
 msgstr "Impossible de joindre Amazon SES. Réessayez dans un instant."
 
@@ -986,7 +986,7 @@ msgstr "Impossible de joindre Amazon SES. Réessayez dans un instant."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: failed.message
-#: src/app/actions/campaign-sending.ts:48
+#: src/app/actions/campaign-sending.ts:50
 msgid "campaigns.test_failed"
 msgstr "Amazon SES ne l'a pas envoyé : {0}"
 
@@ -1036,7 +1036,7 @@ msgid "campaigns.stopped_ses"
 msgstr "Amazon SES n'est pas prêt à envoyer (non connecté, expéditeur non vérifié, ou compte suspendu par AWS). Reprenez une fois le problème réglé."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:47
+#: src/app/actions/campaign-sending.ts:49
 msgid "campaigns.test_not_connected"
 msgstr "Amazon SES n'est pas encore prêt : un admin le connecte et vérifie un expéditeur dans Campagnes → Réglages."
 
@@ -1061,7 +1061,7 @@ msgid "campaign_settings.ses_limits"
 msgstr "Les limites d'Amazon SES (sa cadence d'envoi et son quota sur 24 heures) sont respectées en plus de celles-ci."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:201
+#: src/app/pages/campaign-settings-views.tsx:202
 msgid "ses_reports.waiting_body"
 msgstr "Amazon SNS confirme l'abonnement en une minute environ. S'il reste en attente, vérifiez que ce GentleMail est joignable à son adresse, puis configurez à nouveau."
 
@@ -1295,12 +1295,12 @@ msgid "editor.bold"
 msgstr "Gras"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:184
+#: src/app/pages/campaign-settings-views.tsx:185
 msgid "ses_reports.title"
 msgstr "Rapports de rebonds et de plaintes"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:118
+#: src/app/actions/senders.ts:123
 msgid "senders.events_on"
 msgstr "Les rapports de rebonds et de plaintes sont actifs."
 
@@ -1310,7 +1310,7 @@ msgid "route.no_events"
 msgstr "Les rapports de rebond ne sont pas configurés : {problem}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:234
+#: src/app/pages/campaign-settings-views.tsx:235
 msgid "do_not_send.reason_bounce"
 msgstr "Rebond"
 
@@ -1352,7 +1352,7 @@ msgid "admin.made_takes_over_hint"
 msgstr "Tout seul, une fois les enregistrements trouvés."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:70
+#: src/app/actions/campaigns.ts:72
 msgid "campaigns.created"
 msgstr "Campagne créée."
 
@@ -1362,7 +1362,7 @@ msgid "errors.campaign_title"
 msgstr "Campagne introuvable"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:148
+#: src/app/actions/campaigns.ts:151
 msgid "campaigns.saved"
 msgstr "Campagne enregistrée."
 
@@ -1372,7 +1372,7 @@ msgid "campaign_settings.title"
 msgstr "Réglages des campagnes"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:331
+#: src/app/actions/campaigns.ts:334
 msgid "campaign_settings.saved"
 msgstr "Réglages des campagnes enregistrés."
 
@@ -1403,7 +1403,7 @@ msgid "shell.campaigns_item"
 msgstr "Campagnes"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:333
+#: src/app/pages/campaign-settings-views.tsx:334
 msgid "do_not_send.remove_body"
 msgstr "Les campagnes et les e-mails de confirmation pourront de nouveau l'atteindre. Elle reste en rebond sur les listes où elle était : la personne se réinscrit pour revenir sur l'une d'elles."
 
@@ -1463,7 +1463,7 @@ msgid "campaigns.cancel_menu"
 msgstr "Annuler l'envoi…"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:209
+#: src/app/actions/campaigns.ts:212
 msgid "campaigns.delete_sending"
 msgstr "Annulez la campagne avant de la supprimer."
 
@@ -1473,7 +1473,7 @@ msgid "campaigns.status_cancelled"
 msgstr "Annulée"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:109
+#: src/app/actions/campaign-sending.ts:112
 msgid "campaigns.cancelled_toast"
 msgstr "Annulée. Les personnes en attente ne la recevront pas."
 
@@ -1520,7 +1520,7 @@ msgstr "À vérifier"
 
 #. js-lingui-explicit-id
 #: src/app/components/mailbox-sending.tsx:118
-#: src/app/pages/campaign-settings-views.tsx:126
+#: src/app/pages/campaign-settings-views.tsx:127
 msgid "senders.check_again"
 msgstr "Vérifier à nouveau"
 
@@ -1553,7 +1553,7 @@ msgstr "Consultez votre boîte de réception"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: formatDate(s.checked_at, true)
-#: src/app/pages/campaign-settings-views.tsx:121
+#: src/app/pages/campaign-settings-views.tsx:122
 msgid "senders.checked_at"
 msgstr "vérifié {0}"
 
@@ -1598,7 +1598,7 @@ msgid "switcher.choose"
 msgstr "Choisir une boîte mail"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:113
+#: src/app/actions/campaigns.ts:115
 msgid "campaigns.reply_not_yours"
 msgstr "Choisissez pour les réponses une boîte que vous pouvez ouvrir."
 
@@ -1618,7 +1618,7 @@ msgid "campaigns.image_choose"
 msgstr "Choisir une image"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:164
+#: src/app/actions/campaigns.ts:167
 msgid "campaigns.image_none"
 msgstr "Choisissez d'abord une image."
 
@@ -1660,7 +1660,7 @@ msgid "first.step_send"
 msgstr "Choisir les destinataires, puis envoyer"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:40
+#: src/app/actions/campaign-sending.ts:42
 #: src/app/pages/campaigns-views.tsx:195
 msgid "campaigns.problem_sender"
 msgstr "Choisissez de qui elle part : un expéditeur vérifié dans Amazon SES."
@@ -1768,7 +1768,7 @@ msgid "segments.how"
 msgstr "Comparaison"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:235
+#: src/app/pages/campaign-settings-views.tsx:236
 msgid "do_not_send.reason_complaint"
 msgstr "Plainte"
 
@@ -2147,7 +2147,7 @@ msgid "lists.description"
 msgstr "Description"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:307
+#: src/app/pages/campaign-settings-views.tsx:308
 msgid "do_not_send.detail"
 msgstr "Détail"
 
@@ -2240,7 +2240,7 @@ msgid "domains.dns_status"
 msgstr "État DNS"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:269
+#: src/app/pages/campaign-settings-views.tsx:270
 #: src/app/pages/campaign-settings.tsx:34
 msgid "do_not_send.title"
 msgstr "Ne pas envoyer"
@@ -2340,7 +2340,7 @@ msgid "campaigns.duplicate"
 msgstr "Dupliquer"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:200
+#: src/app/actions/campaigns.ts:203
 msgid "campaigns.duplicated"
 msgstr "Dupliquée : voici le nouveau brouillon."
 
@@ -2413,7 +2413,7 @@ msgid "campaigns.var_email"
 msgstr "E-mail"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:252
+#: src/app/pages/campaign-settings-views.tsx:253
 msgid "do_not_send.email"
 msgstr "Adresse e-mail"
 
@@ -2468,12 +2468,12 @@ msgid "admin.enter_valid_login_email"
 msgstr "Saisissez un e-mail de connexion valide."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:132
+#: src/app/actions/senders.ts:137
 msgid "do_not_send.bad_email"
 msgstr "Saisissez une adresse e-mail."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:34
+#: src/app/actions/campaign-sending.ts:36
 msgid "campaigns.test_invalid"
 msgstr "Saisissez une ou plusieurs adresses email valides."
 
@@ -2559,6 +2559,11 @@ msgstr "Tout le monde"
 #: src/app/components/campaign-conditions.tsx:76
 msgid "segments.everyone"
 msgstr "Tout le monde sur ces listes."
+
+#. js-lingui-explicit-id
+#: src/app/actions/senders.ts:36
+msgid "senders.shared"
+msgstr "Toutes les personnes qui ont le droit Campagnes peuvent maintenant envoyer des campagnes depuis cette adresse."
 
 #. js-lingui-explicit-id
 #: src/app/components/campaign-defaults.tsx:34
@@ -2861,8 +2866,8 @@ msgid "campaigns.problem_subject"
 msgstr "Donnez un objet à chaque version."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:63
-#: src/app/actions/campaigns.ts:101
+#: src/app/actions/campaigns.ts:65
+#: src/app/actions/campaigns.ts:103
 msgid "campaigns.enter_name"
 msgstr "Donnez un nom à la campagne, comme Newsletter de décembre."
 
@@ -2900,12 +2905,12 @@ msgid "campaigns.header_image"
 msgstr "Image d'en-tête"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:175
+#: src/app/actions/campaigns.ts:178
 msgid "campaigns.image_added"
 msgstr "Image d'en-tête ajoutée."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:189
+#: src/app/actions/campaigns.ts:192
 msgid "campaigns.image_removed"
 msgstr "Image d'en-tête retirée."
 
@@ -3059,6 +3064,11 @@ msgstr "Import en cours…"
 #: src/app/pages/lists-views.tsx:529
 msgid "first.step_campaign_hint"
 msgstr "Dans Campagnes, à partir d’une page vide ou d’un modèle prêt à l’emploi."
+
+#. js-lingui-explicit-id
+#: src/app/pages/campaign-settings-views.tsx:121
+msgid "senders.for_mailbox"
+msgstr "dans les campagnes, seulement pour les personnes qui peuvent ouvrir cette boîte mail"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: spamReason(m.spam_reason)
@@ -3352,7 +3362,7 @@ msgid "list_page.leave_title"
 msgstr "Quitter {0} ?"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:132
+#: src/app/actions/campaigns.ts:135
 msgid "campaigns.pace_interval"
 msgstr "Laissez au moins {minInterval} minutes entre deux envois : les admins fixent la limite."
 
@@ -3455,7 +3465,7 @@ msgid "errors.lists_restricted_body"
 msgstr "Les listes et les campagnes sont ouvertes aux admins et aux personnes qu'un admin autorise. Demandez l'accès à un admin."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:140
+#: src/app/pages/campaign-settings-views.tsx:141
 msgid "senders.remove_body"
 msgstr "Les listes qui l'utilisent n'ont plus d'expéditeur tant que vous n'en choisissez pas un autre. S'il est le dernier expéditeur de son domaine et que GentleMail a ajouté ce domaine à SES, le domaine est aussi retiré de SES."
 
@@ -4010,7 +4020,7 @@ msgid "verify.recovery_hint"
 msgstr "Pas d'accès à votre application ? Tapez l'un de vos codes de secours (comme <0>abcde-23456</0>) dans la même case. Chacun fonctionne une fois."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:291
+#: src/app/pages/campaign-settings-views.tsx:292
 msgid "do_not_send.no_match"
 msgstr "Aucune adresse ne correspond à cette recherche."
 
@@ -4026,7 +4036,7 @@ msgid "connections.none"
 msgstr "Aucun assistant connecté pour l'instant."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:248
+#: src/app/pages/campaign-settings-views.tsx:249
 msgid "do_not_send.new_hint"
 msgstr "Aucune campagne ni aucun e-mail de confirmation ne lui est envoyé, sur aucune liste."
 
@@ -4190,7 +4200,7 @@ msgid "settings.blocked_none"
 msgstr "Personne n'est bloqué."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:295
+#: src/app/pages/campaign-settings-views.tsx:296
 msgid "do_not_send.empty_title"
 msgstr "Personne n'est sur la liste."
 
@@ -4205,7 +4215,7 @@ msgid "lists.no_match"
 msgstr "Personne ne correspond."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:67
+#: src/app/actions/campaign-sending.ts:70
 #: src/app/pages/campaigns-views.tsx:191
 msgid "campaigns.problem_recipients"
 msgstr "Personne sur ces listes ne peut encore la recevoir."
@@ -4295,7 +4305,7 @@ msgstr "Non enregistré, nouvel essai en cours"
 #. js-lingui-explicit-id
 #: src/app/actions/mail.ts:37
 msgid "errors.message_rejected"
-msgstr "Non envoyé : Amazon SES a refusé ce message. Le plus souvent, c'est une pièce jointe d'un type qu'il n'accepte pas."
+msgstr "Non envoyé : Amazon SES a refusé ce message. La raison habituelle est une adresse ou un type de pièce jointe qu'il n'accepte pas."
 
 #. js-lingui-explicit-id
 #: src/app/actions/mail.ts:35
@@ -4308,7 +4318,7 @@ msgid "lists.language_none"
 msgstr "Non définie"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:196
+#: src/app/pages/campaign-settings-views.tsx:197
 msgid "ses_reports.off"
 msgstr "Non configurés"
 
@@ -4341,12 +4351,12 @@ msgstr "Envoi incertain : l'envoi a été interrompu entre la remise à Amazon S
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:221
-#: src/app/actions/senders.ts:61
+#: src/app/actions/senders.ts:66
 msgid "senders.checked_pending"
 msgstr "Pas encore vérifié. Une modification DNS peut prendre du temps ; vérifiez à nouveau plus tard."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:255
+#: src/app/pages/campaign-settings-views.tsx:256
 msgid "do_not_send.note"
 msgstr "Note"
 
@@ -4376,7 +4386,7 @@ msgid "route.cloudflare_hint"
 msgstr "Rien à configurer chez Amazon. 3 000 e-mails par mois inclus dans Workers Paid, puis 0,35 $ les 1 000."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:135
+#: src/app/actions/senders.ts:140
 msgid "do_not_send.added"
 msgstr "Plus rien ne sera envoyé à cette adresse."
 
@@ -4522,7 +4532,7 @@ msgid "admin.on"
 msgstr "Activée"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:193
+#: src/app/pages/campaign-settings-views.tsx:194
 msgid "ses_reports.on"
 msgstr "Actifs"
 
@@ -4740,7 +4750,7 @@ msgid "campaigns.button_hint"
 msgstr "Facultatif : un bouton après le message."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:255
+#: src/app/pages/campaign-settings-views.tsx:256
 msgid "do_not_send.note_hint"
 msgstr "Facultatif : pourquoi, pour les autres admins."
 
@@ -4831,7 +4841,7 @@ msgid "ses.status_paused"
 msgstr "Suspendu par AWS"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:83
+#: src/app/actions/campaign-sending.ts:86
 msgid "campaigns.paused_toast"
 msgstr "En pause. Personne d'autre ne la reçoit jusqu'à la reprise."
 
@@ -5069,7 +5079,7 @@ msgid "campaigns.ready"
 msgstr "Prête à être envoyée."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:305
+#: src/app/pages/campaign-settings-views.tsx:306
 msgid "do_not_send.reason"
 msgstr "Raison"
 
@@ -5145,8 +5155,8 @@ msgid "admin.remove"
 msgstr "Retirer"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:136
-#: src/app/pages/campaign-settings-views.tsx:144
+#: src/app/pages/campaign-settings-views.tsx:137
+#: src/app/pages/campaign-settings-views.tsx:145
 msgid "senders.remove"
 msgstr "Retirer"
 
@@ -5163,7 +5173,7 @@ msgstr "Retirer"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: r.email
-#: src/app/pages/campaign-settings-views.tsx:327
+#: src/app/pages/campaign-settings-views.tsx:328
 msgid "do_not_send.remove_address"
 msgstr "Retirer {0}"
 
@@ -5187,7 +5197,7 @@ msgstr "Retirer {0} ?"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: s.email
-#: src/app/pages/campaign-settings-views.tsx:139
+#: src/app/pages/campaign-settings-views.tsx:140
 msgid "senders.remove_title"
 msgstr "Retirer {0} ?"
 
@@ -5213,8 +5223,8 @@ msgid "domains.remove_domain"
 msgstr "Retirer le domaine"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:319
-#: src/app/pages/campaign-settings-views.tsx:337
+#: src/app/pages/campaign-settings-views.tsx:320
+#: src/app/pages/campaign-settings-views.tsx:338
 msgid "do_not_send.remove"
 msgstr "Retirer de la liste"
 
@@ -5270,7 +5280,7 @@ msgid "admin.remove_user"
 msgstr "Retirer l'utilisateur"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:144
+#: src/app/actions/senders.ts:149
 msgid "do_not_send.removed"
 msgstr "Retirée de la liste « Ne pas envoyer »."
 
@@ -5414,12 +5424,12 @@ msgid "campaigns.resume"
 msgstr "Reprendre"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:98
+#: src/app/actions/campaign-sending.ts:101
 msgid "campaigns.resumed_toast"
 msgstr "Reprise."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:97
+#: src/app/actions/campaign-sending.ts:100
 msgid "campaigns.resumed_scheduled_toast"
 msgstr "Reprise. Elle commence à l'heure choisie."
 
@@ -5640,7 +5650,7 @@ msgid "campaigns.status_scheduled"
 msgstr "Programmée"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:71
+#: src/app/actions/campaign-sending.ts:74
 msgid "campaigns.scheduled_toast"
 msgstr "Programmée. Elle démarre à l'heure choisie."
 
@@ -5655,12 +5665,12 @@ msgid "mailbox.search_title"
 msgstr "Recherche"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:284
+#: src/app/pages/campaign-settings-views.tsx:285
 msgid "do_not_send.search"
 msgstr "Rechercher des adresses"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:285
+#: src/app/pages/campaign-settings-views.tsx:286
 msgid "do_not_send.search_placeholder"
 msgstr "Rechercher par adresse"
 
@@ -5768,7 +5778,7 @@ msgid "keys.send"
 msgstr "Envoyer"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:130
+#: src/app/pages/campaign-settings-views.tsx:131
 msgid "senders.send_test"
 msgstr "Envoyer un test"
 
@@ -5814,7 +5824,7 @@ msgstr "Envoyer cette campagne"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: r.email
-#: src/app/pages/campaign-settings-views.tsx:332
+#: src/app/pages/campaign-settings-views.tsx:333
 msgid "do_not_send.remove_title"
 msgstr "Envoyer de nouveau à {0} ?"
 
@@ -5830,17 +5840,17 @@ msgid "lists.sender"
 msgstr "Expéditeur"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:41
+#: src/app/actions/senders.ts:46
 msgid "senders.created"
 msgstr "Expéditeur ajouté. Ajoutez ses enregistrements DNS, puis vérifiez à nouveau."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:37
+#: src/app/actions/senders.ts:42
 msgid "senders.created_no_events"
 msgstr "Expéditeur ajouté. Les rapports de rebonds ne sont pas configurés : {problem}"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:40
+#: src/app/actions/senders.ts:45
 msgid "senders.created_verified"
 msgstr "Expéditeur ajouté. Son domaine est déjà vérifié dans SES."
 
@@ -5867,7 +5877,7 @@ msgid "done.sender_removed"
 msgstr "Expéditeur retiré de la liste."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:78
+#: src/app/actions/senders.ts:83
 msgid "senders.removed"
 msgstr "Expéditeur retiré."
 
@@ -5910,7 +5920,7 @@ msgid "errors.sending_disabled"
 msgstr "L'envoi depuis {0} est désactivé."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:72
+#: src/app/actions/campaign-sending.ts:75
 msgid "campaigns.started_toast"
 msgstr "L'envoi a commencé."
 
@@ -5997,12 +6007,12 @@ msgid "senders.events_no_https"
 msgstr "SES ne peut envoyer ses rapports qu'à une adresse https. Réglez PUBLIC_URL sur l'adresse https de ce GentleMail, puis configurez à nouveau les rapports."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:103
+#: src/app/actions/senders.ts:108
 msgid "senders.test_not_ready"
 msgstr "SES ne peut pas encore envoyer depuis cet expéditeur : vérifiez qu'il est vérifié et que l'envoi n'est pas suspendu pour le compte."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:60
+#: src/app/actions/senders.ts:65
 msgid "senders.checked_failed"
 msgstr "SES ne trouve pas les enregistrements DKIM. Vérifiez-les chez votre fournisseur DNS."
 
@@ -6012,7 +6022,7 @@ msgid "route.why_sandbox"
 msgstr "SES n'a pas vérifié une adresse, comme dans son bac à sable"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:100
+#: src/app/actions/senders.ts:105
 msgid "senders.test_throttled"
 msgstr "SES a atteint son débit d'envoi ou son quota quotidien. Réessayez plus tard."
 
@@ -6023,12 +6033,12 @@ msgstr "Les clés SES sont chiffrées avec le secret SETTINGS_KEY, que ce Gentle
 
 #. js-lingui-explicit-id
 #. placeholder {0}: r.message
-#: src/app/actions/senders.ts:104
+#: src/app/actions/senders.ts:109
 msgid "senders.test_rejected"
 msgstr "SES a refusé l'e-mail : {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:202
+#: src/app/pages/campaign-settings-views.tsx:203
 msgid "ses_reports.body"
 msgstr "SES informe GentleMail des rebonds et des plaintes via Amazon SNS. Une adresse qui rebondit définitivement ou se plaint va sur la liste « Ne pas envoyer » et est marquée en rebond sur toutes les listes."
 
@@ -6053,12 +6063,12 @@ msgid "security.required_back"
 msgstr "Configurez-la ci-dessous ; vous reviendrez ensuite là où vous étiez."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:214
+#: src/app/pages/campaign-settings-views.tsx:215
 msgid "ses_reports.set_up"
 msgstr "Configurer"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:214
+#: src/app/pages/campaign-settings-views.tsx:215
 msgid "ses_reports.again"
 msgstr "Configurer à nouveau"
 
@@ -6088,7 +6098,7 @@ msgid "admin.set_up_yours"
 msgstr "Configurer la vôtre"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:119
+#: src/app/actions/senders.ts:124
 msgid "senders.events_waiting"
 msgstr "Configuré. Les rapports commencent dès qu'Amazon SNS confirme l'abonnement, en général en moins d'une minute."
 
@@ -6302,7 +6312,7 @@ msgid "campaigns.preview_sample"
 msgstr "Quelqu'un sans informations (valeurs par défaut)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:253
+#: src/app/pages/campaign-settings-views.tsx:254
 msgid "do_not_send.email_placeholder"
 msgstr "someone@example.com"
 
@@ -6536,7 +6546,7 @@ msgid "campaigns.step_test"
 msgstr "Test"
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:98
+#: src/app/actions/senders.ts:103
 msgid "senders.test_sent"
 msgstr "E-mail de test envoyé à {to}."
 
@@ -6649,7 +6659,7 @@ msgid "oauth.broken"
 msgstr "La demande de connexion de l'application est incorrecte ({detail}). Rien n'a été partagé. Prévenez ses créateurs, ou essayez une autre application."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:80
+#: src/app/actions/campaigns.ts:82
 msgid "campaigns.button_url_invalid"
 msgstr "Le lien du bouton doit être une adresse web commençant par https://."
 
@@ -6669,17 +6679,17 @@ msgid "errors.send_uncertain"
 msgstr "La connexion à Amazon SES a été coupée : ce message est peut-être parti. Vérifiez auprès d'un destinataire avant de le renvoyer."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:320
+#: src/app/actions/campaigns.ts:323
 msgid "campaign_settings.batch_invalid"
 msgstr "L'envoi par défaut ne peut pas dépasser l'envoi le plus grand."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:106
+#: src/app/actions/campaigns.ts:108
 msgid "campaigns.default_missing"
 msgstr "La langue par défaut a besoin de sa propre version."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:321
+#: src/app/actions/campaigns.ts:324
 msgid "campaign_settings.interval_invalid"
 msgstr "L'attente par défaut ne peut pas être plus courte que l'attente la plus courte."
 
@@ -6744,7 +6754,7 @@ msgid "senders.description"
 msgstr "Les adresses d'expédition des campagnes et des e-mails de confirmation, sur des domaines vérifiés dans Amazon SES."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:165
+#: src/app/actions/campaigns.ts:168
 #: src/app/components/campaign-header-image.tsx:70
 msgid "campaigns.image_size"
 msgstr "L'image d'en-tête peut faire au plus 2 Mo."
@@ -6760,7 +6770,7 @@ msgid "campaign_settings.language_hint"
 msgstr "La langue dans laquelle une nouvelle campagne est d'abord rédigée."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:318
+#: src/app/actions/campaigns.ts:321
 msgid "campaign_settings.max_batch_invalid"
 msgstr "L'envoi le plus grand compte entre 1 et 100 personnes."
 
@@ -6888,7 +6898,7 @@ msgid "route.why_quota"
 msgstr "le quota quotidien de SES est épuisé"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:319
+#: src/app/actions/campaigns.ts:322
 msgid "campaign_settings.min_interval_invalid"
 msgstr "L'attente la plus courte entre deux envois est d'au moins 1 minute."
 
@@ -6974,12 +6984,12 @@ msgstr "Abonné tout de suite, sans e-mail de confirmation."
 
 #. js-lingui-explicit-id
 #: src/app/actions/add-sender.ts:38
-#: src/app/actions/senders.ts:33
+#: src/app/actions/senders.ts:38
 msgid "senders.exists"
 msgstr "Cette adresse est déjà un expéditeur."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:133
+#: src/app/actions/senders.ts:138
 msgid "do_not_send.already"
 msgstr "Cette adresse est déjà sur la liste."
 
@@ -7004,13 +7014,13 @@ msgid "notify.unsupported"
 msgstr "Ce navigateur ne peut pas afficher de notifications. Essayez Chrome, Edge, Firefox ou Safari."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:172
-#: src/app/actions/campaigns.ts:187
+#: src/app/actions/campaigns.ts:175
+#: src/app/actions/campaigns.ts:190
 msgid "campaigns.image_changed"
 msgstr "Cette campagne a changé entre-temps. Rechargez la page et réessayez."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:23
+#: src/app/actions/campaign-sending.ts:24
 msgid "campaigns.state_changed"
 msgstr "Cette campagne a changé entre-temps. Rechargez la page."
 
@@ -7020,23 +7030,23 @@ msgid "errors.campaign_body"
 msgstr "Cette campagne n'existe pas. Elle a peut-être été supprimée, ou le lien est erroné."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:37
+#: src/app/actions/campaigns.ts:39
 msgid "campaigns.started"
 msgstr "Cette campagne a commencé : elle ne peut plus être modifiée. Dupliquez-la pour en écrire une nouvelle."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:77
+#: src/app/actions/campaigns.ts:79
 msgid "campaigns.too_long"
 msgstr "Cette campagne est trop longue. Raccourcissez-la."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:63
+#: src/app/actions/campaign-sending.ts:66
 msgid "campaigns.not_ready"
 msgstr "Cette campagne n'est pas prête à partir : voyez ce qui manque au-dessus de l'éditeur."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:22
-#: src/app/actions/campaigns.ts:36
+#: src/app/actions/campaign-sending.ts:23
+#: src/app/actions/campaigns.ts:38
 msgid "campaigns.gone"
 msgstr "Cette campagne n'existe plus."
 
@@ -7118,7 +7128,7 @@ msgid "route.fallback_until"
 msgstr "Cet avis disparaît dès que SES envoie de nouveau pour la même boîte."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:158
+#: src/app/pages/campaign-settings-views.tsx:159
 msgid "senders.whole_domain"
 msgstr "C'est un domaine entier. Un sous-domaine comme news.example.com tient les plaintes au sujet des campagnes à l'écart du domaine de vos boîtes."
 
@@ -7241,14 +7251,19 @@ msgid "lists.left_kept"
 msgstr "Cette personne s'est désabonnée de cette liste, elle n'y revient donc pas. Ses informations ont été mises à jour."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:51
-#: src/app/actions/senders.ts:74
-#: src/app/actions/senders.ts:87
+#: src/app/actions/senders.ts:56
+#: src/app/actions/senders.ts:79
+#: src/app/actions/senders.ts:92
 msgid "senders.missing"
 msgstr "Cet expéditeur n'existe plus."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:121
+#: src/app/actions/campaign-sending-errors.ts:5
+msgid "campaigns.sender_not_yours"
+msgstr "Cet expéditeur est une boîte mail que vous ne pouvez pas ouvrir. Choisissez-en un autre, ou demandez à un admin de le partager dans Campagnes → Réglages → Expéditeurs."
+
+#. js-lingui-explicit-id
+#: src/app/actions/campaigns.ts:123
 msgid "campaigns.sender_unverified"
 msgstr "Cet expéditeur n'est pas encore vérifié dans Amazon SES."
 
@@ -7633,7 +7648,7 @@ msgid "errors.logo_type"
 msgstr "Utilisez une image PNG, JPEG ou GIF pour le logo."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:168
+#: src/app/actions/campaigns.ts:171
 #: src/app/components/campaign-header-image.tsx:69
 msgid "campaigns.image_type"
 msgstr "Utilisez une image PNG, JPEG, GIF ou WebP."
@@ -7720,7 +7735,7 @@ msgid "route.checked_verified"
 msgstr "Vérifié : Amazon SES peut envoyer pour ce domaine."
 
 #. js-lingui-explicit-id
-#: src/app/actions/senders.ts:58
+#: src/app/actions/senders.ts:63
 msgid "senders.checked_verified"
 msgstr "Vérifié : cet expéditeur peut envoyer."
 
@@ -7745,7 +7760,7 @@ msgid "senders.record_pending"
 msgstr "En attente"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:195
+#: src/app/pages/campaign-settings-views.tsx:196
 msgid "ses_reports.waiting"
 msgstr "En attente d'Amazon SNS"
 
@@ -7868,7 +7883,7 @@ msgid "notify.mailbox_body"
 msgstr "Ce qui vous est signalé dans cette boîte. Le spam ne notifie jamais."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaign-settings-views.tsx:306
+#: src/app/pages/campaign-settings-views.tsx:307
 msgid "do_not_send.when"
 msgstr "Quand"
 
@@ -7953,12 +7968,12 @@ msgid "campaigns.empty_hint"
 msgstr "Rédigez-en une avec Nouvelle campagne, à partir d'une page vide ou d'un modèle, puis envoyez-la à une ou plusieurs listes."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:104
+#: src/app/actions/campaigns.ts:106
 msgid "campaigns.need_version"
 msgstr "Rédigez la campagne dans au moins une langue."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:41
+#: src/app/actions/campaign-sending.ts:43
 #: src/app/pages/campaigns-views.tsx:198
 msgid "campaigns.problem_content"
 msgstr "Rédigez le message de chaque version."

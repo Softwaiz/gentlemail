@@ -104,7 +104,7 @@ function SendingRecords({ sending }: { sending: MailboxSending }) {
         <p className="mt-1 text-sm text-muted-foreground">
           {t({
             id: "route.dns_hint",
-            message: "Add these where your domain's DNS is. In Cloudflare, set the CNAMEs to DNS only. Keep the MX records you already have: they receive your mail.",
+            message: "Add these where your domain's DNS is. In Cloudflare, set the CNAMEs to DNS only. Keep the MX records you already have: they receive your mail. If your domain already has a DMARC record (_dmarc), keep it and skip the one here: with two, neither counts.",
           })}
         </p>
       </div>

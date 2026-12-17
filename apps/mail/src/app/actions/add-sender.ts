@@ -34,7 +34,7 @@ async function ensureEvents(creds: NonNullable<Awaited<ReturnType<typeof sesCred
 }
 
 /** Whoever calls this has checked the address, and that it isn't a sender yet. `problem`: why bounce reports couldn't be set up. */
-export async function addSender(email: string, name: string): Promise<{ ok: true; status: SenderStatus; problem: string | null } | { ok: false; error: string }> {
+export async function addSender(email: string, name: string, forMailbox = false): Promise<{ ok: true; status: SenderStatus; problem: string | null } | { ok: false; error: string }> {
   const exists = () => ({ ok: false as const, error: t({ id: "senders.exists", message: "This address is already a sender." }) });
   try {
     const creds = await sesCredentials();
@@ -56,7 +56,7 @@ export async function addSender(email: string, name: string): Promise<{ ok: true
       }
       identity ??= await fetchIdentity(creds, domain);
       ({ status, records } = readIdentity(domain, creds.region, identity));
-      await insertSender({ email, name, domain, status, records, identityCreated: created.created });
+      await insertSender({ email, name, domain, status, records, identityCreated: created.created, forMailbox });
     } catch (e) {
       // The same address added twice at once: the other call saved it. If this one made the identity, that
       // sender is the one to remember it.
@@ -82,8 +82,8 @@ export async function releaseSender(sender: SenderRow, leaving = ""): Promise<st
   const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM senders WHERE domain = ? AND id != ?").bind(sender.domain, sender.id).first<{ n: number }>();
   if (others?.n) return null;
   // Mailboxes that send through SES need the domain there: without it, their mail would quietly take Cloudflare.
-  const user = await env.DB.prepare("SELECT address FROM mailboxes WHERE send_via = 'ses' AND id != ? AND address LIKE ? ESCAPE '\\' LIMIT 1")
-    .bind(leaving, `%@${sender.domain.replace(/[\\%_]/g, "\\$&")}`)
+  const user = await env.DB.prepare("SELECT address FROM mailboxes WHERE send_via = 'ses' AND id != ? AND substr(address, instr(address, '@') + 1) = ? COLLATE NOCASE LIMIT 1")
+    .bind(leaving, sender.domain)
     .first<{ address: string }>();
   if (user) return t({ id: "senders.in_use", message: `${user.address} sends through Amazon SES with this domain. Set it to Cloudflare first, in Admin → Mailboxes.` });
   if (!sender.identity_created) return null;

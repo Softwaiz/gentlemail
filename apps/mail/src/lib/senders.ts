@@ -37,6 +37,8 @@ export type SenderRow = {
   dns: string;
   checked_at: number | null;
   identity_created: number;
+  /** Made for a mailbox that sends through SES: in campaigns, only for people who can open it. */
+  for_mailbox?: number;
   created_at: number;
   updated_at: number;
 };
@@ -137,22 +139,49 @@ export async function deleteIdentity(creds: AwsCredentials, domain: string) {
 
 /** Asks SES about a domain and saves what it says on every sender of that domain. */
 export async function checkDomain(creds: AwsCredentials, domain: string) {
-  const { status, records } = readIdentity(domain, creds.region, await fetchIdentity(creds, domain));
   const t = now();
+  let identity: Identity;
+  try {
+    identity = await fetchIdentity(creds, domain);
+  } catch (e) {
+    // Not in this SES account or region (any more): it can't send, whatever was saved.
+    if (e instanceof SesError && e.type === "NotFoundException")
+      await env.DB.prepare("UPDATE senders SET status = 'failed', checked_at = ?, updated_at = ? WHERE domain = ?").bind(t, t, domain).run();
+    throw e;
+  }
+  const { status, records } = readIdentity(domain, creds.region, identity);
   await env.DB.prepare("UPDATE senders SET status = ?, dns = ?, checked_at = ?, updated_at = ? WHERE domain = ?")
     .bind(status, JSON.stringify(records), t, t, domain)
     .run();
   return { status, records };
 }
 
+/**
+ * "Check again", asked by an admin: a domain that's no longer in SES (removed there, or SES connected with another account
+ * or region) is added again first, so its new DNS records show.
+ */
+export async function recheckDomain(creds: AwsCredentials, domain: string) {
+  try {
+    return await checkDomain(creds, domain);
+  } catch (e) {
+    if (!(e instanceof SesError && e.type === "NotFoundException")) throw e;
+  }
+  const { created } = await createIdentity(creds, domain, (await readySesEvents())?.configurationSet);
+  if (created) {
+    await env.DB.prepare("UPDATE senders SET identity_created = 1 WHERE domain = ?").bind(domain).run();
+    await setMailFrom(creds, domain);
+  }
+  return checkDomain(creds, domain);
+}
+
 /** Saves a new sender with what SES said about its domain. */
-export async function insertSender(s: { email: string; name: string; domain: string; status: SenderStatus; records: DnsRecord[]; identityCreated: boolean }) {
+export async function insertSender(s: { email: string; name: string; domain: string; status: SenderStatus; records: DnsRecord[]; identityCreated: boolean; forMailbox?: boolean }) {
   const id = newId();
   const t = now();
   await env.DB.prepare(
-    "INSERT INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, for_mailbox, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   )
-    .bind(id, normalizeEmail(s.email), s.name, s.domain, s.status, JSON.stringify(s.records), t, s.identityCreated ? 1 : 0, t, t)
+    .bind(id, normalizeEmail(s.email), s.name, s.domain, s.status, JSON.stringify(s.records), t, s.identityCreated ? 1 : 0, s.forMailbox ? 1 : 0, t, t)
     .run();
   return id;
 }

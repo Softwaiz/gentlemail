@@ -13,7 +13,7 @@ import { routeFailure } from "../src/lib/send-errors.ts";
 const ADMIN = "session-route-admin", MEMBER = "session-route-member", KEY = "gm_route_test_key";
 const SETTINGS_KEY = "s".repeat(64);
 let mf, db, request, sent, answer;
-let asked = [], identity, exists, refuseDelete, down;
+let asked = [], identity, exists, refuseDelete, down, gone;
 const TOKENS = ["tokenone", "tokentwo"];
 const pendingIdentity = { VerifiedForSendingStatus: false, DkimAttributes: { Status: "PENDING", Tokens: TOKENS } };
 const verifiedIdentity = { VerifiedForSendingStatus: true, DkimAttributes: { Status: "SUCCESS", Tokens: TOKENS } };
@@ -27,6 +27,8 @@ async function aws(req) {
   const url = new URL(req.url);
   asked.push(`${req.method} ${url.pathname}`);
   if (url.pathname.startsWith("/v2/email/identities")) {
+    if (gone && req.method === "POST") gone = false;
+    else if (gone) return json({ message: "no such identity" }, 404, "NotFoundException");
     if (!identity) return json({ message: "down" }, 503, "ServiceUnavailable");
     if (req.method === "DELETE" && refuseDelete) return json({ message: "no" }, 403, "AccessDeniedException");
     if (req.method === "POST" && exists) return json({ message: "exists" }, 400, "AlreadyExistsException");
@@ -90,7 +92,7 @@ beforeEach(async () => {
   sent = [];
   asked = [];
   identity = verifiedIdentity;
-  exists = refuseDelete = down = false;
+  exists = refuseDelete = down = gone = false;
   answer = () => json({ MessageId: `0102-message-${sent.length}` });
   await db.batch(["DELETE FROM settings", "DELETE FROM senders", "DELETE FROM do_not_send", "DELETE FROM messages", "UPDATE mailboxes SET send_via = 'cloudflare'"].map((s) => db.prepare(s)));
   assert.equal((await connect()).ok, true);
@@ -169,6 +171,40 @@ describe("choosing the route", () => {
     assert.ok([401, 403].includes((await call("admin", "checkMailboxSending", ["ses"], MEMBER)).status));
     assert.equal((await db.prepare("SELECT status FROM senders").first()).status, "pending");
     assert.equal((await call("admin", "checkMailboxSending", ["ses"])).data.status, "verified");
+  });
+
+  test("a domain that's gone from SES stops counting as verified, and Check again adds it back", async () => {
+    await setRoute("ses", "ses");
+    gone = true;
+    answer = refuse(400, "MessageRejected", "Email address is not verified.");
+    const status = async () => (await db.prepare("SELECT status FROM senders WHERE id = 's1'").first()).status;
+    assert.equal((await send()).body.sent_via, "cloudflare");
+    for (let i = 0; i < 40 && (await status()) === "verified"; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(await status(), "failed");
+    identity = pendingIdentity;
+    const r = await call("admin", "checkMailboxSending", ["ses"]);
+    assert.equal(r.ok, true, r.error);
+    assert.equal(r.data.status, "pending");
+    assert.ok(asked.includes("POST /v2/email/identities"));
+  });
+
+  test("a sender on a very long domain can be removed", async () => {
+    const domain = "notifications.customer-support.my-long-company-name.test";
+    await db.prepare("INSERT INTO senders (id, email, name, domain, status, dns, created_at, updated_at) VALUES ('long', ?, '', ?, 'verified', '[]', 1, 1)").bind(`a@${domain}`, domain).run();
+    assert.equal((await call("senders", "removeSenderAction", ["long"])).ok, true);
+  });
+
+  test("the sender it makes is marked as the mailbox's, until an admin adds it as a sender", async () => {
+    await db.prepare("DELETE FROM senders").run();
+    await setRoute("ses", "ses");
+    const mark = async () => (await db.prepare("SELECT for_mailbox FROM senders WHERE email = 'ses@alpha.test'").first()).for_mailbox;
+    assert.equal(await mark(), 1);
+    const add = (session) => call("senders", "createSenderAction", [form({ email: "ses@alpha.test", name: "News" })], session);
+    assert.ok([401, 403].includes((await add(MEMBER)).status));
+    assert.equal(await mark(), 1);
+    assert.equal((await add()).ok, true);
+    assert.equal(await mark(), 0);
+    assert.equal((await add()).ok, false);
   });
 
   test("the last sender of a domain a mailbox sends from stays until the mailbox is back on Cloudflare", async () => {
@@ -324,6 +360,16 @@ describe("sending", () => {
     assert.deepEqual([r.status, r.body.sent_via, sent.length], [201, "cloudflare", 0]);
   });
 
+  test("an accented domain goes to SES in ASCII, and the do-not-send list knows both forms", async () => {
+    await setRoute("ses", "ses");
+    const r = await send({ to: "info@bücher.example" });
+    assert.equal(r.body.sent_via, "ses", JSON.stringify(r.body));
+    assert.deepEqual(sent[0].Destination.ToAddresses, ["info@xn--bcher-kva.example"]);
+    assert.match(sent[0].mime, /^To: <info@xn--bcher-kva\.example>/m);
+    await db.prepare("INSERT INTO do_not_send (email, reason, detail, created_at) VALUES ('info@xn--bcher-kva.example', 'bounce', '', 1)").run();
+    assert.equal((await send({ to: "info@bücher.example" })).status, 422);
+  });
+
   test("over SES's rate it waits and tries again", async () => {
     await setRoute("ses", "ses");
     answer = (n) => (n < 3 ? json({ message: "Maximum sending rate exceeded." }, 429, "TooManyRequestsException") : json({ MessageId: "late" }));
@@ -390,6 +436,15 @@ describe("when SES can't send", () => {
     answer = () => broken();
     const maybe = await send();
     assert.deepEqual([maybe.status, maybe.body.error?.code, sent.length, await count()], [422, "send_uncertain", 2, 1]);
+  });
+
+  test("a server error that may hide a sent message never sends it twice", async () => {
+    await setRoute("ses", "ses");
+    for (const status of [500, 502, 504]) {
+      answer = refuse(status, "InternalFailure", "timeout");
+      assert.equal((await send()).body.error?.code, "send_uncertain", String(status));
+    }
+    assert.deepEqual([sent.length, await count()], [3, 0]);
   });
 
   test("SES out of reach altogether: Cloudflare sends it", async () => {
@@ -490,6 +545,20 @@ test("the message SES gets: conversations, long file names and file types arrive
   const invite = mime({ files: [file("i.ics", 'text/calendar; method=REQUEST; charset="utf-8"; name=x\r\nX-Evil: 1')] });
   assert.match(invite, /Content-Type: text\/calendar; method=REQUEST; charset="utf-8";\r\n name="i.ics"/);
   assert.doesNotMatch(invite, /^X-Evil/m);
+});
+
+test("no header line passes 998 characters, and nothing is lost but IDs too long to write", () => {
+  const long = `https://example.com/${"a".repeat(1100)}`;
+  const raw = buildMailboxMime({
+    from: { address: "a@x.test", name: "n".repeat(1200) }, to: [{ address: "b@x.test" }], cc: [], subject: long, text: "", html: "", files: [],
+    headers: { "In-Reply-To": `<${"i".repeat(1200)}@x>`, References: `<ok@x> <${"i".repeat(1200)}@x>` },
+  });
+  const head = raw.split("\r\n\r\n")[0];
+  assert.ok(head.split("\r\n").every((l) => l.length <= 998));
+  const subject = head.match(/^Subject: ([\s\S]*?)\r\n(?! )/m)[1];
+  assert.equal([...subject.matchAll(/=\?UTF-8\?B\?(.*?)\?=/g)].map((m) => Buffer.from(m[1], "base64").toString()).join(""), long);
+  assert.doesNotMatch(head, /^In-Reply-To/m);
+  assert.match(head, /^References: <ok@x>$/m);
 });
 
 test("only rate limits are retried, only the message's own faults stop it", () => {

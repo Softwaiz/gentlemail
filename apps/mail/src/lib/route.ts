@@ -4,7 +4,7 @@ import { base64, buildMailboxMime, type MailboxMail } from "@/lib/mime";
 import { type FallbackReason, routeFailure } from "@/lib/send-errors";
 import { checkDomain, type DnsRecord, readySesEvents, type SenderRow, type SenderStatus, toSender } from "@/lib/senders";
 import { sesAccount, SesAnswerLost, sesCall, sesCredentials, SesError } from "@/lib/ses";
-import { domainOf, now } from "@/lib/util";
+import { asciiAddress, domainOf, now } from "@/lib/util";
 
 /*
  * The Amazon SES route for mail leaving a mailbox (PRD 29): what people write, and what the API and MCP send.
@@ -63,7 +63,9 @@ const sesAnswers = (creds: AwsCredentials) =>
     (e) => !(e instanceof SesError && e.kind === "unreachable"),
   );
 
-export async function sendMailboxWithSes(mail: MailboxMail & { bcc: MailboxMail["to"] }, domain: string, size: number): Promise<SesOutcome> {
+export async function sendMailboxWithSes(given: MailboxMail & { bcc: MailboxMail["to"] }, domain: string, size: number): Promise<SesOutcome> {
+  const inAscii = (list: MailboxMail["to"]) => list.map((a) => ({ ...a, address: asciiAddress(a.address) }));
+  const mail = { ...given, to: inAscii(given.to), cc: inAscii(given.cc), bcc: inAscii(given.bcc) };
   const fall = (fallback: FallbackReason, message: string): SesOutcome => ({ ok: false, fallback, message });
   if (size > SES_MAX) return fall("too_large", "over the size sent through SES");
   let creds: AwsCredentials | null;
@@ -73,13 +75,15 @@ export async function sendMailboxWithSes(mail: MailboxMail & { bcc: MailboxMail[
     return fall("keys", "the SES keys can't be opened with this SETTINGS_KEY");
   }
   if (!creds) return fall("not_connected", "Amazon SES isn't connected");
+  const keys = creds;
   const sender = await domainSender(domain);
-  if (sender?.status !== "verified") {
-    // Its DNS records may be there by now: asked after this message, so SES takes the next one by itself.
-    if (sender && now() - (sender.checked_at ?? 0) > RECHECK) {
-      const keys = creds;
+  // What SES says of the domain now, asked after this message: its DNS records may be there, or gone.
+  const recheck = () => {
+    if (sender && now() - (sender.checked_at ?? 0) > RECHECK)
       waitUntil(checkDomain(keys, sender.domain).catch((e) => console.error("SES domain check", e instanceof Error ? e.message : e)));
-    }
+  };
+  if (sender?.status !== "verified") {
+    recheck();
     return fall(sender?.status === "pending" ? "pending" : "unverified", `${domain} isn't verified in SES`);
   }
 
@@ -102,8 +106,10 @@ export async function sendMailboxWithSes(mail: MailboxMail & { bcc: MailboxMail[
       // The connection broke. If SES is down, it hasn't taken the message. If it answers, it may have: another copy
       // through Cloudflare could reach everyone twice.
       if (e.kind === "unreachable" && (await sesAnswers(creds))) return { ok: false, fallback: null, message: e.message, uncertain: true };
-      const { retry, fallback } = routeFailure(e);
-      if (!retry || attempt >= WAITS.length) return { ok: false, fallback, message: e.message };
+      const { retry, fallback, uncertain } = routeFailure(e);
+      // SES doesn't know an address or the domain: perhaps ours, though it was verified when last asked.
+      if (fallback === "sandbox" || fallback === "unverified") recheck();
+      if (!retry || attempt >= WAITS.length) return { ok: false, fallback, message: e.message, uncertain };
       await new Promise((done) => setTimeout(done, WAITS[attempt] * (1 + Math.random() / 2)));
     }
   }

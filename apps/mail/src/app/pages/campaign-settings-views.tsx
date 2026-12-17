@@ -118,6 +118,7 @@ export function SendersView({ senders, connected, wholeDomains }: SendersViewPro
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
                       {s.name || t({ id: "senders.no_name", message: "No From name" })}
+                      {s.for_mailbox ? ` · ${t({ id: "senders.for_mailbox", message: "in campaigns, only for people who can open this mailbox" })}` : ""}
                       {s.checked_at ? ` · ${t({ id: "senders.checked_at", message: `checked ${formatDate(s.checked_at, true)}` })}` : ""}
                     </div>
                   </div>

@@ -23,13 +23,16 @@ const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, " ").trim();
 
 const ascii = (s: string) => /^[\x20-\x7e]*$/.test(s);
 
+/** Whether every word fits on a header line (998 characters at most, RFC 5322): lines only break at spaces. */
+const fits = (s: string) => !/[^ ]{900}/.test(s);
+
 /**
  * Anything but ASCII as RFC 2047 encoded words (=?UTF-8?B?…?=) of 64 characters at most (39 bytes of text, never
  * splitting a character; RFC 2047 allows 75), short enough that "Subject: " and one fit on a 78-character line.
- * Separated by spaces, so foldHeader puts them on lines of their own. ASCII stays as is.
+ * Separated by spaces, so foldHeader puts them on lines of their own. ASCII stays as is, unless a word is too long for a line.
  */
 export function encodeWord(s: string) {
-  if (ascii(s)) return s;
+  if (ascii(s) && fits(s)) return s;
   const words: string[] = [];
   let chunk = "";
   for (const ch of s) {
@@ -65,7 +68,7 @@ export function foldHeader(name: string, value: string) {
 export function formatAddress(address: string, name?: string) {
   const n = oneLine(name ?? "");
   if (!n) return `<${oneLine(address)}>`;
-  const shown = /^[\x20-\x7e]*$/.test(n) ? `"${n.replace(/["\\]/g, "\\$&")}"` : encodeWord(n);
+  const shown = ascii(n) && fits(n) ? `"${n.replace(/["\\]/g, "\\$&")}"` : encodeWord(n);
   return `${shown} <${oneLine(address)}>`;
 }
 
@@ -76,6 +79,9 @@ const OURS = new Set(["from", "to", "reply-to", "subject", "date", "mime-version
 
 /** Headers made of message IDs: mail apps can't read them encoded, so anything but ASCII is left out. */
 const IDS = new Set(["references", "in-reply-to", "message-id"]);
+
+/** An ID too long for a line is left out: the others still keep the conversation together. */
+const ids = (value: string) => value.replace(/[^\x21-\x7e]+/g, " ").split(" ").filter((id) => id && fits(id)).join(" ");
 
 /** A header name as RFC 5322 allows (printable ASCII, no colon or space). */
 const isHeaderName = (s: string) => /^[!-9;-~]+$/.test(s);
@@ -107,9 +113,9 @@ function headerLines(mail: { from: { address: string; name?: string }; subject: 
     "MIME-Version: 1.0",
   ];
   for (const [name, value] of Object.entries(mail.headers ?? {})) {
-    if (!isHeaderName(name) || OURS.has(name.toLowerCase())) continue;
+    if (!isHeaderName(name) || OURS.has(name.toLowerCase()) || (IDS.has(name.toLowerCase()) && !ids(value))) continue;
     // Not ASCII (a name in a header): encoded like the subject.
-    lines.push(foldHeader(name, IDS.has(name.toLowerCase()) ? value.replace(/[^\x21-\x7e]+/g, " ").trim() : encodeWord(oneLine(value))));
+    lines.push(foldHeader(name, IDS.has(name.toLowerCase()) ? ids(value) : encodeWord(oneLine(value))));
   }
   return lines;
 }

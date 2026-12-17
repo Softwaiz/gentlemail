@@ -1,9 +1,9 @@
-import { noConfigurationSet } from "@/lib/send-errors";
 import { env } from "cloudflare:workers";
 import type { AwsCredentials } from "@/lib/aws";
 import { block } from "@/lib/do-not-send";
 import { normalizeEmail } from "@/lib/lists";
-import { sesCall, SesError } from "@/lib/ses";
+import { noConfigurationSet } from "@/lib/send-errors";
+import { SAME_KEYS, sameKeysBinds, sesAccount, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { snsCall, xmlValue } from "@/lib/sns";
 import { domainOf, newId, now } from "@/lib/util";
 
@@ -115,14 +115,15 @@ export const fetchIdentity = (creds: AwsCredentials, domain: string) => sesCall<
  * already in the account is kept as it is: `created` is false then. Its MAIL FROM is setMailFrom(), apart, so a
  * caller can delete an identity it just created if a later step fails.
  */
-export async function createIdentity(creds: AwsCredentials, domain: string, configurationSet?: string): Promise<{ created: boolean }> {
+export async function createIdentity(creds: AwsCredentials, domain: string, events?: SesEvents | null): Promise<{ created: boolean }> {
+  const configurationSet = events?.configurationSet;
   try {
     await sesCall(creds, "POST", "/v2/email/identities", { EmailIdentity: domain, ...(configurationSet && { ConfigurationSetName: configurationSet }) });
     return { created: true };
   } catch (e) {
     if (!(e instanceof SesError)) throw e;
-    if (configurationSet && noConfigurationSet(e)) {
-      await loseSesEvents();
+    if (events && noConfigurationSet(e)) {
+      await loseSesEvents(events);
       return createIdentity(creds, domain);
     }
     if (e.type !== "AlreadyExistsException") throw e;
@@ -143,7 +144,7 @@ export async function deleteIdentity(creds: AwsCredentials, domain: string) {
   }
 }
 
-/** Asks SES about a domain and saves what it says on every sender of that domain. */
+/** Asks SES about a domain and saves what it says on every sender of that domain, unless SES was connected with other keys meanwhile. */
 export async function checkDomain(creds: AwsCredentials, domain: string) {
   const t = now();
   let identity: Identity;
@@ -152,12 +153,12 @@ export async function checkDomain(creds: AwsCredentials, domain: string) {
   } catch (e) {
     // Not in this SES account or region (any more): it can't send, and there's nothing of GentleMail's left to delete.
     if (e instanceof SesError && e.type === "NotFoundException")
-      await env.DB.prepare("UPDATE senders SET status = 'failed', identity_created = 0, checked_at = ?, updated_at = ? WHERE domain = ?").bind(t, t, domain).run();
+      await env.DB.prepare(`UPDATE senders SET status = 'failed', identity_created = 0, checked_at = ?, updated_at = ? WHERE domain = ? AND ${SAME_KEYS}`).bind(t, t, domain, ...sameKeysBinds(creds)).run();
     throw e;
   }
   const { status, records } = readIdentity(domain, creds.region, identity);
-  await env.DB.prepare("UPDATE senders SET status = ?, dns = ?, checked_at = ?, updated_at = ? WHERE domain = ?")
-    .bind(status, JSON.stringify(records), t, t, domain)
+  await env.DB.prepare(`UPDATE senders SET status = ?, dns = ?, checked_at = ?, updated_at = ? WHERE domain = ? AND ${SAME_KEYS}`)
+    .bind(status, JSON.stringify(records), t, t, domain, ...sameKeysBinds(creds))
     .run();
   return { status, records };
 }
@@ -172,11 +173,11 @@ export async function recheckDomain(creds: AwsCredentials, domain: string) {
   } catch (e) {
     if (!(e instanceof SesError && e.type === "NotFoundException")) throw e;
   }
-  const { created } = await createIdentity(creds, domain, (await readySesEvents())?.configurationSet);
+  const { created } = await createIdentity(creds, domain, await readySesEvents());
   if (created) {
     try {
       await setMailFrom(creds, domain);
-      await env.DB.prepare("UPDATE senders SET identity_created = 1 WHERE domain = ?").bind(domain).run();
+      await env.DB.prepare(`UPDATE senders SET identity_created = 1 WHERE domain = ? AND ${SAME_KEYS}`).bind(domain, ...sameKeysBinds(creds)).run();
     } catch (e) {
       // All or nothing: the next "Check again" starts over, rather than leave the domain without its MAIL FROM.
       await deleteIdentity(creds, domain).catch((d) => console.error("couldn't delete the SES identity again", d));
@@ -212,10 +213,19 @@ export type SesEvents = {
    * or if it stopped half way: the configuration set may not exist yet. Absent on a set-up from before this field.
    */
   complete?: boolean;
+  /** The configuration set is gone from SES, or SES is another account now: campaigns wait until it's set up again. */
+  lost?: boolean;
+  /** When its AWS account was left (SES disconnected, or connected with another one): what it reports counts for OLD_TOPIC more. */
+  leftAt?: number;
+  /** Topics of accounts used before: what they report about mail already sent counts `until` then. */
+  previous?: { arn: string; until: number }[];
   setUpAt: number;
 };
 
 const EVENTS = "ses_events";
+
+/** How long an account that was left is still believed: bounces and complaints about its last mail have come by then, and whoever has that account can't block addresses here for ever. */
+const OLD_TOPIC = 14 * 86_400_000;
 
 export async function sesEvents(): Promise<SesEvents | null> {
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(EVENTS).first<{ value: string }>();
@@ -225,34 +235,80 @@ export async function sesEvents(): Promise<SesEvents | null> {
 export const saveSesEvents = (e: SesEvents) =>
   env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(EVENTS, JSON.stringify(e)).run();
 
+/** Whether what this topic posts is ours to read: "current" also confirms the subscription, "old" only reports. */
+export function topicState(e: SesEvents, arn: unknown, at = now()): "current" | "old" | null {
+  if (arn === e.topicArn) return !e.leftAt ? "current" : at < e.leftAt + OLD_TOPIC ? "old" : null;
+  return e.previous?.some((p) => p.arn === arn && at < p.until) ? "old" : null;
+}
+
+/** Only this field, and only for this topic: a set-up saved meanwhile stays as it is. */
+export const setEventsConfirmed = (topicArn: string, confirmed: boolean) =>
+  env.DB.prepare("UPDATE settings SET value = json_set(value, '$.confirmed', json(?)) WHERE key = ? AND json_extract(value, '$.topicArn') = ?")
+    .bind(String(confirmed), EVENTS, topicArn)
+    .run();
+
 /** The set-up, if it was finished: its configuration set exists, so mail can be sent with it. */
 export async function readySesEvents(): Promise<SesEvents | null> {
   const e = await sesEvents();
-  return e && e.complete !== false ? e : null;
+  return e && e.complete !== false && !e.lost ? e : null;
 }
 
-/** Its configuration set isn't in SES any more: nothing is sent with it until reports are set up again. */
-export async function loseSesEvents() {
-  const e = await sesEvents();
-  if (e) await saveSesEvents({ ...e, confirmed: false, complete: false });
+/** Its configuration set isn't in SES any more. Only if it's still the set-up that was used: a newer one stays. */
+export const loseSesEvents = (used: SesEvents) =>
+  env.DB.prepare(
+    "UPDATE settings SET value = json_set(value, '$.lost', json('true')) WHERE key = ? AND json_extract(value, '$.topicArn') = ? AND json_extract(value, '$.setUpAt') = ?",
+  )
+    .bind(EVENTS, used.topicArn, used.setUpAt)
+    .run();
+
+const OWNER = "ses_owner";
+
+/** The topic's account isn't used any more, from now (or since it was left). */
+const leaveEvents = (lost: boolean) =>
+  env.DB.prepare(
+    `UPDATE settings SET value = json_set(value, '$.leftAt', COALESCE(json_extract(value, '$.leftAt'), ?)${lost ? ", '$.lost', json('true')" : ""}) WHERE key = ?`,
+  ).bind(now(), EVENTS);
+
+/** SES is disconnected: its reports count a while longer. */
+export const leaveSesEvents = () => leaveEvents(false);
+
+/**
+ * Whether new keys are for another AWS account or region than the last ones (`owner`, from awsOwner), and what to change
+ * in the same step as saving them. If they are, nothing kept about the old one is trusted: every domain has to be verified
+ * again before SES sends for it, GentleMail deletes none it didn't add there, and bounce reports need setting up. For the
+ * same account, everything stays.
+ */
+export async function changeSesOwner(owner: string): Promise<{ moved: boolean; changes: D1PreparedStatement[] }> {
+  const saved = (await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(OWNER).first<{ value: string }>())?.value;
+  const events = await sesEvents();
+  // Connected before the owner was kept: the topic's ARN names it (arn:aws:sns:<region>:<account>:<name>).
+  const old = saved ?? events?.topicArn.split(":").slice(3, 5).join(":");
+  const save = env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").bind(OWNER, owner);
+  if (old === owner) {
+    // Connected again after Disconnect: its topic is in use again. Not one still left from another account.
+    const back = env.DB.prepare("UPDATE settings SET value = json_remove(value, '$.leftAt') WHERE key = ? AND instr(json_extract(value, '$.topicArn'), ?) > 0").bind(EVENTS, `:${owner}:`);
+    return { moved: false, changes: [save, back] };
+  }
+  // Nothing tells whose the old keys were: only another region is sure to be another place.
+  const region = (await sesAccount())?.region;
+  const moved = !!old || (!!region && region !== owner.split(":")[0]);
+  const reset = env.DB.prepare(`UPDATE senders SET identity_created = 0${moved ? ", status = 'pending', checked_at = NULL" : ""}`);
+  return { moved, changes: [reset, leaveEvents(true), save] };
 }
 
 /**
- * After SES is connected, perhaps with another account or region: sets the bounce reports up there, if they were set up
- * before (the same account changes nothing). Throws when it can't; mail then goes without them.
+ * After a change of account: asks it about the senders' domains, so those verified there send at once. A few at a time
+ * (SES takes about one such question a second); the cron job asks about the rest, and again about those it didn't answer.
  */
-export async function moveSesEvents(creds: AwsCredentials, base: string) {
-  const before = await sesEvents();
-  if (!before) return;
-  let after: SesEvents;
-  try {
-    after = await setUpEvents(creds, base);
-  } catch (e) {
-    await loseSesEvents();
-    throw e;
+export async function checkNewDomains(known?: AwsCredentials) {
+  const { results } = await env.DB.prepare("SELECT domain FROM senders WHERE checked_at IS NULL GROUP BY domain ORDER BY random() LIMIT 20").all<{ domain: string }>();
+  if (!results.length) return;
+  const creds = known ?? (await sesCredentials().catch(() => null));
+  if (!creds) return;
+  for (const [i, { domain }] of results.entries()) {
+    if (i) await new Promise((done) => setTimeout(done, 1000));
+    await checkDomain(creds, domain).catch((e) => console.error("SES domain check", domain, e instanceof Error ? e.message : e));
   }
-  // Another account or region: the domains GentleMail added are in the old one. One that's here too isn't its own to delete.
-  if (after.topicArn !== before.topicArn) await env.DB.prepare("UPDATE senders SET identity_created = 0").run();
 }
 
 /** The configuration set's and topic's name for an instance: gentlemail-mail-example-com, so two instances on one AWS account don't clash. */
@@ -296,7 +352,10 @@ export async function setUpEvents(creds: AwsCredentials, base: string): Promise<
   // one for the topic it knows. A subscription confirmed before (same topic and address) stays confirmed.
   const before = await sesEvents();
   const same = (e: SesEvents | null) => !!e && e.topicArn === topicArn && e.endpoint === endpoint;
-  await saveSesEvents({ configurationSet: name, topicArn, endpoint, confirmed: same(before) && before!.confirmed, complete: false, setUpAt: now() });
+  const previous = [...(before ? [{ arn: before.topicArn, until: (before.leftAt ?? now()) + OLD_TOPIC }] : []), ...(before?.previous ?? [])]
+    .filter((p) => p.arn !== topicArn && p.until > now())
+    .slice(0, 3);
+  await saveSesEvents({ configurationSet: name, topicArn, endpoint, confirmed: same(before) && before!.confirmed, complete: false, lost: before?.lost, previous, setUpAt: now() });
   // Without ReturnSubscriptionArn, SNS answers "pending confirmation" until the address has confirmed, and the
   // subscription's ARN once it has (with it, SNS gives an ARN either way).
   const subscription = xmlValue(await snsCall(creds, "Subscribe", { TopicArn: topicArn, Protocol: "https", Endpoint: endpoint }), "SubscriptionArn");
@@ -322,6 +381,7 @@ export async function setUpEvents(creds: AwsCredentials, base: string): Promise<
     endpoint,
     confirmed: (!!subscription && subscription.startsWith("arn:")) || (same(meanwhile) && meanwhile!.confirmed),
     complete: true,
+    previous,
     setUpAt: now(),
   };
   await saveSesEvents(events);

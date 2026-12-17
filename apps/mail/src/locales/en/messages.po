@@ -163,7 +163,7 @@ msgstr "{0} (not verified)"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: f.count
-#: src/app/components/mailbox-route.tsx:45
+#: src/app/components/mailbox-route.tsx:46
 msgid "route.fallback_line"
 msgstr "{0} × {why} (last: {when})"
 
@@ -226,7 +226,7 @@ msgstr "{0} is a draft: nothing goes out until you send it."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/lists-views.tsx:525
+#: src/app/pages/lists-views.tsx:526
 msgid "first.list_hint"
 msgstr "{0} is ready. Here is the way to your first campaign."
 
@@ -263,14 +263,14 @@ msgstr "{0} now sends through Cloudflare."
 #. js-lingui-explicit-id
 #. placeholder {0}: num(l.sent)
 #. placeholder {1}: num(l.total)
-#: src/app/pages/campaigns-views.tsx:308
+#: src/app/pages/campaigns-views.tsx:309
 msgid "campaigns.language_progress"
 msgstr "{0} of {1}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: num(p.sent)
 #. placeholder {1}: num(p.total)
-#: src/app/pages/campaigns-views.tsx:259
+#: src/app/pages/campaigns-views.tsx:260
 msgid "campaigns.sent_of"
 msgstr "{0} of {1} sent"
 
@@ -313,7 +313,7 @@ msgstr "{0}, turned off"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: p.sent + p.unknown ? Math.round((p.opened / (p.sent + p.unknown)) * 100) : 0
-#: src/app/pages/campaigns-views.tsx:290
+#: src/app/pages/campaigns-views.tsx:291
 msgid "campaigns.opened_rate"
 msgstr "{0}% of sent"
 
@@ -335,7 +335,7 @@ msgid "admin.made_hint"
 msgstr "{address} receives mail, and sends through {route}."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:729
+#: src/app/pages/lists-views.tsx:730
 msgid "lists.delete_confirm_body"
 msgstr "{all, plural, one {# person is on it. This can't be undone.} other {# people are on it. This can't be undone.}}"
 
@@ -418,7 +418,7 @@ msgid "ses.mailbox_sends"
 msgstr "{mailboxSends, plural, one {# message from mailboxes this month} other {# messages from mailboxes this month}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:38
+#: src/app/components/mailbox-route.tsx:39
 msgid "route.fallback_title"
 msgstr "{n, plural, one {# message went out through Cloudflare instead of Amazon SES} other {# messages went out through Cloudflare instead of Amazon SES}}"
 
@@ -531,7 +531,7 @@ msgid "errors.max_files"
 msgstr "A message can carry at most 32 files, images inside it included."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:317
+#: src/app/pages/lists-views.tsx:318
 msgid "lists.subscribe_page_hint"
 msgstr "A public page where people subscribe themselves, protected against bots. Share its link, or paste the form on your own site."
 
@@ -645,7 +645,7 @@ msgid "common.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:504
+#: src/app/pages/lists-views.tsx:505
 msgid "lists.add"
 msgstr "Add"
 
@@ -687,9 +687,9 @@ msgid "admin.add_domain_2"
 msgstr "Add domain"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:428
-#: src/app/pages/lists-views.tsx:431
-#: src/app/pages/lists-views.tsx:433
+#: src/app/pages/lists-views.tsx:429
+#: src/app/pages/lists-views.tsx:432
+#: src/app/pages/lists-views.tsx:434
 msgid "lists.add_field"
 msgstr "Add field"
 
@@ -735,8 +735,8 @@ msgid "composer.add_signature"
 msgstr "Add signature"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:501
-#: src/app/pages/lists-views.tsx:544
+#: src/app/pages/lists-views.tsx:502
+#: src/app/pages/lists-views.tsx:545
 msgid "lists.add_subscriber"
 msgstr "Add subscriber"
 
@@ -747,7 +747,7 @@ msgid "connections.none_hint"
 msgstr "Add the address above to Claude, ChatGPT or another assistant, then sign in from it. It shows up here, with what it can reach."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:528
+#: src/app/pages/lists-views.tsx:529
 msgid "first.step_people"
 msgstr "Add the people who agreed to receive it"
 
@@ -778,12 +778,12 @@ msgid "developers.add_webhook"
 msgstr "Add webhook"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:531
+#: src/app/pages/lists-views.tsx:532
 msgid "first.add_people"
 msgstr "Add your first subscriber"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:625
+#: src/app/pages/lists-views.tsx:626
 msgid "lists.added"
 msgstr "Added"
 
@@ -997,22 +997,22 @@ msgid "lists.problem_ses_paused"
 msgstr "Amazon SES has paused sending for this account. See Campaigns → Settings."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:33
+#: src/app/actions/sending.ts:41
 msgid "ses.connected_sandbox"
 msgstr "Amazon SES is connected, in the sandbox: ask AWS for production access before sending campaigns."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:32
+#: src/app/actions/sending.ts:40
 msgid "ses.connected"
 msgstr "Amazon SES is connected."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:29
+#: src/app/actions/sending.ts:37
 msgid "ses.connected_no_events"
 msgstr "Amazon SES is connected. Bounce reports aren't set up: {problem}"
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:61
+#: src/app/actions/sending.ts:69
 msgid "ses.disconnected"
 msgstr "Amazon SES is disconnected. The keys are deleted from GentleMail; they still exist at AWS."
 
@@ -1027,7 +1027,7 @@ msgid "route.why_not_connected"
 msgstr "Amazon SES isn't connected"
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:47
+#: src/app/actions/sending.ts:55
 msgid "ses.not_connected"
 msgstr "Amazon SES isn't connected."
 
@@ -1037,7 +1037,7 @@ msgid "lists.problem_ses"
 msgstr "Amazon SES isn't connected. An admin connects it in Campaigns → Settings."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:228
+#: src/app/pages/campaigns-views.tsx:229
 msgid "campaigns.stopped_ses"
 msgstr "Amazon SES isn't ready to send (not connected, the sender isn't verified, or AWS paused the account). Resume once it's fixed."
 
@@ -1072,7 +1072,7 @@ msgid "ses_reports.waiting_body"
 msgstr "Amazon SNS confirms the subscription within a minute or so. If it stays waiting, check that this GentleMail is reachable at its address, then set it up again."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:22
+#: src/app/actions/sending.ts:24
 msgid "ses.bad_key_id"
 msgstr "An access key ID is letters and digits, such as AKIA…"
 
@@ -1175,7 +1175,7 @@ msgid "done.archive"
 msgstr "Archived."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:163
+#: src/worker.tsx:164
 msgid "nomailbox.body"
 msgstr "Ask an admin to give you access to a mailbox, then sign in again."
 
@@ -1270,7 +1270,7 @@ msgid "details.bcc"
 msgstr "Bcc"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:392
+#: src/app/pages/campaigns-views.tsx:393
 msgid "campaigns.before_sending"
 msgstr "Before it can be sent"
 
@@ -1311,6 +1311,16 @@ msgid "senders.events_on"
 msgstr "Bounce and complaint reports are on."
 
 #. js-lingui-explicit-id
+#: src/app/pages/campaigns-views.tsx:201
+msgid "campaigns.problem_reports"
+msgstr "Bounce reports are missing in Amazon SES: an admin sets them up again in Campaigns → Settings."
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists-views.tsx:308
+msgid "lists.problem_reports"
+msgstr "Bounce reports are missing in Amazon SES. An admin sets them up again in Campaigns → Settings."
+
+#. js-lingui-explicit-id
 #: src/app/actions/admin.ts:109
 msgid "route.no_events"
 msgstr "Bounce reports aren't set up: {problem}"
@@ -1348,7 +1358,7 @@ msgid "campaigns.button_url"
 msgstr "Button link"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:528
+#: src/app/pages/lists-views.tsx:529
 msgid "first.step_people_hint"
 msgstr "By hand, from a CSV file, or with the list's subscribe page."
 
@@ -1389,7 +1399,7 @@ msgstr "Campaign settings sections"
 
 #. js-lingui-explicit-id
 #: src/app/pages/campaigns-views.tsx:127
-#: src/app/pages/campaigns-views.tsx:366
+#: src/app/pages/campaigns-views.tsx:367
 msgid "campaigns.title"
 msgstr "Campaigns"
 
@@ -1419,7 +1429,7 @@ msgid "ses.description"
 msgstr "Campaigns and confirmation emails go out through your Amazon SES account, never through Cloudflare. So does the mail of mailboxes set to it, in Admin → Mailboxes."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:382
+#: src/app/pages/lists-views.tsx:383
 msgid "lists.language_hint"
 msgstr "Campaigns written in this language reach them in it; otherwise they get the default version."
 
@@ -1479,7 +1489,7 @@ msgid "campaigns.status_cancelled"
 msgstr "Cancelled"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:112
+#: src/app/actions/campaign-sending.ts:114
 msgid "campaigns.cancelled_toast"
 msgstr "Cancelled. Those still waiting won't get it."
 
@@ -1564,7 +1574,7 @@ msgid "senders.checked_at"
 msgstr "checked {0}"
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:49
+#: src/app/actions/sending.ts:57
 msgid "ses.checked"
 msgstr "Checked with Amazon SES."
 
@@ -1656,7 +1666,7 @@ msgid "campaigns.problem_reply"
 msgstr "Choose the mailbox replies go to."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:24
+#: src/app/actions/sending.ts:26
 msgid "ses.bad_region"
 msgstr "Choose the region your SES account is in."
 
@@ -1764,7 +1774,7 @@ msgid "csv.comma"
 msgstr "Comma (,)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:437
+#: src/app/pages/lists-views.tsx:438
 msgid "lists.field_name_example"
 msgstr "Company"
 
@@ -1784,7 +1794,7 @@ msgid "segments.add"
 msgstr "Condition"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:76
+#: src/lib/list-pages.ts:78
 msgid "list_mail.button"
 msgstr "Confirm my subscription"
 
@@ -1804,7 +1814,7 @@ msgid "list_page.confirm_ask"
 msgstr "Confirm your subscription"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:72
+#: src/lib/list-pages.ts:74
 msgid "list_mail.confirm_subject"
 msgstr "Confirm your subscription to {list}"
 
@@ -1940,7 +1950,7 @@ msgid "first.step_create"
 msgstr "Create a campaign"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:527
+#: src/app/pages/lists-views.tsx:528
 msgid "first.step_list"
 msgstr "Create a list"
 
@@ -2054,7 +2064,7 @@ msgstr "Delete"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/lists-views.tsx:728
+#: src/app/pages/lists-views.tsx:729
 msgid "lists.delete_confirm_title"
 msgstr "Delete {0}?"
 
@@ -2096,8 +2106,8 @@ msgid "action.delete_forever"
 msgstr "Delete forever"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:725
-#: src/app/pages/lists-views.tsx:730
+#: src/app/pages/lists-views.tsx:726
+#: src/app/pages/lists-views.tsx:731
 msgid "lists.delete"
 msgstr "Delete list"
 
@@ -2112,7 +2122,7 @@ msgid "admin.delete_mailboxes_domain_first"
 msgstr "Delete the mailboxes on this domain first."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:716
+#: src/app/pages/lists-views.tsx:717
 msgid "lists.delete_title"
 msgstr "Delete this list"
 
@@ -2356,7 +2366,7 @@ msgid "admin.edit"
 msgstr "Edit"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:650
+#: src/app/pages/lists-views.tsx:651
 msgid "lists.edit"
 msgstr "Edit"
 
@@ -2368,7 +2378,7 @@ msgstr "Edit {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: name || m.email
-#: src/app/pages/lists-views.tsx:653
+#: src/app/pages/lists-views.tsx:654
 msgid "lists.edit_subscriber"
 msgstr "Edit {0}"
 
@@ -2398,7 +2408,7 @@ msgstr "Email"
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:69
 #: src/app/components/list-csv.tsx:168
-#: src/app/pages/lists-views.tsx:369
+#: src/app/pages/lists-views.tsx:370
 msgid "lists.email"
 msgstr "Email"
 
@@ -2499,14 +2509,14 @@ msgid "senders.bad_email"
 msgstr "Enter the From address, such as news@news.example.com."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:680
-#: src/app/pages/lists-views.tsx:688
+#: src/app/pages/lists-views.tsx:681
+#: src/app/pages/lists-views.tsx:689
 msgid "lists.erase"
 msgstr "Erase"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: m.email
-#: src/app/pages/lists-views.tsx:683
+#: src/app/pages/lists-views.tsx:684
 msgid "lists.erase_title"
 msgstr "Erase {0}?"
 
@@ -2557,7 +2567,7 @@ msgid "ses.help_docs"
 msgstr "Every step, in the docs"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:607
+#: src/app/pages/lists-views.tsx:608
 msgid "lists.filter_all"
 msgstr "Everyone"
 
@@ -2592,7 +2602,7 @@ msgid "developers.status_failed"
 msgstr "failed"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:281
+#: src/app/pages/campaigns-views.tsx:282
 msgid "campaigns.stat_failed"
 msgstr "Failed"
 
@@ -2617,7 +2627,7 @@ msgid "lists.field_removed"
 msgstr "Field removed."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:419
+#: src/app/pages/lists-views.tsx:420
 msgid "lists.fields"
 msgstr "Fields"
 
@@ -2627,7 +2637,7 @@ msgid "csv.step_file"
 msgstr "File"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:595
+#: src/app/pages/lists-views.tsx:596
 msgid "lists.filter"
 msgstr "Filter by status"
 
@@ -2655,7 +2665,7 @@ msgstr "First name"
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:70
-#: src/app/pages/lists-views.tsx:373
+#: src/app/pages/lists-views.tsx:374
 msgid "lists.first_name"
 msgstr "First name"
 
@@ -2680,12 +2690,12 @@ msgid "shell.folders"
 msgstr "Folders"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:61
+#: src/app/components/mailbox-route.tsx:62
 msgid "route.description"
 msgstr "For everything that leaves this mailbox: the webmail, the API and assistants. Mail always comes in through Cloudflare."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:512
+#: src/app/pages/lists-views.tsx:513
 msgid "lists.consent_hint"
 msgstr "For example by signing up in your product. Mailing people who never agreed gets your domain filtered as spam."
 
@@ -2700,7 +2710,7 @@ msgid "campaigns.var_default"
 msgstr "For people without it"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:684
+#: src/app/pages/lists-views.tsx:685
 msgid "lists.erase_body"
 msgstr "For someone who asked you to delete their data. They're removed from every list with all their details. Only a fingerprint of the address is kept, so an import or the API can't add them again."
 
@@ -2716,7 +2726,7 @@ msgid "campaigns.name_hint"
 msgstr "For your team only: subscribers never see it."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:346
+#: src/app/pages/lists-views.tsx:347
 msgid "lists.embed"
 msgstr "Form for your site"
 
@@ -2941,7 +2951,7 @@ msgid "admin.hello"
 msgstr "hello"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:74
+#: src/lib/list-pages.ts:76
 msgid "list_mail.hello"
 msgstr "Hello,"
 
@@ -2977,7 +2987,7 @@ msgid "settings.preview"
 msgstr "How it looks"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:60
+#: src/app/components/mailbox-route.tsx:61
 msgid "route.title"
 msgstr "How its mail is sent"
 
@@ -3012,7 +3022,7 @@ msgid "oauth.given_to"
 msgstr "If you allow it, access is given to"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:77
+#: src/lib/list-pages.ts:79
 msgid "list_mail.ignore"
 msgstr "If you didn't ask for this, ignore this email: you won't be added."
 
@@ -3067,7 +3077,7 @@ msgid "csv.running"
 msgstr "Importing…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:529
+#: src/app/pages/lists-views.tsx:530
 msgid "first.step_campaign_hint"
 msgstr "In Campaigns, from a blank page or a ready template."
 
@@ -3229,17 +3239,17 @@ msgid "route.why_reports"
 msgstr "its bounce reports are gone from SES: set them up again in Campaigns → Settings → Amazon SES"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:232
+#: src/app/pages/campaigns-views.tsx:233
 msgid "campaigns.stopped_content"
 msgstr "Its default version is missing."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:230
+#: src/app/pages/campaigns-views.tsx:231
 msgid "campaigns.stopped_reply"
 msgstr "Its Reply-To mailbox was deleted. Duplicate the campaign to choose another."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:229
+#: src/app/pages/campaigns-views.tsx:230
 msgid "campaigns.stopped_sender"
 msgstr "Its sender is no longer verified. Resume once it is."
 
@@ -3276,9 +3286,9 @@ msgstr "Key revoked. Programs using it are refused from now on."
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:71
-#: src/app/pages/lists-views.tsx:381
-#: src/app/pages/lists-views.tsx:386
-#: src/app/pages/lists-views.tsx:624
+#: src/app/pages/lists-views.tsx:382
+#: src/app/pages/lists-views.tsx:387
+#: src/app/pages/lists-views.tsx:625
 msgid "lists.language"
 msgstr "Language"
 
@@ -3314,7 +3324,7 @@ msgstr "Last name"
 
 #. js-lingui-explicit-id
 #: src/app/components/list-csv.tsx:70
-#: src/app/pages/lists-views.tsx:376
+#: src/app/pages/lists-views.tsx:377
 msgid "lists.last_name"
 msgstr "Last name"
 
@@ -3356,7 +3366,7 @@ msgid "campaigns.send_later"
 msgstr "Later, on"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:315
+#: src/app/pages/campaigns-views.tsx:316
 msgid "campaigns.latest_replies"
 msgstr "Latest replies"
 
@@ -3383,7 +3393,7 @@ msgid "admin.password_keep"
 msgstr "Leave empty to keep the current one."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:441
+#: src/app/pages/lists-views.tsx:442
 msgid "lists.field_variable_hint"
 msgstr "Leave empty to make it from the name (Company size → company_size)."
 
@@ -3418,8 +3428,8 @@ msgid "signature.line"
 msgstr "Line above the signature"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:333
-#: src/app/pages/lists-views.tsx:335
+#: src/app/pages/lists-views.tsx:334
+#: src/app/pages/lists-views.tsx:336
 msgid "lists.page_link"
 msgstr "Link"
 
@@ -3451,7 +3461,7 @@ msgstr "Lists"
 
 #. js-lingui-explicit-id
 #: src/app/pages/lists-views.tsx:221
-#: src/app/pages/lists-views.tsx:538
+#: src/app/pages/lists-views.tsx:539
 msgid "lists.title"
 msgstr "Lists"
 
@@ -3493,7 +3503,7 @@ msgstr "Locally, put <0>SETUP_TOKEN=…</0> in <1>.dev.vars</1>."
 #. js-lingui-explicit-id
 #: src/app/components/user-menu.tsx:123
 #: src/app/pages/security.tsx:95
-#: src/worker.tsx:166
+#: src/worker.tsx:167
 msgid "menu.logout"
 msgstr "Log out"
 
@@ -3834,7 +3844,7 @@ msgid "lists.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:436
+#: src/app/pages/lists-views.tsx:437
 msgid "lists.field_name"
 msgstr "Name"
 
@@ -4011,7 +4021,7 @@ msgstr "Next"
 #. placeholder {0}: p.nextBatch
 #. placeholder {1}: p.pace.batchSize
 #. placeholder {2}: p.pace.intervalMinutes
-#: src/app/pages/campaigns-views.tsx:275
+#: src/app/pages/campaigns-views.tsx:276
 msgid "campaigns.next_batch"
 msgstr "Next batch {0}, {1} every {2} minutes."
 
@@ -4090,7 +4100,7 @@ msgstr "No drafts"
 #. placeholder {0}: variable("email")
 #. placeholder {1}: variable("first_name")
 #. placeholder {2}: variable("last_name")
-#: src/app/pages/lists-views.tsx:458
+#: src/app/pages/lists-views.tsx:459
 msgid "lists.no_fields"
 msgstr "No extra fields. Every subscriber has {0}, {1} and {2}."
 
@@ -4120,7 +4130,7 @@ msgid "switcher.none"
 msgstr "No mailbox matches."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:162
+#: src/worker.tsx:163
 msgid "nomailbox.title"
 msgstr "No mailbox yet"
 
@@ -4221,7 +4231,7 @@ msgid "campaigns.problem_match"
 msgstr "Nobody matches these conditions."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:616
+#: src/app/pages/lists-views.tsx:617
 msgid "lists.no_match"
 msgstr "Nobody matches."
 
@@ -4237,7 +4247,7 @@ msgid "settings.trusted_none"
 msgstr "Nobody trusted yet."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:577
+#: src/app/pages/lists-views.tsx:578
 msgid "lists.no_subscribers_hint"
 msgstr "Nobody yet. Add people who agreed to receive this list, or send them from your product through the API."
 
@@ -4269,7 +4279,7 @@ msgid "oauth.dest_app"
 msgstr "Not a website: an app installed on this device, which opens links starting with {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:327
+#: src/app/pages/lists-views.tsx:328
 msgid "lists.page_closed"
 msgstr "Not accepting subscriptions yet: confirmation emails can't be sent."
 
@@ -4324,7 +4334,7 @@ msgid "errors.recipient_blocked"
 msgstr "Not sent: mail to {blocked} bounced before, or they don't want any. An admin can take an address off the do-not-send list."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:388
+#: src/app/pages/lists-views.tsx:389
 msgid "lists.language_none"
 msgstr "Not set"
 
@@ -4351,12 +4361,12 @@ msgid "done.not_spam"
 msgstr "Not spam. Mail from this sender stays in the inbox."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:283
+#: src/app/pages/campaigns-views.tsx:284
 msgid "campaigns.stat_unknown"
 msgstr "Not sure it went"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:301
+#: src/app/pages/campaigns-views.tsx:302
 msgid "campaigns.unknown_hint"
 msgstr "Not sure it went: sending was interrupted between handing the email to Amazon SES and recording it. They are never sent it again, so nobody gets it twice."
 
@@ -4654,7 +4664,7 @@ msgid "segments.title"
 msgstr "Only people where…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:339
+#: src/app/pages/lists-views.tsx:340
 msgid "lists.page_open"
 msgstr "Open"
 
@@ -4711,7 +4721,7 @@ msgid "security.open_mail"
 msgstr "Open your mail"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:288
+#: src/app/pages/campaigns-views.tsx:289
 msgid "campaigns.stat_opened"
 msgstr "Opened"
 
@@ -4721,7 +4731,7 @@ msgid "dock.loading"
 msgstr "Opening…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:296
+#: src/app/pages/campaigns-views.tsx:297
 msgid "campaigns.opened_hint"
 msgstr "Opens are approximate. Apple Mail loads images in advance, so some count without being read; Gmail loads them once through its own server; many apps block images, so some people read without being counted."
 
@@ -4832,12 +4842,12 @@ msgid "setup.password_short"
 msgstr "Password too short: use 10 characters or more."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:23
+#: src/app/actions/sending.ts:25
 msgid "ses.bad_secret"
 msgstr "Paste the secret access key that goes with it."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:356
+#: src/app/pages/campaigns-views.tsx:357
 msgid "campaigns.pause"
 msgstr "Pause"
 
@@ -4897,7 +4907,7 @@ msgid "admin.permanently_deletes_mailbox_all"
 msgstr "Permanently deletes the mailbox with all its messages and attachments. This can't be undone."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:622
+#: src/app/pages/lists-views.tsx:623
 msgid "lists.person"
 msgstr "Person"
 
@@ -5010,8 +5020,8 @@ msgid "keys.programs_using_key_keep"
 msgstr "Programs using this key keep the same key; the new access applies from their next request."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:254
-#: src/app/pages/campaigns-views.tsx:267
+#: src/app/pages/campaigns-views.tsx:255
+#: src/app/pages/campaigns-views.tsx:268
 msgid "campaigns.progress"
 msgstr "Progress"
 
@@ -5085,7 +5095,7 @@ msgid "csv.reading"
 msgstr "Reading the file…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:404
+#: src/app/pages/campaigns-views.tsx:405
 msgid "campaigns.ready"
 msgstr "Ready to send."
 
@@ -5190,7 +5200,7 @@ msgstr "Remove {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: f.label
-#: src/app/pages/lists-views.tsx:473
+#: src/app/pages/lists-views.tsx:474
 msgid "lists.remove_field"
 msgstr "Remove {0}"
 
@@ -5301,7 +5311,7 @@ msgid "domains.remove_body"
 msgstr "Removes {d} from this app. Cloudflare settings stay as they are, so turn off the catch-all too if mail shouldn't reach this app anymore."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:717
+#: src/app/pages/lists-views.tsx:718
 msgid "lists.delete_hint"
 msgstr "Removes the list and who is on it. People on no other list are removed too. Campaigns already sent keep their numbers."
 
@@ -5316,7 +5326,7 @@ msgid "signature.logo_replace"
 msgstr "Replace logo"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:285
+#: src/app/pages/campaigns-views.tsx:286
 msgid "campaigns.stat_replies"
 msgstr "Replies"
 
@@ -5430,17 +5440,17 @@ msgid "mailbox.search_results"
 msgstr "Results for “{q}” in {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:360
+#: src/app/pages/campaigns-views.tsx:361
 msgid "campaigns.resume"
 msgstr "Resume"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:101
+#: src/app/actions/campaign-sending.ts:103
 msgid "campaigns.resumed_toast"
 msgstr "Resumed."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaign-sending.ts:100
+#: src/app/actions/campaign-sending.ts:102
 msgid "campaigns.resumed_scheduled_toast"
 msgstr "Resumed. It starts at the time you chose."
 
@@ -5528,7 +5538,7 @@ msgstr "Sandbox"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaign-editor.tsx:528
-#: src/app/pages/campaigns-views.tsx:348
+#: src/app/pages/campaigns-views.tsx:349
 msgid "campaigns.save"
 msgstr "Save"
 
@@ -5539,7 +5549,7 @@ msgstr "Save"
 
 #. js-lingui-explicit-id
 #: src/app/components/list-menu.tsx:79
-#: src/app/pages/lists-views.tsx:655
+#: src/app/pages/lists-views.tsx:656
 msgid "lists.save"
 msgstr "Save"
 
@@ -5686,7 +5696,7 @@ msgid "do_not_send.search_placeholder"
 msgstr "Search by address"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:592
+#: src/app/pages/lists-views.tsx:593
 msgid "lists.search_placeholder"
 msgstr "Search by email or name"
 
@@ -5696,7 +5706,7 @@ msgid "mailbox.search_label"
 msgstr "Search mail"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:591
+#: src/app/pages/lists-views.tsx:592
 msgid "lists.search"
 msgstr "Search subscribers"
 
@@ -6028,6 +6038,11 @@ msgid "senders.checked_failed"
 msgstr "SES couldn't find the DKIM records. Check them at your DNS provider."
 
 #. js-lingui-explicit-id
+#: src/app/components/mailbox-route.tsx:25
+msgid "route.why_other"
+msgstr "SES couldn't send it, and an admin can see why"
+
+#. js-lingui-explicit-id
 #: src/app/components/mailbox-route.tsx:19
 msgid "route.why_sandbox"
 msgstr "SES hasn't verified an address, as in its sandbox"
@@ -6288,7 +6303,7 @@ msgid "csv.invalid_language"
 msgstr "Skip: language must be en or fr"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:282
+#: src/app/pages/campaigns-views.tsx:283
 msgid "campaigns.stat_skipped"
 msgstr "Skipped"
 
@@ -6398,7 +6413,7 @@ msgstr "Start writing"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: p.startsAt
-#: src/app/pages/campaigns-views.tsx:273
+#: src/app/pages/campaigns-views.tsx:274
 msgid "campaigns.starts_at"
 msgstr "Starts {0}."
 
@@ -6413,7 +6428,7 @@ msgid "campaigns.status"
 msgstr "Status"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:623
+#: src/app/pages/lists-views.tsx:624
 msgid "lists.status"
 msgstr "Status"
 
@@ -6459,7 +6474,7 @@ msgid "editor.strikethrough"
 msgstr "Strikethrough"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:353
+#: src/app/pages/lists-views.tsx:354
 msgid "lists.embed_hint"
 msgstr "Style it as you like. After subscribing, people see a thank-you page here. last_name and language (en, fr) are accepted too; without language, the browser's is used."
 
@@ -6497,7 +6512,7 @@ msgid "lists.source_page"
 msgstr "Subscribe page"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:316
+#: src/app/pages/lists-views.tsx:317
 msgid "lists.subscribe_page"
 msgstr "Subscribe page"
 
@@ -6522,7 +6537,7 @@ msgid "lists.subscriber_saved"
 msgstr "Subscriber saved."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:574
+#: src/app/pages/lists-views.tsx:575
 msgid "lists.subscribers"
 msgstr "Subscribers"
 
@@ -6797,7 +6812,7 @@ msgstr "The last notification couldn't be delivered."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: p.expectedEnd
-#: src/app/pages/campaigns-views.tsx:277
+#: src/app/pages/campaigns-views.tsx:278
 msgid "campaigns.expected_end"
 msgstr "The last ones around {0}."
 
@@ -6884,7 +6899,7 @@ msgid "admin.password_needs_least_10"
 msgstr "The password needs at least 10 characters."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:231
+#: src/app/pages/campaigns-views.tsx:232
 msgid "campaigns.stopped_address"
 msgstr "The postal address was removed from Campaigns → Settings → Sending. Resume once it's back."
 
@@ -6984,12 +6999,12 @@ msgid "admin.they_sign_email_password"
 msgstr "They sign in with this email and password."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:668
+#: src/app/pages/lists-views.tsx:669
 msgid "lists.unsubscribe_body"
 msgstr "They stop getting this list's campaigns. You can't subscribe them again: only they can, from the subscribe page."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:502
+#: src/app/pages/lists-views.tsx:503
 msgid "lists.add_subscriber_hint"
 msgstr "They're subscribed at once, with no confirmation email."
 
@@ -7134,7 +7149,7 @@ msgid "ses.no_settings_key"
 msgstr "This GentleMail has no SETTINGS_KEY secret, which the SES keys are encrypted with. Whoever runs it sets one (see the docs), then you can connect SES."
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:48
+#: src/app/components/mailbox-route.tsx:49
 msgid "route.fallback_until"
 msgstr "This goes away once SES sends for the same mailbox again."
 
@@ -7235,7 +7250,7 @@ msgid "drafts.keep_mine"
 msgstr "This one"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:510
+#: src/app/pages/lists-views.tsx:511
 msgid "lists.consent"
 msgstr "This person agreed to receive this list"
 
@@ -7499,8 +7514,8 @@ msgid "mfa.reset_done"
 msgstr "Two-step verification reset for {0}. They sign in with their password and set it up again; their assistants are disconnected and their devices stop getting notifications."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:445
-#: src/app/pages/lists-views.tsx:448
+#: src/app/pages/lists-views.tsx:446
+#: src/app/pages/lists-views.tsx:449
 msgid "lists.field_type"
 msgstr "Type"
 
@@ -7575,19 +7590,19 @@ msgid "campaign_mail.unsubscribe"
 msgstr "Unsubscribe"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:664
-#: src/app/pages/lists-views.tsx:672
+#: src/app/pages/lists-views.tsx:665
+#: src/app/pages/lists-views.tsx:673
 msgid "lists.unsubscribe"
 msgstr "Unsubscribe"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: m.email
-#: src/app/pages/lists-views.tsx:667
+#: src/app/pages/lists-views.tsx:668
 msgid "lists.unsubscribe_title"
 msgstr "Unsubscribe {0}?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:233
+#: src/app/pages/campaigns-views.tsx:234
 msgid "campaigns.stopped_link_key"
 msgstr "Unsubscribe links can't be signed: the SETTINGS_KEY secret is missing. Resume once it's set."
 
@@ -7602,7 +7617,7 @@ msgid "csv.kept_off"
 msgstr "Unsubscribed and bounced people stay off the list, even when their details are updated. Erased addresses are skipped."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:284
+#: src/app/pages/campaigns-views.tsx:285
 msgid "campaigns.stat_unsubscribed"
 msgstr "Unsubscribed since"
 
@@ -7721,7 +7736,7 @@ msgid "senders.record_value"
 msgstr "Value"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:440
+#: src/app/pages/lists-views.tsx:441
 msgid "lists.field_variable"
 msgstr "Variable"
 
@@ -7761,7 +7776,7 @@ msgid "dock.view"
 msgstr "View message"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns-views.tsx:280
+#: src/app/pages/campaigns-views.tsx:281
 msgid "campaigns.stat_waiting"
 msgstr "Waiting"
 
@@ -7849,7 +7864,7 @@ msgstr "What changed"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: variable("company")
-#: src/app/pages/lists-views.tsx:420
+#: src/app/pages/lists-views.tsx:421
 msgid "lists.fields_hint"
 msgstr "What else you keep about subscribers, beyond their email, name and language. Each field is a variable in campaigns, such as {0}."
 
@@ -7959,7 +7974,7 @@ msgid "keys.write"
 msgstr "Write"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:529
+#: src/app/pages/lists-views.tsx:530
 msgid "first.step_campaign"
 msgstr "Write a campaign and send it to them"
 
@@ -8000,7 +8015,7 @@ msgid "signin.wrong_credentials"
 msgstr "Wrong email or password."
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:75
+#: src/lib/list-pages.ts:77
 msgid "list_mail.asked"
 msgstr "You asked to receive {list}. Confirm it's you with this link:"
 
@@ -8030,7 +8045,7 @@ msgid "first.campaign_title"
 msgstr "You created your first campaign!"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists-views.tsx:524
+#: src/app/pages/lists-views.tsx:525
 msgid "first.list_title"
 msgstr "You created your first list!"
 

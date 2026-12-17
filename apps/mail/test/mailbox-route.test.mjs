@@ -26,6 +26,7 @@ async function aws(req) {
   if (down) return broken();
   const url = new URL(req.url);
   asked.push(`${req.method} ${url.pathname}`);
+  if (url.host.startsWith("sts.")) return new WorkerResponse("<Account>123456789012</Account>");
   if (url.pathname.startsWith("/v2/email/identities")) {
     if (refuseMailFrom && url.pathname.endsWith("/mail-from")) return json({ message: "slow down" }, 429, "TooManyRequestsException");
     if (gone && req.method === "POST") gone = false;
@@ -463,7 +464,7 @@ describe("when SES can't send", () => {
     answer = () => (sent.at(-1).ConfigurationSetName ? missing() : json({ MessageId: "m1" }));
     assert.equal((await send()).body.sent_via, "ses");
     assert.deepEqual(sent.map((s) => s.ConfigurationSetName), ["gentlemail-x", undefined]);
-    assert.equal(JSON.parse((await db.prepare("SELECT value FROM settings WHERE key = 'ses_events'").first()).value).complete, false);
+    assert.equal(JSON.parse((await db.prepare("SELECT value FROM settings WHERE key = 'ses_events'").first()).value).lost, true);
     // The domain's own default set is the missing one: Cloudflare sends, and the reason is the right one.
     answer = missing;
     const r = await send();
@@ -484,6 +485,29 @@ describe("when SES can't send", () => {
     down = true;
     const r = await send();
     assert.deepEqual([r.status, r.body.sent_via, (await stored(r.body.id)).fallback_reason], [201, "cloudflare", "unavailable"]);
+  });
+
+  test("a break that lasts a second or two isn't SES being down: never a second copy", async () => {
+    await setRoute("ses", "ses");
+    answer = () => {
+      down = true;
+      setTimeout(() => (down = false), 600);
+      return broken();
+    };
+    const r = await send();
+    assert.deepEqual([r.status, r.body.error?.code, sent.length, await count()], [422, "send_uncertain", 1, 0]);
+  });
+
+  test("why SES couldn't send: only admins see the state of the AWS account", async () => {
+    await setRoute("ses", "ses");
+    answer = refuse(400, "SendingPausedException", "paused");
+    const { id } = (await send()).body;
+    const url = `/mb/ses/sent?__rsc&__rsc_action_id=${encodeURIComponent("/src/app/actions/queries.ts#getMessageDetails")}&args=${encodeURIComponent(JSON.stringify([id]))}`;
+    const reason = async (session) => {
+      const res = await request(url, { headers: { Cookie: `kb_session=${session}`, "x-rsc-data-only": "true" } });
+      return /"fallbackReason":"(\w+)"/.exec(await res.text())?.[1];
+    };
+    assert.deepEqual([await reason(ADMIN), await reason(MEMBER)], ["paused", "other"]);
   });
 
   test("the quoted message counts towards the 10 MB", async () => {

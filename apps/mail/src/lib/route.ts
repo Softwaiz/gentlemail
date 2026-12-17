@@ -56,12 +56,18 @@ export async function sesReadiness(): Promise<{ connected: boolean; ready: Set<s
   return { connected: !!account, ready: new Set(results.map((r) => r.domain.toLowerCase())) };
 }
 
-/** Whether SES can be reached right now, whatever it says. */
-const sesAnswers = (creds: AwsCredentials) =>
-  sesCall(creds, "GET", "/v2/email/account").then(
-    () => true,
-    (e) => !(e instanceof SesError && e.kind === "unreachable"),
-  );
+/** Whether SES can be reached, whatever it says. Asked for a few seconds: a short break in the network isn't SES being down. */
+async function sesAnswers(creds: AwsCredentials) {
+  for (const wait of [0, 1000, 2000]) {
+    if (wait) await new Promise((done) => setTimeout(done, wait));
+    const answers = await sesCall(creds, "GET", "/v2/email/account").then(
+      () => true,
+      (e) => !(e instanceof SesError && e.kind === "unreachable"),
+    );
+    if (answers) return true;
+  }
+  return false;
+}
 
 export async function sendMailboxWithSes(given: MailboxMail & { bcc: MailboxMail["to"] }, domain: string, size: number): Promise<SesOutcome> {
   const inAscii = (list: MailboxMail["to"]) => list.map((a) => ({ ...a, address: asciiAddress(a.address) }));
@@ -87,13 +93,13 @@ export async function sendMailboxWithSes(given: MailboxMail & { bcc: MailboxMail
     return fall(sender?.status === "pending" ? "pending" : "unverified", `${domain} isn't verified in SES`);
   }
 
-  const configurationSet = (await readySesEvents())?.configurationSet;
+  const events = await readySesEvents();
   const addresses = (list: MailboxMail["to"]) => list.map((a) => a.address);
   const body: Record<string, unknown> = {
     FromEmailAddress: mail.from.address,
     Destination: { ToAddresses: addresses(mail.to), CcAddresses: addresses(mail.cc), BccAddresses: addresses(mail.bcc) },
     Content: { Raw: { Data: base64(buildMailboxMime(mail)) } },
-    ...(configurationSet && { ConfigurationSetName: configurationSet }),
+    ...(events && { ConfigurationSetName: events.configurationSet }),
   };
   for (let attempt = 0; ; attempt++) {
     try {
@@ -107,9 +113,9 @@ export async function sendMailboxWithSes(given: MailboxMail & { bcc: MailboxMail
       // through Cloudflare could reach everyone twice.
       if (e.kind === "unreachable" && (await sesAnswers(creds))) return { ok: false, fallback: null, message: e.message, uncertain: true };
       // Not taken: sent again without the set. Admins see in the settings that reports need setting up again.
-      if (body.ConfigurationSetName && noConfigurationSet(e)) {
+      if (events && body.ConfigurationSetName && noConfigurationSet(e)) {
         delete body.ConfigurationSetName;
-        await loseSesEvents();
+        await loseSesEvents(events);
         continue;
       }
       const { retry, fallback, uncertain } = routeFailure(e);

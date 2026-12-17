@@ -6,6 +6,7 @@ import { confirmUrl } from "./list-links";
 import { type ListRow, type MemberStatus, cleanName, emitMemberEvents, erasedHash, getList, normalizeEmail, unsubscribe } from "./lists";
 import { hit } from "./rate-limit";
 import { type Send, sendWithSes } from "./send";
+import { sesEvents } from "./senders";
 import { sesAccount } from "./ses";
 import { escapeHtml, isEmail, newId, now } from "./util";
 
@@ -39,7 +40,7 @@ const DAY = 86_400_000;
 export type SenderRow = { id: string; email: string; name: string; status: "pending" | "verified" | "failed" };
 
 /** Why a list can't send confirmation emails yet, or null when it can. */
-export type SendingProblem = "no_sender" | "sender_unverified" | "ses_not_connected" | "ses_paused";
+export type SendingProblem = "no_sender" | "sender_unverified" | "ses_not_connected" | "ses_paused" | "no_reports";
 
 export const senderOf = (list: Pick<ListRow, "sender_id">) =>
   list.sender_id ? env.DB.prepare("SELECT id, email, name, status FROM senders WHERE id = ?").bind(list.sender_id).first<SenderRow>() : Promise.resolve(null);
@@ -51,6 +52,7 @@ export async function sendingProblem(list: Pick<ListRow, "sender_id">): Promise<
   const account = await sesAccount();
   if (!account) return "ses_not_connected";
   if (!account.sendingEnabled) return "ses_paused";
+  if ((await sesEvents())?.lost) return "no_reports";
   return null;
 }
 

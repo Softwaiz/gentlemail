@@ -22,6 +22,7 @@ export function fallbackText(reason: string) {
     unavailable: t({ id: "route.why_unavailable", message: "Amazon SES couldn't be reached" }),
     too_large: t({ id: "route.why_too_large", message: "messages over 10 MB go through Cloudflare" }),
   };
+  if (reason === "other") return t({ id: "route.why_other", message: "SES couldn't send it, and an admin can see why" });
   return words[reason as FallbackReason] ?? reason;
 }
 

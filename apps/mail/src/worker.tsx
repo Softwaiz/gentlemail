@@ -44,6 +44,7 @@ import { handleInbound } from "@/lib/inbound";
 import { retryDueDeliveries } from "@/lib/webhooks";
 import { rearmCampaigns } from "@/lib/campaign-sender";
 import { purgeOldSpam } from "@/lib/spam";
+import { checkNewDomains } from "@/lib/senders";
 import type { Theme } from "@/lib/theme";
 import {
   apiNotFound,
@@ -231,11 +232,14 @@ export default class MailWorker extends WorkerEntrypoint<Env> {
     }
   }
 
-  /** Cron (every minute): retry due webhook deliveries; every 5 minutes, wake campaigns whose next batch is overdue; once an hour, purge old spam, uploads no draft holds, expired sign-in tokens, unclicked list confirmations and old rate counts, and once a day look for a new GentleMail. */
+  /** Cron (every minute): retry due webhook deliveries; every 5 minutes, wake campaigns whose next batch is overdue and ask SES about domains it hasn't answered for since it was connected with another account; once an hour, purge old spam, uploads no draft holds, expired sign-in tokens, unclicked list confirmations and old rate counts, and once a day look for a new GentleMail. */
   async scheduled(controller: ScheduledController) {
     await retryDueDeliveries();
     await purgeDeletedDrafts(controller.scheduledTime);
-    if (new Date(controller.scheduledTime).getUTCMinutes() % 5 === 0) await rearmCampaigns(controller.scheduledTime);
+    if (new Date(controller.scheduledTime).getUTCMinutes() % 5 === 0) {
+      await rearmCampaigns(controller.scheduledTime);
+      await checkNewDomains();
+    }
     if (new Date(controller.scheduledTime).getUTCMinutes() === 0) {
       await purgeOldSpam();
       await purgeOrphanDraftFiles(controller.scheduledTime);

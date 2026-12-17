@@ -38,6 +38,21 @@ export async function snsCall(creds: AwsCredentials, action: string, params: Rec
   throw new SesError(kind, `SNS ${code || res.status}: ${message}`, res.status, code, creds.region);
 }
 
+/**
+ * The account and region the keys work in, as "eu-west-1:123456789012". STS answers any valid key, whatever its policy
+ * allows. Throws SesError.
+ */
+export async function awsOwner(creds: AwsCredentials): Promise<string> {
+  const url = `https://sts.${creds.region}.amazonaws.com/`;
+  const body = "Action=GetCallerIdentity&Version=2011-06-15";
+  const signed = await signRequest({ method: "POST", url, body, headers: { "content-type": "application/x-www-form-urlencoded; charset=utf-8" } }, creds, "sts");
+  delete signed.host;
+  const res = await fetch(url, { method: "POST", headers: signed, body }).catch(() => null);
+  const account = res?.ok ? xmlValue(await res.text().catch(() => ""), "Account") : null;
+  if (!account) throw new SesError("unreachable", `STS didn't say whose keys these are (${res?.status ?? "no answer"})`);
+  return `${creds.region}:${account}`;
+}
+
 /* ---------- Checking what SNS posts ---------- */
 
 /** A message as SNS posts it (JSON body), whatever its type. */

@@ -90,7 +90,9 @@ export const pauseCampaignAction = serverAction([
 export const resumeCampaignAction = serverAction([
   campaignsOnly,
   async (id: string): Promise<ActionResult> => {
-    if (!(await getCampaign(id))) return gone();
+    const c = await getCampaign(id);
+    if (!c) return gone();
+    if (c.sender_id && !(await maySendFrom(requestInfo.ctx.user!, c.sender_id))) return fail(senderNotYours());
     const now = Date.now();
     const next = await resumeCampaign(env.DB, id, now);
     if (next === null) return changed();

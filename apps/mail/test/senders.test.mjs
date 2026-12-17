@@ -83,6 +83,7 @@ async function aws(req) {
       return xml(`<SubscriptionArn>${new URLSearchParams(body).get("ReturnSubscriptionArn") === "true" || snsConfirmed ? `${TOPIC}:sub-1` : "pending confirmation"}</SubscriptionArn>`);
     return xml("");
   }
+  if (url.host === "sts.eu-west-1.amazonaws.com") return xml("<Account>123456789012</Account>");
   // Anyone else's server, serving a certificate for the forger's key.
   if (url.pathname.endsWith(".pem")) return new WorkerResponse(certificatePem(forger.publicKey));
   return new WorkerResponse("nothing here", { status: 404 });
@@ -627,25 +628,178 @@ describe("fixes from review", () => {
     assert.equal(sesAsked("DELETE", "/v2/email/identities/news.example.com").length, 0);
   });
 
-  test("SES connected with another account: bounce reports are set up there, and its domains aren't GentleMail's to delete", async () => {
-    const value = async () => JSON.parse((await db.prepare("SELECT value FROM settings WHERE key = 'ses_events'").first()).value);
-    const events = (topicArn) => db.prepare("INSERT INTO settings (key, value) VALUES ('ses_events', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ configurationSet: NAME, topicArn, endpoint: "https://mail.example.com/hooks/ses", confirmed: true, complete: true, setUpAt: 1 })).run();
-    const t = Date.now();
-    await db.prepare("INSERT INTO senders (id, email, name, domain, status, identity_created, created_at, updated_at) VALUES ('mv', 'a@moved.example.com', '', 'moved.example.com', 'verified', 1, ?, ?)").bind(t, t).run();
-    const made = async () => (await db.prepare("SELECT identity_created FROM senders WHERE id = 'mv'").first()).identity_created;
-    // The same account, new keys: nothing changes.
-    await events(TOPIC);
-    assert.equal((await connect()).ok, true);
-    assert.deepEqual([(await value()).confirmed, (await value()).complete, await made()], [true, true, 1]);
-    await events(TOPIC.replace("eu-west-1", "us-east-1"));
-    assert.equal((await connect()).ok, true);
-    assert.deepEqual([(await value()).topicArn, (await value()).complete, await made()], [TOPIC, true, 0]);
-    // It can't be set up: connected all the same, said, and mail goes without it.
-    override[`POST email.eu-west-1.amazonaws.com/v2/email/configuration-sets`] = () => json({ message: "no" }, 403, "AccessDeniedException");
-    const r = await connect();
-    assert.equal(r.ok, true);
-    assert.match(r.message, /Bounce reports aren't set up/);
-    assert.equal((await value()).complete, false);
+  describe("SES connected again", () => {
+    const save = (over = {}) => db.prepare("INSERT INTO settings (key, value) VALUES ('ses_events', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ configurationSet: NAME, topicArn: TOPIC, endpoint: "https://mail.example.com/hooks/ses", confirmed: true, complete: true, setUpAt: 1, ...over })).run();
+    const sender = async () => db.prepare("SELECT status, identity_created FROM senders WHERE id = 'mv'").first();
+    const OLD = TOPIC.replace("123456789012", "999999999999");
+    const noSet = `POST email.eu-west-1.amazonaws.com/v2/email/configuration-sets`;
+    beforeEach(async () => {
+      const t = Date.now();
+      await db.prepare("DELETE FROM settings WHERE key LIKE 'ses%'").run();
+      await db.prepare("INSERT INTO senders (id, email, name, domain, status, identity_created, created_at, updated_at) VALUES ('mv', 'a@moved.example.com', '', 'moved.example.com', 'verified', 1, ?, ?)").bind(t, t).run();
+    });
+
+    test("with new keys of the same account, even under another address, nothing changes and nothing is asked", async () => {
+      await save({ topicArn: `${TOPIC}-other-address` });
+      override[noSet] = () => json({ message: "slow down" }, 429, "TooManyRequestsException");
+      assert.equal((await connect()).ok, true);
+      assert.equal((await connect()).ok, true);
+      assert.deepEqual([(await events()).complete, (await events()).lost, await sender()], [true, undefined, { status: "verified", identity_created: 1 }]);
+      assert.equal(snsAction("CreateTopic").length, 0);
+    });
+
+    test("with another account: reports are set up there, domains are checked again and aren't GentleMail's to delete", async () => {
+      await save({ topicArn: OLD });
+      identity = pendingIdentity();
+      assert.equal((await connect()).ok, true);
+      const e = await events();
+      assert.deepEqual([e.topicArn, e.complete, !!e.lost, e.previous.map((p) => p.arn)], [TOPIC, true, false, [OLD]]);
+      const days = (e.previous[0].until - Date.now()) / 86_400_000;
+      assert.ok(days > 13.9 && days <= 14);
+      assert.deepEqual(await sender(), { status: "pending", identity_created: 0 });
+      // What the old account still reports about mail already sent counts; it can't confirm a subscription.
+      const complaint = { eventType: "Complaint", complaint: { complainedRecipients: [{ emailAddress: "late@example.org" }] } };
+      assert.equal((await post(snsMessage("Notification", { Message: JSON.stringify(complaint) }, { topic: OLD }))).status, 200);
+      assert.ok(await db.prepare("SELECT 1 FROM do_not_send WHERE email = 'late@example.org'").first());
+      assert.equal((await post(snsMessage("SubscriptionConfirmation", { Message: "x", SubscribeURL: "https://sns.eu-west-1.amazonaws.com/?Action=ConfirmSubscription", Token: "t" }, { topic: OLD }))).status, 403);
+      // Two weeks later, whoever has that account can't block anyone here.
+      await save({ ...e, previous: [{ arn: OLD, until: Date.now() - 1 }] });
+      complaint.complaint.complainedRecipients[0].emailAddress = "forged@example.org";
+      assert.equal((await post(snsMessage("Notification", { Message: JSON.stringify(complaint) }, { topic: OLD }))).status, 403);
+      assert.equal(await db.prepare("SELECT 1 FROM do_not_send WHERE email = 'forged@example.org'").first(), null);
+    });
+
+    test("after Disconnect, reports count for 14 days more, and again once the same account is back", async () => {
+      await save();
+      assert.equal((await connect()).ok, true);
+      assert.equal((await call("sending", "disconnectSesAction")).ok, true);
+      const e = await events();
+      assert.ok(Math.abs(Date.now() - e.leftAt) < 60_000);
+      const report = async (email) => (await post(snsMessage("Notification", { Message: complaint(email) }))).status;
+      assert.equal(await report("soon@example.org"), 200);
+      await save({ ...e, leftAt: Date.now() - 15 * 86_400_000 });
+      assert.equal(await report("later@example.org"), 403);
+      assert.equal((await connect()).ok, true);
+      assert.equal(await report("back@example.org"), 200);
+      const { results } = await db.prepare("SELECT email FROM do_not_send WHERE email IN ('soon@example.org', 'later@example.org', 'back@example.org') ORDER BY email").all();
+      assert.deepEqual(results.map((r) => r.email), ["back@example.org", "soon@example.org"]);
+    });
+
+    test("SNS's confirmation finishing after the set-up doesn't undo it", async () => {
+      await save({ topicArn: OLD });
+      let answered;
+      override["POST sns.eu-west-1.amazonaws.com/"] = (body) => {
+        const action = new URLSearchParams(body).get("Action");
+        if (action === "CreateTopic") return xml(`<TopicArn>${TOPIC}</TopicArn>`);
+        if (action !== "Subscribe") return xml("");
+        answered = post(snsMessage("SubscriptionConfirmation", { Message: "x", SubscribeURL: "https://sns.eu-west-1.amazonaws.com/?Action=ConfirmSubscription&Token=t", Token: "t" }));
+        return xml("<SubscriptionArn>pending confirmation</SubscriptionArn>");
+      };
+      // AWS answers the confirmation only once the set-up is saved.
+      override["GET sns.eu-west-1.amazonaws.com/"] = async () => {
+        for (let i = 0; i < 100 && !(await events()).complete; i++) await new Promise((done) => setTimeout(done, 50));
+        return xml(`<SubscriptionArn>${TOPIC}:sub-1</SubscriptionArn>`);
+      };
+      assert.equal((await connect()).ok, true);
+      assert.equal((await answered).status, 200);
+      const e = await events();
+      assert.deepEqual([e.complete, e.confirmed, !!e.lost], [true, true, false]);
+    });
+
+    test("with another account and many domains: the cron job asks about those left, until SES has answered for each", async () => {
+      await save({ topicArn: OLD });
+      const t = Date.now();
+      await db.batch(Array.from({ length: 30 }, (_, i) => db.prepare("INSERT INTO senders (id, email, name, domain, status, checked_at, created_at, updated_at) VALUES (?, ?, '', ?, 'verified', ?, ?, ?)").bind(`m${i}`, `a@m${i}.example.com`, `m${i}.example.com`, t, t, t)));
+      identity = { ...pendingIdentity(), VerifiedForSendingStatus: true };
+      const left = async () => (await db.prepare("SELECT COUNT(*) AS n FROM senders WHERE status != 'verified'").first()).n;
+      try {
+        assert.equal((await connect()).ok, true);
+        for (let i = 0; i < 350 && (await left()) > 11; i++) await new Promise((done) => setTimeout(done, 100));
+        assert.equal(await left(), 11);
+        const tick = async () => (await mf.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: new Date(Date.UTC(2026, 11, 1, 10, 5)) });
+        await tick();
+        assert.equal(await left(), 0);
+        asked = [];
+        await tick();
+        assert.equal(asked.filter((a) => a.url.includes("/identities/")).length, 0);
+      } finally {
+        await db.prepare("DELETE FROM senders WHERE id LIKE 'm%'").run();
+      }
+    });
+
+    test("connected again after the reports couldn't be set up: they are, with the same keys", async () => {
+      await save({ topicArn: OLD });
+      override[noSet] = () => json({ message: "no" }, 403, "AccessDeniedException");
+      assert.match((await connect()).message, /Bounce reports aren't set up/);
+      assert.match((await connect()).message, /Bounce reports aren't set up/);
+      delete override[noSet];
+      assert.equal((await connect()).ok, true);
+      assert.deepEqual([(await events()).complete, !!(await events()).lost], [true, false]);
+    });
+
+    test("what SES said to keys replaced meanwhile isn't kept", async () => {
+      await save();
+      assert.equal((await connect()).ok, true);
+      await db.prepare("UPDATE senders SET status = 'pending', checked_at = NULL WHERE id = 'mv'").run();
+      const ask = "GET email.eu-west-1.amazonaws.com/v2/email/identities/moved.example.com";
+      const verified = { ...pendingIdentity(), VerifiedForSendingStatus: true };
+      override[ask] = async () => {
+        await db.prepare("UPDATE settings SET value = json_set(value, '$.keyEnd', 'ZZZZ') WHERE key = 'ses_account'").run();
+        return json(verified);
+      };
+      await call("senders", "checkSenderAction", ["mv"]);
+      const checked = () => db.prepare("SELECT status, checked_at IS NULL AS waiting FROM senders WHERE id = 'mv'").first();
+      assert.deepEqual(await checked(), { status: "pending", waiting: 1 });
+      override[ask] = () => json(verified);
+      assert.equal((await connect()).ok, true);
+      await call("senders", "checkSenderAction", ["mv"]);
+      assert.deepEqual(await checked(), { status: "verified", waiting: 0 });
+    });
+
+    test("Disconnect deletes the keys and starts the 14 days together, or does neither", async () => {
+      await save();
+      assert.equal((await connect()).ok, true);
+      await db.prepare("CREATE TRIGGER no_leave BEFORE UPDATE ON settings WHEN NEW.key = 'ses_events' BEGIN SELECT RAISE(ABORT, 'no'); END").run();
+      try {
+        assert.notEqual((await call("sending", "disconnectSesAction"))?.ok, true);
+      } finally {
+        await db.prepare("DROP TRIGGER no_leave").run();
+      }
+      assert.ok(await db.prepare("SELECT 1 FROM settings WHERE key = 'ses_keys'").first());
+    });
+
+    test("if the new keys can't be saved, nothing of the change is, so trying again does it all", async () => {
+      await save({ topicArn: OLD });
+      await db.prepare("CREATE TRIGGER no_keys BEFORE INSERT ON settings WHEN NEW.key = 'ses_keys' BEGIN SELECT RAISE(ABORT, 'no'); END").run();
+      try {
+        assert.notEqual((await connect())?.ok, true);
+      } finally {
+        await db.prepare("DROP TRIGGER no_keys").run();
+      }
+      assert.deepEqual([(await events()).lost, await sender()], [undefined, { status: "verified", identity_created: 1 }]);
+      assert.equal(await db.prepare("SELECT 1 FROM settings WHERE key = 'ses_owner'").first(), null);
+      assert.equal((await connect()).ok, true);
+      assert.deepEqual([(await events()).topicArn, (await sender()).identity_created], [TOPIC, 0]);
+    });
+
+    test("with another account where reports can't be set up: said, campaigns wait, and the domains still aren't GentleMail's", async () => {
+      await save({ topicArn: OLD });
+      override[noSet] = () => json({ message: "no" }, 403, "AccessDeniedException");
+      identity = { ...pendingIdentity(), VerifiedForSendingStatus: true };
+      const r = await connect();
+      assert.equal(r.ok, true);
+      assert.match(r.message, /Bounce reports aren't set up/);
+      assert.equal((await events()).lost, true);
+      assert.equal((await sender()).identity_created, 0);
+      await db.prepare("UPDATE senders SET status = 'verified'").run();
+      const sends = () => asked.filter((a) => a.url.endsWith("/outbound-emails")).length;
+      assert.equal((await call("senders", "sendTestAction", ["mv"])).ok, false);
+      assert.equal(sends(), 0);
+      delete override[noSet];
+      assert.equal((await call("senders", "setUpEventsAction")).ok, true);
+      assert.equal((await call("senders", "sendTestAction", ["mv"])).ok, true);
+      assert.equal(sends(), 1);
+    });
   });
 
   test("the last sender of a domain GentleMail added can't be removed while SES is disconnected", async () => {

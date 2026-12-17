@@ -5,6 +5,7 @@ import { countRecipients } from "./campaign-recipients";
 import { copyHeaderImage, isUploadedImage } from "./campaign-image";
 import { readyTemplate } from "./campaign-templates";
 import { type Locale, isLocale } from "./i18n";
+import { sesEvents } from "./senders";
 import { sesAccount } from "./ses";
 import { newId, now } from "./util";
 
@@ -289,7 +290,9 @@ export type SendProblem =
   | "no_subject"
   | "no_content"
   | "no_postal_address"
-  | "no_ses";
+  | "no_ses"
+  /** The bounce reports are gone from SES: nothing is sent without them. */
+  | "no_reports";
 
 /** What stops this campaign from being sent, in the order to fix it. Empty when it's ready. */
 export async function sendProblems(c: CampaignRow, settings?: CampaignSettings): Promise<{ problems: SendProblem[]; recipients: number }> {
@@ -320,6 +323,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
   if (!s.postalAddress.trim()) problems.push("no_postal_address");
   const ses = await sesAccount();
   if (!ses || !ses.sendingEnabled) problems.push("no_ses");
+  else if ((await sesEvents())?.lost) problems.push("no_reports");
   return { problems, recipients };
 }
 

@@ -43,7 +43,7 @@ export async function addSender(email: string, name: string, forMailbox = false)
     const { events, problem } = await ensureEvents(creds);
     // Another sender on this domain: its identity is already there, only the address is new.
     const sibling = await env.DB.prepare("SELECT identity_created FROM senders WHERE domain = ? LIMIT 1").bind(domain).first<{ identity_created: number }>();
-    const created = sibling ? { created: !!sibling.identity_created } : await createIdentity(creds, domain, events?.configurationSet);
+    const created = sibling ? { created: !!sibling.identity_created } : await createIdentity(creds, domain, events);
     // A domain this call just created in SES is deleted again if a later step fails, so none is left there unknown.
     const justCreated = !sibling && created.created;
     let status, records;

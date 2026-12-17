@@ -198,6 +198,7 @@ export const problemText = (p: SendProblem) =>
     no_content: t({ id: "campaigns.problem_content", message: "Write the message of every language version." }),
     no_postal_address: t({ id: "campaigns.problem_address", message: "An admin adds your postal address in Campaigns → Settings → Sending: every campaign shows it." }),
     no_ses: t({ id: "campaigns.problem_ses", message: "An admin connects Amazon SES in Campaigns → Settings: campaigns are sent through it." }),
+    no_reports: t({ id: "campaigns.problem_reports", message: "Bounce reports are missing in Amazon SES: an admin sets them up again in Campaigns → Settings." }),
   })[p];
 
 export type CampaignProgressProps = {

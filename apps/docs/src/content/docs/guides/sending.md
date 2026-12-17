@@ -74,7 +74,7 @@ If AWS **pauses sending** on the account, usually after too many bounces or comp
 
 ## Change keys or disconnect
 
-**Change keys** checks the new keys with SES first; the old ones stay until the new ones work. **Disconnect** deletes the keys from GentleMail. Nothing changes at AWS: delete the access key in IAM too if you won't use it again.
+**Change keys** checks the new keys with SES first; the old ones stay until the new ones work. With keys for another AWS account or region, every sender's domain has to be verified there, and bounce reports are set up there too; campaigns wait until both are done, and mailboxes send through Cloudflare until their domain is verified. **Disconnect** deletes the keys from GentleMail, and keeps only the AWS account's number and region, to recognise a different one later. Either way, bounces and complaints about mail the old account sent still count for 14 days. Nothing changes at AWS: delete the access key in IAM too if you won't use it again.
 
 If `SETTINGS_KEY` changes, the saved keys can't be read any more: **Check again** says to connect SES again.
 
@@ -122,7 +122,7 @@ Prices read on 17 December 2026; see [Cloudflare's](https://developers.cloudflar
 
 **When SES can't send, Cloudflare does**, so the mail still leaves: SES is disconnected or paused, its keys are refused, the domain isn't verified any more, the daily quota is used up, it stays over its rate or can't be reached, or the message is over 10 MB. This needs Cloudflare Email Sending to be on for the domain, and Workers Paid. Admins see how many messages took Cloudflare and why, on the mailbox's **Sending** tab and in **Campaigns → Settings**, until SES sends again. 
 
-**Telling them apart:** an open email shows the way each sent message took, **Amazon SES** or **Cloudflare**, next to the sender's name. One that took Cloudflare because SES couldn't send it has a dashed badge, and its **Message details** say why. Lists have the badge too, except for mail that Cloudflare sends as usual. Mail sent before this existed has none.
+**Telling them apart:** an open email shows the way each sent message took, **Amazon SES** or **Cloudflare**, next to the sender's name. One that took Cloudflare because SES couldn't send it has a dashed badge, and its **Message details** say why (to admins; other people see only that SES couldn't send it). Lists have the badge too, except for mail that Cloudflare sends as usual. Mail sent before this existed has none.
 
 **Nothing is sent** when SES refuses the message itself (a virus, a type of attachment it doesn't accept), or when a recipient is on the [do-not-send list](#the-do-not-send-list). Bounces and complaints on this mail fill the same list as campaigns.
 

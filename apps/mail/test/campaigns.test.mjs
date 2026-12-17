@@ -415,7 +415,14 @@ describe("writing", () => {
         const r = await call(name, args, CAMPAIGNER, "/campaigns", {}, "campaign-sending");
         assert.match(r.error ?? "", /mailbox you can't open/, name);
       }
-      assert.equal((await db.prepare("SELECT status FROM campaigns WHERE id = ?").bind(id).first()).status, "draft");
+      const status = async () => (await db.prepare("SELECT status FROM campaigns WHERE id = ?").bind(id).first()).status;
+      assert.equal(await status(), "draft");
+      // An admin started it and paused it: the campaigner can't set it going again.
+      await db.prepare("UPDATE campaigns SET status = 'paused' WHERE id = ?").bind(id).run();
+      const resumed = await call("resumeCampaignAction", [id], CAMPAIGNER, "/campaigns", {}, "campaign-sending");
+      assert.match(resumed.error ?? "", /mailbox you can't open/);
+      assert.equal(await status(), "paused");
+      await db.prepare("UPDATE campaigns SET status = 'draft' WHERE id = ?").bind(id).run();
     } finally {
       await db.prepare("UPDATE campaigns SET sender_id = NULL WHERE sender_id IN ('own', 'other')").run();
       await db.prepare("DELETE FROM senders WHERE id IN ('own', 'other')").run();

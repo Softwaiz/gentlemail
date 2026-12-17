@@ -2,11 +2,13 @@ import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { PageTabs, type PageTab } from "@/app/components/page-tabs";
 import { CampaignSendingTab } from "@/app/pages/campaign-sending-settings";
+import { FallbackNotice } from "@/app/components/mailbox-route";
 import { SendingSection } from "@/app/components/sending-section";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { type BlockedRow, DoNotSendView, SendersView, SesReports } from "@/app/pages/campaign-settings-views";
 import { pageWindow } from "@/lib/pages";
 import { isSubdomain, listSenders, readySesEvents } from "@/lib/senders";
+import { sesFallbacks, sesMailboxSends } from "@/lib/route";
 import { hasSettingsKey, sesAccount, SES_REGIONS } from "@/lib/ses";
 import { t } from "@lingui/core/macro";
 
@@ -52,9 +54,11 @@ export async function CampaignSettingsPage({ ctx, request }: RequestInfo, tab: C
     const { results } = await (q ? stmt.bind(like, w.size, w.offset) : stmt.bind(w.size, w.offset)).all<BlockedRow>();
     body = <DoNotSendView rows={results} total={total} q={q} page={w.page} pages={w.pages} />;
   } else {
+    const [fallbacks, mailboxSends] = await Promise.all([sesFallbacks(), sesMailboxSends()]);
     body = (
       <div className="flex flex-col gap-6">
-        <SendingSection account={account} canConnect={hasSettingsKey()} regions={SES_REGIONS} />
+        <FallbackNotice fallbacks={fallbacks} />
+        <SendingSection account={account} canConnect={hasSettingsKey()} regions={SES_REGIONS} mailboxSends={mailboxSends} />
         <SesReports events={await readySesEvents()} connected={!!account} />
       </div>
     );

@@ -182,7 +182,10 @@ const app = defineApp([
     route("/admin/api/:tab", [requireAdmin, DevelopersPage]),
     route("/admin/webhooks/:id", [requireAdmin, requireRecord("webhooks", "webhook"), WebhookPage]),
     route("/admin/domains/:id", [requireAdmin, requireRecord("domains", "domain"), AdminDomainPage]),
-    route("/admin/mailboxes/:id", [requireAdmin, requireRecord("mailboxes", "mailbox"), AdminMailboxPage]),
+    route("/admin/mailboxes/:id", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "details")]),
+    route("/admin/mailboxes/:id/signature", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "signature")]),
+    route("/admin/mailboxes/:id/access", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "access")]),
+    route("/admin/mailboxes/:id/sending", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "sending")]),
     route("/admin/users/:id", [requireAdmin, () => redirect("/admin/users")]),
 
     // Lists people subscribe to: admins, and people an admin gave the Campaigns right.
@@ -198,7 +201,9 @@ const app = defineApp([
     route("/campaigns/:id", [requireCampaigns, requireRecord("campaigns", "campaign"), CampaignPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
-    route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),
+    route("/mb/:mailboxId/settings", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "signature")]),
+    route("/mb/:mailboxId/settings/blocked", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "blocked")]),
+    route("/mb/:mailboxId/settings/trusted", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "trusted")]),
     route("/mb/:mailboxId/drafts", [requireUser, requireMailbox, DraftsPage]),
     // The list and the open email share a layout, so the list stays while emails open beside it.
     layout(MailLayout, [

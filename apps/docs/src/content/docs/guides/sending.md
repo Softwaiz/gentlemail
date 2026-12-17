@@ -1,9 +1,9 @@
 ---
 title: Sending campaigns
-description: Campaigns and confirmation emails go out through your own Amazon SES account. Creating its keys, connecting it, senders and their DNS records, bounce reports, the do-not-send list, the sandbox and the limits.
+description: Campaigns and confirmation emails go out through your own Amazon SES account, and mailboxes can too. Creating its keys, connecting it, senders and their DNS records, bounce reports, the do-not-send list, the sandbox and the limits.
 ---
 
-Campaigns, and the emails that ask people to confirm they want a list, are sent through **your own Amazon SES account**, never through Cloudflare. Cloudflare's Email Service is made for mail people write to each other: its terms don't allow bulk or marketing mail. Your mailboxes keep sending and receiving through Cloudflare as before; SES only carries campaigns.
+Campaigns, and the emails that ask people to confirm they want a list, are sent through **your own Amazon SES account**, never through Cloudflare. Cloudflare's Email Service is made for mail people write to each other: its terms don't allow bulk or marketing mail. Your mailboxes keep sending and receiving through Cloudflare, unless you choose to [send a mailbox's mail through SES](#send-a-mailboxs-mail-through-ses) too.
 
 Admins connect SES in **Campaigns → Settings**, in the sidebar. People with the **Lists and campaigns** right see the Campaigns group, but not its Settings.
 
@@ -101,6 +101,31 @@ Nothing is sent from a sender until it's verified. A second sender on the same d
 
 **Remove** deletes the sender. Lists using it lose their sender until you choose another. If it was the last sender on its domain and GentleMail added the domain to SES, the domain is removed from SES too; a domain that was already in SES before is left as it was.
 
+## Send a mailbox's mail through SES
+
+A mailbox can send through your SES account instead of Cloudflare: what people write in the webmail, and what the [API](/docs/api/send/) and [assistants](/docs/mcp/) send from it. **Mail always comes in through Cloudflare.** The same domain does both: SES adds its DKIM records and a `bounce.` subdomain, and the domain's own MX records stay Cloudflare's. Don't add SES's receiving MX to it.
+
+1. [Connect SES](#connect), and get the account out of [the sandbox](#the-sandbox).
+2. Choose **Amazon SES**: for a new mailbox, in the second step of **New mailbox**; for one you have, in **Admin → Mailboxes → Manage → Sending**. GentleMail makes its address a [sender](#senders). If Amazon refuses, nothing is created or changed.
+3. The first mailbox on a domain needs the DNS records shown there. In Cloudflare DNS, set the CNAMEs to **DNS only**. Other mailboxes on the same domain are ready at once.
+
+You don't have to wait for DNS: Cloudflare sends the mailbox's mail until SES finds the records, then SES takes over by itself.
+
+**Deleting a mailbox** can remove its sender from SES too: tick **Remove its sender from Amazon SES too**. The domain is removed from SES with its last sender, if GentleMail added it. If SES refuses, nothing is deleted.
+
+| | Cloudflare | Amazon SES |
+| --- | --- | --- |
+| Price | 3,000 a month included in Workers Paid, then $0.35 per 1,000 | $0.10 per 1,000 à la carte, $0.16 on the Essentials plan new accounts start on; attachments are extra |
+| Counted | per email | per recipient |
+
+Prices read on 17 December 2026; see [Cloudflare's](https://developers.cloudflare.com/email-service/platform/pricing/) and [Amazon's](https://aws.amazon.com/ses/pricing/). Amazon's terms apply to the mail SES sends.
+
+**When SES can't send, Cloudflare does**, so the mail still leaves: SES is disconnected or paused, its keys are refused, the domain isn't verified any more, the daily quota is used up, it stays over its rate or can't be reached, or the message is over 10 MB. This needs Cloudflare Email Sending to be on for the domain, and Workers Paid. Admins see how many messages took Cloudflare and why, on the mailbox's **Sending** tab and in **Campaigns → Settings**, until SES sends again. 
+
+**Telling them apart:** an open email shows the way each sent message took, **Amazon SES** or **Cloudflare**, next to the sender's name. One that took Cloudflare because SES couldn't send it has a dashed badge, and its **Message details** say why. Lists have the badge too, except for mail that Cloudflare sends as usual. Mail sent before this existed has none.
+
+**Nothing is sent** when SES refuses the message itself (a virus, a type of attachment it doesn't accept), or when a recipient is on the [do-not-send list](#the-do-not-send-list). Bounces and complaints on this mail fill the same list as campaigns.
+
 ## Bounce and complaint reports
 
 SES tells GentleMail when an email bounces or someone marks it as spam. GentleMail sets this up when you add the first sender, and shows it on the Amazon SES tab:
@@ -120,6 +145,6 @@ GentleMail checks the signature of every message posted to `/hooks/ses`: it must
 
 **Campaigns → Settings → Do not send** lists the addresses nothing is sent to, on any list: the reason (bounced, complained, added by hand), when, and what SES said. Search it by address.
 
-Everything that sends checks it first, campaigns and confirmation emails alike. **Add address** puts one there by hand, with a note for the other admins. Removing an address lets campaigns reach it again, but it stays **bounced** on the lists it was on: the person subscribes again to get back on one.
+Campaigns, confirmation emails and mailboxes that send through SES check it first. Mailboxes that send through Cloudflare don't. **Add address** puts one there by hand, with a note for the other admins. Removing an address lets campaigns reach it again, but it stays **bounced** on the lists it was on: the person subscribes again to get back on one.
 
 Only admins see Campaigns → Settings, its senders and its do-not-send list.

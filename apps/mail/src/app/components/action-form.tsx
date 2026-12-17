@@ -16,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from "@/app/components/ui/alert-dialog";
 import { Button } from "@/app/components/ui/button";
+import { Checkbox } from "@/app/components/ui/checkbox";
 import { Switch } from "@/app/components/ui/switch";
 import {
   Dialog,
@@ -228,6 +229,7 @@ export function ConfirmAction({
   action,
   args,
   confirmText,
+  option,
   onDone,
 }: {
   trigger: React.ReactNode;
@@ -239,11 +241,14 @@ export function ConfirmAction({
   args: unknown[];
   /** When set, the user must type this exact text to enable the button; it's passed as the last argument. */
   confirmText?: string;
+  /** Something more the action can do, ticked or not: passed after everything else. */
+  option?: { label: string; hint?: React.ReactNode; defaultChecked: boolean };
   /** Called once the action succeeded, for state the page keeps itself. */
   onDone?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const [ticked, setTicked] = useState(!!option?.defaultChecked);
   const { run, pending, error } = useServerAction(action, {
     onSuccess: () => {
       setOpen(false);
@@ -272,6 +277,15 @@ export function ConfirmAction({
             />
           </label>
         )}
+        {option && (
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-foreground/4 p-3.5 text-sm transition-colors hover:bg-foreground/8">
+            <Checkbox checked={ticked} onCheckedChange={(c) => setTicked(c === true)} className="mt-0.5" />
+            <span>
+              <span className="block font-medium">{option.label}</span>
+              {option.hint && <span className="mt-0.5 block text-[13px] text-muted-foreground">{option.hint}</span>}
+            </span>
+          </label>
+        )}
         <FormError error={error} />
         <AlertDialogFooter>
           <AlertDialogCancel>{t({ id: "common.cancel", message: "Cancel" })}</AlertDialogCancel>
@@ -280,7 +294,7 @@ export function ConfirmAction({
             variant="destructive"
             onClick={(e) => {
               e.preventDefault(); // keep it open until the action finishes
-              run(...(confirmText !== undefined ? [...args, typed] : args));
+              run(...args, ...(confirmText !== undefined ? [typed] : []), ...(option ? [ticked] : []));
             }}
           >
             {pending ? t({ id: "common.working", message: "Working…" }) : confirmLabel}

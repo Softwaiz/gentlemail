@@ -8,13 +8,15 @@ import type { OutgoingMail } from "@/lib/send";
 
 const enc = new TextEncoder();
 
-/** Base64 of UTF-8 text. */
-export const base64 = (s: string) => {
-  const bytes = enc.encode(s);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
+/** Base64 of bytes, a piece at a time (each a multiple of 3, so the pieces join up). */
+export const base64Bytes = (bytes: Uint8Array) => {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 0x6000) out += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000)));
+  return out;
 };
+
+/** Base64 of UTF-8 text. */
+export const base64 = (s: string) => base64Bytes(enc.encode(s));
 
 /** A header value on one line: no CR or LF, so nobody can add headers through it. */
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
@@ -75,11 +77,28 @@ const OURS = new Set(["from", "to", "reply-to", "subject", "date", "mime-version
 /** A header name as RFC 5322 allows (printable ASCII, no colon or space). */
 const isHeaderName = (s: string) => /^[!-9;-~]+$/.test(s);
 
-export function buildMime(mail: OutgoingMail, { date = new Date(), boundary = `gm-${crypto.randomUUID()}` } = {}): string {
+const part = (type: string, body: string) => [
+  `Content-Type: ${type}; charset=UTF-8`,
+  "Content-Transfer-Encoding: base64",
+  "",
+  wrap76(base64(body)).trimEnd(),
+];
+
+/** The text and HTML of a message, from its Content-Type line on. */
+const alternative = (mail: { text: string; html: string }, boundary: string) => [
+  `Content-Type: multipart/alternative; boundary="${boundary}"`,
+  "",
+  `--${boundary}`,
+  ...part("text/plain", mail.text),
+  `--${boundary}`,
+  ...part("text/html", mail.html),
+  `--${boundary}--`,
+];
+
+function headerLines(mail: { from: { address: string; name?: string }; subject: string; headers?: Record<string, string> }, recipients: string[], date: Date) {
   const lines = [
     foldHeader("From", formatAddress(mail.from.address, mail.from.name)),
-    `To: <${oneLine(mail.to)}>`,
-    ...(mail.replyTo ? [`Reply-To: <${oneLine(mail.replyTo)}>`] : []),
+    ...recipients,
     foldHeader("Subject", encodeWord(oneLine(mail.subject))),
     `Date: ${date.toUTCString().replace("GMT", "+0000")}`,
     "MIME-Version: 1.0",
@@ -89,13 +108,64 @@ export function buildMime(mail: OutgoingMail, { date = new Date(), boundary = `g
     // Not ASCII (a name in a header): encoded like the subject.
     lines.push(foldHeader(name, encodeWord(oneLine(value))));
   }
-  lines.push(`Content-Type: multipart/alternative; boundary="${boundary}"`, "");
-  const part = (type: string, body: string) => [
-    `--${boundary}`,
-    `Content-Type: ${type}; charset=UTF-8`,
+  return lines;
+}
+
+export function buildMime(mail: OutgoingMail, { date = new Date(), boundary = `gm-${crypto.randomUUID()}` } = {}): string {
+  const recipients = [`To: <${oneLine(mail.to)}>`, ...(mail.replyTo ? [`Reply-To: <${oneLine(mail.replyTo)}>`] : [])];
+  return [...headerLines(mail, recipients, date), ...alternative(mail, boundary), ""].join("\r\n");
+}
+
+export type MimeFile = { filename: string; type: string; content: ArrayBuffer; contentId?: string };
+
+/** A message from a mailbox: several people, files, images inside the HTML. Bcc is left out on purpose: it goes in the envelope only. */
+export type MailboxMail = {
+  from: { address: string; name?: string };
+  to: { address: string; name?: string }[];
+  cc: { address: string; name?: string }[];
+  subject: string;
+  text: string;
+  html: string;
+  headers?: Record<string, string>;
+  files: MimeFile[];
+};
+
+/** A file name as a header parameter: plain when it's ASCII, else RFC 2231 (filename*=UTF-8''…). */
+function nameParam(key: string, filename: string) {
+  const name = oneLine(filename) || "file";
+  if (ascii(name)) return `${key}="${name.replace(/["\\]/g, "\\$&")}"`;
+  return `${key}*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+}
+
+const isType = (s: string) => /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(s);
+
+function filePart(f: MimeFile) {
+  // A message or multipart type can't be in base64 (RFC 2046): such a file goes as plain bytes.
+  const type = isType(f.type) && !/^(message|multipart)\//i.test(f.type) ? f.type : "application/octet-stream";
+  return [
+    `Content-Type: ${type};`,
+    ` ${nameParam("name", f.filename)}`,
     "Content-Transfer-Encoding: base64",
+    ...(f.contentId ? [`Content-ID: <${oneLine(f.contentId)}>`] : []),
+    `Content-Disposition: ${f.contentId ? "inline" : "attachment"};`,
+    ` ${nameParam("filename", f.filename)}`,
     "",
-    wrap76(base64(body)).trimEnd(),
+    wrap76(base64Bytes(new Uint8Array(f.content))).trimEnd(),
   ];
-  return [...lines, ...part("text/plain", mail.text), ...part("text/html", mail.html), `--${boundary}--`, ""].join("\r\n");
+}
+
+/** Wraps a part and files in a multipart of this kind; without files, the part as it is. */
+const wrap = (kind: "related" | "mixed", inner: string[], files: MimeFile[], boundary: string) =>
+  files.length
+    ? [`Content-Type: multipart/${kind}; boundary="${boundary}"`, "", `--${boundary}`, ...inner, ...files.flatMap((f) => [`--${boundary}`, ...filePart(f)]), `--${boundary}--`]
+    : inner;
+
+/** The raw message a mailbox sends through SES: mixed(related(alternative, images), attachments), only the levels it needs. */
+export function buildMailboxMime(mail: MailboxMail, { date = new Date(), boundary = `gm-${crypto.randomUUID()}` } = {}): string {
+  const list = (name: string, people: MailboxMail["to"]) => (people.length ? [foldHeader(name, people.map((p) => formatAddress(p.address, p.name)).join(", "))] : []);
+  const images = wrap("related", alternative(mail, `${boundary}-a`), mail.files.filter((f) => f.contentId), `${boundary}-r`);
+  const body = wrap("mixed", images, mail.files.filter((f) => !f.contentId), `${boundary}-m`);
+  // Only Bcc: RFC 5322 allows no To at all, but some servers mark that as spam.
+  const to = mail.to.length || mail.cc.length ? list("To", mail.to) : ["To: undisclosed-recipients:;"];
+  return [...headerLines(mail, [...to, ...list("Cc", mail.cc)], date), ...body, ""].join("\r\n");
 }

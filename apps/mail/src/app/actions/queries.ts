@@ -35,6 +35,8 @@ export const getMessageDetails = serverQuery([
       messageId: m.message_id,
       size: m.size ? formatBytes(m.size) : "",
       incoming: m.direction === "in",
+      sentVia: m.sent_via ?? null,
+      fallbackReason: m.fallback_reason ?? null,
       checks: m.direction === "in" && headers ? authChecks(headers) : null,
       headers,
       raw: block?.text ?? "",

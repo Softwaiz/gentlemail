@@ -10,6 +10,18 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+### Added
+- A mailbox can send through your Amazon SES account instead of Cloudflare, in **Admin → Mailboxes → Manage → Sending**: the webmail, the API and assistants alike. Mail still comes in through Cloudflare, on the same domain. When SES can't send, Cloudflare does, and admins see how many messages and why; a message SES refuses, or to an address on the do-not-send list, isn't sent. An open email shows the way each sent message took, **Amazon SES** or **Cloudflare** (dashed when SES couldn't send); lists do too, except for mail Cloudflare sends as usual; **Message details** show the way and the reason, and the API's answer has `sent_via`. See [Send a mailbox's mail through SES](https://gentlemail.dev/docs/guides/sending/#send-a-mailboxs-mail-through-ses).
+- **New mailbox** has two steps, the mailbox then how it sends, and creates everything at the end. Choosing Amazon SES makes the address a sender and shows the DNS records to add; until they're found Cloudflare sends, then SES takes over by itself. **Admin → Mailboxes** shows the way each mailbox sends, and deleting a mailbox can remove its sender from SES too.
+
+### Changed
+- Adding a sender on a domain that was already in SES keeps that domain's own MAIL FROM.
+- A mailbox's settings are in tabs, each with its own address: **Details**, **Signature**, **Access** and **Sending** for admins in **Admin → Mailboxes → Manage**, and **Name and signature**, **Blocked senders** and **Trusted senders** in **Mailbox settings**. On a phone the tabs scroll sideways.
+- The last sender on a domain can't be removed while a mailbox sends through SES with that domain.
+
+### Upgrading
+- Migration `0022_mailbox_route.sql` (each mailbox's route, and the way each sent message took). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying. Run it before sending anything: until then mail leaves, but shows an error and isn't kept in Sent.
+
 ## 0.12.0 (2026-12-11)
 
 ### Added

@@ -644,7 +644,9 @@ describe("fixes from review", () => {
         .prepare("INSERT INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, created_at, updated_at) VALUES (?, ?, '', ?, 'pending', '[]', ?, 0, ?, ?)")
         .bind(id, `news@${domain}`, domain, t, t, t)
         .run();
-    const warnings = async () => (await page("/campaigns/settings/senders")).split("This is a whole domain").length - 1;
+    // Only the HTML: the page's data in its scripts is cut into pieces anywhere, in the middle of these words too.
+    const shown = async () => (await page("/campaigns/settings/senders")).replace(/<script[\s\S]*?<\/script>/g, "");
+    const warnings = async () => (await shown()).split("This is a whole domain").length - 1;
     const one = await warnings();
     assert.ok(one > 0, "example.com and example.co.uk are whole domains");
     await db.prepare("DELETE FROM senders WHERE id = 'w2'").run();

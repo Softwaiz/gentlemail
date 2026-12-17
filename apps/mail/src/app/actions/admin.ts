@@ -137,7 +137,8 @@ export const createMailbox = serverAction([
       if (/UNIQUE/i.test(String(e))) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
       throw e;
     }
-    return ok(t({ id: "admin.mailbox_created", message: `${address} created.` }), { data: await mailboxSending({ id, address, send_via: via }) });
+    // No message: the page congratulates.
+    return ok(undefined, { data: await mailboxSending({ id, address, send_via: via }) });
   },
 ]);
 

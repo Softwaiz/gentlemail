@@ -107,7 +107,7 @@ A mailbox can send through your SES account instead of Cloudflare: what people w
 
 1. [Connect SES](#connect), and get the account out of [the sandbox](#the-sandbox).
 2. Choose **Amazon SES**: for a new mailbox, in the second step of **New mailbox**; for one you have, in **Admin → Mailboxes → Manage → Sending**. GentleMail makes its address a [sender](#senders). If Amazon refuses, nothing is created or changed.
-3. The first mailbox on a domain needs the DNS records shown there. In Cloudflare DNS, set the CNAMEs to **DNS only**. Other mailboxes on the same domain are ready at once.
+3. The first mailbox on a domain needs DNS records: **Set up DNS records** goes to them once the mailbox is created, and they stay on its **Sending** tab. In Cloudflare DNS, set the CNAMEs to **DNS only**. Other mailboxes on the same domain are ready at once.
 
 You don't have to wait for DNS: Cloudflare sends the mailbox's mail until SES finds the records, then SES takes over by itself.
 

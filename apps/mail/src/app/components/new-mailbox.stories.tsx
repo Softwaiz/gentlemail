@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { DnsRecord } from "@/lib/senders";
 import { NewMailbox } from "./new-mailbox";
 
@@ -61,10 +61,19 @@ export const SendingWithoutSes: Story = {
     await expect(dialog.getByRole("radio", { name: "Cloudflare" })).toBeChecked();
   },
 };
-/** Created, on a domain SES hasn't verified: its DNS records. */
-export const DnsLeft: Story = {
+/** Created, on a domain SES hasn't verified: the button goes to its DNS records. */
+export const CreatedDnsLeft: Story = {
   args: { initial: { id: "b1", address: "max@example.org", send_via: "ses", connected: true, status: "pending", records } },
   play: async ({ canvasElement }) => {
-    await expect((await dialogIn(canvasElement)).getByRole("button", { name: "Check again" })).toBeVisible();
+    const link = (await dialogIn(canvasElement)).getByRole("link", { name: "Set up DNS records" });
+    await expect(link).toHaveAttribute("href", "/admin/mailboxes/b1/sending#dns");
+    await waitFor(() => expect(link).toHaveFocus());
+  },
+};
+/** Created, with nothing left to do: straight to the mailbox. */
+export const Created: Story = {
+  args: { initial: { id: "b1", address: "max@example.com", send_via: "ses", connected: true, status: "verified", records: [] } },
+  play: async ({ canvasElement }) => {
+    await expect((await dialogIn(canvasElement)).getByRole("link", { name: "Open the mailbox" })).toHaveAttribute("href", "/mb/b1/inbox");
   },
 };

@@ -2,7 +2,7 @@
 
 import { Check, Info, RefreshCw } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { checkMailboxSending, setMailboxRoute } from "@/app/actions/admin";
 import { FormError, useServerAction } from "@/app/components/action-form";
 import { DnsRecords } from "@/app/components/dns-records";
@@ -87,11 +87,18 @@ export function RouteChoice({
 export const needsDns = (s: MailboxSending) => s.send_via === "ses" && s.connected && s.status !== "verified";
 
 /** The DNS records SES waits for, with Copy and Check again. */
-export function SendingRecords({ sending, onChecked }: { sending: MailboxSending; onChecked?: (s: MailboxSending) => void }) {
-  const check = useServerAction(checkMailboxSending, { onSuccess: (r) => r.data && onChecked?.(r.data) });
+function SendingRecords({ sending }: { sending: MailboxSending }) {
+  const check = useServerAction(checkMailboxSending);
+  const ref = useRef<HTMLElement>(null);
+  // Opened from "Set up DNS records": the records, not the top of the page.
+  useEffect(() => {
+    if (location.hash !== "#dns") return;
+    const at = setTimeout(() => ref.current?.scrollIntoView({ block: "start" }), 50);
+    return () => clearTimeout(at);
+  }, []);
   const domain = domainOf(sending.address);
   return (
-    <section aria-label={t({ id: "route.dns_title", message: `DNS records for ${domain}` })} className="grid min-w-0 gap-3">
+    <section ref={ref} id="dns" aria-label={t({ id: "route.dns_title", message: `DNS records for ${domain}` })} className="grid min-w-0 scroll-mt-6 gap-3">
       <div>
         <h3 className="font-semibold">{t({ id: "route.dns_title", message: `DNS records for ${domain}` })}</h3>
         <p className="mt-1 text-sm text-muted-foreground">

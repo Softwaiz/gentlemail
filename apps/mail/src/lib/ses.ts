@@ -47,6 +47,9 @@ export class SesError extends Error {
   }
 }
 
+/** SES said yes, but its answer was lost on the way: what was asked is done. */
+export class SesAnswerLost extends Error {}
+
 const SEALED = "ses_keys";
 const ACCOUNT = "ses_account";
 
@@ -64,8 +67,15 @@ export async function sesCall<T>(creds: AwsCredentials, method: "GET" | "POST" |
   } catch {
     throw new SesError("unreachable", "Amazon SES couldn't be reached");
   }
-  const text = await res.text();
-  if (res.ok) return (text ? JSON.parse(text) : {}) as T;
+  if (res.ok) {
+    try {
+      const answer = await res.text();
+      return (answer ? JSON.parse(answer) : {}) as T;
+    } catch {
+      throw new SesAnswerLost("Amazon SES accepted the request, but its answer was lost");
+    }
+  }
+  const text = await res.text().catch(() => "");
   let type = "";
   let message = text.slice(0, 300);
   try {

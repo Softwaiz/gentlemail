@@ -3,7 +3,7 @@ import type { AwsCredentials } from "@/lib/aws";
 import { base64, buildMailboxMime, type MailboxMail } from "@/lib/mime";
 import { type FallbackReason, routeFailure } from "@/lib/send-errors";
 import { checkDomain, type DnsRecord, readySesEvents, type SenderRow, type SenderStatus, toSender } from "@/lib/senders";
-import { sesAccount, sesCall, sesCredentials, SesError } from "@/lib/ses";
+import { sesAccount, SesAnswerLost, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { domainOf, now } from "@/lib/util";
 
 /*
@@ -19,8 +19,8 @@ const WAITS = [300, 700, 1500, 3000, 5000];
 
 export type SesOutcome =
   | { ok: true; messageId: string }
-  /** `fallback`: Cloudflare may send it, and why. Null: SES refused the message itself. */
-  | { ok: false; fallback: FallbackReason | null; message: string };
+  /** `fallback`: Cloudflare may send it, and why. Null: SES refused the message itself, or (`uncertain`) may have sent it. */
+  | { ok: false; fallback: FallbackReason | null; message: string; uncertain?: boolean };
 
 /** The Message-ID SES gives a message, as its recipients see it: replies name it. */
 export const sesMessageId = (id: string, region: string) => `${id}@${region === "us-east-1" ? "email" : region}.amazonses.com`;
@@ -56,6 +56,13 @@ export async function sesReadiness(): Promise<{ connected: boolean; ready: Set<s
   return { connected: !!account, ready: new Set(results.map((r) => r.domain.toLowerCase())) };
 }
 
+/** Whether SES can be reached right now, whatever it says. */
+const sesAnswers = (creds: AwsCredentials) =>
+  sesCall(creds, "GET", "/v2/email/account").then(
+    () => true,
+    (e) => !(e instanceof SesError && e.kind === "unreachable"),
+  );
+
 export async function sendMailboxWithSes(mail: MailboxMail & { bcc: MailboxMail["to"] }, domain: string, size: number): Promise<SesOutcome> {
   const fall = (fallback: FallbackReason, message: string): SesOutcome => ({ ok: false, fallback, message });
   if (size > SES_MAX) return fall("too_large", "over the size sent through SES");
@@ -89,7 +96,12 @@ export async function sendMailboxWithSes(mail: MailboxMail & { bcc: MailboxMail[
       const r = await sesCall<{ MessageId?: string }>(creds, "POST", "/v2/email/outbound-emails", body);
       return { ok: true, messageId: r.MessageId ? sesMessageId(r.MessageId, creds.region) : "" };
     } catch (e) {
+      // Sent: only its ID is unknown.
+      if (e instanceof SesAnswerLost) return { ok: true, messageId: "" };
       if (!(e instanceof SesError)) throw e;
+      // The connection broke. If SES is down, it hasn't taken the message. If it answers, it may have: another copy
+      // through Cloudflare could reach everyone twice.
+      if (e.kind === "unreachable" && (await sesAnswers(creds))) return { ok: false, fallback: null, message: e.message, uncertain: true };
       const { retry, fallback } = routeFailure(e);
       if (!retry || attempt >= WAITS.length) return { ok: false, fallback, message: e.message };
       await new Promise((done) => setTimeout(done, WAITS[attempt] * (1 + Math.random() / 2)));
@@ -98,18 +110,21 @@ export async function sendMailboxWithSes(mail: MailboxMail & { bcc: MailboxMail[
 }
 
 /**
- * What admins are told: mail that took Cloudflare because SES couldn't send it, by reason, since SES last sent one.
- * Nothing once SES works again, or when no mailbox uses it. A message too large for SES, or sent while the
- * domain waits for its DNS records, is expected: it isn't counted.
+ * What admins are told: mail that took Cloudflare because SES couldn't send it, by reason, since SES last sent one for the
+ * same mailbox; for one mailbox, or all that use SES. A message too large for SES, or sent while the domain waits for its
+ * DNS records, is expected: it isn't counted.
  */
-export async function sesFallbacks(): Promise<{ reason: FallbackReason; count: number; last: number }[]> {
+export async function sesFallbacks(mailboxId: string | null = null): Promise<{ reason: FallbackReason; count: number; last: number }[]> {
   const { results } = await env.DB.prepare(
-    `SELECT fallback_reason AS reason, COUNT(*) AS count, MAX(date) AS last FROM messages
-     WHERE fallback_reason IS NOT NULL AND fallback_reason NOT IN ('too_large', 'pending')
-       AND date > COALESCE((SELECT MAX(date) FROM messages WHERE sent_via = 'ses'), 0)
-       AND EXISTS (SELECT 1 FROM mailboxes WHERE send_via = 'ses')
-     GROUP BY fallback_reason ORDER BY last DESC`,
-  ).all<{ reason: FallbackReason; count: number; last: number }>();
+    `SELECT f.fallback_reason AS reason, COUNT(*) AS count, MAX(f.date) AS last FROM messages f
+       JOIN mailboxes m ON m.id = f.mailbox_id AND m.send_via = 'ses'
+       LEFT JOIN (SELECT mailbox_id, MAX(date) AS date FROM messages WHERE sent_via = 'ses' GROUP BY mailbox_id) s ON s.mailbox_id = f.mailbox_id
+     WHERE f.fallback_reason IS NOT NULL AND f.fallback_reason NOT IN ('too_large', 'pending')
+       AND f.date > COALESCE(s.date, 0) AND (?1 IS NULL OR f.mailbox_id = ?1)
+     GROUP BY f.fallback_reason ORDER BY last DESC`,
+  )
+    .bind(mailboxId)
+    .all<{ reason: FallbackReason; count: number; last: number }>();
   return results;
 }
 

@@ -18,8 +18,8 @@ export const base64Bytes = (bytes: Uint8Array) => {
 /** Base64 of UTF-8 text. */
 export const base64 = (s: string) => base64Bytes(enc.encode(s));
 
-/** A header value on one line: no CR or LF, so nobody can add headers through it. */
-const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
+/** A header value on one line: no CR or LF, so nobody can add headers through it. Tabs (a folded header keeps one) count as spaces. */
+const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, " ").trim();
 
 const ascii = (s: string) => /^[\x20-\x7e]*$/.test(s);
 
@@ -74,6 +74,9 @@ const wrap76 = (s: string) => s.replace(/.{1,76}/g, "$&\r\n");
 /** Headers we write ourselves; the same names in `mail.headers` are ignored. */
 const OURS = new Set(["from", "to", "reply-to", "subject", "date", "mime-version", "content-type", "content-transfer-encoding", "bcc", "cc", "return-path"]);
 
+/** Headers made of message IDs: mail apps can't read them encoded, so anything but ASCII is left out. */
+const IDS = new Set(["references", "in-reply-to", "message-id"]);
+
 /** A header name as RFC 5322 allows (printable ASCII, no colon or space). */
 const isHeaderName = (s: string) => /^[!-9;-~]+$/.test(s);
 
@@ -106,7 +109,7 @@ function headerLines(mail: { from: { address: string; name?: string }; subject: 
   for (const [name, value] of Object.entries(mail.headers ?? {})) {
     if (!isHeaderName(name) || OURS.has(name.toLowerCase())) continue;
     // Not ASCII (a name in a header): encoded like the subject.
-    lines.push(foldHeader(name, encodeWord(oneLine(value))));
+    lines.push(foldHeader(name, IDS.has(name.toLowerCase()) ? value.replace(/[^\x21-\x7e]+/g, " ").trim() : encodeWord(oneLine(value))));
   }
   return lines;
 }
@@ -130,20 +133,36 @@ export type MailboxMail = {
   files: MimeFile[];
 };
 
-/** A file name as a header parameter: plain when it's ASCII, else RFC 2231 (filename*=UTF-8''…). */
+/** Past this, a file name is cut into several parameters: a line holds 998 characters at most (RFC 5322). */
+const NAME_LINE = 800;
+
+/** A file name as a header parameter: plain when it's ASCII, else RFC 2231 (filename*=UTF-8''…, or filename*0*=… when it's very long). */
 function nameParam(key: string, filename: string) {
-  const name = oneLine(filename) || "file";
-  if (ascii(name)) return `${key}="${name.replace(/["\\]/g, "\\$&")}"`;
-  return `${key}*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+  // Encoded and back: half a character (a lone surrogate) becomes "�" instead of an error.
+  const name = new TextDecoder().decode(enc.encode(oneLine(filename))) || "file";
+  if (ascii(name) && name.length < NAME_LINE / 2) return `${key}="${name.replace(/["\\]/g, "\\$&")}"`;
+  const coded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  if (coded.length <= NAME_LINE) return `${key}*=UTF-8''${coded}`;
+  // Never cut inside a %XX.
+  const pieces = coded.match(new RegExp(`(?:%[0-9A-F]{2}|[^%]){1,${NAME_LINE / 4}}`, "g")) ?? [];
+  return pieces.map((p, i) => `${key}*${i}*=${i ? "" : "UTF-8''"}${p}`).join(";\r\n ");
 }
 
 const isType = (s: string) => /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(s);
 
+/** What a file's type may say about itself: a calendar invitation needs its method, a text its charset. */
+const TYPE_PARAM = /^(charset|method|component|format|delsp)=("?)([a-z0-9!#$&^_.+-]{1,60})\2$/i;
+
+/** A file's type with the parameters above. A message or multipart type can't be in base64 (RFC 2046): such a file goes as plain bytes. */
+function fileType(given: string) {
+  const [type, ...params] = given.split(";").map((s) => s.trim());
+  if (!isType(type) || /^(message|multipart)\//i.test(type)) return "application/octet-stream";
+  return [type, ...params.filter((p) => TYPE_PARAM.test(p))].join("; ");
+}
+
 function filePart(f: MimeFile) {
-  // A message or multipart type can't be in base64 (RFC 2046): such a file goes as plain bytes.
-  const type = isType(f.type) && !/^(message|multipart)\//i.test(f.type) ? f.type : "application/octet-stream";
   return [
-    `Content-Type: ${type};`,
+    `Content-Type: ${fileType(f.type)};`,
     ` ${nameParam("name", f.filename)}`,
     "Content-Transfer-Encoding: base64",
     ...(f.contentId ? [`Content-ID: <${oneLine(f.contentId)}>`] : []),

@@ -254,7 +254,8 @@ export async function sendMail(input: SendInput): Promise<string> {
     const r = await sendMailboxWithSes(
       { from: { address: mailbox.address, name: mailbox.display_name }, to: input.to, cc: input.cc, bcc: input.bcc, subject, text, html, headers, files },
       domainOf(mailbox.address),
-      total,
+      // All of it, the quoted message and the signature included: that's what has to fit in memory.
+      sizeOf(files) + byteLength(text) + byteLength(html),
     );
     if (r.ok) {
       sentVia = "ses";
@@ -262,6 +263,9 @@ export async function sendMail(input: SendInput): Promise<string> {
     } else if (r.fallback) {
       console.warn("SES couldn't send, Cloudflare does", r.fallback, r.message);
       fallbackReason = r.fallback;
+    } else if (r.uncertain) {
+      console.error("SES may have sent a message", r.message);
+      throw new SendError("The connection to Amazon SES broke: this message may have been sent. Check with a recipient before sending it again.", "send_uncertain");
     } else {
       console.error("SES refused a message", r.message);
       throw new SendError(`Amazon SES refused this message: ${r.message}`, "message_rejected");

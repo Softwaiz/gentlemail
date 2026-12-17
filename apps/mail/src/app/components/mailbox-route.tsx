@@ -44,7 +44,7 @@ export function FallbackNotice({ fallbacks, className }: { fallbacks: Fallback[]
             return <li key={f.reason}>{t({ id: "route.fallback_line", message: `${f.count} × ${why} (last: ${when})` })}</li>;
           })}
         </ul>
-        <p>{t({ id: "route.fallback_until", message: "This goes away once a mailbox sends through SES again." })}</p>
+        <p>{t({ id: "route.fallback_until", message: "This goes away once SES sends for the same mailbox again." })}</p>
       </AlertDescription>
     </Alert>
   );

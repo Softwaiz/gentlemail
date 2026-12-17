@@ -13,14 +13,17 @@ import { routeFailure } from "../src/lib/send-errors.ts";
 const ADMIN = "session-route-admin", MEMBER = "session-route-member", KEY = "gm_route_test_key";
 const SETTINGS_KEY = "s".repeat(64);
 let mf, db, request, sent, answer;
-let asked = [], identity, exists, refuseDelete;
+let asked = [], identity, exists, refuseDelete, down;
 const TOKENS = ["tokenone", "tokentwo"];
 const pendingIdentity = { VerifiedForSendingStatus: false, DkimAttributes: { Status: "PENDING", Tokens: TOKENS } };
 const verifiedIdentity = { VerifiedForSendingStatus: true, DkimAttributes: { Status: "SUCCESS", Tokens: TOKENS } };
 
 const json = (body, status = 200, type) => WorkerResponse.json(body, { status, headers: type ? { "x-amzn-errortype": type } : {} });
+/** Makes fetch() throw in the Worker, as a connection that breaks does: a redirect it can't follow. */
+const broken = () => new WorkerResponse(null, { status: 302, headers: { Location: "nowhere:x" } });
 const refuse = (status, type, message) => () => json({ message }, status, type);
 async function aws(req) {
+  if (down) return broken();
   const url = new URL(req.url);
   asked.push(`${req.method} ${url.pathname}`);
   if (url.pathname.startsWith("/v2/email/identities")) {
@@ -87,7 +90,7 @@ beforeEach(async () => {
   sent = [];
   asked = [];
   identity = verifiedIdentity;
-  exists = refuseDelete = false;
+  exists = refuseDelete = down = false;
   answer = () => json({ MessageId: `0102-message-${sent.length}` });
   await db.batch(["DELETE FROM settings", "DELETE FROM senders", "DELETE FROM do_not_send", "DELETE FROM messages", "UPDATE mailboxes SET send_via = 'cloudflare'"].map((s) => db.prepare(s)));
   assert.equal((await connect()).ok, true);
@@ -233,6 +236,16 @@ describe("creating and deleting a mailbox", () => {
     assert.ok(!asked.some((a) => a.startsWith("DELETE")));
   });
 
+  test("bounce reports that can't be set up are said, not hidden behind the congratulations", async () => {
+    await db.prepare("DELETE FROM senders").run();
+    await db.prepare("DELETE FROM settings WHERE key LIKE '%event%'").run();
+    const r = await create("noreports", "ses");
+    assert.equal(r.ok, true, r.error);
+    assert.match(r.message ?? "", /Bounce reports aren't set up/);
+    await db.prepare("DELETE FROM senders").run();
+    assert.match((await setRoute("cf", "ses")).message ?? "", /Bounce reports aren't set up/);
+  });
+
   test("if the sender can't be made, there's no mailbox either; Cloudflare needs no sender", async () => {
     const made = async (local) => !!(await db.prepare("SELECT 1 FROM mailboxes WHERE address = ?").bind(`${local}@alpha.test`).first());
     await db.prepare("DELETE FROM senders").run();
@@ -368,6 +381,47 @@ describe("when SES can't send", () => {
     assert.doesNotMatch(await page("/campaigns/settings"), /instead of Amazon SES/);
   });
 
+  test("a lost answer never sends twice: SES said yes, or may have", async () => {
+    await setRoute("ses", "ses");
+    answer = () => new WorkerResponse('{"Mess');
+    const yes = await send();
+    assert.deepEqual([yes.status, yes.body.sent_via, sent.length], [201, "ses", 1]);
+    // The connection breaks, but SES answers right after.
+    answer = () => broken();
+    const maybe = await send();
+    assert.deepEqual([maybe.status, maybe.body.error?.code, sent.length, await count()], [422, "send_uncertain", 2, 1]);
+  });
+
+  test("SES out of reach altogether: Cloudflare sends it", async () => {
+    await setRoute("ses", "ses");
+    down = true;
+    const r = await send();
+    assert.deepEqual([r.status, r.body.sent_via, (await stored(r.body.id)).fallback_reason], [201, "cloudflare", "unavailable"]);
+  });
+
+  test("the quoted message counts towards the 10 MB", async () => {
+    await setRoute("ses", "ses");
+    await db.prepare(`INSERT INTO messages (id, mailbox_id, thread_id, folder, direction, message_id, from_addr, to_json, subject, snippet, text_body, html_key, size, has_attachments, is_read, date, created_at)
+      VALUES ('long', 'ses', 'tl', 'inbox', 'in', 'long@x', 'ada@example.org', '[]', 'Long', '', 't', 'bodies/long.html', 1, 0, 1, 1, 1)`).run();
+    await (await mf.getR2Bucket("MAIL_BUCKET")).put("bodies/long.html", `<p>${"x".repeat(4 * 1024 * 1024)}</p>`);
+    const attachments = [{ filename: "a.bin", content: Buffer.alloc(8 * 1024 * 1024).toString("base64") }];
+    const r = await send({ reply_to_message_id: "long", quote: true, attachments });
+    assert.deepEqual([r.status, (await stored(r.body.id))?.fallback_reason, sent.length], [201, "too_large", 0], JSON.stringify(r.body));
+  });
+
+  test("one mailbox that works doesn't hide another that doesn't, nor show its failures", async () => {
+    await setRoute("ses", "ses");
+    await setRoute("cf", "ses");
+    answer = refuse(503, "ServiceUnavailable", "down");
+    await send();
+    answer = () => json({ MessageId: "ok" });
+    await new Promise((r) => setTimeout(r, 5));
+    await send({ from: "cf@alpha.test" });
+    assert.match(await page("/campaigns/settings"), /instead of Amazon SES/);
+    assert.match(await page("/admin/mailboxes/ses/sending"), /instead of Amazon SES/);
+    assert.doesNotMatch(await page("/admin/mailboxes/cf/sending"), /instead of Amazon SES/);
+  });
+
   test("admins are told, until SES sends again", async () => {
     await setRoute("ses", "ses");
     answer = refuse(403, "UnrecognizedClientException", "The security token is invalid.");
@@ -420,6 +474,22 @@ test("the message SES gets: images with the HTML, files beside it, no header sli
   assert.match(raw, /In-Reply-To: <z@x\.test>/);
   assert.doesNotMatch(raw, /^(X-Evil|Bcc):/m);
   assert.ok(raw.split("\r\n").every((l) => l.length <= 998));
+});
+
+test("the message SES gets: conversations, long file names and file types arrive whole", () => {
+  const file = (filename, type = "application/pdf") => ({ filename, type, content: new ArrayBuffer(3) });
+  const mime = (o) => buildMailboxMime({ from: { address: "a@x.test" }, to: [{ address: "b@x.test" }], cc: [], subject: "Hi", text: "t", html: "t", files: [], ...o }, { boundary: "B", date: new Date(0) });
+  // A folded header kept its tab.
+  assert.match(mime({ headers: { References: "<a@b>\r\n\t<c@d>\t<é@f>" } }), /^References: <a@b> <c@d> < @f>\r$/m);
+  const name = `${"漢".repeat(150)} (1).pdf`;
+  const raw = mime({ files: [file(name), file("a\ud83d.pdf"), file("n".repeat(1200))] });
+  assert.ok(raw.split("\r\n").every((l) => l.length <= 998));
+  const pieces = [...raw.split("Content-Disposition")[1].matchAll(/filename\*\d+\*=(?:UTF-8'')?([^;\r]+)/g)].map((m) => m[1]);
+  assert.ok(pieces.length > 1);
+  assert.equal(decodeURIComponent(pieces.join("")), name);
+  const invite = mime({ files: [file("i.ics", 'text/calendar; method=REQUEST; charset="utf-8"; name=x\r\nX-Evil: 1')] });
+  assert.match(invite, /Content-Type: text\/calendar; method=REQUEST; charset="utf-8";\r\n name="i.ics"/);
+  assert.doesNotMatch(invite, /^X-Evil/m);
 });
 
 test("only rate limits are retried, only the message's own faults stop it", () => {

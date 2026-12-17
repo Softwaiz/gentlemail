@@ -400,7 +400,7 @@ export async function AdminMailboxPage(ri: RequestInfo, tab: AdminMailboxTab) {
       .all<MailboxUser>();
     body = <MailboxAccessView id={mailbox.id} users={users} />;
   } else if (tab === "sending") {
-    const [sending, fallbacks] = await Promise.all([mailboxSending(mailbox), sesFallbacks()]);
+    const [sending, fallbacks] = await Promise.all([mailboxSending(mailbox), sesFallbacks(mailbox.id)]);
     body = <MailboxRouteSection sending={sending} fallbacks={fallbacks} />;
   } else {
     const sender = await env.DB.prepare(

@@ -13,7 +13,7 @@ import { routeFailure } from "../src/lib/send-errors.ts";
 const ADMIN = "session-route-admin", MEMBER = "session-route-member", KEY = "gm_route_test_key";
 const SETTINGS_KEY = "s".repeat(64);
 let mf, db, request, sent, answer;
-let asked = [], identity, exists, refuseDelete, down, gone;
+let asked = [], identity, exists, refuseDelete, refuseMailFrom, down, gone;
 const TOKENS = ["tokenone", "tokentwo"];
 const pendingIdentity = { VerifiedForSendingStatus: false, DkimAttributes: { Status: "PENDING", Tokens: TOKENS } };
 const verifiedIdentity = { VerifiedForSendingStatus: true, DkimAttributes: { Status: "SUCCESS", Tokens: TOKENS } };
@@ -27,6 +27,7 @@ async function aws(req) {
   const url = new URL(req.url);
   asked.push(`${req.method} ${url.pathname}`);
   if (url.pathname.startsWith("/v2/email/identities")) {
+    if (refuseMailFrom && url.pathname.endsWith("/mail-from")) return json({ message: "slow down" }, 429, "TooManyRequestsException");
     if (gone && req.method === "POST") gone = false;
     else if (gone) return json({ message: "no such identity" }, 404, "NotFoundException");
     if (!identity) return json({ message: "down" }, 503, "ServiceUnavailable");
@@ -92,7 +93,7 @@ beforeEach(async () => {
   sent = [];
   asked = [];
   identity = verifiedIdentity;
-  exists = refuseDelete = down = gone = false;
+  exists = refuseDelete = refuseMailFrom = down = gone = false;
   answer = () => json({ MessageId: `0102-message-${sent.length}` });
   await db.batch(["DELETE FROM settings", "DELETE FROM senders", "DELETE FROM do_not_send", "DELETE FROM messages", "UPDATE mailboxes SET send_via = 'cloudflare'"].map((s) => db.prepare(s)));
   assert.equal((await connect()).ok, true);
@@ -186,6 +187,22 @@ describe("choosing the route", () => {
     assert.equal(r.ok, true, r.error);
     assert.equal(r.data.status, "pending");
     assert.ok(asked.includes("POST /v2/email/identities"));
+  });
+
+  test("Check again starts over when the domain's MAIL FROM can't be set", async () => {
+    await setRoute("ses", "ses");
+    gone = refuseMailFrom = true;
+    assert.equal((await call("admin", "checkMailboxSending", ["ses"])).ok, false);
+    assert.ok(asked.includes("DELETE /v2/email/identities/alpha.test"));
+    assert.equal((await db.prepare("SELECT identity_created FROM senders WHERE id = 's1'").first()).identity_created, 0);
+  });
+
+  test("a new sender on a domain that's gone from SES adds the domain back", async () => {
+    gone = true;
+    const r = await setRoute("cf", "ses");
+    assert.equal(r.ok, true, r.error);
+    assert.ok(asked.includes("POST /v2/email/identities"));
+    assert.deepEqual((await db.prepare("SELECT status, identity_created FROM senders ORDER BY email").all()).results, [{ status: "verified", identity_created: 1 }, { status: "verified", identity_created: 1 }]);
   });
 
   test("a sender on a very long domain can be removed", async () => {
@@ -436,6 +453,21 @@ describe("when SES can't send", () => {
     answer = () => broken();
     const maybe = await send();
     assert.deepEqual([maybe.status, maybe.body.error?.code, sent.length, await count()], [422, "send_uncertain", 2, 1]);
+  });
+
+  test("bounce reports gone from SES: sent without them, and the settings ask to set them up again", async () => {
+    await setRoute("ses", "ses");
+    const events = { configurationSet: "gentlemail-x", topicArn: "arn:aws:sns:eu-west-1:1:x", endpoint: "https://x.test/hooks/ses", confirmed: true, complete: true, setUpAt: 1 };
+    await db.prepare("INSERT INTO settings (key, value) VALUES ('ses_events', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(events)).run();
+    const missing = refuse(404, "NotFoundException", "Configuration set <gentlemail-x> does not exist.");
+    answer = () => (sent.at(-1).ConfigurationSetName ? missing() : json({ MessageId: "m1" }));
+    assert.equal((await send()).body.sent_via, "ses");
+    assert.deepEqual(sent.map((s) => s.ConfigurationSetName), ["gentlemail-x", undefined]);
+    assert.equal(JSON.parse((await db.prepare("SELECT value FROM settings WHERE key = 'ses_events'").first()).value).complete, false);
+    // The domain's own default set is the missing one: Cloudflare sends, and the reason is the right one.
+    answer = missing;
+    const r = await send();
+    assert.deepEqual([r.body.sent_via, (await stored(r.body.id)).fallback_reason], ["cloudflare", "reports"]);
   });
 
   test("a server error that may hide a sent message never sends it twice", async () => {

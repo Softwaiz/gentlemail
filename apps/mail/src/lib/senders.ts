@@ -1,3 +1,4 @@
+import { noConfigurationSet } from "@/lib/send-errors";
 import { env } from "cloudflare:workers";
 import type { AwsCredentials } from "@/lib/aws";
 import { block } from "@/lib/do-not-send";
@@ -119,7 +120,12 @@ export async function createIdentity(creds: AwsCredentials, domain: string, conf
     await sesCall(creds, "POST", "/v2/email/identities", { EmailIdentity: domain, ...(configurationSet && { ConfigurationSetName: configurationSet }) });
     return { created: true };
   } catch (e) {
-    if (!(e instanceof SesError && e.type === "AlreadyExistsException")) throw e;
+    if (!(e instanceof SesError)) throw e;
+    if (configurationSet && noConfigurationSet(e)) {
+      await loseSesEvents();
+      return createIdentity(creds, domain);
+    }
+    if (e.type !== "AlreadyExistsException") throw e;
     return { created: false };
   }
 }
@@ -144,9 +150,9 @@ export async function checkDomain(creds: AwsCredentials, domain: string) {
   try {
     identity = await fetchIdentity(creds, domain);
   } catch (e) {
-    // Not in this SES account or region (any more): it can't send, whatever was saved.
+    // Not in this SES account or region (any more): it can't send, and there's nothing of GentleMail's left to delete.
     if (e instanceof SesError && e.type === "NotFoundException")
-      await env.DB.prepare("UPDATE senders SET status = 'failed', checked_at = ?, updated_at = ? WHERE domain = ?").bind(t, t, domain).run();
+      await env.DB.prepare("UPDATE senders SET status = 'failed', identity_created = 0, checked_at = ?, updated_at = ? WHERE domain = ?").bind(t, t, domain).run();
     throw e;
   }
   const { status, records } = readIdentity(domain, creds.region, identity);
@@ -168,8 +174,14 @@ export async function recheckDomain(creds: AwsCredentials, domain: string) {
   }
   const { created } = await createIdentity(creds, domain, (await readySesEvents())?.configurationSet);
   if (created) {
-    await env.DB.prepare("UPDATE senders SET identity_created = 1 WHERE domain = ?").bind(domain).run();
-    await setMailFrom(creds, domain);
+    try {
+      await setMailFrom(creds, domain);
+      await env.DB.prepare("UPDATE senders SET identity_created = 1 WHERE domain = ?").bind(domain).run();
+    } catch (e) {
+      // All or nothing: the next "Check again" starts over, rather than leave the domain without its MAIL FROM.
+      await deleteIdentity(creds, domain).catch((d) => console.error("couldn't delete the SES identity again", d));
+      throw e;
+    }
   }
   return checkDomain(creds, domain);
 }
@@ -219,7 +231,29 @@ export async function readySesEvents(): Promise<SesEvents | null> {
   return e && e.complete !== false ? e : null;
 }
 
-export const forgetSesEvents = () => env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(EVENTS).run();
+/** Its configuration set isn't in SES any more: nothing is sent with it until reports are set up again. */
+export async function loseSesEvents() {
+  const e = await sesEvents();
+  if (e) await saveSesEvents({ ...e, confirmed: false, complete: false });
+}
+
+/**
+ * After SES is connected, perhaps with another account or region: sets the bounce reports up there, if they were set up
+ * before (the same account changes nothing). Throws when it can't; mail then goes without them.
+ */
+export async function moveSesEvents(creds: AwsCredentials, base: string) {
+  const before = await sesEvents();
+  if (!before) return;
+  let after: SesEvents;
+  try {
+    after = await setUpEvents(creds, base);
+  } catch (e) {
+    await loseSesEvents();
+    throw e;
+  }
+  // Another account or region: the domains GentleMail added are in the old one. One that's here too isn't its own to delete.
+  if (after.topicArn !== before.topicArn) await env.DB.prepare("UPDATE senders SET identity_created = 0").run();
+}
 
 /** The configuration set's and topic's name for an instance: gentlemail-mail-example-com, so two instances on one AWS account don't clash. */
 export const eventsName = (base: string) => `gentlemail-${new URL(base).hostname.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`.slice(0, 64).replace(/-+$/, "");

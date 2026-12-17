@@ -1,8 +1,8 @@
 import { env, waitUntil } from "cloudflare:workers";
 import type { AwsCredentials } from "@/lib/aws";
 import { base64, buildMailboxMime, type MailboxMail } from "@/lib/mime";
-import { type FallbackReason, routeFailure } from "@/lib/send-errors";
-import { checkDomain, type DnsRecord, readySesEvents, type SenderRow, type SenderStatus, toSender } from "@/lib/senders";
+import { type FallbackReason, noConfigurationSet, routeFailure } from "@/lib/send-errors";
+import { checkDomain, type DnsRecord, loseSesEvents, readySesEvents, type SenderRow, type SenderStatus, toSender } from "@/lib/senders";
 import { sesAccount, SesAnswerLost, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { asciiAddress, domainOf, now } from "@/lib/util";
 
@@ -89,7 +89,7 @@ export async function sendMailboxWithSes(given: MailboxMail & { bcc: MailboxMail
 
   const configurationSet = (await readySesEvents())?.configurationSet;
   const addresses = (list: MailboxMail["to"]) => list.map((a) => a.address);
-  const body = {
+  const body: Record<string, unknown> = {
     FromEmailAddress: mail.from.address,
     Destination: { ToAddresses: addresses(mail.to), CcAddresses: addresses(mail.cc), BccAddresses: addresses(mail.bcc) },
     Content: { Raw: { Data: base64(buildMailboxMime(mail)) } },
@@ -106,6 +106,12 @@ export async function sendMailboxWithSes(given: MailboxMail & { bcc: MailboxMail
       // The connection broke. If SES is down, it hasn't taken the message. If it answers, it may have: another copy
       // through Cloudflare could reach everyone twice.
       if (e.kind === "unreachable" && (await sesAnswers(creds))) return { ok: false, fallback: null, message: e.message, uncertain: true };
+      // Not taken: sent again without the set. Admins see in the settings that reports need setting up again.
+      if (body.ConfigurationSetName && noConfigurationSet(e)) {
+        delete body.ConfigurationSetName;
+        await loseSesEvents();
+        continue;
+      }
       const { retry, fallback, uncertain } = routeFailure(e);
       // SES doesn't know an address or the domain: perhaps ours, though it was verified when last asked.
       if (fallback === "sandbox" || fallback === "unverified") recheck();

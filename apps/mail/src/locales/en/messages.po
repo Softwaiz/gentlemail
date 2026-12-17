@@ -163,7 +163,7 @@ msgstr "{0} (not verified)"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: f.count
-#: src/app/components/mailbox-route.tsx:44
+#: src/app/components/mailbox-route.tsx:45
 msgid "route.fallback_line"
 msgstr "{0} × {why} (last: {when})"
 
@@ -288,7 +288,7 @@ msgstr "{0} removed."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: user.address
-#: src/app/actions/add-sender.ts:88
+#: src/app/actions/add-sender.ts:94
 msgid "senders.in_use"
 msgstr "{0} sends through Amazon SES with this domain. Set it to Cloudflare first, in Admin → Mailboxes."
 
@@ -418,7 +418,7 @@ msgid "ses.mailbox_sends"
 msgstr "{mailboxSends, plural, one {# message from mailboxes this month} other {# messages from mailboxes this month}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:37
+#: src/app/components/mailbox-route.tsx:38
 msgid "route.fallback_title"
 msgstr "{n, plural, one {# message went out through Cloudflare instead of Amazon SES} other {# messages went out through Cloudflare instead of Amazon SES}}"
 
@@ -971,7 +971,7 @@ msgid "ses.title"
 msgstr "Amazon SES"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:21
+#: src/app/components/mailbox-route.tsx:22
 msgid "route.why_unavailable"
 msgstr "Amazon SES couldn't be reached"
 
@@ -997,17 +997,22 @@ msgid "lists.problem_ses_paused"
 msgstr "Amazon SES has paused sending for this account. See Campaigns → Settings."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:29
+#: src/app/actions/sending.ts:33
 msgid "ses.connected_sandbox"
 msgstr "Amazon SES is connected, in the sandbox: ask AWS for production access before sending campaigns."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:28
+#: src/app/actions/sending.ts:32
 msgid "ses.connected"
 msgstr "Amazon SES is connected."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:57
+#: src/app/actions/sending.ts:29
+msgid "ses.connected_no_events"
+msgstr "Amazon SES is connected. Bounce reports aren't set up: {problem}"
+
+#. js-lingui-explicit-id
+#: src/app/actions/sending.ts:61
 msgid "ses.disconnected"
 msgstr "Amazon SES is disconnected. The keys are deleted from GentleMail; they still exist at AWS."
 
@@ -1022,7 +1027,7 @@ msgid "route.why_not_connected"
 msgstr "Amazon SES isn't connected"
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:43
+#: src/app/actions/sending.ts:47
 msgid "ses.not_connected"
 msgstr "Amazon SES isn't connected."
 
@@ -1067,7 +1072,7 @@ msgid "ses_reports.waiting_body"
 msgstr "Amazon SNS confirms the subscription within a minute or so. If it stays waiting, check that this GentleMail is reachable at its address, then set it up again."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:20
+#: src/app/actions/sending.ts:22
 msgid "ses.bad_key_id"
 msgstr "An access key ID is letters and digits, such as AKIA…"
 
@@ -1213,7 +1218,7 @@ msgid "ses.err_keys"
 msgstr "AWS didn't accept these keys. Check the access key ID and the secret."
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:15
+#: src/app/components/mailbox-route.tsx:16
 msgid "route.why_paused"
 msgstr "AWS paused sending on the account"
 
@@ -1559,7 +1564,7 @@ msgid "senders.checked_at"
 msgstr "checked {0}"
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:45
+#: src/app/actions/sending.ts:49
 msgid "ses.checked"
 msgstr "Checked with Amazon SES."
 
@@ -1651,7 +1656,7 @@ msgid "campaigns.problem_reply"
 msgstr "Choose the mailbox replies go to."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:22
+#: src/app/actions/sending.ts:24
 msgid "ses.bad_region"
 msgstr "Choose the region your SES account is in."
 
@@ -1832,7 +1837,7 @@ msgid "senders.ses_not_connected"
 msgstr "Connect Amazon SES first, on the Amazon SES tab."
 
 #. js-lingui-explicit-id
-#: src/app/actions/add-sender.ts:93
+#: src/app/actions/add-sender.ts:99
 msgid "senders.remove_needs_ses"
 msgstr "Connect Amazon SES first: GentleMail added this sender's domain to SES, and removes it from there with its last sender."
 
@@ -2675,7 +2680,7 @@ msgid "shell.folders"
 msgstr "Folders"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:60
+#: src/app/components/mailbox-route.tsx:61
 msgid "route.description"
 msgstr "For everything that leaves this mailbox: the webmail, the API and assistants. Mail always comes in through Cloudflare."
 
@@ -2972,7 +2977,7 @@ msgid "settings.preview"
 msgstr "How it looks"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:59
+#: src/app/components/mailbox-route.tsx:60
 msgid "route.title"
 msgstr "How its mail is sent"
 
@@ -3217,6 +3222,11 @@ msgstr "It takes effect now: you won't get their emails any more. You didn't nee
 #: src/app/components/rich-editor.tsx:474
 msgid "editor.italic"
 msgstr "Italic"
+
+#. js-lingui-explicit-id
+#: src/app/components/mailbox-route.tsx:15
+msgid "route.why_reports"
+msgstr "its bounce reports are gone from SES: set them up again in Campaigns → Settings → Amazon SES"
 
 #. js-lingui-explicit-id
 #: src/app/pages/campaigns-views.tsx:232
@@ -3715,7 +3725,7 @@ msgid "dock.label"
 msgstr "Messages being written"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:22
+#: src/app/components/mailbox-route.tsx:23
 msgid "route.why_too_large"
 msgstr "messages over 10 MB go through Cloudflare"
 
@@ -4822,7 +4832,7 @@ msgid "setup.password_short"
 msgstr "Password too short: use 10 characters or more."
 
 #. js-lingui-explicit-id
-#: src/app/actions/sending.ts:21
+#: src/app/actions/sending.ts:23
 msgid "ses.bad_secret"
 msgstr "Paste the secret access key that goes with it."
 
@@ -6018,7 +6028,7 @@ msgid "senders.checked_failed"
 msgstr "SES couldn't find the DKIM records. Check them at your DNS provider."
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:18
+#: src/app/components/mailbox-route.tsx:19
 msgid "route.why_sandbox"
 msgstr "SES hasn't verified an address, as in its sandbox"
 
@@ -6044,7 +6054,7 @@ msgid "ses_reports.body"
 msgstr "SES tells GentleMail about bounces and complaints through Amazon SNS. An address that bounces for good or complains goes on the do-not-send list and is marked bounced on every list."
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:20
+#: src/app/components/mailbox-route.tsx:21
 msgid "route.why_rate"
 msgstr "SES was over its sending rate for too long"
 
@@ -6710,12 +6720,12 @@ msgid "details.dmarc_none"
 msgstr "The domain has no rule for checking its From address."
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:17
+#: src/app/components/mailbox-route.tsx:18
 msgid "route.why_unverified"
 msgstr "the domain isn't verified in SES"
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:16
+#: src/app/components/mailbox-route.tsx:17
 msgid "route.why_pending"
 msgstr "the domain's DNS records weren't verified yet"
 
@@ -6894,7 +6904,7 @@ msgid "spam.dmarc"
 msgstr "The sender's domain didn't confirm it sent this (DMARC failed)."
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:19
+#: src/app/components/mailbox-route.tsx:20
 msgid "route.why_quota"
 msgstr "the SES daily quota is used up"
 
@@ -7124,7 +7134,7 @@ msgid "ses.no_settings_key"
 msgstr "This GentleMail has no SETTINGS_KEY secret, which the SES keys are encrypted with. Whoever runs it sets one (see the docs), then you can connect SES."
 
 #. js-lingui-explicit-id
-#: src/app/components/mailbox-route.tsx:47
+#: src/app/components/mailbox-route.tsx:48
 msgid "route.fallback_until"
 msgstr "This goes away once SES sends for the same mailbox again."
 

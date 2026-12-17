@@ -627,6 +627,27 @@ describe("fixes from review", () => {
     assert.equal(sesAsked("DELETE", "/v2/email/identities/news.example.com").length, 0);
   });
 
+  test("SES connected with another account: bounce reports are set up there, and its domains aren't GentleMail's to delete", async () => {
+    const value = async () => JSON.parse((await db.prepare("SELECT value FROM settings WHERE key = 'ses_events'").first()).value);
+    const events = (topicArn) => db.prepare("INSERT INTO settings (key, value) VALUES ('ses_events', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ configurationSet: NAME, topicArn, endpoint: "https://mail.example.com/hooks/ses", confirmed: true, complete: true, setUpAt: 1 })).run();
+    const t = Date.now();
+    await db.prepare("INSERT INTO senders (id, email, name, domain, status, identity_created, created_at, updated_at) VALUES ('mv', 'a@moved.example.com', '', 'moved.example.com', 'verified', 1, ?, ?)").bind(t, t).run();
+    const made = async () => (await db.prepare("SELECT identity_created FROM senders WHERE id = 'mv'").first()).identity_created;
+    // The same account, new keys: nothing changes.
+    await events(TOPIC);
+    assert.equal((await connect()).ok, true);
+    assert.deepEqual([(await value()).confirmed, (await value()).complete, await made()], [true, true, 1]);
+    await events(TOPIC.replace("eu-west-1", "us-east-1"));
+    assert.equal((await connect()).ok, true);
+    assert.deepEqual([(await value()).topicArn, (await value()).complete, await made()], [TOPIC, true, 0]);
+    // It can't be set up: connected all the same, said, and mail goes without it.
+    override[`POST email.eu-west-1.amazonaws.com/v2/email/configuration-sets`] = () => json({ message: "no" }, 403, "AccessDeniedException");
+    const r = await connect();
+    assert.equal(r.ok, true);
+    assert.match(r.message, /Bounce reports aren't set up/);
+    assert.equal((await value()).complete, false);
+  });
+
   test("the last sender of a domain GentleMail added can't be removed while SES is disconnected", async () => {
     await ready();
     await db.prepare("DELETE FROM settings WHERE key LIKE 'ses%' AND key != 'ses_events'").run();

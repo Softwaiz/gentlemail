@@ -2,8 +2,10 @@
 
 import { serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
+import { baseUrl, eventsProblem } from "@/app/actions/add-sender";
 import { noSettingsKey, sesMessage } from "@/app/actions/ses-errors";
 import { fetchAccount, forgetSes, hasSettingsKey, saveSes, saveSesAccount, sesCredentials, SES_REGIONS } from "@/lib/ses";
+import { moveSesEvents } from "@/lib/senders";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -23,6 +25,8 @@ export const connectSesAction = serverAction([
     try {
       const account = await fetchAccount(creds);
       await saveSes(creds, account);
+      const problem = await moveSesEvents(creds, baseUrl()).then(() => null, eventsProblem);
+      if (problem) return ok(t({ id: "ses.connected_no_events", message: `Amazon SES is connected. Bounce reports aren't set up: ${problem}` }));
       return ok(
         account.production
           ? t({ id: "ses.connected", message: "Amazon SES is connected." })

@@ -18,7 +18,7 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 - Adding a sender on a domain that was already in SES keeps that domain's own MAIL FROM. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
 - A mailbox's settings are in tabs, each with its own address: **Details**, **Signature**, **Access** and **Sending** for admins in **Admin → Mailboxes → Manage**, and **Name and signature**, **Blocked senders** and **Trusted senders** in **Mailbox settings**. On a phone the tabs scroll sideways. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
 - A sender made because a mailbox sends through SES is offered in campaigns only to people who can open that mailbox. Adding the address under **Campaigns → Settings → Senders** opens it to everyone with the Campaigns right. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
-- **Check again** on a domain that's no longer in your SES account adds it there again and shows its new DNS records. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+- **Check again** on a domain that's no longer in your SES account adds it there again and shows its new DNS records. Connecting SES with another account or region sets bounce reports up there too. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
 - The last sender on a domain can't be removed while a mailbox sends through SES with that domain. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
 
 ### Upgrading

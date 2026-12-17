@@ -12,6 +12,7 @@ export function fallbackText(reason: string) {
   const words: Record<FallbackReason, string> = {
     not_connected: t({ id: "route.why_not_connected", message: "Amazon SES isn't connected" }),
     keys: t({ id: "route.why_keys", message: "AWS refused the saved keys" }),
+    reports: t({ id: "route.why_reports", message: "its bounce reports are gone from SES: set them up again in Campaigns → Settings → Amazon SES" }),
     paused: t({ id: "route.why_paused", message: "AWS paused sending on the account" }),
     pending: t({ id: "route.why_pending", message: "the domain's DNS records weren't verified yet" }),
     unverified: t({ id: "route.why_unverified", message: "the domain isn't verified in SES" }),

@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { requestInfo } from "rwsdk/worker";
 import { sesMessage } from "@/app/actions/ses-errors";
-import { createIdentity, deleteIdentity, fetchIdentity, insertSender, NoPublicHttps, readIdentity, readySesEvents, senderDomain, type SenderRow, type SenderStatus, setMailFrom, setUpEvents } from "@/lib/senders";
-import { sesCredentials } from "@/lib/ses";
+import { createIdentity, deleteIdentity, fetchIdentity, insertSender, NoPublicHttps, readIdentity, readySesEvents, recheckDomain, senderDomain, type SenderRow, type SenderStatus, setMailFrom, setUpEvents } from "@/lib/senders";
+import { sesCredentials, SesError } from "@/lib/ses";
 import { publicUrl } from "@/lib/webhooks";
 import { t } from "@lingui/core/macro";
 
@@ -49,7 +49,13 @@ export async function addSender(email: string, name: string, forMailbox = false)
     let status, records;
     try {
       // One that was in SES before GentleMail may have a MAIL FROM of its own, which other apps count on: it stays.
-      let identity = justCreated ? null : await fetchIdentity(creds, domain);
+      let identity = justCreated ? null : await fetchIdentity(creds, domain).catch(async (e) => {
+        // The other senders' domain is gone from SES, or SES is another account now: added there again.
+        if (!(sibling && e instanceof SesError && e.type === "NotFoundException")) throw e;
+        await recheckDomain(creds, domain);
+        created.created = !!(await env.DB.prepare("SELECT identity_created FROM senders WHERE domain = ? LIMIT 1").bind(domain).first<{ identity_created: number }>())?.identity_created;
+        return fetchIdentity(creds, domain);
+      });
       if (!sibling && !identity?.MailFromAttributes?.MailFromDomain) {
         await setMailFrom(creds, domain);
         identity = null;

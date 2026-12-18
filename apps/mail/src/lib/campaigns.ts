@@ -5,6 +5,7 @@ import { countRecipients } from "./campaign-recipients";
 import { copyHeaderImage, isUploadedImage } from "./campaign-image";
 import { readyTemplate } from "./campaign-templates";
 import { type Locale, isLocale } from "./i18n";
+import { sesEvents } from "./senders";
 import { sesAccount } from "./ses";
 import { newId, now } from "./util";
 
@@ -112,11 +113,24 @@ export async function listCampaigns(page: number) {
   return { rows: results, total, page: at, pages };
 }
 
-/** Senders verified in SES, the only ones a campaign can go out from. */
-export async function verifiedSenders() {
-  const { results } = await env.DB.prepare("SELECT id, email, name FROM senders WHERE status = 'verified' ORDER BY email").all<{ id: string; email: string; name: string }>();
+/** Whether a person may send campaigns from a sender `s`: not from a mailbox's own address unless they can open that mailbox. Binds: admin (1 or 0), user id. */
+const MAY_SEND_FROM = `(s.for_mailbox = 0 OR ? = 1 OR EXISTS (
+  SELECT 1 FROM mailboxes m JOIN mailbox_members mm ON mm.mailbox_id = m.id WHERE m.address = s.email COLLATE NOCASE AND mm.user_id = ?))`;
+
+type Who = { id: string; role: string };
+const asBinds = (u: Who) => [u.role === "admin" ? 1 : 0, u.id] as const;
+
+/** Senders verified in SES that this person may use, the only ones a campaign can go out from. */
+export async function verifiedSenders(user: Who) {
+  const { results } = await env.DB.prepare(`SELECT s.id, s.email, s.name FROM senders s WHERE s.status = 'verified' AND ${MAY_SEND_FROM} ORDER BY s.email`)
+    .bind(...asBinds(user))
+    .all<{ id: string; email: string; name: string }>();
   return results;
 }
+
+/** Whether this person may send from this sender, verified or not. */
+export const maySendFrom = async (user: Who, senderId: string) =>
+  !!(await env.DB.prepare(`SELECT 1 FROM senders s WHERE s.id = ? AND ${MAY_SEND_FROM}`).bind(senderId, ...asBinds(user)).first());
 
 /* ---------- Writing ---------- */
 
@@ -276,7 +290,9 @@ export type SendProblem =
   | "no_subject"
   | "no_content"
   | "no_postal_address"
-  | "no_ses";
+  | "no_ses"
+  /** The bounce reports are gone from SES: nothing is sent without them. */
+  | "no_reports";
 
 /** What stops this campaign from being sent, in the order to fix it. Empty when it's ready. */
 export async function sendProblems(c: CampaignRow, settings?: CampaignSettings): Promise<{ problems: SendProblem[]; recipients: number }> {
@@ -307,6 +323,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
   if (!s.postalAddress.trim()) problems.push("no_postal_address");
   const ses = await sesAccount();
   if (!ses || !ses.sendingEnabled) problems.push("no_ses");
+  else if ((await sesEvents())?.lost) problems.push("no_reports");
   return { problems, recipients };
 }
 

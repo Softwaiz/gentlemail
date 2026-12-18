@@ -2,7 +2,7 @@
 
 import { PartyPopper } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormDialog } from "@/app/components/action-form";
 import { Button } from "@/app/components/ui/button";
 import { Confetti } from "@/app/components/ui/confetti";
@@ -21,18 +21,19 @@ export type FirstTimeProps = {
   hint: string;
   /** The way from here, in order: the first is what was just done, the second is next. */
   steps: { title: string; hint: string }[];
-  /** The main button. With `form`, it opens that form; otherwise it closes this and the page is the next step. */
-  next: { label: string; form?: Omit<React.ComponentProps<typeof FormDialog>, "trigger" | "open" | "onOpenChange"> };
+  /** The main button. With `form`, it opens that form; with `href`, it goes there; otherwise it closes this and the page is the next step. */
+  next: { label: string; href?: string; form?: Omit<React.ComponentProps<typeof FormDialog>, "trigger" | "open" | "onOpenChange"> };
 };
 
 /**
- * Congratulates someone on their first list or campaign, with confetti, and says where to go from there.
+ * Congratulates someone on their first list or campaign, or on a new mailbox, with confetti, and says where to go from there.
  * Shown once: the mark is taken off the address, so reloading or coming back doesn't repeat it. Stays in the
  * page when `show` goes back to false, so the next step's form isn't lost when the server draws the page again.
  */
 export function FirstTime({ show, title, hint, steps, next }: FirstTimeProps) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(false);
+  const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (!show) return;
     setOpen(true);
@@ -45,7 +46,15 @@ export function FirstTime({ show, title, hint, steps, next }: FirstTimeProps) {
     <MotionConfig reducedMotion="user">
       {open && <Confetti />}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className={cn(floating, "gap-0 rounded-3xl border-0 p-6 sm:max-w-md sm:p-8")}>
+        <DialogContent
+          // A dialog passes over links when it looks for what to focus: without this, Enter would mean Later.
+          onOpenAutoFocus={(e) => {
+            if (!link.current) return;
+            e.preventDefault();
+            link.current.focus();
+          }}
+          className={cn(floating, "gap-0 rounded-3xl border-0 p-6 sm:max-w-md sm:p-8")}
+        >
           <motion.span
             initial={{ scale: 0, rotate: -30 }}
             animate={{ scale: 1, rotate: 0 }}
@@ -75,18 +84,26 @@ export function FirstTime({ show, title, hint, steps, next }: FirstTimeProps) {
             ))}
           </ol>
           <div className="mt-6 flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
-            <Button
-              variant="raised"
-              autoFocus
-              className="h-11 px-5"
-              onClick={() => {
-                setOpen(false);
-                if (next.form) setForm(true);
-              }}
-            >
-              {next.label}
-            </Button>
-            {next.form && (
+            {next.href ? (
+              <Button variant="raised" asChild className="h-11 px-5">
+                <a ref={link} href={next.href} onClick={() => setOpen(false)}>
+                  {next.label}
+                </a>
+              </Button>
+            ) : (
+              <Button
+                variant="raised"
+                autoFocus
+                className="h-11 px-5"
+                onClick={() => {
+                  setOpen(false);
+                  if (next.form) setForm(true);
+                }}
+              >
+                {next.label}
+              </Button>
+            )}
+            {(next.form || next.href) && (
               <Button variant="ghost" className="h-11" onClick={() => setOpen(false)}>
                 {t({ id: "first.later", message: "Later" })}
               </Button>

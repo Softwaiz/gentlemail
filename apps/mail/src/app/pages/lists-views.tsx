@@ -305,6 +305,7 @@ function problemText(p: SendingProblem) {
     sender_unverified: t({ id: "lists.problem_unverified", message: "The list's sender isn't verified yet. Check its records in Campaigns → Settings." }),
     ses_not_connected: t({ id: "lists.problem_ses", message: "Amazon SES isn't connected. An admin connects it in Campaigns → Settings." }),
     ses_paused: t({ id: "lists.problem_ses_paused", message: "Amazon SES has paused sending for this account. See Campaigns → Settings." }),
+    no_reports: t({ id: "lists.problem_reports", message: "Bounce reports are missing in Amazon SES. An admin sets them up again in Campaigns → Settings." }),
   }[p];
 }
 

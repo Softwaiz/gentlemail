@@ -1,4 +1,4 @@
-import { handleSesEvent, saveSesEvents, sesEvents } from "@/lib/senders";
+import { handleSesEvent, sesEvents, setEventsConfirmed, topicState } from "@/lib/senders";
 import { isSnsUrl, type SnsMessage, topicRegion, verifySnsMessage, xmlValue } from "@/lib/sns";
 
 /*
@@ -26,20 +26,24 @@ export async function sesHookHandler({ request }: { request: Request }) {
   }
   const events = await sesEvents();
   // Only our own topic: a message signed by SNS for someone else's topic is still not ours.
-  if (!events || typeof m?.TopicArn !== "string" || m.TopicArn !== events.topicArn) return refuse();
+  const topic = events && typeof m?.TopicArn === "string" ? topicState(events, m.TopicArn) : null;
+  if (!events || !topic) return refuse();
   if (!(await verifySnsMessage(m))) return refuse();
+
+  // The topic of an account that was left: only for what it reports.
+  if (topic === "old" && m.Type !== "Notification") return refuse();
 
   if (m.Type === "SubscriptionConfirmation") {
     if (!isSnsUrl(m.SubscribeURL, topicRegion(m.TopicArn))) return refuse();
     const res = await fetch(m.SubscribeURL!).catch(() => null);
     if (!res?.ok) return new Response("Couldn't confirm", { status: 502 });
     const arn = xmlValue(await res.text(), "SubscriptionArn");
-    await saveSesEvents({ ...events, confirmed: true });
+    await setEventsConfirmed(m.TopicArn, true);
     console.log("SES events: SNS subscription confirmed", arn ?? "");
     return new Response("Confirmed");
   }
   if (m.Type === "UnsubscribeConfirmation") {
-    await saveSesEvents({ ...events, confirmed: false });
+    await setEventsConfirmed(m.TopicArn, false);
     return new Response("OK");
   }
   if (m.Type === "Notification") {
@@ -49,7 +53,7 @@ export async function sesHookHandler({ request }: { request: Request }) {
     } catch {
       return new Response("OK"); // signed, but not an SES event: nothing to do, and SNS mustn't retry it
     }
-    if (!events.confirmed) await saveSesEvents({ ...events, confirmed: true }); // events arrive: the subscription works
+    if (topic === "current" && !events.confirmed) await setEventsConfirmed(m.TopicArn, true); // events arrive: the subscription works
     await handleSesEvent(event as Parameters<typeof handleSesEvent>[0]);
     return new Response("OK");
   }

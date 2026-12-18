@@ -8,7 +8,13 @@ import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guar
 import { forgetAllDevices } from "@/lib/notifications";
 import { createApiKey, endConnections, grantsFromForm, listGrantsFromForm, setApiKeyGrants } from "@/lib/apikeys";
 import { createUser, currentSessionId, hashPassword } from "@/lib/auth";
-import { type Domain, type Mailbox, isDomainActive } from "@/lib/db";
+import { type Domain, type Mailbox, domainOf, isDomainActive } from "@/lib/db";
+import { addSender, releaseSender } from "@/app/actions/add-sender";
+import { sesMessage } from "@/app/actions/ses-errors";
+import { normalizeEmail } from "@/lib/lists";
+import { type MailboxSending, mailboxSending } from "@/lib/route";
+import { recheckDomain, senderByEmail } from "@/lib/senders";
+import { sesAccount, sesCredentials } from "@/lib/ses";
 import { forgetUpdateNews } from "@/lib/updates";
 import { isEmail, newId, now } from "@/lib/util";
 import { type DeliveryRow, EVENTS, type WebhookRow, attemptDelivery, newSecret, sendTestEvent } from "@/lib/webhooks";
@@ -88,9 +94,24 @@ export const deleteDomain = serverAction([
 
 /* ---------- Mailboxes ---------- */
 
+/** Makes a mailbox's address a sender in Amazon SES, if it isn't one yet. */
+async function senderFor(address: string, name: string): Promise<{ added: boolean; problem?: string | null } | { error: string }> {
+  if (!(await sesAccount())) return { error: t({ id: "route.needs_ses", message: "To send through Amazon SES, connect your SES account first." }) };
+  const email = normalizeEmail(address);
+  if (await senderByEmail(email)) return { added: false };
+  const r = await addSender(email, name.slice(0, 100), true);
+  // Added by someone else meanwhile: it's a sender, which is what's needed.
+  if (!r.ok && !(await senderByEmail(email))) return { error: r.error };
+  return { added: r.ok, problem: r.ok ? r.problem : null };
+}
+
+/** The mailbox sends, but SES won't report bounces: said now, as when a sender is added by hand. */
+const noEvents = (problem: string) => t({ id: "route.no_events", message: `Bounce reports aren't set up: ${problem}` });
+
+/** Everything the New mailbox steps ask, at once: the mailbox, who can use it and how it sends. If any of it fails, none is kept. */
 export const createMailbox = serverAction([
   adminOnly,
-  async (form: FormData): Promise<ActionResult> => {
+  async (form: FormData): Promise<ActionResult<MailboxSending>> => {
     const local = text(form, "local").toLowerCase();
     const domain = text(form, "domain").toLowerCase();
     if (!domain) return fail(t({ id: "admin.pick_domain", message: "Pick a domain." }));
@@ -98,14 +119,29 @@ export const createMailbox = serverAction([
     const address = `${local}@${domain}`;
     if (!LOCAL_RE.test(local) || !isEmail(address)) return fail(t({ id: "admin.use_letters_numbers_dots", message: "Use letters, numbers, dots, dashes or + before the @." }));
     if (await env.DB.prepare("SELECT 1 FROM mailboxes WHERE address = ?").bind(address).first()) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
+    const via = text(form, "send_via") || "cloudflare";
+    if (via !== "cloudflare" && via !== "ses") return fail(t({ id: "route.pick", message: "Choose Cloudflare or Amazon SES." }));
     const id = newId();
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO mailboxes (id, address, display_name, signature, active, created_at) VALUES (?, ?, ?, '', 1, ?)",
-      ).bind(id, address, text(form, "display_name") || local, now()),
-      ...memberStatements(id, form.getAll("members").map(String)),
-    ]);
-    return ok(t({ id: "admin.mailbox_created", message: `${address} created.` }));
+    const name = text(form, "display_name") || local;
+    // SES first: if it refuses, there's no mailbox yet, and the steps are still open to try again.
+    const sender: Awaited<ReturnType<typeof senderFor>> = via === "ses" ? await senderFor(address, name) : { added: false };
+    if ("error" in sender) return fail(sender.error);
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO mailboxes (id, address, display_name, signature, active, created_at, send_via) VALUES (?, ?, ?, '', 1, ?, ?)",
+        ).bind(id, address, name, now(), via),
+        ...memberStatements(id, form.getAll("members").map(String)),
+      ]);
+    } catch (e) {
+      const row = sender.added ? await senderByEmail(normalizeEmail(address)) : null;
+      if (row && !(await releaseSender(row))) await env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(row.id).run();
+      // The same address created twice at once.
+      if (/UNIQUE/i.test(String(e))) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
+      throw e;
+    }
+    // Otherwise no message: the page congratulates.
+    return ok(sender.problem ? noEvents(sender.problem) : undefined, { data: await mailboxSending({ id, address, send_via: via }) });
   },
 ]);
 
@@ -122,12 +158,69 @@ export const updateMailbox = serverAction([
       statement,
       env.DB.prepare("UPDATE mailboxes SET display_name = ?, active = ? WHERE id = ?").bind(
         text(form, "display_name") || mailbox.display_name,
-        form.get("active") === "on" || form.get("active") === "1" ? 1 : 0,
+        // The Signature tab doesn't show the switch; without this, saving it would turn the mailbox off.
+        form.get("part") === "signature" ? mailbox.active : form.get("active") === "on" || form.get("active") === "1" ? 1 : 0,
         id,
       ),
     ]);
     await done();
     return ok(t({ id: "admin.mailbox_saved", message: "Mailbox saved." }));
+  },
+]);
+
+const mailboxById = (id: string) => env.DB.prepare("SELECT * FROM mailboxes WHERE id = ?").bind(id).first<Mailbox>();
+
+/**
+ * Whether a mailbox's mail goes out through Cloudflare or Amazon SES. Choosing SES also makes its address a sender there,
+ * if it isn't one yet. Until SES has found the domain's DNS records, Cloudflare sends; then SES takes over by itself.
+ */
+export const setMailboxRoute = serverAction([
+  adminOnly,
+  async (form: FormData): Promise<ActionResult<MailboxSending>> => {
+    const via = text(form, "send_via");
+    if (via !== "cloudflare" && via !== "ses") return fail(t({ id: "route.pick", message: "Choose Cloudflare or Amazon SES." }));
+    const mailbox = await mailboxById(text(form, "id"));
+    if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
+    let problem: string | null | undefined;
+    if (via === "ses") {
+      const sender = await senderFor(mailbox.address, mailbox.display_name);
+      if ("error" in sender) return fail(sender.error);
+      problem = sender.problem;
+    }
+    await env.DB.prepare("UPDATE mailboxes SET send_via = ? WHERE id = ?").bind(via, mailbox.id).run();
+    const data = await mailboxSending({ ...mailbox, send_via: via });
+    if (problem) return ok(noEvents(problem), { data });
+    return ok(
+      via === "cloudflare"
+        ? t({ id: "route.saved_cloudflare", message: `${mailbox.address} now sends through Cloudflare.` })
+        : data.status === "verified"
+          ? t({ id: "route.saved_ses", message: `${mailbox.address} now sends through Amazon SES.` })
+          : t({ id: "route.saved_pending", message: "Sender added. Now add its DNS records." }),
+      { data },
+    );
+  },
+]);
+
+/** Asks SES whether it has found the DNS records of a mailbox's domain. */
+export const checkMailboxSending = serverAction([
+  adminOnly,
+  async (id: string): Promise<ActionResult<MailboxSending>> => {
+    const mailbox = await mailboxById(String(id));
+    if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
+    try {
+      const creds = await sesCredentials();
+      if (!creds) return fail(t({ id: "route.needs_ses", message: "To send through Amazon SES, connect your SES account first." }));
+      await recheckDomain(creds, domainOf(mailbox.address).toLowerCase());
+    } catch (e) {
+      return fail(sesMessage(e));
+    }
+    const data = await mailboxSending(mailbox);
+    return ok(
+      data.status === "verified"
+        ? t({ id: "route.checked_verified", message: "Verified: Amazon SES can send for this domain." })
+        : t({ id: "senders.checked_pending", message: "Not verified yet. DNS changes can take a while; check again later." }),
+      { data },
+    );
   },
 ]);
 
@@ -143,10 +236,14 @@ export const setMailboxMembers = serverAction([
 
 export const deleteMailbox = serverAction([
   adminOnly,
-  async (id: string, confirm: string): Promise<ActionResult> => {
+  async (id: string, confirm: string, withSender = false): Promise<ActionResult> => {
     const mailbox = await env.DB.prepare("SELECT * FROM mailboxes WHERE id = ?").bind(id).first<Mailbox>();
     if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     if (confirm.trim().toLowerCase() !== mailbox.address.toLowerCase()) return fail(t({ id: "admin.type_exact_address_confirm", message: "Type the exact address to confirm." }));
+    // SES first: if it refuses, nothing is deleted, and it can be tried again (or without the sender).
+    const sender = withSender === true ? await senderByEmail(normalizeEmail(mailbox.address)) : null;
+    const problem = sender && (await releaseSender(sender, mailbox.id));
+    if (problem) return fail(problem);
     // Files first, then rows (messages, attachments and drafts cascade).
     for (const prefix of [`raw/${id}/`, `att/${id}/`, `bodies/${id}/`, `drafts/${id}/`]) {
       let cursor: string | undefined;
@@ -159,8 +256,12 @@ export const deleteMailbox = serverAction([
     await env.DB.batch([
       env.DB.prepare("DELETE FROM mailboxes WHERE id = ?").bind(id),
       env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'mailbox' AND target_id = ?").bind(id),
+      ...(sender ? [env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(sender.id)] : []),
     ]);
-    return ok(t({ id: "admin.mailbox_deleted", message: `${mailbox.address} deleted.` }), { redirect: "/admin/mailboxes" });
+    const done = sender
+      ? t({ id: "admin.mailbox_sender_deleted", message: `${mailbox.address} and its sender deleted.` })
+      : t({ id: "admin.mailbox_deleted", message: `${mailbox.address} deleted.` });
+    return ok(done, { redirect: "/admin/mailboxes" });
   },
 ]);
 

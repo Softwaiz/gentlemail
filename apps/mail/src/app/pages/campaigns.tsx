@@ -51,7 +51,7 @@ export async function CampaignPage(ri: RequestInfo) {
     versionsOf(c.id),
     listIdsOf(c.id),
     listLists(),
-    verifiedSenders(),
+    verifiedSenders(user),
     listMailboxAddressesForUser(user),
     sendProblems(c, settings),
   ]);
@@ -100,9 +100,9 @@ export async function CampaignPage(ri: RequestInfo) {
     };
   }
   const sender = senders.find((s) => s.id === c.sender_id);
-  // The sender already chosen stays offered when it's no longer verified, marked so (the send checks flag it too).
+  // The sender already chosen stays offered when it's no longer verified, marked so (the send checks flag it too), or is a mailbox this person can't open.
   const chosenSender =
-    c.sender_id && !sender ? await env.DB.prepare("SELECT id, email, name FROM senders WHERE id = ?").bind(c.sender_id).first<{ id: string; email: string; name: string }>() : null;
+    c.sender_id && !sender ? await env.DB.prepare("SELECT id, email, name, status FROM senders WHERE id = ?").bind(c.sender_id).first<{ id: string; email: string; name: string; status: string }>() : null;
   const none = { value: "none", label: t({ id: "campaigns.none", message: "None" }) };
   const firstList = lists.find((l) => chosen.includes(l.id));
   return (
@@ -143,7 +143,7 @@ export async function CampaignPage(ri: RequestInfo) {
             none,
             ...senders.map((s) => ({ value: s.id, label: s.name ? `${s.name} <${s.email}>` : s.email })),
             ...(chosenSender
-              ? [{ value: chosenSender.id, label: t({ id: "campaigns.sender_not_verified", message: `${chosenSender.email} (not verified)` }) }]
+              ? [{ value: chosenSender.id, label: chosenSender.status === "verified" ? chosenSender.email : t({ id: "campaigns.sender_not_verified", message: `${chosenSender.email} (not verified)` }) }]
               : []),
           ],
           mailboxes: [none, ...mailboxes.map((m) => ({ value: m.id, label: m.address }))],

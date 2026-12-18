@@ -255,6 +255,23 @@ describe("subscribing", () => {
     assert.equal((await request("/l/missing-list")).status, 404);
   });
 
+  test("while the bounce reports are gone from SES, a list asking for confirmation says it isn't accepting, rather than lose people", async () => {
+    await db.prepare("INSERT INTO settings (key, value) VALUES ('ses_events', ?)").bind(JSON.stringify({ configurationSet: "x", topicArn: "arn:aws:sns:eu-west-1:1:x", endpoint: "https://x.test/hooks/ses", confirmed: true, complete: true, lost: true, setUpAt: 1 })).run();
+    try {
+      const before = sent.length;
+      const closed = await (await request("/l/nosend")).text();
+      const text = /isn't accepting[^<]*|isn’t accepting[^<]*/.exec(closed)?.[0];
+      assert.ok(text);
+      assert.ok((await (await request("/l/conf")).text()).includes(text));
+      await subscribe("conf", { email: "lost@example.com" });
+      assert.deepEqual([await member("lost@example.com", "conf"), sent.length], [null, before]);
+      const admin = await (await request("/lists/conf", { headers: { Cookie: `kb_session=${ADMIN}` } })).text();
+      assert.match(admin, /Bounce reports are missing in Amazon SES/);
+    } finally {
+      await db.prepare("DELETE FROM settings WHERE key = 'ses_events'").run();
+    }
+  });
+
   test("every post from an address counts, even one refused", async () => {
     for (let i = 0; i < 10; i++) assert.equal((await subscribe("open", { email: "not-an-address" }, { ip: "198.51.100.9" })).status, 400);
     assert.equal((await subscribe("open", { email: "fine@example.com" }, { ip: "198.51.100.9" })).status, 429);

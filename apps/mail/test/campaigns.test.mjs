@@ -76,9 +76,9 @@ before(async () => {
 });
 after(() => mf?.dispose());
 
-async function call(name, args, session = CAMPAIGNER, path = "/campaigns", headers = {}) {
+async function call(name, args, session = CAMPAIGNER, path = "/campaigns", headers = {}, file = "campaigns") {
   const multipart = new Response(await encodeReply(args));
-  const res = await request(`${path}?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/campaigns.ts#${name}`)}`, {
+  const res = await request(`${path}?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/${file}.ts#${name}`)}`, {
     method: "POST",
     headers: {
       ...(session && { Cookie: `kb_session=${session}` }),
@@ -394,6 +394,39 @@ describe("writing", () => {
     assert.equal((await call("saveCampaignAction", [editorForm(id, { reply_mailbox_id: "mb2" })], ADMIN)).ok, true);
     assert.equal((await call("saveCampaignAction", [editorForm(id, { reply_mailbox_id: "mb2", name: "Kept" })])).ok, true);
     assert.equal((await db.prepare("SELECT reply_mailbox_id FROM campaigns WHERE id = ?").bind(id).first()).reply_mailbox_id, "mb2");
+  });
+
+  test("a mailbox's own address as sender: only for people who can open that mailbox, to choose, test or send", async () => {
+    const t = Date.now();
+    const sender = (id, email) => db.prepare("INSERT INTO senders (id, email, name, domain, status, for_mailbox, created_at, updated_at) VALUES (?, ?, '', 'alpha.test', 'verified', 1, ?, ?)").bind(id, email, t, t).run();
+    await sender("own", "hello@alpha.test");
+    await sender("other", "secret-box@alpha.test");
+    try {
+      const id = await newCampaign("From a mailbox");
+      const chosen = async () => (await db.prepare("SELECT sender_id FROM campaigns WHERE id = ?").bind(id).first()).sender_id;
+      assert.doesNotMatch(await (await page(`/campaigns/${id}`, CAMPAIGNER)).text(), /secret-box@alpha\.test/);
+      assert.equal((await call("saveCampaignAction", [editorForm(id, { sender_id: "other" })])).ok, false);
+      assert.notEqual(await chosen(), "other");
+      assert.equal((await call("saveCampaignAction", [editorForm(id, { sender_id: "own" })])).ok, true);
+      assert.equal(await chosen(), "own");
+      // An admin picks it: the campaigner still can't send from it.
+      assert.equal((await call("saveCampaignAction", [editorForm(id, { sender_id: "other" })], ADMIN)).ok, true);
+      for (const [name, args] of [["testSendAction", [id, "me@example.com"]], ["startCampaignAction", [id, null]]]) {
+        const r = await call(name, args, CAMPAIGNER, "/campaigns", {}, "campaign-sending");
+        assert.match(r.error ?? "", /mailbox you can't open/, name);
+      }
+      const status = async () => (await db.prepare("SELECT status FROM campaigns WHERE id = ?").bind(id).first()).status;
+      assert.equal(await status(), "draft");
+      // An admin started it and paused it: the campaigner can't set it going again.
+      await db.prepare("UPDATE campaigns SET status = 'paused' WHERE id = ?").bind(id).run();
+      const resumed = await call("resumeCampaignAction", [id], CAMPAIGNER, "/campaigns", {}, "campaign-sending");
+      assert.match(resumed.error ?? "", /mailbox you can't open/);
+      assert.equal(await status(), "paused");
+      await db.prepare("UPDATE campaigns SET status = 'draft' WHERE id = ?").bind(id).run();
+    } finally {
+      await db.prepare("UPDATE campaigns SET sender_id = NULL WHERE sender_id IN ('own', 'other')").run();
+      await db.prepare("DELETE FROM senders WHERE id IN ('own', 'other')").run();
+    }
   });
 
   test("without a Reply-To mailbox (or a postal address) a campaign isn't ready to send", async () => {

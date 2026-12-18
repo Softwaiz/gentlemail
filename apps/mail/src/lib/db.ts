@@ -26,6 +26,8 @@ export type Mailbox = {
   logo_link: string;
   logo_position: "left" | "above";
   active: number;
+  /** How its mail goes out (lib/route.ts). */
+  send_via: "cloudflare" | "ses";
   created_at: number;
 };
 
@@ -59,6 +61,9 @@ export type MessageRow = {
   /** A reply to a campaign: the campaign and the subscriber who wrote it. */
   campaign_id?: string | null;
   campaign_subscriber_id?: string | null;
+  /** The route a sent message took, and why it wasn't its mailbox's own (lib/send-errors.ts). */
+  sent_via?: "cloudflare" | "ses" | null;
+  fallback_reason?: string | null;
 };
 
 export type AttachmentRow = {

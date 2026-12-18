@@ -1,6 +1,6 @@
 import { isBlocked } from "@/lib/do-not-send";
 import { base64, buildMime } from "@/lib/mime";
-import { senderByEmail, readySesEvents } from "@/lib/senders";
+import { senderByEmail, sesEvents } from "@/lib/senders";
 import { sendErrorKind } from "@/lib/send-errors";
 import { sesCall, sesCredentials, SesError } from "@/lib/ses";
 
@@ -35,7 +35,7 @@ export type Send = (mail: OutgoingMail) => Promise<SendResult>;
  * Sends one email through Amazon SES (SES v2 SendEmail, Content.Raw: the MIME built in lib/mime.ts, so our headers
  * go out as written). Never throws; it answers:
  * - not_connected: SES isn't connected (or its keys can't be opened), the From address isn't a verified sender,
- *   AWS paused or suspended the account, or the MAIL FROM domain isn't verified;
+ *   AWS paused or suspended the account, the MAIL FROM domain isn't verified, or the bounce reports are gone;
  * - rejected: the address is on the do-not-send list, or SES refused this message (MessageRejected, a bad request);
  * - throttled: over SES's rate or quota for now, try later;
  * - unavailable: SES couldn't be reached or failed (5xx).
@@ -56,7 +56,10 @@ export const sendWithSes: Send = async (mail) => {
   if (sender.status !== "verified") return fail("not_connected", `${mail.from.address} isn't verified in SES yet`);
   if (await isBlocked(mail.to)) return fail("rejected", "the address is on the do-not-send list");
 
-  const configurationSet = mail.configurationSet ?? (await readySesEvents())?.configurationSet;
+  const events = await sesEvents();
+  // Never a campaign whose bounces and complaints would be lost: it stops until they're set up again.
+  if (events?.lost) return fail("not_connected", "bounce reports are gone from SES: set them up again");
+  const configurationSet = mail.configurationSet ?? (events && events.complete !== false ? events.configurationSet : undefined);
   try {
     const r = await sesCall<{ MessageId?: string }>(creds, "POST", "/v2/email/outbound-emails", {
       FromEmailAddress: mail.from.address,

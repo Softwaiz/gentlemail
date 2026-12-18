@@ -37,6 +37,8 @@ before(async () => {
   ({ mf, db, request } = await startWorker(seed(), {
     bindings: { SETTINGS_KEY },
     outbound: (req) => {
+      // Whose keys they are: asked apart from SES.
+      if (new URL(req.url).host === "sts.eu-west-1.amazonaws.com") return new WorkerResponse("<GetCallerIdentityResult><Account>123456789012</Account></GetCallerIdentityResult>");
       asked.push({ url: req.url, method: req.method, headers: Object.fromEntries(req.headers) });
       return answer();
     },
@@ -180,7 +182,8 @@ describe("once connected", () => {
   test("Disconnect deletes the keys and what SES said", async () => {
     await connect();
     assert.equal((await call("disconnectSesAction")).ok, true);
-    assert.deepEqual(await settings(), {});
+    // Only whose account it was stays, to know another one when it's connected.
+    assert.deepEqual(await settings(), { ses_owner: "eu-west-1:123456789012" });
     assert.equal((await call("refreshSesAction")).ok, false);
   });
 });

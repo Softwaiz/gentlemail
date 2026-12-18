@@ -10,6 +10,20 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+### Added
+- A mailbox can send through your Amazon SES account instead of Cloudflare, in **Admin → Mailboxes → Manage → Sending**: the webmail, the API and assistants alike. Mail still comes in through Cloudflare, on the same domain. When SES can't send, Cloudflare does, and admins see how many messages and why; a message SES refuses, or to an address on the do-not-send list, isn't sent. An open email shows the way each sent message took, **Amazon SES** or **Cloudflare** (dashed when SES couldn't send); lists do too, except for mail Cloudflare sends as usual; **Message details** show the way and, to admins, the reason, and the API's answer has `sent_via`. See [Send a mailbox's mail through SES](https://gentlemail.dev/docs/guides/sending/#send-a-mailboxs-mail-through-ses). ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+- **New mailbox** has two steps, the mailbox then how it sends, and creates everything at the end. Choosing Amazon SES makes the address a sender; once created, **Set up DNS records** goes straight to the records its domain still needs. Until they're found Cloudflare sends, then SES takes over by itself. **Admin → Mailboxes** shows the way each mailbox sends, and deleting a mailbox can remove its sender from SES too. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+
+### Changed
+- Adding a sender on a domain that was already in SES keeps that domain's own MAIL FROM. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+- A mailbox's settings are in tabs, each with its own address: **Details**, **Signature**, **Access** and **Sending** for admins in **Admin → Mailboxes → Manage**, and **Name and signature**, **Blocked senders** and **Trusted senders** in **Mailbox settings**. On a phone the tabs scroll sideways. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+- A sender made because a mailbox sends through SES is offered in campaigns only to people who can open that mailbox. Adding the address under **Campaigns → Settings → Senders** opens it to everyone with the Campaigns right. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+- **Check again** on a domain that's no longer in your SES account adds it there again and shows its new DNS records. Connecting SES with another account or region sets bounce reports up there too and checks every sender's domain again; campaigns and lists asking for confirmation wait while their bounce reports are missing. Bounces and complaints from the old account count for 14 days more, as they do after **Disconnect**. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+- The last sender on a domain can't be removed while a mailbox sends through SES with that domain. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+
+### Upgrading
+- Migrations `0022_mailbox_route.sql` (each mailbox's route, and the way each sent message took) and `0023_mailbox_senders.sql` (senders made for a mailbox). With the Deploy button's setup they're applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying. Run it before sending anything: until then mail leaves, but shows an error and isn't kept in Sent. ([#102](https://github.com/Softwaiz/gentlemail/pull/102))
+
 ## 0.12.0 (2026-12-11)
 
 ### Added

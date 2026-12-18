@@ -44,6 +44,7 @@ import { handleInbound } from "@/lib/inbound";
 import { retryDueDeliveries } from "@/lib/webhooks";
 import { rearmCampaigns } from "@/lib/campaign-sender";
 import { purgeOldSpam } from "@/lib/spam";
+import { checkNewDomains } from "@/lib/senders";
 import type { Theme } from "@/lib/theme";
 import {
   apiNotFound,
@@ -182,7 +183,10 @@ const app = defineApp([
     route("/admin/api/:tab", [requireAdmin, DevelopersPage]),
     route("/admin/webhooks/:id", [requireAdmin, requireRecord("webhooks", "webhook"), WebhookPage]),
     route("/admin/domains/:id", [requireAdmin, requireRecord("domains", "domain"), AdminDomainPage]),
-    route("/admin/mailboxes/:id", [requireAdmin, requireRecord("mailboxes", "mailbox"), AdminMailboxPage]),
+    route("/admin/mailboxes/:id", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "details")]),
+    route("/admin/mailboxes/:id/signature", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "signature")]),
+    route("/admin/mailboxes/:id/access", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "access")]),
+    route("/admin/mailboxes/:id/sending", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "sending")]),
     route("/admin/users/:id", [requireAdmin, () => redirect("/admin/users")]),
 
     // Lists people subscribe to: admins, and people an admin gave the Campaigns right.
@@ -198,7 +202,9 @@ const app = defineApp([
     route("/campaigns/:id", [requireCampaigns, requireRecord("campaigns", "campaign"), CampaignPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
-    route("/mb/:mailboxId/settings", [requireUser, requireMailbox, SettingsPage]),
+    route("/mb/:mailboxId/settings", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "signature")]),
+    route("/mb/:mailboxId/settings/blocked", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "blocked")]),
+    route("/mb/:mailboxId/settings/trusted", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "trusted")]),
     route("/mb/:mailboxId/drafts", [requireUser, requireMailbox, DraftsPage]),
     // The list and the open email share a layout, so the list stays while emails open beside it.
     layout(MailLayout, [
@@ -226,11 +232,14 @@ export default class MailWorker extends WorkerEntrypoint<Env> {
     }
   }
 
-  /** Cron (every minute): retry due webhook deliveries; every 5 minutes, wake campaigns whose next batch is overdue; once an hour, purge old spam, uploads no draft holds, expired sign-in tokens, unclicked list confirmations and old rate counts, and once a day look for a new GentleMail. */
+  /** Cron (every minute): retry due webhook deliveries; every 5 minutes, wake campaigns whose next batch is overdue and ask SES about domains it hasn't answered for since it was connected with another account; once an hour, purge old spam, uploads no draft holds, expired sign-in tokens, unclicked list confirmations and old rate counts, and once a day look for a new GentleMail. */
   async scheduled(controller: ScheduledController) {
     await retryDueDeliveries();
     await purgeDeletedDrafts(controller.scheduledTime);
-    if (new Date(controller.scheduledTime).getUTCMinutes() % 5 === 0) await rearmCampaigns(controller.scheduledTime);
+    if (new Date(controller.scheduledTime).getUTCMinutes() % 5 === 0) {
+      await rearmCampaigns(controller.scheduledTime);
+      await checkNewDomains();
+    }
     if (new Date(controller.scheduledTime).getUTCMinutes() === 0) {
       await purgeOldSpam();
       await purgeOrphanDraftFiles(controller.scheduledTime);

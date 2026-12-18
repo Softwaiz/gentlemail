@@ -7,7 +7,7 @@ Each mailbox has its own signature, shared by everyone who uses it. It's added b
 
 ## Writing it
 
-Open **Mailbox settings** in the mailbox. Admins can also open the mailbox from **Admin**. Write under **Signature** with the same formatting as a message: bold, italic, links, lists… **How it looks** shows the result as you type.
+Open **Mailbox settings** in the mailbox. Admins can also use the **Signature** tab in **Admin → Mailboxes → Manage**. Write under **Signature** with the same formatting as a message: bold, italic, links, lists… **How it looks** shows the result as you type.
 
 A mailbox with nothing written and no logo has no signature.
 

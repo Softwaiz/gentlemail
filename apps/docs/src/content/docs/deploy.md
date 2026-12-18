@@ -128,7 +128,7 @@ GentleMail runs in your Cloudflare account and keeps your mail, users and settin
 | **New versions** | About once a day, on by default | A plain request for [gentlemail.dev/docs/releases.json](https://gentlemail.dev/docs/releases.json), the list of releases. Nothing about your instance, mail or users. Cloudflare adds your Worker's domain to every request a Worker makes (the [`CF-Worker` header](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker)). | Turn off **Check for new versions** in **Admin → Updates**. See [Updating](/docs/updating/#being-told-about-releases). |
 | **DNS checks** | When an admin opens **Admin → Domains** | Your domain's name, to read its MX and SPF records through Cloudflare's public DNS (`cloudflare-dns.com`). | Don't open the Domains tab; nothing else uses it. |
 | **Webhooks** | When an event you subscribed to happens | The event, signed, to the address you entered. | Delete or turn off the webhook in **Admin → Webhooks**. |
-| **Amazon SES** | Only if an admin connects it in **Campaigns → Settings** | What SES needs to check the account and send: your keys' signature, and the emails being sent. | Disconnect SES. |
+| **Amazon SES** | Only if an admin connects it in **Campaigns → Settings** | What SES needs to check the account and send: your keys' signature, and the emails being sent (campaigns, and the mail of mailboxes set to SES). | Disconnect SES. |
 
 Mail itself goes through Cloudflare Email Routing (in) and Email Service (out), which are part of your Cloudflare account.
 

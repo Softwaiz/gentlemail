@@ -12,7 +12,7 @@ const production: SesAccount = { ...sandbox, production: true, max24h: 50000, ma
 const meta = {
   title: "Campaigns/Settings: Amazon SES",
   component: SendingSection,
-  args: { account: null, canConnect: true, regions },
+  args: { account: null, canConnect: true, regions, mailboxSends: 412 },
   decorators: [
     (Story) => (
       <div className="max-w-4xl p-6">

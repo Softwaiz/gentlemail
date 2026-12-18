@@ -28,6 +28,9 @@ export type ListItem = {
   count: number;
   /** A reply to a campaign: "Reply to December newsletter". */
   campaign?: string | null;
+  /** How it left, when it was sent from here, and whether that was because SES couldn't (RouteBadge). */
+  sentVia?: "cloudflare" | "ses" | null;
+  fellBack?: boolean;
 };
 
 export type MailListProps = {

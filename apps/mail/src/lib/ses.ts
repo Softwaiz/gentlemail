@@ -47,6 +47,9 @@ export class SesError extends Error {
   }
 }
 
+/** SES said yes, but its answer was lost on the way: what was asked is done. */
+export class SesAnswerLost extends Error {}
+
 const SEALED = "ses_keys";
 const ACCOUNT = "ses_account";
 
@@ -64,8 +67,15 @@ export async function sesCall<T>(creds: AwsCredentials, method: "GET" | "POST" |
   } catch {
     throw new SesError("unreachable", "Amazon SES couldn't be reached");
   }
-  const text = await res.text();
-  if (res.ok) return (text ? JSON.parse(text) : {}) as T;
+  if (res.ok) {
+    try {
+      const answer = await res.text();
+      return (answer ? JSON.parse(answer) : {}) as T;
+    } catch {
+      throw new SesAnswerLost("Amazon SES accepted the request, but its answer was lost");
+    }
+  }
+  const text = await res.text().catch(() => "");
   let type = "";
   let message = text.slice(0, 300);
   try {
@@ -107,19 +117,24 @@ export async function fetchAccount(creds: AwsCredentials): Promise<SesAccount> {
 const put = (key: string, value: string) =>
   env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value);
 
-/** Saves the keys (sealed) and what SES said, together. */
-export async function saveSes(creds: AwsCredentials, account: SesAccount) {
+/** Saves the keys (sealed) and what SES said, with `changes`: all of it or nothing. */
+export async function saveSes(creds: AwsCredentials, account: SesAccount, changes: D1PreparedStatement[]) {
   const sealed = await seal(env.SETTINGS_KEY, "ses", JSON.stringify(creds));
-  await env.DB.batch([put(SEALED, sealed), put(ACCOUNT, JSON.stringify(account))]);
+  await env.DB.batch([...changes, put(SEALED, sealed), put(ACCOUNT, JSON.stringify(account))]);
 }
 
 export async function saveSesAccount(account: SesAccount) {
   await put(ACCOUNT, JSON.stringify(account)).run();
 }
 
-export async function forgetSes() {
-  await env.DB.prepare("DELETE FROM settings WHERE key IN (?, ?)").bind(SEALED, ACCOUNT).run();
+/** Deletes the keys and what SES said, with `change`: both or neither. */
+export async function forgetSes(change: D1PreparedStatement) {
+  await env.DB.batch([change, env.DB.prepare("DELETE FROM settings WHERE key IN (?, ?)").bind(SEALED, ACCOUNT)]);
 }
+
+/** In a WHERE: these keys are still the ones saved, so what SES said to them is still true here. Binds: sameKeysBinds. */
+export const SAME_KEYS = `EXISTS (SELECT 1 FROM settings k WHERE k.key = '${ACCOUNT}' AND json_extract(k.value, '$.region') = ? AND json_extract(k.value, '$.keyEnd') = ?)`;
+export const sameKeysBinds = (creds: AwsCredentials) => [creds.region, creds.accessKeyId.slice(-4)] as const;
 
 /** What SES said last time, or null when SES isn't connected. Never the keys. */
 export async function sesAccount(): Promise<SesAccount | null> {

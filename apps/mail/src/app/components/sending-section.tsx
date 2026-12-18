@@ -12,7 +12,7 @@ import type { SesAccount } from "@/lib/ses";
 import { SES_IAM_POLICY_JSON, SES_KEYS_DOCS } from "@/lib/ses-policy";
 import { cn } from "@/lib/utils";
 import { dateLocale, formatDate } from "@/lib/util";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 
 const PRODUCTION_ACCESS = "https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html";
 
@@ -79,7 +79,18 @@ function keyFields(regions: readonly string[], account: SesAccount | null) {
  * On Campaigns → Settings: the Amazon SES account campaigns are sent through. Props only, for stories.
  * `canConnect` is false when the Worker has no SETTINGS_KEY to encrypt the keys with.
  */
-export function SendingSection({ account, canConnect, regions }: { account: SesAccount | null; canConnect: boolean; regions: readonly string[] }) {
+export function SendingSection({
+  account,
+  canConnect,
+  regions,
+  mailboxSends = 0,
+}: {
+  account: SesAccount | null;
+  canConnect: boolean;
+  regions: readonly string[];
+  /** Messages mailboxes sent through SES this month, campaigns aside. */
+  mailboxSends?: number;
+}) {
   const num = (n: number) => n.toLocaleString(dateLocale());
   const connect = (
     <FormDialog
@@ -97,7 +108,7 @@ export function SendingSection({ account, canConnect, regions }: { account: SesA
       raised
       id="sending"
       title={t({ id: "ses.title", message: "Amazon SES" })}
-      description={t({ id: "ses.description", message: "Campaigns and confirmation emails go out through your Amazon SES account, never through Cloudflare. Mailbox mail isn't affected." })}
+      description={t({ id: "ses.description", message: "Campaigns and confirmation emails go out through your Amazon SES account, never through Cloudflare. So does the mail of mailboxes set to it, in Admin → Mailboxes." })}
       action={!account && connect}
     >
       <div className="grid gap-4">
@@ -168,6 +179,11 @@ export function SendingSection({ account, canConnect, regions }: { account: SesA
             <p className="text-xs text-muted-foreground tabular-nums">
               {t({ id: "ses.sent_checked", message: `${num(account.sent24h)} sent in the last 24 hours · checked ${formatDate(account.checkedAt, true)}` })}
             </p>
+            {mailboxSends > 0 && (
+              <p className="-mt-3 text-xs text-muted-foreground tabular-nums">
+                {t({ id: "ses.mailbox_sends", message: plural(mailboxSends, { one: "# message from mailboxes this month", other: "# messages from mailboxes this month" }) })}
+              </p>
+            )}
 
             <div className="flex flex-wrap gap-2">
               <ActionButton action={refreshSesAction} args={[]} variant="outline" size="sm" disabled={!canConnect}>
@@ -193,7 +209,7 @@ export function SendingSection({ account, canConnect, regions }: { account: SesA
                   </Button>
                 }
                 title={t({ id: "ses.disconnect_title", message: "Disconnect Amazon SES?" })}
-                description={t({ id: "ses.disconnect_body", message: "GentleMail deletes the keys and can't send campaigns or confirmation emails until SES is connected again. Nothing changes at AWS: delete the keys there too if you won't use them." })}
+                description={t({ id: "ses.disconnect_body", message: "GentleMail deletes the keys and can't send campaigns or confirmation emails until SES is connected again. Mailboxes set to SES send through Cloudflare meanwhile. Nothing changes at AWS: delete the keys there too if you won't use them." })}
                 confirmLabel={t({ id: "ses.disconnect", message: "Disconnect" })}
                 action={disconnectSesAction}
                 args={[]}

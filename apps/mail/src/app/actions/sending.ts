@@ -1,9 +1,13 @@
 "use server";
 
+import { waitUntil } from "cloudflare:workers";
 import { serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
+import { baseUrl, eventsProblem } from "@/app/actions/add-sender";
 import { noSettingsKey, sesMessage } from "@/app/actions/ses-errors";
 import { fetchAccount, forgetSes, hasSettingsKey, saveSes, saveSesAccount, sesCredentials, SES_REGIONS } from "@/lib/ses";
+import { changeSesOwner, checkNewDomains, leaveSesEvents, sesEvents, setUpEvents } from "@/lib/senders";
+import { awsOwner } from "@/lib/sns";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -22,7 +26,15 @@ export const connectSesAction = serverAction([
     if (!(SES_REGIONS as readonly string[]).includes(creds.region)) return fail(t({ id: "ses.bad_region", message: "Choose the region your SES account is in." }));
     try {
       const account = await fetchAccount(creds);
-      await saveSes(creds, account);
+      // In one step with the new keys, so nothing goes out on what was true of another account.
+      const { moved, changes } = await changeSesOwner(await awsOwner(creds));
+      await saveSes(creds, account, changes);
+      // Also when an earlier try saved the keys but couldn't set the reports up.
+      const events = await sesEvents();
+      const problem = events && (moved || events.lost) ? await setUpEvents(creds, baseUrl()).then(() => null, eventsProblem) : null;
+      // After the set-up, so the questions don't use up the rate SES allows it.
+      if (moved) waitUntil(checkNewDomains(creds));
+      if (problem) return ok(t({ id: "ses.connected_no_events", message: `Amazon SES is connected. Bounce reports aren't set up: ${problem}` }));
       return ok(
         account.production
           ? t({ id: "ses.connected", message: "Amazon SES is connected." })
@@ -53,7 +65,7 @@ export const refreshSesAction = serverAction([
 export const disconnectSesAction = serverAction([
   adminOnly,
   async (): Promise<ActionResult> => {
-    await forgetSes();
+    await forgetSes(leaveSesEvents());
     return ok(t({ id: "ses.disconnected", message: "Amazon SES is disconnected. The keys are deleted from GentleMail; they still exist at AWS." }));
   },
 ]);

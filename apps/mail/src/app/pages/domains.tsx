@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { Section, StatusBadge } from "@/app/components/section";
@@ -8,19 +7,9 @@ import { itemCard } from "@/app/components/bottom-bar";
 import { deleteDomain, setDomainActive } from "@/app/actions/admin";
 import { ActionSwitch, ConfirmAction } from "@/app/components/action-form";
 import { missing } from "@/app/pages/errors";
-import type { Domain, Mailbox } from "@/lib/db";
+import { AdminQuery, type DomainWithCount } from "@/data/admin-query";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-
-type DomainWithCount = Domain & { mailboxes: number };
-
-export async function listDomainsWithCounts(): Promise<DomainWithCount[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT d.*, (SELECT COUNT(*) FROM mailboxes m WHERE m.address LIKE '%@' || d.name) AS mailboxes
-     FROM domains d ORDER BY d.name`,
-  ).all<DomainWithCount>();
-  return results;
-}
 
 /* ---------- Grid on the admin overview ---------- */
 
@@ -124,12 +113,10 @@ const stateLabel = (s: Check["state"]) =>
 
 export async function AdminDomainPage(ri: RequestInfo) {
   const { params, ctx } = ri;
-  const domain = await env.DB.prepare("SELECT * FROM domains WHERE id = ?").bind(params.id).first<Domain>();
+  const domain = await AdminQuery.domain(params.id);
   if (!domain) return missing(ri, "domain");
-  const [{ results: mailboxes }, checks] = await Promise.all([
-    env.DB.prepare("SELECT * FROM mailboxes WHERE address LIKE ? ORDER BY address")
-      .bind(`%@${domain.name}`)
-      .all<Mailbox>(),
+  const [mailboxes, checks] = await Promise.all([
+    AdminQuery.mailboxesOnDomain(domain.name),
     checkDomain(domain.name),
   ]);
   const worker = __WORKER_NAME__ || "<worker-name>";

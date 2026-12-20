@@ -174,6 +174,12 @@ export async function verifySecondFactor(
 
 /* ---------- Settings ---------- */
 
+/** Turns someone's two-step off, with its recovery codes. */
+export const clearMfa = (userId: string) => [
+  env.DB.prepare("UPDATE users SET mfa_secret = NULL, mfa_enabled_at = NULL, mfa_last_step = NULL WHERE id = ?").bind(userId),
+  env.DB.prepare("DELETE FROM mfa_recovery_codes WHERE user_id = ?").bind(userId),
+];
+
 export async function isMfaRequired(): Promise<boolean> {
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'require_mfa'").first<{ value: string }>();
   return row?.value === "1";

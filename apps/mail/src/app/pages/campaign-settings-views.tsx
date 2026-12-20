@@ -1,3 +1,4 @@
+import type { BlockedRow } from "@/data/admin-query";
 import { CircleAlert, Plus, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { blockAddressAction, checkSenderAction, createSenderAction, removeSenderAction, sendTestAction, setUpEventsAction, unblockAddressAction } from "@/app/actions/senders";
 import { ActionButton, ConfirmAction, FormDialog } from "@/app/components/action-form";
@@ -218,8 +219,6 @@ export function SesReports({ events, connected }: { events: SesEvents | null; co
     </section>
   );
 }
-
-export type BlockedRow = { email: string; reason: DoNotSendReason; detail: string; created_at: number };
 
 export type DoNotSendViewProps = {
   rows: BlockedRow[];

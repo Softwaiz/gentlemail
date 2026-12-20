@@ -29,6 +29,3 @@ export const block = (email: string, reason: DoNotSendReason, detail = "") =>
   env.DB.prepare("INSERT INTO do_not_send (email, reason, detail, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
     .bind(normalizeEmail(email), reason, detail.slice(0, 500), now())
     .run();
-
-/** Takes an address off the list (an admin, after a bounce that wasn't for good). */
-export const unblock = (email: string) => env.DB.prepare("DELETE FROM do_not_send WHERE email = ?").bind(normalizeEmail(email)).run();

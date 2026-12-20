@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import type { DnsRecord, Sender } from "@/lib/senders";
-import { type BlockedRow, DoNotSendView, SendersView, SesReports } from "./campaign-settings-views";
+import type { BlockedRow } from "@/data/admin-query";
+import { DoNotSendView, SendersView, SesReports } from "./campaign-settings-views";
 
 /* Campaigns → Settings: Senders, Do not send, and the bounce reports' line. Made-up domains and fixed dates. */
 

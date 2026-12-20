@@ -1,3 +1,4 @@
+import type { MailboxUser } from "@/data/admin-query";
 import { deleteMailbox, setMailboxMembers, updateMailbox } from "@/app/actions/admin";
 import { ActionForm, ConfirmAction } from "@/app/components/action-form";
 import { CheckList } from "@/app/components/check-list";
@@ -112,8 +113,6 @@ export function MailboxSignatureView({ id, look }: { id: string; look: React.Com
     </Section>
   );
 }
-
-export type MailboxUser = { id: string; name: string; email: string; role: string; member: number };
 
 export function MailboxAccessView({ id, users }: { id: string; users: MailboxUser[] }) {
   return (

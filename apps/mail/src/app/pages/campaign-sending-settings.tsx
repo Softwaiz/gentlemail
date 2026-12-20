@@ -1,5 +1,5 @@
 import { CampaignDefaultsSection } from "@/app/components/campaign-defaults";
-import { campaignSettings } from "@/lib/campaigns";
+import { AdminQuery } from "@/data/admin-query";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
 
 /**
@@ -7,7 +7,7 @@ import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
  * pace with its limits. The tab's body, so the settings page's tabs can show it.
  */
 export async function CampaignSendingTab() {
-  const settings = await campaignSettings();
+  const settings = await AdminQuery.campaignSettings();
   return (
     <CampaignDefaultsSection
       value={{ postalAddress: settings.postalAddress, language: settings.language, ...settings.pace.pace, ...settings.pace.limits }}

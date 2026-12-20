@@ -2,9 +2,9 @@ import { env, waitUntil } from "cloudflare:workers";
 import type { AwsCredentials } from "@/lib/aws";
 import { base64, buildMailboxMime, type MailboxMail } from "@/lib/mime";
 import { type FallbackReason, noConfigurationSet, routeFailure } from "@/lib/send-errors";
-import { checkDomain, type DnsRecord, loseSesEvents, readySesEvents, type SenderRow, type SenderStatus, toSender } from "@/lib/senders";
-import { sesAccount, SesAnswerLost, sesCall, sesCredentials, SesError } from "@/lib/ses";
-import { asciiAddress, domainOf, now } from "@/lib/util";
+import { checkDomain, type DnsRecord, loseSesEvents, readySesEvents, type SenderRow, type SenderStatus } from "@/lib/senders";
+import { SesAnswerLost, sesCall, sesCredentials, SesError } from "@/lib/ses";
+import { asciiAddress, now } from "@/lib/util";
 
 /*
  * The Amazon SES route for mail leaving a mailbox (PRD 29): what people write, and what the API and MCP send.
@@ -41,20 +41,9 @@ export type MailboxSending = {
   records: DnsRecord[];
 };
 
-const domainSender = (domain: string) =>
+/** The sender that says whether SES may send for a domain: a verified one first. */
+export const domainSender = (domain: string) =>
   env.DB.prepare("SELECT * FROM senders WHERE domain = ? COLLATE NOCASE ORDER BY status = 'verified' DESC, checked_at DESC LIMIT 1").bind(domain).first<SenderRow>();
-
-export async function mailboxSending(mailbox: { id: string; address: string; send_via: "cloudflare" | "ses" }): Promise<MailboxSending> {
-  const [account, row] = await Promise.all([sesAccount(), domainSender(domainOf(mailbox.address))]);
-  const sender = row && toSender(row);
-  return { id: mailbox.id, address: mailbox.address, send_via: mailbox.send_via, connected: !!account, status: sender?.status ?? null, records: sender?.records ?? [] };
-}
-
-/** For the New mailbox steps: whether SES is connected, and the domains it may send for. */
-export async function sesReadiness(): Promise<{ connected: boolean; ready: Set<string> }> {
-  const [account, { results }] = await Promise.all([sesAccount(), env.DB.prepare("SELECT DISTINCT domain FROM senders WHERE status = 'verified'").all<{ domain: string }>()]);
-  return { connected: !!account, ready: new Set(results.map((r) => r.domain.toLowerCase())) };
-}
 
 /** Whether SES can be reached, whatever it says. Asked for a few seconds: a short break in the network isn't SES being down. */
 async function sesAnswers(creds: AwsCredentials) {
@@ -125,29 +114,4 @@ export async function sendMailboxWithSes(given: MailboxMail & { bcc: MailboxMail
       await new Promise((done) => setTimeout(done, WAITS[attempt] * (1 + Math.random() / 2)));
     }
   }
-}
-
-/**
- * What admins are told: mail that took Cloudflare because SES couldn't send it, by reason, since SES last sent one for the
- * same mailbox; for one mailbox, or all that use SES. A message too large for SES, or sent while the domain waits for its
- * DNS records, is expected: it isn't counted.
- */
-export async function sesFallbacks(mailboxId: string | null = null): Promise<{ reason: FallbackReason; count: number; last: number }[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT f.fallback_reason AS reason, COUNT(*) AS count, MAX(f.date) AS last FROM messages f
-       JOIN mailboxes m ON m.id = f.mailbox_id AND m.send_via = 'ses'
-       LEFT JOIN (SELECT mailbox_id, MAX(date) AS date FROM messages WHERE sent_via = 'ses' GROUP BY mailbox_id) s ON s.mailbox_id = f.mailbox_id
-     WHERE f.fallback_reason IS NOT NULL AND f.fallback_reason NOT IN ('too_large', 'pending')
-       AND f.date > COALESCE(s.date, 0) AND (?1 IS NULL OR f.mailbox_id = ?1)
-     GROUP BY f.fallback_reason ORDER BY last DESC`,
-  )
-    .bind(mailboxId)
-    .all<{ reason: FallbackReason; count: number; last: number }>();
-  return results;
-}
-
-/** How many messages mailboxes sent through SES since the month began (UTC). Campaigns are counted apart. */
-export async function sesMailboxSends(at = new Date()): Promise<number> {
-  const from = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1);
-  return (await env.DB.prepare("SELECT COUNT(*) AS n FROM messages WHERE sent_via = 'ses' AND date >= ?").bind(from).first<{ n: number }>())?.n ?? 0;
 }

@@ -21,8 +21,8 @@ export class CsvParseError extends Error {
   }
 }
 
-export function parseCsv(text: string, delimiter: ',' | ';'): ParsedCsv {
-  if (new TextEncoder().encode(text).length > CSV_MAX_BYTES) throw new CsvParseError('limit');
+export function parseCsv(text: string, delimiter: ',' | ';', maxBytes = CSV_MAX_BYTES): ParsedCsv {
+  if (maxBytes < Infinity && new TextEncoder().encode(text).length > maxBytes) throw new CsvParseError('limit');
   text = text.replace(/^\uFEFF/, '');
   const records: CsvRow[] = [];
   let cells: string[] = [], value = '', quoted = false, closed = false, row = 1, line = 1;

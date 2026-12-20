@@ -79,6 +79,7 @@ function message(mailbox, folder, m) {
       from_addr: out ? mailboxes.find((x) => x.id === mailbox).address : m.from,
       from_name: out ? mailboxes.find((x) => x.id === mailbox).display_name : (m.name ?? ""),
       to_json: JSON.stringify(out ? [{ name: m.name ?? "", address: m.from }] : [{ name: "", address: mailboxes.find((x) => x.id === mailbox).address }]),
+      cc_json: JSON.stringify(m.cc ?? []),
       subject: m.subject,
       snippet: text.replace(/\s+/g, " ").slice(0, 140),
       text_body: text,
@@ -102,6 +103,34 @@ function message(mailbox, folder, m) {
       row("attachments", { id: attId, message_id: id, filename: m.attachment.name, content_type: m.attachment.type, size: m.attachment.body.length, r2_key: key, created_at: m.date }),
     );
   }
+}
+
+// Several people on one email, and a few of them in the mailbox's contacts already.
+message("seed-sales", "inbox", {
+  from: "claire@client.example",
+  name: "Claire Dubois",
+  cc: [
+    { name: "", address: "bob@client.example" },
+    { name: "Elodie Martin", address: "e.martin@studio.example" },
+    { name: "Anna L.", address: "anna@acme.example" },
+  ],
+  subject: "Kick-off next week",
+  date: minutes(2),
+  text: "Hi,\n\nI'm adding Bob, Elodie and Anna, who will follow the project with me.\n\nClaire",
+});
+for (const [id, name, ...emails] of [
+  ["seed-c1", "Anna Lopez", "anna@acme.example"],
+  ["seed-c2", "Élodie Martin", "elodie@brindille.example"],
+  ["seed-c3", "Karim Haddad", "karim@northwind.example", "karim.haddad@home.example"],
+  ["seed-c4", "Mei Tanaka", "mei@acme.example"],
+  ...["Aïcha Benali", "Arthur Penn", "Bruno Costa", "Camille Roux", "Chloé Petit", "Daniel Osei", "Emma Fischer", "Farid Mansour", "Greta Lund", "Hugo Marchand", "Inès Moreau", "Jonas Weber", "Lucía Ortega", "Nadia Rahman", "Oliver Grant", "Priya Nair", "Sofia Rossi", "Tomás Silva", "李娜"].map(
+    (name, n) => [`seed-p${n}`, name, `${name.normalize("NFD").replace(/\p{M}/gu, "").split(" ")[0].toLowerCase()}@studio.example`],
+  ),
+]) {
+  const search = ` ${name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()}`;
+  const more = { "seed-c1": { phone: "+33 1 23 45 67 89", company: "Acme", note: "Buys 40 seats, decides with her finance team.\nPrefers a call in the morning." }, "seed-c3": { company: "Northwind" }, "seed-p4": { company: "Studio Petit" } }[id];
+  sql.push(row("contacts", { id, mailbox_id: "seed-sales", name, search, ...more, ...(more && { company_search: ` ${more.company.toLowerCase()}` }), created_by: "seed-admin", created_by_name: "Rita Reviewer", created_at: days(3), updated_at: days(3) }));
+  for (const email of emails) sql.push(row("contact_addresses", { mailbox_id: "seed-sales", email, contact_id: id, created_at: days(3) }));
 }
 
 const newsletter = `<div style="font-family:Georgia,serif;max-width:560px;margin:auto">

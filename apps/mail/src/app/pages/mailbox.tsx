@@ -1,10 +1,12 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { Download, ImageOff, Megaphone, OctagonAlert } from "lucide-react";
+import type { Person } from "@/app/components/add-contact";
 import { MessageCard } from "@/app/components/message-card";
 import { Pane, threadTitle } from "@/app/components/pane";
 import { MarkThreadRead, ThreadBar } from "@/app/components/thread-actions";
 import { IconButton } from "@/app/components/ui/icon-button";
+import { ContactQuery } from "@/data/contact-query";
 import { isThreadMuted } from "@/lib/notifications";
 import { MailFrame } from "@/app/components/mail-frame";
 import { draftItem } from "@/app/pages/drafts";
@@ -22,7 +24,7 @@ import {
   listAttachments,
   parseAddrs,
 } from "@/lib/db";
-import { formatAddr, formatBytes, formatDate, htmlHasOwnColors, initials } from "@/lib/util";
+import { type Addr, formatAddr, formatBytes, formatDate, htmlHasOwnColors, initials, isEmail } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
 
 /* ---------- Conversation view ---------- */
@@ -57,6 +59,10 @@ export async function ThreadPage(ri: RequestInfo) {
   const lastIncoming = [...msgs].reverse().find((m) => m.direction === "in") ?? last;
   const drafts = await threadDrafts(user, mailbox.id, params.threadId);
   const muted = await isThreadMuted(user.id, mailbox.id, params.threadId);
+  const onEmails = new Map(msgs.map((m) => [m.id, peopleOn(m, mailbox.address)]));
+  const saved = new Map(
+    (await ContactQuery.savedAddresses(user, mailbox.id, [...onEmails.values()].flat().map((p) => p.address))).map((s) => [s.email.toLowerCase(), s]),
+  );
   const people = new Set(msgs.map((m) => m.from_addr.toLowerCase())).size;
   // Replies to campaigns: which campaign, and which subscriber wrote it.
   const replies = msgs.filter((m) => m.campaign_id);
@@ -98,6 +104,7 @@ export async function ThreadPage(ri: RequestInfo) {
                 mine={m.direction === "out"}
                 sentVia={m.sent_via}
                 fellBack={!!m.fallback_reason}
+                contacts={onEmails.get(m.id)!.map((p): Person => ({ ...p, contact: saved.get(p.address.toLowerCase())?.name ?? null, contactId: saved.get(p.address.toLowerCase())?.contact_id }))}
                 recipients={recipients(m)}
                 snippet={m.snippet}
                 date={formatDate(m.date)}
@@ -121,6 +128,17 @@ export async function ThreadPage(ri: RequestInfo) {
       </div>
     </Pane>
   );
+}
+
+/** The people on a message, once each: who sent it, then who got it. Bcc only shows on mail sent from here. */
+function peopleOn(m: MessageRow, mailboxAddress: string): Addr[] {
+  const out = new Map<string, Addr>();
+  const from = m.direction === "in" ? [{ name: m.from_name, address: m.from_addr }] : [];
+  for (const a of [...from, ...parseAddrs(m.to_json), ...parseAddrs(m.cc_json), ...parseAddrs(m.bcc_json)]) {
+    const key = a.address?.toLowerCase();
+    if (key && isEmail(key) && key !== mailboxAddress.toLowerCase() && !out.has(key)) out.set(key, { name: a.name ?? "", address: a.address });
+  }
+  return [...out.values()];
 }
 
 function recipients(m: MessageRow) {

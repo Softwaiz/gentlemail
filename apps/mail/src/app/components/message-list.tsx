@@ -97,7 +97,7 @@ export function MessageList() {
                 animate={{ opacity: 1, height: "auto", x: 0 }}
                 exit={{ opacity: 0, height: 0, x: 48 }}
                 transition={still ? { duration: 0 } : { duration: 0.26, ease: EASE, opacity: { duration: 0.16 } }}
-                data-thread={i.threadId}
+                data-row={i.threadId}
                 // The gap under a card is inside its row, so it closes with it; the sides leave room for the shadow.
                 className="overflow-hidden px-1 pb-1.5"
               >

@@ -125,6 +125,20 @@ const scenes = {
       />
     </>
   ),
+  /** A card comes out of the address book, with someone on it. */
+  contacts: (
+    <>
+      <motion.g variants={{ off: { x: -26, rotate: 0, opacity: 0 }, on: { x: 0, rotate: 8, opacity: 1, transition: { ...spring(0.3, 0.25), opacity: { duration: 0.15, delay: 0.3 } } } }} style={{ transformBox: "fill-box", transformOrigin: "0% 100%" }}>
+        <rect x="74" y="26" width="58" height="62" rx="7" className="fill-card stroke-current" strokeWidth="2" />
+        <path d="M112 42h10M112 52h10" className="stroke-current opacity-50" strokeWidth="2" strokeLinecap="round" />
+      </motion.g>
+      <rect x="36" y="12" width="66" height="88" rx="8" className="fill-card stroke-current" strokeWidth="2" />
+      <path d="M30 32h12M30 56h12M30 80h12" className={line} strokeWidth="2" strokeLinecap="round" />
+      <circle cx="71" cy="46" r="10" className={line} strokeWidth="2" />
+      <Draw d="M54 76c2-11 8-16 17-16s15 5 17 16" delay={0.15} />
+      <Check x={122} y={92} delay={0.75} />
+    </>
+  ),
   /** The glass passes over every line and finds none of them. */
   search: (
     <>

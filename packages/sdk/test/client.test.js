@@ -153,3 +153,30 @@ test("subscribers.add: an erased person is an error with its code", async () => 
   const mail = new GentleMail({ url: "https://m.test", apiKey: "gm_key", fetch: f.fetch });
   await assert.rejects(mail.subscribers.add("l1", { email: "gone@x.test" }), (e) => e instanceof GentleMailError && e.status === 409 && e.code === "erased");
 });
+
+test("contacts: paths, methods, bodies and query", async () => {
+  const ada = { id: "c1", name: "Ada", emails: ["ada@x.test"] };
+  const page = { data: [ada], total: 1, page: 2, limit: 10, has_more: false };
+  const f = fake({ body: page }, { body: page }, { body: { data: ada } }, { status: 201, body: { data: ada } }, { body: { data: ada } }, { body: { id: "c1", status: "deleted" } });
+  const mail = new GentleMail({ url: "https://m.test", apiKey: "gm_key", fetch: f.fetch });
+  assert.deepEqual(await mail.contacts.list(), page);
+  await mail.contacts.list({ mailbox: "support@x.test", q: "ada", email: "ada+1@x.test", page: 2, limit: 10 });
+  assert.deepEqual(await mail.contacts.get("c 1"), ada);
+  assert.deepEqual(await mail.contacts.create({ mailbox: "support@x.test", name: "Ada", emails: ["ada@x.test"] }), ada);
+  assert.deepEqual(await mail.contacts.update("c1", { phone: null }), ada);
+  assert.equal(await mail.contacts.delete("c1"), undefined);
+  assert.deepEqual(f.calls.map((c) => [c.method, c.url, c.json]), [
+    ["GET", "https://m.test/api/v1/contacts", undefined],
+    ["GET", "https://m.test/api/v1/contacts?mailbox=support%40x.test&q=ada&email=ada%2B1%40x.test&page=2&limit=10", undefined],
+    ["GET", "https://m.test/api/v1/contacts/c%201", undefined],
+    ["POST", "https://m.test/api/v1/contacts", { mailbox: "support@x.test", name: "Ada", emails: ["ada@x.test"] }],
+    ["PATCH", "https://m.test/api/v1/contacts/c1", { phone: null }],
+    ["DELETE", "https://m.test/api/v1/contacts/c1", undefined],
+  ]);
+});
+
+test("contacts.create: an address already there is an error with its code", async () => {
+  const f = fake({ status: 409, body: { error: { code: "address_taken", message: "ada@x.test is already in a contact of this mailbox." } } });
+  const mail = new GentleMail({ url: "https://m.test", apiKey: "gm_key", fetch: f.fetch });
+  await assert.rejects(mail.contacts.create({ mailbox: "support@x.test", emails: ["ada@x.test"] }), (e) => e instanceof GentleMailError && e.status === 409 && e.code === "address_taken");
+});

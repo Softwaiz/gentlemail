@@ -8,6 +8,7 @@ import { openComposer } from "@/app/actions/composer";
 import type { ComposerApi } from "@/app/components/compose-form";
 import { Composer } from "@/app/components/composer";
 import { Button } from "@/app/components/ui/button";
+import { offerToSave } from "@/app/components/save-recipients";
 import { IconButton } from "@/app/components/ui/icon-button";
 import type { ComposerData, ComposerOpen } from "@/lib/composer";
 import { cn } from "@/lib/utils";
@@ -165,7 +166,7 @@ export function ThreadReply({ mailboxId, userId, replyTo, forward, draftId }: { 
                 },
                 onSent: (r) => {
                   threadReply.close();
-                  if (r.message) toast.success(r.message);
+                  if (r.message) toast.success(r.message, offerToSave(r.unsaved));
                 },
                 onDiscarded: () => threadReply.close(),
               }}

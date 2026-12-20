@@ -4,10 +4,10 @@ import { ACCESS_PREFIX } from "./token-prefixes";
 import { domainOf, json, now } from "./util";
 
 /*
- * API keys. A key holds grants; each grant gives read, organize and/or send
- * on every mailbox, on a whole domain (mailboxes added later included) or on
+ * API keys. A key holds grants; each grant gives read, organize, send, read
+ * contacts and/or change contacts on every mailbox, on a whole domain (mailboxes added later included) or on
  * one mailbox. Organize is marking and moving messages (read/unread, star,
- * archive, spam, trash, inbox). A key may do something on a mailbox when any grant covering that
+ * archive, spam, trash, inbox). Contacts are apart from mail: reading mail doesn't show them. A key may do something on a mailbox when any grant covering that
  * mailbox allows it.
  *
  * An assistant connected by signing in (OAuth, see oauth.ts) is a row here
@@ -15,11 +15,17 @@ import { domainOf, json, now } from "./util";
  * open, and only with the short-lived tokens it got, on /mcp.
  */
 
-export type Scope = "read" | "organize" | "send";
-export const SCOPES: Scope[] = ["read", "organize", "send"];
+export type Scope = "read" | "organize" | "send" | "contacts_read" | "contacts_write";
+export const SCOPES: Scope[] = ["read", "organize", "send", "contacts_read", "contacts_write"];
 
 export type GrantTarget = "all" | "domain" | "mailbox";
-export type Grant = { target_type: GrantTarget; target_id: string; can_read: number; can_organize: number; can_send: number };
+export type Grant = { target_type: GrantTarget; target_id: string } & Record<`can_${Scope}`, number>;
+
+/** Whether a grant allows anything. A grant kept before a permission existed has no field for it. */
+export const grantAllows = (g: Grant) => SCOPES.some((s) => !!g[`can_${s}`]);
+/** Its permissions as their columns hold them, in the order of SCOPES. */
+export const grantBits = (g: Grant) => SCOPES.map((s) => (g[`can_${s}`] ? 1 : 0));
+export const GRANT_COLUMNS = SCOPES.map((s) => `can_${s}`).join(", ");
 /** A grant with the domain name resolved, for matching mailboxes by address. */
 type ResolvedGrant = Grant & { domain: string | null };
 
@@ -38,15 +44,13 @@ export type ApiKeyRow = {
 /* ---------- Grants from a form ---------- */
 
 /**
- * Reads the access matrix posted by the key dialog: checkboxes named "read",
- * "organize" and "send" whose values are "all", "domain:<id>" or "mailbox:<id>".
+ * Reads the access matrix posted by the key dialog: checkboxes named after each
+ * of SCOPES, whose values are "all", "domain:<id>" or "mailbox:<id>".
  * Unknown domains and mailboxes are dropped, and so is anything outside
  * `allowed` when given (the lines a person may grant an assistant).
  */
 export async function grantsFromForm(form: FormData, allowed?: Set<string>): Promise<Grant[]> {
-  const read = new Set(form.getAll("read").map(String));
-  const organize = new Set(form.getAll("organize").map(String));
-  const send = new Set(form.getAll("send").map(String));
+  const ticked = new Map(SCOPES.map((s) => [s, new Set(form.getAll(s).map(String))]));
   let known = allowed;
   if (!known) {
     const [{ results: domains }, { results: mailboxes }] = await Promise.all([
@@ -56,15 +60,13 @@ export async function grantsFromForm(form: FormData, allowed?: Set<string>): Pro
     known = new Set(["all", ...domains.map((d) => `domain:${d.id}`), ...mailboxes.map((m) => `mailbox:${m.id}`)]);
   }
   const grants: Grant[] = [];
-  for (const target of new Set([...read, ...organize, ...send])) {
+  for (const target of new Set([...ticked.values()].flatMap((targets) => [...targets]))) {
     if (!known.has(target)) continue;
     const [type, id = ""] = target === "all" ? ["all"] : target.split(":");
     grants.push({
       target_type: type as GrantTarget,
       target_id: id,
-      can_read: read.has(target) ? 1 : 0,
-      can_organize: organize.has(target) ? 1 : 0,
-      can_send: send.has(target) ? 1 : 0,
+      ...(Object.fromEntries(SCOPES.map((s) => [`can_${s}`, ticked.get(s)!.has(target) ? 1 : 0])) as Record<`can_${Scope}`, number>),
     });
   }
   return grants;
@@ -75,8 +77,8 @@ export const grantStatements = (keyId: string, grants: Grant[]) => [
   env.DB.prepare("DELETE FROM api_key_grants WHERE key_id = ?").bind(keyId),
   ...grants.map((g) =>
     env.DB.prepare(
-      "INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize, can_send) VALUES (?, ?, ?, ?, ?, ?)",
-    ).bind(keyId, g.target_type, g.target_id, g.can_read, g.can_organize, g.can_send),
+      `INSERT INTO api_key_grants (key_id, target_type, target_id, ${GRANT_COLUMNS}) VALUES (?, ?, ?, ${SCOPES.map(() => "?").join(", ")})`,
+    ).bind(keyId, g.target_type, g.target_id, ...grantBits(g)),
   ),
 ];
 
@@ -180,13 +182,17 @@ export type ApiAuth = {
    */
   lists: ListGrant[];
   limit: Set<string> | null;
-  /** Whether it may read, organize and send on at least one mailbox it can reach now (decides which MCP tools it sees). */
+  /** What it may do on at least one mailbox it can reach now (decides which MCP tools it sees). */
   can: Perm;
 };
 export type Perm = Record<Scope, boolean>;
 
 /** SQL condition: grant `g` allows something. */
-const GRANT_ALLOWS_SQL = "(g.can_read = 1 OR g.can_organize = 1 OR g.can_send = 1)";
+const GRANT_ALLOWS_SQL = `(${SCOPES.map((s) => `g.can_${s} = 1`).join(" OR ")})`;
+/** The same for a mailbox, from all the grants that cover it, and the columns it's read from. */
+export const MAILBOX_PERMS_SQL = SCOPES.map((s) => `MAX(g.can_${s}) AS can_${s}`).join(", ");
+/** A permission for each scope, as `yes` says. */
+const permOf = (yes: (s: Scope) => boolean) => Object.fromEntries(SCOPES.map((s) => [s, yes(s)])) as Perm;
 
 export const apiError = (status: number, code: string, message: string) => json({ error: { code, message } }, status);
 export const apiJson = (body: unknown, status = 200) => json(body, status);
@@ -226,6 +232,12 @@ const coveredSql = (key: string, user: string | null) =>
 /** coveredSql() for this key or assistant, with its binds. */
 export function coveredMailboxes(auth: Pick<ApiAuth, "limit" | "key">): { sql: string; binds: unknown[] } {
   return auth.limit ? { sql: coveredSql("?", "?"), binds: [auth.key.id, auth.key.user_id] } : { sql: coveredSql("?", null), binds: [auth.key.id] };
+}
+
+/** The ids of the mailboxes this key or assistant may do something on, for `column IN (…)` (no limit on how many). */
+export function mailboxesWith(auth: Pick<ApiAuth, "limit" | "key">, scope: Scope): { sql: string; binds: string[] } {
+  const covered = coveredMailboxes(auth);
+  return { sql: `SELECT b.id FROM ${covered.sql} WHERE g.can_${scope} = 1`, binds: covered.binds as string[] };
 }
 
 /**
@@ -299,25 +311,21 @@ export async function authenticate(request: Request, scope: Scope | null, opts: 
           env.DB.prepare(memberMailboxesSql()).bind(key.user_id),
           // An assistant: what its grants allow on the mailboxes its person can still open.
           env.DB.prepare(
-            `SELECT MAX(g.can_read) AS r, MAX(g.can_organize) AS o, MAX(g.can_send) AS s FROM ${coveredSql("?", "?")}`,
+            `SELECT ${MAILBOX_PERMS_SQL} FROM ${coveredSql("?", "?")}`,
           ).bind(key.id, key.user_id),
         ]
       : [grantsQuery, listQuery],
   );
   const grants = grantRows.results as ResolvedGrant[];
   const limit = memberRows ? new Set((memberRows.results as { mailbox_id: string }[]).map((r) => r.mailbox_id)) : null;
-  let can: Perm = {
-    read: grants.some((g) => !!g.can_read),
-    organize: grants.some((g) => !!g.can_organize),
-    send: grants.some((g) => !!g.can_send),
-  };
+  let can = permOf((s) => grants.some((g) => !!g[`can_${s}`]));
   if (limit) {
-    const reach = reachRows?.results[0] as { r: number | null; o: number | null; s: number | null } | undefined;
-    can = { read: !!reach?.r, organize: !!reach?.o, send: !!reach?.s };
+    const reach = reachRows?.results[0] as Record<`can_${Scope}`, number | null> | undefined;
+    can = permOf((s) => !!reach?.[`can_${s}`]);
   }
   const lists = listsAllowed ? (listRows.results as ListGrant[]) : [];
   // Lists count as "something" only on /mcp: the mail API's /mailboxes still refuses a key without mail.
-  const anything = can.read || can.organize || can.send || (!!opts.oauth && lists.some((g) => g.can_read || g.can_write));
+  const anything = SCOPES.some((s) => can[s]) || (!!opts.oauth && lists.some((g) => g.can_read || g.can_write));
   // An assistant (an admin's too) with nothing left: signing in again lets the person pick
   // from the mailboxes they have now (refreshing fails too), so it's a 401, not a 403.
   if (key.user_id && !anything)
@@ -371,7 +379,7 @@ export const canList = (auth: ListAuth, listId: string, perm: ListPerm) =>
 /** What the key may do on this mailbox: the union of every grant that covers it. */
 export function permFor(auth: ApiAuth, mailbox: { id: string; address: string }): Perm {
   const domain = domainOf(mailbox.address);
-  const perm: Perm = { read: false, organize: false, send: false };
+  const perm = permOf(() => false);
   if (auth.limit && !auth.limit.has(mailbox.id)) return perm;
   for (const g of auth.grants) {
     const covers =
@@ -379,9 +387,7 @@ export function permFor(auth: ApiAuth, mailbox: { id: string; address: string })
       (g.target_type === "mailbox" && g.target_id === mailbox.id) ||
       (g.target_type === "domain" && g.domain?.toLowerCase() === domain);
     if (!covers) continue;
-    perm.read ||= !!g.can_read;
-    perm.organize ||= !!g.can_organize;
-    perm.send ||= !!g.can_send;
+    for (const s of SCOPES) perm[s] ||= !!g[`can_${s}`];
   }
   return perm;
 }

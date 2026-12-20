@@ -10,6 +10,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const ListsOnly: Story = { play: async ({ canvasElement }) => { await expect(within(canvasElement).getByText("Product updates")).toBeVisible(); } };
-export const MailAndLists: Story = { args: { grants: [{ key_id: "c1", target_type: "all", target_id: "", can_read: 1, can_organize: 0, can_send: 0 }], showOwner: true } };
+export const MailAndLists: Story = { args: { grants: [{ key_id: "c1", target_type: "all", target_id: "", can_read: 1, can_organize: 0, can_send: 0, can_contacts_read: 0, can_contacts_write: 0 }], showOwner: true } };
 export const ListsRightRemoved: Story = { args: { listGrants: [] }, play: async ({ canvasElement }) => { const canvas = within(canvasElement); await expect(canvas.getByText("No access")).toBeVisible(); await expect(canvas.queryByText("Product updates")).toBeNull(); } };
 export const NoConnections: Story = { args: { connections: [], listGrants: [] } };

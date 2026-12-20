@@ -24,6 +24,7 @@ import { DomainsGrid } from "@/app/pages/domains";
 import { AdminTabs, adminSub, adminTabs } from "@/app/pages/developers";
 import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";
 import { CheckList } from "@/app/components/check-list";
+import { MailboxContacts } from "@/app/components/mailbox-contacts";
 import { type AdminMailboxTab, AdminMailboxTabs, MailboxAccessView, MailboxDetailsView, MailboxSignatureView } from "@/app/pages/admin-mailbox-views";
 import { NewMailbox } from "@/app/components/new-mailbox";
 import { MailboxRouteSection } from "@/app/components/mailbox-route";
@@ -379,7 +380,14 @@ export async function AdminMailboxPage(ri: RequestInfo, tab: AdminMailboxTab) {
   if (tab === "signature") {
     body = <MailboxSignatureView id={mailbox.id} look={signatureLook(mailbox, logoUrl(mailbox))} />;
   } else if (tab === "access") {
-    body = <MailboxAccessView id={mailbox.id} users={await AdminQuery.mailboxUsers(mailbox.id)} />;
+    const [users, others] = await Promise.all([AdminQuery.mailboxUsers(mailbox.id), AdminQuery.contactViewers(mailbox.id)]);
+    body = (
+      <div className="grid gap-6">
+        <MailboxAccessView id={mailbox.id} users={users} />
+        {/* Who may be ticked depends on who has access: drawn anew when that changes. */}
+        <MailboxContacts key={others.map((u) => u.id).join()} id={mailbox.id} who={mailbox.contacts_for} people={others} />
+      </div>
+    );
   } else if (tab === "sending") {
     const [sending, fallbacks] = await Promise.all([AdminQuery.mailboxSending(mailbox), AdminQuery.sesFallbacks(mailbox.id)]);
     body = <MailboxRouteSection sending={sending} fallbacks={fallbacks} />;

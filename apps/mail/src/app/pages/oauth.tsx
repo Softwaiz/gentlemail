@@ -6,7 +6,7 @@ import type { AccessTargets } from "@/app/components/key-dialog";
 import { AuthorizeView } from "./oauth-views";
 import { flashText, json, redirect, requireUser, withFlash } from "@/app/http";
 import { AuthCard } from "@/app/pages/auth";
-import { grantsFromForm, listGrantsFromForm } from "@/lib/apikeys";
+import { grantAllows, grantsFromForm, listGrantsFromForm } from "@/lib/apikeys";
 import type { User } from "@/lib/auth";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import {
@@ -286,7 +286,7 @@ export async function authorizeAction(ri: RequestInfo) {
   const grants = await grantsFromForm(form, allowed);
   // Lists only from someone who may manage them: anything else posted is ignored.
   const listGrants = lists ? (await listGrantsFromForm(form)).filter((g) => g.can_read || g.can_write) : [];
-  if (!grants.some((g) => g.can_read || g.can_organize || g.can_send) && !listGrants.length)
+  if (!grants.some(grantAllows) && !listGrants.length)
     return redirect(withFlash(`/oauth/authorize?${req.params}`, "err", "nothing_ticked"));
 
   const code = await createCode({ clientId: req.client.id, userId: user.id, redirectUri: req.requested, challenge: req.challenge, grants, listGrants });

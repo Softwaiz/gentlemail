@@ -3,6 +3,7 @@ import { type Grant, type ListGrant, endConnections, grantStatements, listGrantS
 import { createUser, sha256 } from "@/lib/auth";
 import type { AwsCredentials } from "@/lib/aws";
 import { type CampaignSettings, saveCampaignSettings } from "@/lib/campaigns";
+import type { ContactsFor } from "@/lib/contacts";
 import type { Mailbox } from "@/lib/db";
 import { block } from "@/lib/do-not-send";
 import { normalizeEmail } from "@/lib/lists";
@@ -99,6 +100,17 @@ export class AdminMutation {
 
   static async setMailboxMembers(id: string, userIds: string[]): Promise<void> {
     await env.DB.batch(memberStatements(id, userIds));
+  }
+
+  /** Who sees a mailbox's contacts besides those who can open it. `userIds` only counts for "people"; otherwise none is kept. */
+  static async setContactsFor(id: string, who: ContactsFor, userIds: string[]): Promise<void> {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE mailboxes SET contacts_for = ? WHERE id = ?").bind(who, id),
+      env.DB.prepare("DELETE FROM contact_viewers WHERE mailbox_id = ?").bind(id),
+      ...(who === "people" ? userIds : []).map((uid) =>
+        env.DB.prepare("INSERT OR IGNORE INTO contact_viewers (mailbox_id, user_id) SELECT ?, id FROM users WHERE id = ?").bind(id, uid),
+      ),
+    ]);
   }
 
   /** Deletes a mailbox with its mail and files, and `senderId`, its SES sender, if given (released from SES first). */

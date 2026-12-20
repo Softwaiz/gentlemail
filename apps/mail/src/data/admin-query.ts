@@ -13,6 +13,7 @@ import { type SesAccount, sesAccount, sesCredentials } from "@/lib/ses";
 import { type UpdateNews, isUpdateCheckOn, updateNews } from "@/lib/updates";
 import { domainOf } from "@/lib/util";
 import type { DeliveryRow, WebhookRow } from "@/lib/webhooks";
+import { exists, likeText, rows } from "./rows";
 
 /*
  * Everything only admins read from the database: the Admin section and Campaign settings. Their pages and actions read
@@ -35,19 +36,10 @@ type Named = { id: string; name: string };
 type KeyKind = "keys" | "connections";
 type Page = { size: number; offset: number };
 
-async function rows<T>(statement: D1PreparedStatement): Promise<T[]> {
-  const { results } = await statement.all<T>();
-  return results;
-}
-
-async function exists(statement: D1PreparedStatement): Promise<boolean> {
-  return !!(await statement.first());
-}
-
 /** The do-not-send addresses matching a search: a WHERE and its binds. */
 function blockedWhere(q: string): { where: string; binds: string[] } {
   if (!q) return { where: "", binds: [] };
-  return { where: "WHERE email LIKE ? ESCAPE '\\'", binds: [`%${q.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`] };
+  return { where: "WHERE email LIKE ? ESCAPE '\\'", binds: [`%${likeText(q.toLowerCase())}%`] };
 }
 
 export class AdminQuery {
@@ -158,6 +150,17 @@ export class AdminQuery {
         `SELECT u.id, u.name, u.email, u.role,
            EXISTS(SELECT 1 FROM mailbox_members mm WHERE mm.user_id = u.id AND mm.mailbox_id = ?) AS member
          FROM users u ORDER BY u.name`,
+      ).bind(id),
+    );
+  }
+
+  /** Every user who can't open this mailbox, and whether each was ticked to see its contacts. */
+  static async contactViewers(id: string): Promise<{ id: string; name: string; email: string; sees: number }[]> {
+    return rows<{ id: string; name: string; email: string; sees: number }>(
+      env.DB.prepare(
+        `SELECT u.id, u.name, u.email, EXISTS(SELECT 1 FROM contact_viewers v WHERE v.user_id = u.id AND v.mailbox_id = ?1) AS sees
+         FROM users u WHERE u.role != 'admin' AND NOT EXISTS (SELECT 1 FROM mailbox_members mm WHERE mm.user_id = u.id AND mm.mailbox_id = ?1)
+         ORDER BY u.name`,
       ).bind(id),
     );
   }

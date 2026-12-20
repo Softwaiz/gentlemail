@@ -8,6 +8,7 @@ import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
 import { grantsFromForm, listGrantsFromForm } from "@/lib/apikeys";
 import { currentSessionId, hashPassword } from "@/lib/auth";
+import { isContactsFor } from "@/lib/contacts";
 import { domainOf } from "@/lib/db";
 import { addSender, releaseSender } from "@/app/actions/add-sender";
 import { sesMessage } from "@/app/actions/ses-errors";
@@ -193,6 +194,19 @@ export const setMailboxMembers = serverAction([
   },
 ]);
 
+/** Who sees a mailbox's contacts, besides the people who can open it. */
+export const setMailboxContacts = serverAction([
+  adminOnly,
+  async (form: FormData): Promise<ActionResult> => {
+    const id = text(form, "id");
+    const who = text(form, "contacts_for");
+    if (!(await AdminQuery.mailboxExists(id))) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
+    if (!isContactsFor(who)) return fail(t({ id: "admin.contacts_choose", message: "Choose who sees this mailbox's contacts." }));
+    await AdminMutation.setContactsFor(id, who, form.getAll("viewers").map(String));
+    return ok(t({ id: "admin.contacts_saved", message: "Saved. It applies right away." }));
+  },
+]);
+
 export const deleteMailbox = serverAction([
   adminOnly,
   async (id: string, confirm: string, withSender = false): Promise<ActionResult> => {
@@ -287,7 +301,7 @@ export const createKeyAction = serverAction([
     const name = text(form, "name").slice(0, 80);
     if (!name) return fail(t({ id: "admin.give_key_name_such", message: "Give the key a name, such as the program that uses it." }));
     const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
-    if (!grants.length && !listGrants.length) return fail(t({ id: "admin.tick_read_organize_send", message: "Tick Read, Organize or Send on at least one line, or Read or Write on a list." }));
+    if (!grants.length && !listGrants.length) return fail(t({ id: "admin.tick_read_organize_send", message: "Tick at least one box, on a mailbox or on a list." }));
     // The key goes back in the action result only, never into a URL or the page.
     const key = await AdminMutation.addKey({ name, grants, listGrants, userId: me().id });
     return ok(t({ id: "admin.key_created", message: "Key created." }), { data: { name, key } });
@@ -301,7 +315,7 @@ export const updateKeyAccessAction = serverAction([
     if (!(await AdminQuery.activeKeyExists(id))) return fail(t({ id: "admin.key_no_longer_exists", message: "This key no longer exists or was revoked." }));
     const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
     if (!grants.length && !listGrants.length)
-      return fail(t({ id: "admin.tick_read_organize_send_2", message: "Tick Read, Organize or Send on at least one line, or Read or Write on a list, or revoke the key instead." }));
+      return fail(t({ id: "admin.tick_read_organize_send_2", message: "Tick at least one box, on a mailbox or on a list, or revoke the key instead." }));
     await AdminMutation.setKeyGrants(id, grants, listGrants);
     return ok(t({ id: "admin.key_access_updated_applies", message: "Key access updated. It applies from the next request." }));
   },

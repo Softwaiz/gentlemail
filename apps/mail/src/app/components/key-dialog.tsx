@@ -36,13 +36,15 @@ export type ListAccessValue = Record<string, { read: boolean; write: boolean }>;
 export type ListTarget = { id: string; name: string };
 
 /** The permissions, in column order (the server's Scope; kept here, as this file runs in the browser). */
-type Perm = "read" | "organize" | "send";
+type Perm = "read" | "organize" | "send" | "contacts_read" | "contacts_write";
 const PERMS: { perm: Perm; label: MessageDescriptor }[] = [
   { perm: "read", label: msg({ id: "keys.read", message: "Read" }) },
   { perm: "organize", label: msg({ id: "keys.organize", message: "Organize" }) },
   { perm: "send", label: msg({ id: "keys.send", message: "Send" }) },
+  { perm: "contacts_read", label: msg({ id: "keys.contacts_read", message: "See contacts" }) },
+  { perm: "contacts_write", label: msg({ id: "keys.contacts_write", message: "Edit contacts" }) },
 ];
-const NONE: Record<Perm, boolean> = { read: false, organize: false, send: false };
+const NONE: Record<Perm, boolean> = { read: false, organize: false, send: false, contacts_read: false, contacts_write: false };
 /** An address may wrap after its "@" (on phones) rather than mid-word. */
 const breakAfterAt = (text: string) => {
   const at = text.indexOf("@");
@@ -57,10 +59,10 @@ const breakAfterAt = (text: string) => {
 /** Narrower on phones, where a name may wrap rather than be cut off (see row()). */
 /*
  * The access grids scroll both ways inside one box: the header row stays at the top, the name column stays on the
- * left (about 40% of the width, never narrower than 7rem, so that all three permissions show on most phones) and the permission columns share the rest. Below their
+ * left (about 40% of the width, never narrower than 7rem, so that the three mail permissions show on most phones) and the permission columns share the rest. Below their
  * minimum width (a phone) the permissions scroll sideways under the names. Pinned cells need an opaque background.
  */
-const COLUMNS = "grid-cols-[minmax(7rem,2fr)_repeat(3,minmax(3.6rem,1fr))] min-w-[17.8rem]";
+const COLUMNS = "grid-cols-[minmax(7rem,2fr)_repeat(5,minmax(3.6rem,1fr))] min-w-[25rem]";
 const LIST_COLUMNS = "grid-cols-[minmax(9.5rem,2fr)_repeat(2,minmax(4.25rem,1fr))] min-w-[18rem]";
 const SCROLL_BOX = "scrollbar-thin overflow-auto overscroll-contain";
 /** A group's line (All mailboxes, a domain, All lists): a light fill, opaque so pinned cells hide what scrolls under. */
@@ -159,7 +161,7 @@ export function AccessEditor({
         <div className={cn("grid", COLUMNS, HEAD)}>
           <span className={cn(PIN, "bg-field py-1.5 pl-3")}>{t({ id: "keys.access", message: "Access to" })}</span>
           {PERMS.map(({ perm, label }) => (
-            <span key={perm} className="py-1.5 text-center">
+            <span key={perm} className="self-center px-0.5 py-1.5 text-center leading-tight">
               {i18n._(label)}
             </span>
           ))}
@@ -205,7 +207,8 @@ export function AccessEditor({
         <Trans id="keys.perms_help">
           <strong className="font-medium text-foreground">Read</strong>: search and read messages and attachments.{" "}
           <strong className="font-medium text-foreground">Organize</strong>: mark read or unread, star, archive, move to spam or trash.{" "}
-          <strong className="font-medium text-foreground">Send</strong>: send from the mailbox.
+          <strong className="font-medium text-foreground">Send</strong>: send from the mailbox.{" "}
+          <strong className="font-medium text-foreground">Contacts</strong>: see the people saved in the mailbox, or add and change them.
         </Trans>
       </p>
     </div>

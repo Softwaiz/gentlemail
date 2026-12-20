@@ -3,6 +3,7 @@
 import { Paperclip } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type ComposeEvents, ComposeForm, type ComposerApi, type ComposerVariant } from "@/app/components/compose-form";
+import { RecipientField } from "@/app/components/recipient-field";
 import { RichEditor } from "@/app/components/rich-editor";
 import { Badge } from "@/app/components/ui/badge";
 import { Checkbox } from "@/app/components/ui/checkbox";
@@ -74,8 +75,9 @@ export function Composer({
         </div>
       )}
       <ComposeRow label={t({ id: "composer.to", message: "To" })} compact={compact}>
-        <input
+        <RecipientField
           name="to"
+          label={t({ id: "composer.to", message: "To" })}
           defaultValue={data.to}
           placeholder={t({ id: "composer.to_placeholder", message: "name@example.com, …" })}
           autoFocus={!data.to}
@@ -94,10 +96,10 @@ export function Composer({
       {/* Hidden, not removed: what's in them is still saved and sent. */}
       <div className={cn(!copies && "hidden", copies && compact && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1")}>
         <ComposeRow label={t({ id: "composer.cc", message: "Cc" })} compact={compact}>
-          <input name="cc" defaultValue={data.cc} className={fieldCls(compact)} />
+          <RecipientField name="cc" label={t({ id: "composer.cc", message: "Cc" })} defaultValue={data.cc} className={fieldCls(compact)} />
         </ComposeRow>
         <ComposeRow label={t({ id: "composer.bcc", message: "Bcc" })} compact={compact}>
-          <input name="bcc" defaultValue={data.bcc} className={fieldCls(compact)} />
+          <RecipientField name="bcc" label={t({ id: "composer.bcc", message: "Bcc" })} defaultValue={data.bcc} className={fieldCls(compact)} />
         </ComposeRow>
       </div>
       <ComposeRow label={t({ id: "composer.subject", message: "Subject" })} compact={compact}>

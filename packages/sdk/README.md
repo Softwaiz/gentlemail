@@ -19,6 +19,7 @@ Docs: [gentlemail.dev/docs/sdk](https://gentlemail.dev/docs/sdk/) · API: [gentl
 | --- | --- | --- |
 | Send transactional email (receipts, alerts, sign-in links) | `mail.send()` | a key with **Send** on the mailbox |
 | Read, file and answer incoming mail | `mail.messages.*`, `mail.attachments.download()` | **Read**, **Organize**, **Send** |
+| Find and save the people a mailbox writes to | `mail.contacts.*` | the **contacts** permissions, GentleMail 0.14.0+ |
 | Keep a newsletter list in step with your product | `mail.lists.*`, `mail.subscribers.*` | the **Lists** permission, GentleMail 0.11.0+ |
 | React to mail, signups and campaign replies | `verifyWebhook()` | a webhook's secret |
 
@@ -50,6 +51,16 @@ await mail.messages.reply(message, { text: "Thanks, we're on it." }); // from th
 await mail.messages.update(message.id, "archive"); // read, unread, star, unstar, archive, trash, spam, inbox
 
 const file = await mail.attachments.download(message.attachments[0].url); // a Response you can stream
+```
+
+## Contacts
+
+<sup>Since 0.3.0, GentleMail 0.14.0 and later</sup>
+
+```ts
+const { data } = await mail.contacts.list({ mailbox: "support@example.com", q: "ada" });
+const ada = await mail.contacts.create({ mailbox: "support@example.com", name: "Ada Lopez", emails: ["ada@example.org"] });
+await mail.contacts.update(ada.id, { company: "Acme" });
 ```
 
 ## Add signups to a newsletter list

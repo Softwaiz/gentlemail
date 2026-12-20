@@ -52,7 +52,7 @@ export const EditSignupKey: StoryObj<typeof EditKeyAccessDialog> = {
 export const Summary: StoryObj<typeof AccessSummary> = {
   render: (args) => <AccessSummary {...args} />,
   args: {
-    grants: [{ target_type: "domain", target_id: "d1", can_read: 1, can_organize: 0, can_send: 1 }],
+    grants: [{ target_type: "domain", target_id: "d1", can_read: 1, can_organize: 0, can_send: 1, can_contacts_read: 0, can_contacts_write: 0 }],
     names: new Map([["domain:d1", "All of acme.test"]]),
     listGrants: [
       { list_id: "l1", can_read: 0, can_write: 1 },

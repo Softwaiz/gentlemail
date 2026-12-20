@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
-import { type ApiAuth, type Scope, apiError, apiJson, authenticate, can, coveredMailboxes } from "@/lib/apikeys";
+import { type ApiAuth, MAILBOX_PERMS_SQL, SCOPES, type Scope, apiError, apiJson, authenticate, can, coveredMailboxes, mailboxesWith } from "@/lib/apikeys";
 import { type Mailbox, type MessageRow, getHtmlBody, isFolder, listAttachments, replyRecipients, searchSql } from "@/lib/db";
 import { SendError, type OutgoingFile, sendMail } from "@/lib/outbound";
 import { type Addr, htmlToText, isEmail, parseAddressList } from "@/lib/util";
@@ -14,9 +14,10 @@ import { messageJson } from "@/lib/webhooks";
  *   GET  /api/v1/messages/:id         one message with text and HTML (scope: read)
  *   POST /api/v1/messages/:id         mark read/unread, archive, trash, star… (scope: organize)
  *   GET  /api/v1/attachments/:id      attachment bytes (scope: read)
+ * Contacts are in src/app/api-contacts.ts, lists in src/app/api-lists.ts.
  *
  * A key's access is a set of grants (all mailboxes, a domain, a mailbox), each
- * with read, organize and/or send; every request is checked against the mailbox it touches.
+ * with read, organize, send, contacts_read and/or contacts_write; every request is checked against the mailbox it touches.
  *
  * The work itself is in the functions below the handlers (sendMessage,
  * listMessages…), which take an authenticated key and return the response;
@@ -26,7 +27,7 @@ import { messageJson } from "@/lib/webhooks";
 type Handler = (info: RequestInfo, auth: ApiAuth) => Promise<Response>;
 
 /** Wraps a handler with key auth; `scope: null` accepts a key with any permission. */
-const withKey =
+export const withKey =
   (scope: Scope | null, fn: Handler) =>
   async (info: RequestInfo): Promise<Response> => {
     const auth = await authenticate(info.request, scope);
@@ -39,7 +40,7 @@ const withKey =
     }
   };
 
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   try {
     const v = await request.json();
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -87,13 +88,13 @@ async function usableMailboxes(auth: ApiAuth) {
   const covered = coveredMailboxes(auth);
   const { results } = await env.DB.prepare(
     `SELECT b.id, b.address, b.display_name, b.active,
-       MAX(g.can_read) AS can_read, MAX(g.can_organize) AS can_organize, MAX(g.can_send) AS can_send
+       ${MAILBOX_PERMS_SQL}
      FROM ${covered.sql}
-     GROUP BY b.id HAVING MAX(g.can_read) = 1 OR MAX(g.can_organize) = 1 OR MAX(g.can_send) = 1
+     GROUP BY b.id HAVING ${SCOPES.map((s) => `MAX(g.can_${s}) = 1`).join(" OR ")}
      ORDER BY b.address`,
   )
     .bind(...covered.binds)
-    .all<{ id: string; address: string; display_name: string; active: number; can_read: number; can_organize: number; can_send: number }>();
+    .all<{ id: string; address: string; display_name: string; active: number } & Record<`can_${Scope}`, number>>();
   return results;
 }
 
@@ -182,10 +183,12 @@ export const mailboxesHandler = withKey(null, async (_info, auth) => listMailbox
 export async function listMailboxes(auth: ApiAuth) {
   const mailboxes = await usableMailboxes(auth);
   return apiJson({
-    data: mailboxes.map(({ can_read, can_organize, can_send, ...m }) => ({
-      ...m,
+    data: mailboxes.map((m) => ({
+      id: m.id,
+      address: m.address,
+      display_name: m.display_name,
       active: !!m.active,
-      permissions: [...(can_read ? ["read"] : []), ...(can_organize ? ["organize"] : []), ...(can_send ? ["send"] : [])],
+      permissions: SCOPES.filter((s) => m[`can_${s}`]),
     })),
   });
 }
@@ -196,8 +199,8 @@ export const listHandler = withKey("read", async ({ request }, auth) => listMess
 
 /** SQL condition: message `m` is in a mailbox this key may read (no limit on how many). */
 export function readableSql(auth: ApiAuth): { sql: string; binds: unknown[] } {
-  const covered = coveredMailboxes(auth);
-  return { sql: `m.mailbox_id IN (SELECT b.id FROM ${covered.sql} WHERE g.can_read = 1)`, binds: covered.binds };
+  const readable = mailboxesWith(auth, "read");
+  return { sql: `m.mailbox_id IN (${readable.sql})`, binds: readable.binds };
 }
 
 /** `skipJunk`: with folder=all, leave out spam and trash (the MCP search's default). */

@@ -19,10 +19,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
+import { offerToSave } from "@/app/components/save-recipients";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import type { DraftFile } from "@/lib/drafts";
-import { formatBytes } from "@/lib/util";
+import { type Addr, formatBytes } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
 
@@ -51,11 +52,14 @@ export type ComposerApi = {
   flush: () => Promise<string | null>;
 };
 
+/** Who a message went to and isn't in its mailbox's contacts. */
+export type Unsaved = { mailboxId: string; people: Addr[] };
+
 export type ComposeEvents = {
   /** Send was pressed: the panel steps aside while it goes. */
   onSending?: () => void;
   /** Sent: the result's message and where the sent message can be seen. */
-  onSent?: (r: { message?: string; redirect?: string }) => void;
+  onSent?: (r: { message?: string; redirect?: string; unsaved?: Unsaved }) => void;
   onSendFailed?: (error: string) => void;
   onDiscarded?: () => void;
   onState?: (state: SaveState) => void;
@@ -185,7 +189,7 @@ export function ComposeForm({
     startSend(async () => {
       setError(null);
       on.current.onSending?.();
-      let r: ActionResult;
+      let r: ActionResult<Unsaved>;
       try {
         r = await sendMessage(data);
       } catch {
@@ -200,9 +204,9 @@ export function ComposeForm({
       }
       if (place) writeLocal(localKey(place, live.current.id), null);
       if (variant === "page") {
-        if (r.message) toast.success(r.message);
+        if (r.message) toast.success(r.message, offerToSave(r.data));
         if (r.redirect) await navigate(r.redirect);
-      } else on.current.onSent?.({ message: r.message, redirect: r.redirect });
+      } else on.current.onSent?.({ message: r.message, redirect: r.redirect, unsaved: r.data });
     });
 
   const adopt = useCallback(

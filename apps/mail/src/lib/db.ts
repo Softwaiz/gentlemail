@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import type { ContactsFor } from "./contacts";
 import { chunks } from "./util";
 import type { User } from "./auth";
 import { type Addr, domainOf } from "./util";
@@ -28,6 +29,8 @@ export type Mailbox = {
   active: number;
   /** How its mail goes out (lib/route.ts). */
   send_via: "cloudflare" | "ses";
+  /** Who sees its contacts besides the people who can open it (lib/contacts.ts). */
+  contacts_for: ContactsFor;
   created_at: number;
 };
 

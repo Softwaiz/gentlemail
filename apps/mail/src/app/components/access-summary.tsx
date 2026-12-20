@@ -7,7 +7,7 @@ import { t } from "@lingui/core/macro";
 
 export const grantKey = (g: Grant) => (g.target_type === "all" ? "all" : `${g.target_type}:${g.target_id}`);
 export const grantValue = (grants: Grant[]): AccessValue =>
-  Object.fromEntries(grants.map((g) => [grantKey(g), { read: !!g.can_read, organize: !!g.can_organize, send: !!g.can_send }]));
+  Object.fromEntries(grants.map((g) => [grantKey(g), { read: !!g.can_read, organize: !!g.can_organize, send: !!g.can_send, contacts_read: !!g.can_contacts_read, contacts_write: !!g.can_contacts_write }]));
 
 /** What each grant target is called, by grantKey(): "domain:<id>" → "All of example.com", "mailbox:<id>" → its address. */
 export const targetNames = (targets: AccessTargets) =>
@@ -54,6 +54,8 @@ export function AccessSummary({
           g.can_read && t({ id: "access.read", message: "read" }),
           g.can_organize && t({ id: "access.organize", message: "organize" }),
           g.can_send && t({ id: "access.send", message: "send" }),
+          g.can_contacts_read && t({ id: "access.contacts_read", message: "see contacts" }),
+          g.can_contacts_write && t({ id: "access.contacts_write", message: "edit contacts" }),
         ],
       })),
     ...[...listGrants]

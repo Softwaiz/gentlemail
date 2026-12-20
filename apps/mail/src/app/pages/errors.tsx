@@ -15,7 +15,7 @@ import { i18n } from "@/lib/i18n";
  * the sidebar) for signed-in people, so switching mailbox is one click away.
  */
 
-export type ErrorKind = "page" | "mailbox" | "message" | "domain" | "webhook" | "list" | "campaign" | "mailbox-restricted" | "admin-restricted" | "lists-restricted";
+export type ErrorKind = "page" | "mailbox" | "message" | "contact" | "domain" | "webhook" | "list" | "campaign" | "mailbox-restricted" | "admin-restricted" | "lists-restricted";
 
 const ERRORS: Record<ErrorKind, { status: 404 | 403; title: MessageDescriptor; body: MessageDescriptor }> = {
   page: {
@@ -32,6 +32,11 @@ const ERRORS: Record<ErrorKind, { status: 404 | 403; title: MessageDescriptor; b
     status: 404,
     title: msg({ id: "errors.message_title", message: "Message not found" }),
     body: msg({ id: "errors.message_body", message: "This conversation isn't in this mailbox. It may have been deleted for good, or the link is wrong." }),
+  },
+  contact: {
+    status: 404,
+    title: msg({ id: "errors.contact_title", message: "Contact not found" }),
+    body: msg({ id: "errors.contact_body", message: "This contact isn't in this mailbox. It may have been deleted, or the link is wrong." }),
   },
   domain: {
     status: 404,

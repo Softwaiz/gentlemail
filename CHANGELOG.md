@@ -10,6 +10,9 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+### Fixed
+- On a phone in French, **Répondre**, **Répondre à tous** and **Transférer** fit the screen: they were wider, and the whole page slid sideways.
+
 ## 0.13.0 (2026-12-18)
 
 ### Added

@@ -4,6 +4,9 @@ The SDK's own versions, released independently of the GentleMail app. Released w
 
 ## Unreleased
 
+### Added
+- Contacts, with a key that has the Contacts permissions (GentleMail 0.14.0 and later): `contacts.list()` (search, or find the one with an address), `contacts.get()`, `contacts.create()`, `contacts.update()` and `contacts.delete()`, with their types. `Permission` includes `"contacts_read"` and `"contacts_write"`.
+
 ## 0.2.1 (2026-12-07)
 
 ### Added

@@ -1,5 +1,9 @@
 import type {
+  Contact,
+  ContactInput,
+  ContactPage,
   List,
+  ListContactsOptions,
   ListMessagesOptions,
   ListSubscribersOptions,
   ListWithFields,
@@ -123,6 +127,38 @@ export class GentleMail {
     },
   };
 
+  /** A mailbox's contacts, with a key that has the Contacts permissions on it (GentleMail 0.14.0 and later). */
+  readonly contacts = {
+    /** A page of contacts, by name. Needs contacts_read. */
+    list: (options: ListContactsOptions = {}): Promise<ContactPage> => {
+      const q = new URLSearchParams();
+      if (options.mailbox) q.set("mailbox", options.mailbox);
+      if (options.q) q.set("q", options.q);
+      if (options.email) q.set("email", options.email);
+      if (options.page != null) q.set("page", String(options.page));
+      if (options.limit != null) q.set("limit", String(options.limit));
+      const qs = q.toString();
+      return this.#json("GET", `/contacts${qs ? `?${qs}` : ""}`);
+    },
+
+    /** One contact. Needs contacts_read. */
+    get: async (id: string): Promise<Contact> => (await this.#json<{ data: Contact }>("GET", contactPath(id))).data,
+
+    /**
+     * Saves someone in a mailbox's contacts: `mailbox` is its address. Needs contacts_write. Throws `address_taken` (409)
+     * when one of the addresses is in another of its contacts.
+     */
+    create: async (contact: ContactInput & { mailbox: string }): Promise<Contact> => (await this.#json<{ data: Contact }>("POST", "/contacts", contact)).data,
+
+    /** Changes what's given and leaves the rest. Needs contacts_read and contacts_write. */
+    update: async (id: string, changes: ContactInput): Promise<Contact> => (await this.#json<{ data: Contact }>("PATCH", contactPath(id), changes)).data,
+
+    /** Deletes a contact. The emails exchanged with them stay. Needs contacts_read and contacts_write. */
+    delete: async (id: string): Promise<void> => {
+      await this.#json("DELETE", contactPath(id));
+    },
+  };
+
   /** Lists, with a key that has the Lists permission (GentleMail 0.11.0 and later). */
   readonly lists = {
     /** The lists this key can read, with their counts. Needs Read. */
@@ -186,6 +222,7 @@ export class GentleMail {
   }
 }
 
+const contactPath = (id: string) => `/contacts/${encodeURIComponent(id)}`;
 const subscribersPath = (listId: string) => `/lists/${encodeURIComponent(listId)}/subscribers`;
 const subscriberPath = (listId: string, idOrEmail: string) => `${subscribersPath(listId)}/${encodeURIComponent(idOrEmail)}`;
 

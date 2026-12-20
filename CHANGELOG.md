@@ -20,6 +20,9 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 - Admins choose who sees a mailbox's contacts in **Admin → Mailboxes → Manage → Access**: the people with access, everyone, or some others too. It never opens the mailbox's emails. ([#108](https://github.com/Softwaiz/gentlemail/pull/108))
 - API keys and AI assistants can have **See contacts** and **Edit contacts** on a mailbox, apart from Read, Organize and Send. With them, `/api/v1/contacts` lists, adds, changes and deletes contacts, and assistants get `find_contacts` and `add_contact`. Keys and assistants you already have get neither until you tick them. See [the contacts API](https://gentlemail.dev/docs/api/contacts/). ([#108](https://github.com/Softwaiz/gentlemail/pull/108))
 
+### Fixed
+- On a phone in French, **Répondre**, **Répondre à tous** and **Transférer** fit the screen: they were wider, and the whole page slid sideways. ([#107](https://github.com/Softwaiz/gentlemail/pull/107))
+
 ### Upgrading
 - Migration `0024_contacts.sql` (contacts, who sees them, who each sent email went to and the addresses each mailbox wrote to, filled from mail already sent). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` right after deploying. Run it before sending anything, from the webmail or the API: until then mail leaves, but shows an error and isn't kept in Sent. ([#108](https://github.com/Softwaiz/gentlemail/pull/108))
 

@@ -96,8 +96,7 @@ export const saveContact = serverAction([
     if (taken) return fail(t({ id: "contacts.address_taken", message: `${taken.email} is already on ${taken.name}'s contact.` }));
     try {
       if (contact) {
-        const had = new Set(saved.map((s) => s.email.toLowerCase()));
-        await ContactMutation.update(contact, fields, emails.filter((e) => !had.has(e)));
+        await ContactMutation.update(contact, fields);
         return ok(t({ id: "contacts.changed", message: "Contact saved." }));
       }
       const id = await ContactMutation.create(mailbox.id, fields, me());
@@ -159,7 +158,8 @@ async function takeIn(mailboxId: string, sent: FilePerson[], save: boolean): Pro
     const { byEmail, contacts } = await ContactQuery.alreadyThere(me(), mailbox.id, people.flatMap((p) => p.emails), people.filter((p) => !p.emails.length).map((p) => searchName(p.name)));
     const outcomes: ImportOutcome[] = [];
     const added: FilePerson[] = [];
-    const completed: ({ id: string } & Omit<FilePerson, "name">)[] = [];
+    // By contact: several people in the batch can be the same one, by different addresses.
+    const completed = new Map<string, { id: string } & Omit<FilePerson, "name">>();
     // An address goes to one contact, even when two people in the batch have it.
     const taken = new Set(byEmail.keys());
     for (const p of people) {
@@ -180,10 +180,16 @@ async function takeIn(mailboxId: string, sent: FilePerson[], save: boolean): Pro
       if (!emails.length && !fill.phone && !fill.company && !fill.note) outcomes.push("same");
       else {
         outcomes.push("completed");
-        completed.push({ id: known.id, emails, ...fill });
+        const c = completed.get(known.id) ?? { id: known.id, emails: [], phone: "", company: "", note: "" };
+        completed.set(known.id, { id: c.id, emails: [...c.emails, ...emails], phone: c.phone || fill.phone, company: c.company || fill.company, note: c.note || fill.note });
+        // What it has by now is what the next ones in the batch find.
+        known.addresses += emails.length;
+        known.phone ||= p.phone;
+        known.company ||= p.company;
+        known.note ||= p.note;
       }
     }
-    return { outcomes, added, completed };
+    return { outcomes, added, completed: [...completed.values()] };
   };
   let { outcomes, added, completed } = await plan();
   if (save && (added.length || completed.length)) {

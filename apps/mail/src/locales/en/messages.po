@@ -276,7 +276,7 @@ msgstr "{0} is already on {1}'s contact."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: contact.name
-#: src/app/actions/contacts.ts:216
+#: src/app/actions/contacts.ts:222
 msgid "contacts.deleted"
 msgstr "{0} is no longer in your contacts."
 
@@ -290,7 +290,7 @@ msgstr "{0} is ready. Here is the way to your first campaign."
 #. placeholder {0}: a.address
 #. placeholder {0}: bad.address
 #: src/app/actions/contacts.ts:21
-#: src/app/actions/mail.ts:156
+#: src/app/actions/mail.ts:155
 msgid "errors.bad_address"
 msgstr "{0} isn't a valid address."
 
@@ -520,12 +520,12 @@ msgstr "{name} is already added."
 
 #. js-lingui-explicit-id
 #: src/app/actions/contacts.ts:51
-#: src/app/actions/contacts.ts:104
+#: src/app/actions/contacts.ts:103
 msgid "contacts.added"
 msgstr "{name} is in your contacts."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:131
+#: src/app/actions/contacts.ts:130
 msgid "contacts.merged"
 msgstr "{name} is now one contact."
 
@@ -602,7 +602,7 @@ msgid "access.deleted_mailbox"
 msgstr "a deleted mailbox"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:165
+#: src/app/actions/mail.ts:164
 msgid "drafts.file_missing"
 msgstr "A file in this draft can't be read. Remove it and add it again."
 
@@ -618,7 +618,7 @@ msgstr "A mailbox you can open. Replies land there, labelled with this campaign.
 
 #. js-lingui-explicit-id
 #: src/app/actions/drafts.ts:214
-#: src/app/actions/mail.ts:32
+#: src/app/actions/mail.ts:31
 msgid "errors.max_files"
 msgstr "A message can carry at most 32 files, images inside it included."
 
@@ -773,8 +773,8 @@ msgid "admin.no_mailboxes_need_domain"
 msgstr "Add an active domain in the Domains tab first, then create mailboxes on it here."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:33
-#: src/app/actions/mail.ts:154
+#: src/app/actions/mail.ts:32
+#: src/app/actions/mail.ts:153
 msgid "errors.no_recipient"
 msgstr "Add at least one recipient."
 
@@ -1309,7 +1309,7 @@ msgid "mailbox.empty_archive_hint"
 msgstr "Archive a conversation to clear it from the inbox without deleting it."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:44
+#: src/app/actions/mail.ts:43
 msgid "done.archive"
 msgstr "Archived."
 
@@ -1346,7 +1346,7 @@ msgstr "Attached files"
 
 #. js-lingui-explicit-id
 #: src/app/actions/drafts.ts:212
-#: src/app/actions/mail.ts:174
+#: src/app/actions/mail.ts:173
 #: src/app/components/compose-form.tsx:383
 msgid "errors.attachments_limit"
 msgstr "Attachments are limited to 25 MB in total."
@@ -1825,7 +1825,7 @@ msgid "csv.invalid_mapping"
 msgstr "Choose each column once, including one email column, then preview again."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:122
+#: src/app/actions/contacts.ts:121
 msgid "contacts.merge_self"
 msgstr "Choose someone else: this is the same contact."
 
@@ -2089,7 +2089,7 @@ msgid "errors.contact_title"
 msgstr "Contact not found"
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:101
+#: src/app/actions/contacts.ts:100
 msgid "contacts.changed"
 msgstr "Contact saved."
 
@@ -2399,7 +2399,7 @@ msgid "campaigns.delete_menu"
 msgstr "Delete…"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:48
+#: src/app/actions/mail.ts:47
 msgid "done.delete"
 msgstr "Deleted forever."
 
@@ -4013,12 +4013,12 @@ msgid "action.mark_unread"
 msgstr "Mark unread"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:46
+#: src/app/actions/mail.ts:45
 msgid "done.spam"
 msgstr "Marked as spam. Future mail from this sender goes to spam."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:30
+#: src/app/actions/mail.ts:29
 msgid "errors.max_recipients"
 msgstr "Maximum 50 recipients per email."
 
@@ -4095,7 +4095,7 @@ msgid "webhooks.event_sent"
 msgstr "Message sent"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:233
+#: src/app/actions/mail.ts:229
 #: src/app/components/compose-dock.tsx:418
 msgid "done.sent"
 msgstr "Message sent."
@@ -4165,12 +4165,12 @@ msgid "action.to_inbox"
 msgstr "Move to inbox"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:47
+#: src/app/actions/mail.ts:46
 msgid "done.inbox"
 msgstr "Moved to inbox."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:45
+#: src/app/actions/mail.ts:44
 msgid "done.trash"
 msgstr "Moved to trash."
 
@@ -4738,12 +4738,12 @@ msgid "drafts.not_saved"
 msgstr "Not saved, trying again"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:39
+#: src/app/actions/mail.ts:38
 msgid "errors.message_rejected"
 msgstr "Not sent: Amazon SES refused this message. The usual reason is an address or a type of attachment it doesn't accept."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:37
+#: src/app/actions/mail.ts:36
 msgid "errors.recipient_blocked"
 msgstr "Not sent: mail to {blocked} bounced before, or they don't want any. An admin can take an address off the do-not-send list."
 
@@ -4770,7 +4770,7 @@ msgid "action.not_spam"
 msgstr "Not spam"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:118
+#: src/app/actions/mail.ts:117
 msgid "done.not_spam"
 msgstr "Not spam. Mail from this sender stays in the inbox."
 
@@ -5050,7 +5050,7 @@ msgid "list_page.verify"
 msgstr "One more step: confirm you're a person, then subscribe."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:107
+#: src/app/actions/contacts.ts:106
 msgid "contacts.one_address"
 msgstr "One of these addresses"
 
@@ -5858,7 +5858,7 @@ msgid "thread.reply_all"
 msgstr "Reply all"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:231
+#: src/app/actions/mail.ts:227
 msgid "done.reply_sent"
 msgstr "Reply sent."
 
@@ -6283,7 +6283,7 @@ msgid "list.select_all"
 msgstr "Select all"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:65
+#: src/app/actions/mail.ts:64
 msgid "errors.select_one"
 msgstr "Select at least one conversation."
 
@@ -6423,7 +6423,7 @@ msgid "settings.sender_name"
 msgstr "Sender name"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:260
+#: src/app/actions/mail.ts:256
 msgid "done.sender_removed"
 msgstr "Sender removed from the list."
 
@@ -6460,13 +6460,13 @@ msgid "campaigns.sending"
 msgstr "Sending"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:224
+#: src/app/actions/mail.ts:220
 msgid "errors.send_failed"
 msgstr "Sending failed. Try again in a moment."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: off[1]
-#: src/app/actions/mail.ts:35
+#: src/app/actions/mail.ts:34
 msgid "errors.sending_disabled"
 msgstr "Sending from {0} is disabled."
 
@@ -6674,7 +6674,7 @@ msgid "shell.campaign_settings"
 msgstr "Settings"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:250
+#: src/app/actions/mail.ts:246
 msgid "done.settings_saved"
 msgstr "Settings saved."
 
@@ -7246,7 +7246,7 @@ msgid "campaigns.header_image_alt"
 msgstr "The campaign's header image"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:38
+#: src/app/actions/mail.ts:37
 msgid "errors.send_uncertain"
 msgstr "The connection to Amazon SES broke, so this message may have been sent. Check with a recipient before sending it again."
 
@@ -7395,7 +7395,7 @@ msgid "errors.logo_link"
 msgstr "The logo's link must be a web address, like https://example.com."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:29
+#: src/app/actions/mail.ts:28
 msgid "errors.message_limit"
 msgstr "The message and its attachments exceed the 25 MB limit."
 
@@ -7520,7 +7520,7 @@ msgid "contacts.merge_kept"
 msgstr "Their phones, companies and notes are kept too. This can't be undone."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:128
+#: src/app/actions/contacts.ts:127
 msgid "contacts.merge_notes"
 msgstr "Their two notes are too long for one contact. Shorten one first."
 
@@ -7740,8 +7740,8 @@ msgid "contacts.import_unreadable"
 msgstr "This file can't be read. Choose a CSV or vCard (.vcf) file exported from your address book."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:145
-#: src/app/actions/contacts.ts:157
+#: src/app/actions/contacts.ts:144
+#: src/app/actions/contacts.ts:156
 msgid "contacts.import_invalid"
 msgstr "This file couldn't be read. Choose it again."
 
@@ -7837,7 +7837,7 @@ msgid "contacts.merge_nobody"
 msgstr "This mailbox has no other contact."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:149
+#: src/app/actions/mail.ts:148
 msgid "errors.mailbox_off"
 msgstr "This mailbox is turned off, so it can't send."
 
@@ -7867,8 +7867,8 @@ msgid "drafts.too_long"
 msgstr "This message is too long to be saved."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:182
-#: src/app/actions/mail.ts:186
+#: src/app/actions/mail.ts:181
+#: src/app/actions/mail.ts:185
 msgid "errors.too_long"
 msgstr "This message is too long to send."
 
@@ -8011,7 +8011,7 @@ msgid "admin.made_write_hint"
 msgstr "To yourself, for example, then reply to it: you'll see mail go out and come in."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:125
+#: src/app/actions/contacts.ts:124
 msgid "contacts.merge_addresses"
 msgstr "Together they have more than {CONTACT_EMAILS_MAX} addresses, the most a contact holds. Remove some first."
 
@@ -8204,7 +8204,7 @@ msgid "domains.state_error"
 msgstr "Unknown"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:116
+#: src/app/actions/mail.ts:115
 msgid "errors.unknown_action"
 msgstr "Unknown action."
 
@@ -8634,7 +8634,7 @@ msgid "first.step_campaign"
 msgstr "Write a campaign and send it to them"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:202
+#: src/app/actions/mail.ts:201
 msgid "errors.empty_message"
 msgstr "Write a message or attach a file first."
 
@@ -8723,13 +8723,13 @@ msgstr "You created your first list!"
 #. js-lingui-explicit-id
 #: src/app/actions/contacts.ts:30
 #: src/app/actions/contacts.ts:83
-#: src/app/actions/contacts.ts:144
+#: src/app/actions/contacts.ts:143
 #: src/app/actions/drafts.ts:43
-#: src/app/actions/mail.ts:63
-#: src/app/actions/mail.ts:133
-#: src/app/actions/mail.ts:148
-#: src/app/actions/mail.ts:241
-#: src/app/actions/mail.ts:258
+#: src/app/actions/mail.ts:62
+#: src/app/actions/mail.ts:132
+#: src/app/actions/mail.ts:147
+#: src/app/actions/mail.ts:237
+#: src/app/actions/mail.ts:254
 #: src/app/actions/notifications.ts:166
 #: src/app/actions/notifications.ts:186
 msgid "errors.no_mailbox_access"

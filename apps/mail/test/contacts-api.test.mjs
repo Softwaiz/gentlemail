@@ -157,6 +157,20 @@ describe("what's sent and answered", () => {
     assert.deepEqual((await call("one", "PATCH", `/contacts/${id}`, { name: null })).data.data.name, "ada@home.test");
   });
 
+  test("a change leaves what it doesn't name as it is, even changed meanwhile", async () => {
+    const slow = new TransformStream();
+    const writer = slow.writable.getWriter();
+    const first = request("/api/v1/contacts/c_mA1", { method: "PATCH", duplex: "half", headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret("one")}` }, body: slow.readable });
+    await writer.write(new TextEncoder().encode('{"phone":'));
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal((await call("one", "PATCH", "/contacts/c_mA1", { company: "Changed", emails: ["ma1@client.test", "late@client.test"] })).status, 200);
+    await writer.write(new TextEncoder().encode('"07"}'));
+    await writer.close();
+    assert.equal((await first).status, 200);
+    const { data } = (await call("one", "GET", "/contacts/c_mA1")).data;
+    assert.deepEqual([data.phone, data.company, data.emails], ["07", "Changed", ["ma1@client.test", "late@client.test"]]);
+  });
+
   test("an address is in one contact per mailbox", async () => {
     const was = await snapshot();
     const made = await call("all", "POST", "/contacts", { mailbox: MAILBOXES.mA1, name: "Other", emails: ["free@x.test", "Shared@client.test"] });
@@ -193,6 +207,16 @@ describe("what's sent and answered", () => {
     assert.deepEqual([second.data.map((c) => c.id), second.has_more], [["c_mB1"], false]);
     assert.deepEqual((await call("readAll", "GET", "/contacts?limit=0&page=x")).data.limit, 1);
   });
+});
+
+test("who a program or an assistant writes to is suggested too", async () => {
+  await db.prepare("UPDATE api_key_grants SET can_send = 1 WHERE key_id = 'mail'").run();
+  const sent = await call("mail", "POST", "/send", { from: MAILBOXES.mA1, to: "Nia <Nia@program.test>", cc: ["cc@program.test"], subject: "Hi", text: "Hello" });
+  assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  const bearer = await connect({ send: "mailbox:mA1" });
+  assert.ok(!(await tool(bearer, "send_email", { from: MAILBOXES.mA1, to: ["omar@assistant.test"], subject: "Hi", text: "Hello" })).error);
+  const { results } = await db.prepare("SELECT mailbox_id, email, name FROM written_to ORDER BY email").all();
+  assert.deepEqual(results.map((r) => [r.mailbox_id, r.email, r.name]), [["mA1", "cc@program.test", ""], ["mA1", "nia@program.test", "Nia"], ["mA1", "omar@assistant.test", ""]]);
 });
 
 /* ---------- AI assistants ---------- */

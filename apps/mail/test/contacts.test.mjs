@@ -426,6 +426,18 @@ describe("importing and exporting", () => {
     assert.equal((await all("SELECT * FROM contact_addresses")).length, 2);
   });
 
+  test("several people of a batch matching one contact: nothing is lost, and it never holds more than 20 addresses", async () => {
+    const had = Array.from({ length: 19 }, (_, i) => `a${i}@x.test`);
+    await done("jen", "saveContact", [{ mailboxId: "noreply", name: "Full", emails: had, phone: "", company: "", note: "" }]);
+    const rows = [person("Full", ["a0@x.test", "new1@x.test"], { phone: "06" }), person("Full", ["a1@x.test", "new2@x.test"], { company: "Acme" }), person("Full", ["a2@x.test"], { phone: "07" })];
+    assert.deepEqual((await done("jen", "previewImport", ["noreply", rows])).data, ["completed", "completed", "same"]);
+    assert.deepEqual(await bring("jen", rows), ["completed", "completed", "same"]);
+    const [c] = await all("SELECT * FROM contacts");
+    assert.deepEqual([c.phone, c.company], ["06", "Acme"]);
+    const emails = (await all("SELECT email FROM contact_addresses")).map((a) => a.email);
+    assert.deepEqual([emails.length, emails.includes("new1@x.test"), emails.includes("new2@x.test")], [20, true, false]);
+  });
+
   test("a whole batch at once", async () => {
     const people = Array.from({ length: 100 }, (_, i) => person(`P ${i}`, [`p${i}@x.test`, `q${i}@x.test`], { note: "é".repeat(2000) }));
     assert.equal((await bring("jen", people)).length, 100);

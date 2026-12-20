@@ -81,3 +81,11 @@ describe("what we export is read back the same", () => {
     for (const line of text.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, line);
   });
 });
+
+test("a big CSV is read: only the number of people is limited", () => {
+  const csv = (n, note) => new TextEncoder().encode(`Name,Email,Notes\n${Array.from({ length: n }, (_, i) => `P ${i},p${i}@x.test,${note}`).join("\n")}`).buffer;
+  const heavy = csv(6000, "n".repeat(1000));
+  assert.ok(heavy.byteLength > 5.5 * 1024 * 1024);
+  assert.equal(readContactFile(heavy).length, 6000);
+  assert.throws(() => readContactFile(csv(10_001, "")), { kind: "big" });
+});

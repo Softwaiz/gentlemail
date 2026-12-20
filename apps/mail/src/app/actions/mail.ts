@@ -3,7 +3,6 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
-import { ContactMutation } from "@/data/contact-mutation";
 import { ContactQuery } from "@/data/contact-query";
 import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
 import { type MessageRow, deleteMessageForever, getMailboxForUser, isFolder } from "@/lib/db";
@@ -215,10 +214,7 @@ export const sendMessage = serverAction([
         files,
         original,
         mode,
-        alsoRun: [
-          ContactMutation.rememberRecipients(mailbox.id, [...to, ...cc, ...bcc]),
-          ...(draft ? [env.DB.prepare("DELETE FROM drafts WHERE id = ?").bind(draft.id)] : []),
-        ],
+        alsoRun: draft ? [env.DB.prepare("DELETE FROM drafts WHERE id = ?").bind(draft.id)] : [],
       });
     } catch (e) {
       return fail(e instanceof SendError ? sendErrorText(e) : t({ id: "errors.send_failed", message: "Sending failed. Try again in a moment." }));

@@ -124,26 +124,26 @@ async function writable(auth: ApiAuth, id: string): Promise<FullContact | Respon
 
 // Any key: writable() answers with what is missing.
 export const updateContactHandler = withKey(null, async ({ params, request }, auth) => {
+  const b = await readJson(request);
   const contact = await writable(auth, params.id);
   if (contact instanceof Response) return contact;
-  const b = await readJson(request);
   if (!b) return apiError(400, "invalid_json", "Send a JSON object body.");
   const given = readFields(b);
   if (given instanceof Response) return given;
-  const had = contact.emails.split(", ").filter(Boolean);
-  const fields: ContactFields = { name: contact.name, emails: had.map((e) => e.toLowerCase()), phone: contact.phone, company: contact.company, note: contact.note, ...given };
-  fields.name ||= fields.emails[0] ?? "";
-  if (!fields.name) return apiError(422, "invalid_name", "A contact needs a name or an email address.");
-  const held = (await ContactQuery.holders(contact.mailbox_id, fields.emails)).find((h) => h.contact_id !== contact.id);
+  // A name emptied becomes the first address.
+  if (given.name === "") given.name = (given.emails ?? contact.emails.split(", "))[0] ?? "";
+  if (given.name === "") return apiError(422, "invalid_name", "A contact needs a name or an email address.");
+  const held = (await ContactQuery.holders(contact.mailbox_id, given.emails ?? [])).find((h) => h.contact_id !== contact.id);
   if (held) return taken(held.email);
-  const kept = new Set(had.map((e) => e.toLowerCase()));
   try {
-    await ContactMutation.update(contact, fields, fields.emails.filter((e) => !kept.has(e)));
+    // Only what's given is written: someone else may have changed the rest meanwhile.
+    await ContactMutation.update(contact, given);
   } catch (e) {
     if (isTaken(e)) return taken("One of these addresses");
     throw e;
   }
-  return apiJson({ data: contactJson((await ContactQuery.among(mailboxesWith(auth, "contacts_read"), contact.id))!) });
+  const now = await ContactQuery.among(mailboxesWith(auth, "contacts_read"), contact.id);
+  return now ? apiJson({ data: contactJson(now) }) : apiError(404, "not_found", "No such contact.");
 });
 
 export const deleteContactHandler = withKey(null, async ({ params }, auth) => {

@@ -107,7 +107,8 @@ function readCsv(text: string): Raw[] {
   const semicolons = titles.split(";").length > titles.split(",").length;
   let parsed: ReturnType<typeof parseCsv>;
   try {
-    parsed = parseCsv(text, semicolons ? ";" : ",");
+    // The file's weight was checked when it was chosen (CONTACT_FILE_MAX): here only the number of people is limited.
+    parsed = parseCsv(text, semicolons ? ";" : ",", Infinity);
   } catch (e) {
     const kind = (e as { kind?: string }).kind;
     throw new ContactFileError(kind === "empty" ? "empty" : kind === "limit" ? "big" : "unreadable");

@@ -44,22 +44,29 @@ export class ContactMutation {
     return id;
   }
 
-  /** Changes a contact; `added` are the addresses it didn't have. All or nothing: throws (UNIQUE) if one of them is taken. */
-  static async update(contact: { id: string; mailbox_id: string }, f: ContactFields, added: string[]): Promise<void> {
+  /**
+   * Changes the fields given and leaves the others as they are now, whatever was read before. `emails` are all the addresses
+   * it keeps: new ones are added, the others go. All or nothing: throws (UNIQUE) if another contact has one of them.
+   */
+  static async update(contact: { id: string; mailbox_id: string }, f: Partial<ContactFields>): Promise<void> {
     const t = now();
+    const set: [string, string | number][] = [["updated_at", t]];
+    if (f.name !== undefined) set.push(["name", f.name], ["search", searchName(f.name)]);
+    if (f.phone !== undefined) set.push(["phone", f.phone]);
+    if (f.company !== undefined) set.push(["company", f.company], ["company_search", searchName(f.company)]);
+    if (f.note !== undefined) set.push(["note", f.note]);
+    const emails = JSON.stringify(f.emails ?? []);
     await env.DB.batch([
-      env.DB.prepare("UPDATE contacts SET name = ?, search = ?, phone = ?, company = ?, company_search = ?, note = ?, updated_at = ? WHERE id = ?").bind(
-        f.name,
-        searchName(f.name),
-        f.phone,
-        f.company,
-        searchName(f.company),
-        f.note,
-        t,
-        contact.id,
-      ),
-      env.DB.prepare("DELETE FROM contact_addresses WHERE contact_id = ? AND lower(email) NOT IN (SELECT value FROM json_each(?))").bind(contact.id, JSON.stringify(f.emails)),
-      ...added.map((e) => env.DB.prepare("INSERT INTO contact_addresses (mailbox_id, email, contact_id, created_at) VALUES (?, ?, ?, ?)").bind(contact.mailbox_id, e, contact.id, t)),
+      env.DB.prepare(`UPDATE contacts SET ${set.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ?`).bind(...set.map(([, v]) => v), contact.id),
+      ...(f.emails
+        ? [
+            env.DB.prepare("DELETE FROM contact_addresses WHERE contact_id = ? AND lower(email) NOT IN (SELECT value FROM json_each(?))").bind(contact.id, emails),
+            env.DB.prepare(
+              `INSERT INTO contact_addresses (mailbox_id, email, contact_id, created_at)
+               SELECT ?1, value, ?2, ?3 FROM json_each(?4) WHERE value NOT IN (SELECT lower(email) FROM contact_addresses WHERE contact_id = ?2)`,
+            ).bind(contact.mailbox_id, contact.id, t, emails),
+          ]
+        : []),
     ]);
   }
 

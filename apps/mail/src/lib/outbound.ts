@@ -326,6 +326,7 @@ export async function sendMail(input: SendInput): Promise<string> {
       fallbackReason,
     ),
     ContactMutation.sentTo(id, [...input.to, ...input.cc, ...input.bcc]),
+    ContactMutation.rememberRecipients(mailbox.id, [...input.to, ...input.cc, ...input.bcc]),
   ];
 
   for (const f of files) {

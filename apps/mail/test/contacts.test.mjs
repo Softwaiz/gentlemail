@@ -462,6 +462,50 @@ describe("importing and exporting", () => {
     for (const { n } of await all("SELECT COUNT(*) AS n FROM contact_addresses GROUP BY contact_id")) assert.ok(n <= 20, `${n} addresses`);
   });
 
+  // Many pairs at once, or the reads and writes of two requests rarely cross.
+  const PAIRS = Array.from({ length: 12 }, (_, i) => `${i}.`);
+
+  test("teammates merging the same contacts at the same moment, in opposite directions: one is left, with everything", async () => {
+    await bring("jen", PAIRS.flatMap((i) => [person(`${i}Left`, [], { phone: `${i}1` }), person(`${i}Right`, [], { phone: `${i}2` })]));
+    const ids = Object.fromEntries((await all("SELECT name, id FROM contacts")).map((c) => [c.name, c.id]));
+    const answers = await Promise.all(
+      PAIRS.map((i) => {
+        const [left, right] = [`${i}Left`, `${i}Right`];
+        return Promise.all([call("jen", "mergeContacts", [{ keep: ids[left], other: ids[right], name: left }]), call("arthur", "mergeContacts", [{ keep: ids[right], other: ids[left], name: right }])]);
+      }),
+    );
+    const rest = await all("SELECT name, phone, note FROM contacts");
+    PAIRS.forEach((i, n) => {
+      const left = rest.filter((c) => c.name.startsWith(i));
+      assert.equal(left.length, 1, `pair ${i} ${left.length} contacts left, ${JSON.stringify(answers[n])}`);
+      assert.deepEqual([left[0].phone, left[0].note].sort(), [`${i}1`, `${i}2`]);
+      assert.equal(answers[n].filter((r) => r.ok).length, 1, JSON.stringify(answers[n]));
+    });
+  });
+
+  test("a contact edited while it's merged: what was written stays, or the person is told why not", async () => {
+    await bring("jen", PAIRS.flatMap((i) => [person(`${i}Left`, [`l${i}x@x.test`]), person(`${i}Right`, [`r${i}x@x.test`])]));
+    const ids = Object.fromEntries((await all("SELECT name, id FROM contacts")).map((c) => [c.name, c.id]));
+    const answers = await Promise.all(
+      PAIRS.map((i) =>
+        Promise.all([
+          call("jen", "mergeContacts", [{ keep: ids[`${i}Left`], other: ids[`${i}Right`], name: `${i}Left` }]),
+          call("arthur", "saveContact", [{ id: ids[`${i}Right`], mailboxId: "noreply", name: `${i}Right`, emails: [`r${i}x@x.test`], phone: "", company: "", note: "Just written" }]),
+          call("arthur", "addContactAddress", [ids[`${i}Right`], `n${i}x@x.test`]),
+        ]),
+      ),
+    );
+    const rest = await all("SELECT c.name, c.note, (SELECT COUNT(*) FROM contact_addresses WHERE contact_id = c.id) AS addresses FROM contacts c");
+    PAIRS.forEach((i, n) => {
+      const [merged, edited, added] = answers[n];
+      assert.equal(merged.ok, true, JSON.stringify(merged));
+      const left = rest.filter((c) => c.name.startsWith(i));
+      assert.equal(left.length, 1);
+      assert.equal(left[0].note, edited.ok ? "Just written" : "", `pair ${i} ${JSON.stringify(answers[n])}`);
+      for (const r of [edited, added]) if (!r.ok) assert.match(r.error ?? `status ${r.status}`, /no longer exists|already on .*Left's contact|already in this mailbox/);
+    });
+  });
+
   test("a whole batch at once", async () => {
     const people = Array.from({ length: 100 }, (_, i) => person(`P ${i}`, [`p${i}@x.test`, `q${i}@x.test`], { note: "é".repeat(2000) }));
     assert.equal((await bring("jen", people)).length, 100);

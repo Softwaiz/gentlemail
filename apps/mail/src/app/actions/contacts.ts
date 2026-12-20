@@ -67,6 +67,7 @@ export const addContactAddress = serverAction([
       await ContactMutation.addAddress(contact, address);
     } catch (e) {
       if (isTaken(e)) return alreadySaved(address);
+      if (e instanceof ContactsChanged && !(await ContactQuery.editableContact(me(), contact.id))) return gone();
       if (e instanceof ContactsChanged) return fail(t({ id: "contacts.full", message: `${contact.name} already has ${CONTACT_EMAILS_MAX} addresses, the most a contact holds.` }));
       throw e;
     }
@@ -103,6 +104,7 @@ export const saveContact = serverAction([
     } catch (e) {
       // Saved by a teammate in between.
       if (isTaken(e)) return alreadySaved(emails.length === 1 ? emails[0] : t({ id: "contacts.one_address", message: "One of these addresses" }));
+      if (e instanceof ContactsChanged) return gone();
       throw e;
     }
   },
@@ -115,20 +117,25 @@ export const saveContact = serverAction([
 export const mergeContacts = serverAction([
   signedIn,
   async (input: { keep: string; other: string; name: string }): Promise<ActionResult> => {
-    const [keep, other] = await Promise.all([ContactQuery.editableContact(me(), String(input.keep)), ContactQuery.editableContact(me(), String(input.other))]);
-    if (!keep || !other || keep.mailbox_id !== other.mailbox_id) return gone();
-    if (keep.id === other.id) return fail(t({ id: "contacts.merge_self", message: "Choose someone else: this is the same contact." }));
-    const second = (a: string, b: string) => (a && b && foldName(a) !== foldName(b) ? b : "");
-    const note = [keep.note, second(keep.phone, other.phone), second(keep.company, other.company), other.note === keep.note ? "" : other.note].filter(Boolean).join("\n");
-    if (note.length > CONTACT_NOTE_MAX) return fail(t({ id: "contacts.merge_notes", message: "Their two notes are too long for one contact. Shorten one first." }));
-    const name = input.name === other.name ? other.name : keep.name;
-    try {
-      await ContactMutation.merge(keep.id, other.id, { name, phone: keep.phone || other.phone, company: keep.company || other.company, note });
-    } catch (e) {
-      if (!(e instanceof ContactsChanged)) throw e;
-      return fail(t({ id: "contacts.merge_addresses", message: `Together they have more than ${CONTACT_EMAILS_MAX} addresses, the most a contact holds. Remove some first.` }));
+    // Again from the start when a teammate changed one of them in between: what's written comes from what was read.
+    for (let tries = 1; ; tries++) {
+      const [keep, other] = await Promise.all([ContactQuery.editableContact(me(), String(input.keep)), ContactQuery.editableContact(me(), String(input.other))]);
+      if (!keep || !other || keep.mailbox_id !== other.mailbox_id) return gone();
+      if (keep.id === other.id) return fail(t({ id: "contacts.merge_self", message: "Choose someone else: this is the same contact." }));
+      const addresses = await Promise.all([keep, other].map((c) => ContactQuery.addresses(me(), c.id)));
+      if (addresses.flat().length > CONTACT_EMAILS_MAX) return fail(t({ id: "contacts.merge_addresses", message: `Together they have more than ${CONTACT_EMAILS_MAX} addresses, the most a contact holds. Remove some first.` }));
+      const second = (a: string, b: string) => (a && b && foldName(a) !== foldName(b) ? b : "");
+      const note = [keep.note, second(keep.phone, other.phone), second(keep.company, other.company), other.note === keep.note ? "" : other.note].filter(Boolean).join("\n");
+      if (note.length > CONTACT_NOTE_MAX) return fail(t({ id: "contacts.merge_notes", message: "Their two notes are too long for one contact. Shorten one first." }));
+      const name = input.name === other.name ? other.name : keep.name;
+      try {
+        await ContactMutation.merge(keep, other, { name, phone: keep.phone || other.phone, company: keep.company || other.company, note });
+      } catch (e) {
+        if (tries < 8 && e instanceof ContactsChanged) continue;
+        throw e;
+      }
+      return ok(t({ id: "contacts.merged", message: `${name} is now one contact.` }));
     }
-    return ok(t({ id: "contacts.merged", message: `${name} is now one contact.` }));
   },
 ]);
 

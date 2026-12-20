@@ -1,5 +1,5 @@
 import { mailboxFor, readJson, withKey } from "@/app/api";
-import { type Author, type ContactFields, ContactMutation } from "@/data/contact-mutation";
+import { type Author, type ContactFields, ContactMutation, ContactsChanged } from "@/data/contact-mutation";
 import { ContactQuery, type FullContact } from "@/data/contact-query";
 import { type ApiAuth, type Scope, apiError, apiJson, can, mailboxesWith } from "@/lib/apikeys";
 import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE_MAX, CONTACT_PHONE_MAX } from "@/lib/contacts";
@@ -140,6 +140,7 @@ export const updateContactHandler = withKey(null, async ({ params, request }, au
     await ContactMutation.update(contact, given);
   } catch (e) {
     if (isTaken(e)) return taken("One of these addresses");
+    if (e instanceof ContactsChanged) return apiError(404, "not_found", "No such contact.");
     throw e;
   }
   const now = await ContactQuery.among(mailboxesWith(auth, "contacts_read"), contact.id);

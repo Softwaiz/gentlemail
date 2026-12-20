@@ -14,6 +14,8 @@ export type Author = { id: string | null; name: string };
 /** What's written on a contact's page. */
 export type ContactFields = { name: string; emails: string[]; phone: string; company: string; note: string };
 
+/** A contact to merge, as it was read. */
+export type Merged = { id: string } & Omit<ContactFields, "emails">;
 /** What an import gives a contact that's there, and how it was when that was worked out. */
 export type Completed = Omit<FilePerson, "name"> & { id: string; was: { addresses: number; phone: boolean; company: boolean; note: boolean } };
 
@@ -33,6 +35,9 @@ async function unlessChanged(statements: D1PreparedStatement[]): Promise<void> {
     throw /NOT NULL constraint failed: contacts\.mailbox_id/i.test(String((e as Error)?.message)) ? new ContactsChanged() : e;
   }
 }
+
+/** True once a contact is gone: deleted, or merged into another. */
+const GONE = "NOT EXISTS (SELECT 1 FROM contacts WHERE id = ?)";
 
 export class ContactMutation {
   /** One contact per person, all or none; throws (UNIQUE) if an address is in a contact of this mailbox already. */
@@ -66,7 +71,8 @@ export class ContactMutation {
 
   /**
    * Changes the fields given and leaves the others as they are now, whatever was read before. `emails` are all the addresses
-   * it keeps: new ones are added, the others go. All or nothing: throws (UNIQUE) if another contact has one of them.
+   * it keeps: new ones are added, the others go. All or nothing: throws (UNIQUE) if another contact has one of them,
+   * ContactsChanged if the contact is gone.
    */
   static async update(contact: { id: string; mailbox_id: string }, f: Partial<ContactFields>): Promise<void> {
     const t = now();
@@ -76,7 +82,8 @@ export class ContactMutation {
     if (f.company !== undefined) set.push(["company", f.company], ["company_search", searchName(f.company)]);
     if (f.note !== undefined) set.push(["note", f.note]);
     const emails = JSON.stringify(f.emails ?? []);
-    await env.DB.batch([
+    await unlessChanged([
+      stopIf(GONE, contact.id),
       env.DB.prepare(`UPDATE contacts SET ${set.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ?`).bind(...set.map(([, v]) => v), contact.id),
       ...(f.emails
         ? [
@@ -97,13 +104,16 @@ export class ContactMutation {
 
   /**
    * Two contacts become one: `keep` gets the fields given and the other's addresses, after its own, and the other goes. The
-   * addresses move before it does, or they would go with it. Throws ContactsChanged if together they have too many by now.
+   * addresses move before it does, or they would go with it. Throws ContactsChanged if either isn't as it was read any more
+   * (the fields given come from there: a merge the other way would lose both, an edit would be lost), or if together they
+   * have too many addresses by now.
    */
-  static async merge(keep: string, other: string, f: Omit<ContactFields, "emails">): Promise<void> {
+  static async merge(keep: Merged, other: Merged, f: Omit<ContactFields, "emails">): Promise<void> {
     const t = now();
     await unlessChanged([
-      stopIf("(SELECT COUNT(*) FROM contact_addresses WHERE contact_id IN (?, ?)) > ?", keep, other, CONTACT_EMAILS_MAX),
-      env.DB.prepare("UPDATE contact_addresses SET contact_id = ?, created_at = ? WHERE contact_id = ?").bind(keep, t, other),
+      ...[keep, other].map((c) => stopIf("NOT EXISTS (SELECT 1 FROM contacts WHERE id = ? AND name = ? AND phone = ? AND company = ? AND note = ?)", c.id, c.name, c.phone, c.company, c.note)),
+      stopIf("(SELECT COUNT(*) FROM contact_addresses WHERE contact_id IN (?, ?)) > ?", keep.id, other.id, CONTACT_EMAILS_MAX),
+      env.DB.prepare("UPDATE contact_addresses SET contact_id = ?, created_at = ? WHERE contact_id = ?").bind(keep.id, t, other.id),
       env.DB.prepare("UPDATE contacts SET name = ?, search = ?, phone = ?, company = ?, company_search = ?, note = ?, updated_at = ? WHERE id = ?").bind(
         f.name,
         searchName(f.name),
@@ -112,9 +122,9 @@ export class ContactMutation {
         searchName(f.company),
         f.note,
         t,
-        keep,
+        keep.id,
       ),
-      env.DB.prepare("DELETE FROM contacts WHERE id = ?").bind(other),
+      env.DB.prepare("DELETE FROM contacts WHERE id = ?").bind(other.id),
     ]);
   }
 
@@ -152,10 +162,11 @@ export class ContactMutation {
     ]);
   }
 
-  /** Gives a contact one more address; throws (UNIQUE) if a contact of its mailbox has it already, ContactsChanged if it's full. */
+  /** Gives a contact one more address; throws (UNIQUE) if a contact of its mailbox has it already, ContactsChanged if it's full or gone. */
   static async addAddress(contact: { id: string; mailbox_id: string }, email: string): Promise<void> {
     const t = now();
     await unlessChanged([
+      stopIf(GONE, contact.id),
       stopIf("(SELECT COUNT(*) FROM contact_addresses WHERE contact_id = ?) >= ?", contact.id, CONTACT_EMAILS_MAX),
       env.DB.prepare("INSERT INTO contact_addresses (mailbox_id, email, contact_id, created_at) VALUES (?, ?, ?, ?)").bind(contact.mailbox_id, email.toLowerCase(), contact.id, t),
       env.DB.prepare("UPDATE contacts SET updated_at = ? WHERE id = ?").bind(t, contact.id),

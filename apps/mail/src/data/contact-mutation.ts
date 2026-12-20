@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { FilePerson } from "@/lib/contact-files";
-import { searchName } from "@/lib/contacts";
+import { CONTACT_EMAILS_MAX, searchName } from "@/lib/contacts";
 import { type Addr, newId, now } from "@/lib/util";
 
 /*
@@ -13,6 +13,26 @@ import { type Addr, newId, now } from "@/lib/util";
 export type Author = { id: string | null; name: string };
 /** What's written on a contact's page. */
 export type ContactFields = { name: string; emails: string[]; phone: string; company: string; note: string };
+
+/** What an import gives a contact that's there, and how it was when that was worked out. */
+export type Completed = Omit<FilePerson, "name"> & { id: string; was: { addresses: number; phone: boolean; company: boolean; note: boolean } };
+
+/** Someone else changed these contacts since they were read. Nothing was written: read them again. */
+export class ContactsChanged extends Error {}
+
+/**
+ * Checks and writes are apart, and a teammate can write in between. Put first in a batch, this undoes all of it when
+ * `condition` (about what was checked) is true by then: a contact can't be in no mailbox.
+ */
+const stopIf = (condition: string, ...binds: (string | number)[]) =>
+  env.DB.prepare(`INSERT INTO contacts (id, mailbox_id, name, search, created_by_name, created_at, updated_at) SELECT '', NULL, '', '', '', 0, 0 WHERE ${condition}`).bind(...binds);
+async function unlessChanged(statements: D1PreparedStatement[]): Promise<void> {
+  try {
+    await env.DB.batch(statements);
+  } catch (e) {
+    throw /NOT NULL constraint failed: contacts\.mailbox_id/i.test(String((e as Error)?.message)) ? new ContactsChanged() : e;
+  }
+}
 
 export class ContactMutation {
   /** One contact per person, all or none; throws (UNIQUE) if an address is in a contact of this mailbox already. */
@@ -77,11 +97,12 @@ export class ContactMutation {
 
   /**
    * Two contacts become one: `keep` gets the fields given and the other's addresses, after its own, and the other goes. The
-   * addresses move before it does, or they would go with it.
+   * addresses move before it does, or they would go with it. Throws ContactsChanged if together they have too many by now.
    */
   static async merge(keep: string, other: string, f: Omit<ContactFields, "emails">): Promise<void> {
     const t = now();
-    await env.DB.batch([
+    await unlessChanged([
+      stopIf("(SELECT COUNT(*) FROM contact_addresses WHERE contact_id IN (?, ?)) > ?", keep, other, CONTACT_EMAILS_MAX),
       env.DB.prepare("UPDATE contact_addresses SET contact_id = ?, created_at = ? WHERE contact_id = ?").bind(keep, t, other),
       env.DB.prepare("UPDATE contacts SET name = ?, search = ?, phone = ?, company = ?, company_search = ?, note = ?, updated_at = ? WHERE id = ?").bind(
         f.name,
@@ -99,16 +120,22 @@ export class ContactMutation {
 
   /**
    * Keeps people from a file: `added` as new contacts, `completed` as what existing ones didn't have (a field already
-   * filled stays as it is). However many there are, three statements, all or nothing; throws (UNIQUE) if an address was
-   * saved in between.
+   * filled stays as it is). However many there are, a few statements, all or nothing. Throws if it isn't as it was read any
+   * more: (UNIQUE) an address was saved in between, or ContactsChanged.
    */
-  static async importPeople(mailboxId: string, added: FilePerson[], completed: ({ id: string } & Omit<FilePerson, "name">)[], by: Author): Promise<void> {
+  static async importPeople(mailboxId: string, added: FilePerson[], completed: Completed[], by: Author): Promise<void> {
     const t = now();
     const contacts = added.map((p) => ({ ...p, id: newId(), search: searchName(p.name), companySearch: searchName(p.company) }));
     const emails = [...contacts, ...completed].flatMap((p) => p.emails.map((email) => ({ email, id: p.id })));
-    const filled = completed.filter((p) => p.phone || p.company || p.note).map(({ id, phone, company, note }) => ({ id, phone, company, note, companySearch: searchName(company) }));
+    const filled = completed.map(({ id, phone, company, note }) => ({ id, phone, company, note, companySearch: searchName(company) }));
     const of = (key: string) => `json_extract(value, '$.${key}')`;
-    await env.DB.batch([
+    await unlessChanged([
+      // As many addresses, and the same fields empty, as when it was decided what each gets.
+      stopIf(
+        `EXISTS (SELECT 1 FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM contacts c WHERE c.id = ${of("id")} AND (c.phone <> '') = ${of("phone")} AND (c.company <> '') = ${of("company")}
+           AND (c.note <> '') = ${of("note")} AND (SELECT COUNT(*) FROM contact_addresses a WHERE a.contact_id = c.id) = ${of("addresses")}))`,
+        JSON.stringify(completed.map((p) => ({ id: p.id, ...p.was }))),
+      ),
       env.DB.prepare(
         `INSERT INTO contacts (id, mailbox_id, name, search, phone, company, company_search, note, created_by, created_by_name, created_at, updated_at)
          SELECT ${of("id")}, ?1, ${["name", "search", "phone", "company", "companySearch", "note"].map(of).join(", ")}, ?2, ?3, ?4, ?4 FROM json_each(?5)`,
@@ -125,10 +152,11 @@ export class ContactMutation {
     ]);
   }
 
-  /** Gives a contact one more address; throws (UNIQUE) if a contact of its mailbox has it already. */
+  /** Gives a contact one more address; throws (UNIQUE) if a contact of its mailbox has it already, ContactsChanged if it's full. */
   static async addAddress(contact: { id: string; mailbox_id: string }, email: string): Promise<void> {
     const t = now();
-    await env.DB.batch([
+    await unlessChanged([
+      stopIf("(SELECT COUNT(*) FROM contact_addresses WHERE contact_id = ?) >= ?", contact.id, CONTACT_EMAILS_MAX),
       env.DB.prepare("INSERT INTO contact_addresses (mailbox_id, email, contact_id, created_at) VALUES (?, ?, ?, ?)").bind(contact.mailbox_id, email.toLowerCase(), contact.id, t),
       env.DB.prepare("UPDATE contacts SET updated_at = ? WHERE id = ?").bind(t, contact.id),
     ]);

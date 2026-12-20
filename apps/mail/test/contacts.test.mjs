@@ -430,12 +430,36 @@ describe("importing and exporting", () => {
     const had = Array.from({ length: 19 }, (_, i) => `a${i}@x.test`);
     await done("jen", "saveContact", [{ mailboxId: "noreply", name: "Full", emails: had, phone: "", company: "", note: "" }]);
     const rows = [person("Full", ["a0@x.test", "new1@x.test"], { phone: "06" }), person("Full", ["a1@x.test", "new2@x.test"], { company: "Acme" }), person("Full", ["a2@x.test"], { phone: "07" })];
-    assert.deepEqual((await done("jen", "previewImport", ["noreply", rows])).data, ["completed", "completed", "same"]);
-    assert.deepEqual(await bring("jen", rows), ["completed", "completed", "same"]);
+    assert.deepEqual((await done("jen", "previewImport", ["noreply", rows])).data, ["completed", "partly", "same"]);
+    assert.deepEqual(await bring("jen", rows), ["completed", "partly", "same"]);
     const [c] = await all("SELECT * FROM contacts");
     assert.deepEqual([c.phone, c.company], ["06", "Acme"]);
     const emails = (await all("SELECT email FROM contact_addresses")).map((a) => a.email);
     assert.deepEqual([emails.length, emails.includes("new1@x.test"), emails.includes("new2@x.test")], [20, true, false]);
+  });
+
+  test("teammates writing to one contact at the same moment: never more than 20 addresses, and each is told what was kept", async () => {
+    const had = Array.from({ length: 17 }, (_, i) => `a${i}@x.test`);
+    await done("jen", "saveContact", [{ mailboxId: "noreply", name: "Full", emails: had, phone: "", company: "", note: "" }]);
+    const who = ["jen", "arthur"];
+    const outcomes = (await Promise.all(Array.from({ length: 6 }, (_, i) => bring(who[i % 2], [person("Full", ["a0@x.test", `n${i}@x.test`], { phone: `0${i}` })])))).map(([o]) => o);
+    const kept = (await all("SELECT email FROM contact_addresses WHERE email LIKE 'n%'")).map((a) => Number(a.email[1]));
+    assert.equal(kept.length, 3);
+    const [{ phone, id }] = await all("SELECT phone, id FROM contacts");
+    outcomes.forEach((o, i) => assert.equal(o, kept.includes(i) ? "completed" : phone === `0${i}` ? "partly" : "full", `import ${i}`));
+
+    // One place left, by hand this time.
+    await db.prepare("DELETE FROM contact_addresses WHERE email = 'a1@x.test'").run();
+    const answers = await Promise.all(Array.from({ length: 6 }, (_, i) => call(who[i % 2], "addContactAddress", [id, `h${i}@x.test`])));
+    assert.equal(answers.filter((r) => r.ok).length, 1, JSON.stringify(answers));
+    assert.equal((await all("SELECT * FROM contact_addresses")).length, 20);
+
+    // Merging while the other one grows.
+    await db.prepare("DELETE FROM contact_addresses WHERE email IN ('a2@x.test', 'a3@x.test')").run();
+    await done("jen", "saveContact", [{ mailboxId: "noreply", name: "Twin", emails: ["t1@x.test", "t2@x.test"], phone: "", company: "", note: "" }]);
+    const [twin] = await all("SELECT id FROM contacts WHERE name = 'Twin'");
+    await Promise.all([call("jen", "mergeContacts", [{ keep: id, other: twin.id, name: "Full" }]), ...[1, 2, 3].map((i) => call("arthur", "addContactAddress", [twin.id, `g${i}@x.test`]))]);
+    for (const { n } of await all("SELECT COUNT(*) AS n FROM contact_addresses GROUP BY contact_id")) assert.ok(n <= 20, `${n} addresses`);
   });
 
   test("a whole batch at once", async () => {

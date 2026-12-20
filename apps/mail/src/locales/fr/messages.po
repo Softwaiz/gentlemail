@@ -157,7 +157,7 @@ msgstr "{0, plural, one {Ajouter # personne aux contacts} other {Ajouter # perso
 
 #. js-lingui-explicit-id
 #. placeholder {0}: state.people.length - SHOWN
-#: src/app/components/import-contacts.tsx:199
+#: src/app/components/import-contacts.tsx:213
 msgid "contacts.import_rest"
 msgstr "{0, plural, one {Et # autre} other {Et # autres}}"
 
@@ -218,7 +218,7 @@ msgstr "{0} ajouté."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: contact.name
-#: src/app/actions/contacts.ts:67
+#: src/app/actions/contacts.ts:70
 msgid "contacts.full"
 msgstr "{0} a déjà {CONTACT_EMAILS_MAX} adresses, le maximum pour un contact."
 
@@ -269,13 +269,13 @@ msgstr "{0} est un brouillon : rien ne part tant que vous ne l’envoyez pas."
 #. js-lingui-explicit-id
 #. placeholder {0}: taken.email
 #. placeholder {1}: taken.name
-#: src/app/actions/contacts.ts:96
+#: src/app/actions/contacts.ts:95
 msgid "contacts.address_taken"
 msgstr "{0} est déjà dans le contact de {1}."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: contact.name
-#: src/app/actions/contacts.ts:222
+#: src/app/actions/contacts.ts:230
 msgid "contacts.deleted"
 msgstr "{0} n'est plus dans vos contacts."
 
@@ -327,7 +327,7 @@ msgstr "{0} sur {1}"
 #. js-lingui-explicit-id
 #. placeholder {0}: state.done
 #. placeholder {1}: state.people.length
-#: src/app/components/import-contacts.tsx:209
+#: src/app/components/import-contacts.tsx:223
 msgid "contacts.import_progress"
 msgstr "{0} sur {1}"
 
@@ -383,7 +383,7 @@ msgstr "{0} % des envois"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: contact.name
-#: src/app/actions/contacts.ts:74
+#: src/app/actions/contacts.ts:73
 msgid "contacts.address_added"
 msgstr "{address} ajoutée à {0}."
 
@@ -519,14 +519,19 @@ msgstr "{name} est déjà ajouté."
 
 #. js-lingui-explicit-id
 #: src/app/actions/contacts.ts:51
-#: src/app/actions/contacts.ts:103
+#: src/app/actions/contacts.ts:102
 msgid "contacts.added"
 msgstr "{name} est dans vos contacts."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:130
+#: src/app/actions/contacts.ts:131
 msgid "contacts.merged"
 msgstr "{name} ne fait plus qu'un contact."
+
+#. js-lingui-explicit-id
+#: src/app/components/import-contacts.tsx:190
+msgid "contacts.import_no_room"
+msgstr "{noRoom, plural, one {# personne a plus d'adresses que son contact ne peut en contenir ({CONTACT_EMAILS_MAX}). Celles en trop sont laissées de côté.} other {# personnes ont plus d'adresses que leur contact ne peut en contenir ({CONTACT_EMAILS_MAX}). Celles en trop sont laissées de côté.}}"
 
 #. js-lingui-explicit-id
 #: src/app/pages/mailbox.tsx:88
@@ -545,7 +550,7 @@ msgid "campaigns.send_to"
 msgstr "{recipients, plural, one {Envoyer à # personne} other {Envoyer à # personnes}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:250
+#: src/app/components/import-contacts.tsx:264
 msgid "contacts.import_start"
 msgstr "{toSave, plural, one {Importer # personne} other {Importer # personnes}}"
 
@@ -1066,8 +1071,8 @@ msgid "domains.allow_sending"
 msgstr "Autoriser l'envoi depuis *@{d}"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:183
-#: src/app/components/import-contacts.tsx:264
+#: src/app/components/import-contacts.tsx:185
+#: src/app/components/import-contacts.tsx:279
 msgid "contacts.import_same"
 msgstr "Déjà là"
 
@@ -1255,7 +1260,7 @@ msgid "contacts.another_address"
 msgstr "Autre adresse"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:237
+#: src/app/components/import-contacts.tsx:251
 msgid "contacts.import_other"
 msgstr "Un autre fichier"
 
@@ -1752,7 +1757,7 @@ msgid "csv.drop"
 msgstr "Choisissez un fichier CSV, ou déposez-le ici"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:164
+#: src/app/components/import-contacts.tsx:166
 msgid "contacts.import_choose"
 msgstr "Choisissez un fichier, ou déposez-le ici"
 
@@ -1824,7 +1829,7 @@ msgid "csv.invalid_mapping"
 msgstr "Choisissez chaque colonne une seule fois, dont une colonne e-mail, puis relancez l'aperçu."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:121
+#: src/app/actions/contacts.ts:120
 msgid "contacts.merge_self"
 msgstr "Choisissez quelqu'un d'autre : c'est le même contact."
 
@@ -1881,7 +1886,7 @@ msgid "thread.close"
 msgstr "Fermer"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:231
+#: src/app/components/import-contacts.tsx:245
 msgid "contacts.import_close"
 msgstr "Fermer"
 
@@ -1979,8 +1984,8 @@ msgid "do_not_send.reason_complaint"
 msgstr "Plainte"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:182
-#: src/app/components/import-contacts.tsx:264
+#: src/app/components/import-contacts.tsx:184
+#: src/app/components/import-contacts.tsx:279
 msgid "contacts.import_completed"
 msgstr "Complétés"
 
@@ -2083,12 +2088,17 @@ msgid "contacts.one"
 msgstr "Contact"
 
 #. js-lingui-explicit-id
+#: src/app/components/import-contacts.tsx:278
+msgid "contacts.import_full"
+msgstr "Contact plein"
+
+#. js-lingui-explicit-id
 #: src/app/pages/errors.tsx:38
 msgid "errors.contact_title"
 msgstr "Contact introuvable"
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:100
+#: src/app/actions/contacts.ts:99
 msgid "contacts.changed"
 msgstr "Contact enregistré."
 
@@ -2114,7 +2124,7 @@ msgid "campaigns.content"
 msgstr "Contenu"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:248
+#: src/app/components/import-contacts.tsx:262
 msgid "contacts.import_retry"
 msgstr "Continuer"
 
@@ -2253,7 +2263,7 @@ msgid "csv.file"
 msgstr "Fichier CSV"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:166
+#: src/app/components/import-contacts.tsx:168
 msgid "contacts.import_kinds"
 msgstr "CSV ou vCard (.vcf)"
 
@@ -2574,7 +2584,7 @@ msgid "first.done"
 msgstr "Fait"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:208
+#: src/app/components/import-contacts.tsx:222
 msgid "contacts.import_finished"
 msgstr "C'est fait. Ils sont dans vos contacts."
 
@@ -2757,7 +2767,7 @@ msgid "segments.op_ends_with"
 msgstr "se termine par"
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:92
+#: src/app/actions/contacts.ts:91
 msgid "contacts.name_or_address"
 msgstr "Saisissez un nom ou une adresse."
 
@@ -3123,7 +3133,7 @@ msgid "senders.email"
 msgstr "Adresse d'expédition"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:128
+#: src/app/components/import-contacts.tsx:130
 msgid "contacts.import_hint"
 msgstr "Depuis Gmail, Outlook, un téléphone ou un autre carnet d'adresses. Les personnes déjà là ne sont pas ajoutées deux fois, et ce que vous avez écrit sur elles reste."
 
@@ -3385,7 +3395,7 @@ msgid "contacts.more_actions"
 msgstr "Importer et exporter"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:126
+#: src/app/components/import-contacts.tsx:128
 msgid "contacts.import"
 msgstr "Importer des contacts"
 
@@ -4278,8 +4288,8 @@ msgid "connections.never"
 msgstr "Jamais"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:181
-#: src/app/components/import-contacts.tsx:263
+#: src/app/components/import-contacts.tsx:183
+#: src/app/components/import-contacts.tsx:277
 msgid "contacts.import_new"
 msgstr "Nouveaux"
 
@@ -4817,7 +4827,7 @@ msgid "mailbox.nothing_found"
 msgstr "Aucun résultat"
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:251
+#: src/app/components/import-contacts.tsx:265
 msgid "contacts.import_nothing"
 msgstr "Rien de nouveau"
 
@@ -5049,7 +5059,7 @@ msgid "list_page.verify"
 msgstr "Une dernière étape : confirmez que vous êtes une personne, puis abonnez-vous."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:106
+#: src/app/actions/contacts.ts:105
 msgid "contacts.one_address"
 msgstr "Une de ces adresses"
 
@@ -5561,7 +5571,7 @@ msgid "developers.reading_needs_key_read"
 msgstr "La lecture demande une clé avec l'autorisation Lire sur cette boîte mail, marquer et déplacer demandent Organiser, et envoyer demande Envoyer."
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:164
+#: src/app/components/import-contacts.tsx:166
 msgid "contacts.import_reading"
 msgstr "Lecture du fichier…"
 
@@ -6889,7 +6899,7 @@ msgstr "Quelque chose à quoi on s'abonne, comme Nouveautés du produit ou une n
 #. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:58
 #: src/app/components/compose-form.tsx:196
-#: src/app/components/import-contacts.tsx:26
+#: src/app/components/import-contacts.tsx:27
 #: src/app/components/list-csv.tsx:36
 msgid "common.failed_connection_generic"
 msgstr "Une erreur s'est produite. Vérifiez votre connexion et réessayez."
@@ -7519,7 +7529,7 @@ msgid "contacts.merge_kept"
 msgstr "Leurs téléphones, entreprises et notes sont gardés aussi. C'est définitif."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:127
+#: src/app/actions/contacts.ts:123
 msgid "contacts.merge_notes"
 msgstr "Leurs deux notes sont trop longues pour un seul contact. Raccourcissez-en une d'abord."
 
@@ -7534,7 +7544,7 @@ msgid "ses.help_key"
 msgstr "Puis Security credentials → Create access key, pour une application qui tourne hors d'AWS. Copiez les deux clés : AWS n'affiche le secret qu'une fois."
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:32
+#: src/app/components/import-contacts.tsx:33
 msgid "contacts.import_empty"
 msgstr "Il n'y a personne dans ce fichier."
 
@@ -7677,7 +7687,7 @@ msgid "csv.columns"
 msgstr "Ce CSV a plus de 100 colonnes."
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:34
+#: src/app/components/import-contacts.tsx:35
 msgid "contacts.import_columns"
 msgstr "Ce CSV n'a pas de colonne pour les noms ou les adresses e-mail. Sa première ligne doit les nommer, comme dans Gmail et Outlook."
 
@@ -7734,23 +7744,23 @@ msgid "segments.gone"
 msgstr "Ce champ n'est pas dans ces listes : retirez cette condition pour envoyer."
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:38
+#: src/app/components/import-contacts.tsx:39
 msgid "contacts.import_unreadable"
 msgstr "Ce fichier est illisible. Choisissez un fichier CSV ou vCard (.vcf) exporté de votre carnet d'adresses."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:144
-#: src/app/actions/contacts.ts:156
+#: src/app/actions/contacts.ts:148
+#: src/app/actions/contacts.ts:160
 msgid "contacts.import_invalid"
 msgstr "Ce fichier n'a pas pu être lu. Choisissez-le à nouveau."
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:36
+#: src/app/components/import-contacts.tsx:37
 msgid "contacts.import_big"
 msgstr "Ce fichier est trop gros : 10 000 personnes au maximum. Divisez-le en plusieurs fichiers."
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:76
+#: src/app/components/import-contacts.tsx:77
 msgid "contacts.import_heavy"
 msgstr "Ce fichier est trop gros : 50 Mo au maximum."
 
@@ -8010,7 +8020,7 @@ msgid "admin.made_write_hint"
 msgstr "À vous-même, par exemple, puis répondez-y : vous verrez le courrier partir et arriver."
 
 #. js-lingui-explicit-id
-#: src/app/actions/contacts.ts:124
+#: src/app/actions/contacts.ts:129
 msgid "contacts.merge_addresses"
 msgstr "Ensemble, ils ont plus de {CONTACT_EMAILS_MAX} adresses, le maximum pour un contact. Retirez-en d'abord."
 
@@ -8527,7 +8537,7 @@ msgid "lists.description_hint"
 msgstr "Ce que reçoivent les abonnés, et à quelle fréquence. Affichée sur la page d'abonnement."
 
 #. js-lingui-explicit-id
-#: src/app/components/import-contacts.tsx:180
+#: src/app/components/import-contacts.tsx:182
 msgid "contacts.import_summary"
 msgstr "Ce que fait l'import"
 
@@ -8721,8 +8731,8 @@ msgstr "Vous avez créé votre première liste !"
 
 #. js-lingui-explicit-id
 #: src/app/actions/contacts.ts:30
-#: src/app/actions/contacts.ts:83
-#: src/app/actions/contacts.ts:143
+#: src/app/actions/contacts.ts:82
+#: src/app/actions/contacts.ts:147
 #: src/app/actions/drafts.ts:43
 #: src/app/actions/mail.ts:62
 #: src/app/actions/mail.ts:132

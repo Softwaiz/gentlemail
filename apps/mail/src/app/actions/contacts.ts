@@ -2,7 +2,7 @@
 
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn } from "@/app/actions/guards";
-import { ContactMutation } from "@/data/contact-mutation";
+import { type Completed, ContactMutation, ContactsChanged } from "@/data/contact-mutation";
 import { type ContactRow, ContactQuery, type Suggestion } from "@/data/contact-query";
 import { CONTACT_FILE_BATCH, type FilePerson, digits } from "@/lib/contact-files";
 import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE_MAX, CONTACT_PHONE_MAX, foldName, searchName } from "@/lib/contacts";
@@ -63,12 +63,11 @@ export const addContactAddress = serverAction([
     const address = String(email).trim().toLowerCase();
     if (!isEmail(address)) return badAddress({ address });
     if (await ContactQuery.addressSaved(contact.mailbox_id, address)) return alreadySaved(address);
-    if ((await ContactQuery.addresses(me(), contact.id)).length >= CONTACT_EMAILS_MAX)
-      return fail(t({ id: "contacts.full", message: `${contact.name} already has ${CONTACT_EMAILS_MAX} addresses, the most a contact holds.` }));
     try {
       await ContactMutation.addAddress(contact, address);
     } catch (e) {
       if (isTaken(e)) return alreadySaved(address);
+      if (e instanceof ContactsChanged) return fail(t({ id: "contacts.full", message: `${contact.name} already has ${CONTACT_EMAILS_MAX} addresses, the most a contact holds.` }));
       throw e;
     }
     return ok(t({ id: "contacts.address_added", message: `${address} added to ${contact.name}.` }));
@@ -119,20 +118,25 @@ export const mergeContacts = serverAction([
     const [keep, other] = await Promise.all([ContactQuery.editableContact(me(), String(input.keep)), ContactQuery.editableContact(me(), String(input.other))]);
     if (!keep || !other || keep.mailbox_id !== other.mailbox_id) return gone();
     if (keep.id === other.id) return fail(t({ id: "contacts.merge_self", message: "Choose someone else: this is the same contact." }));
-    const [mine, theirs] = await Promise.all([ContactQuery.addresses(me(), keep.id), ContactQuery.addresses(me(), other.id)]);
-    if (mine.length + theirs.length > CONTACT_EMAILS_MAX)
-      return fail(t({ id: "contacts.merge_addresses", message: `Together they have more than ${CONTACT_EMAILS_MAX} addresses, the most a contact holds. Remove some first.` }));
     const second = (a: string, b: string) => (a && b && foldName(a) !== foldName(b) ? b : "");
     const note = [keep.note, second(keep.phone, other.phone), second(keep.company, other.company), other.note === keep.note ? "" : other.note].filter(Boolean).join("\n");
     if (note.length > CONTACT_NOTE_MAX) return fail(t({ id: "contacts.merge_notes", message: "Their two notes are too long for one contact. Shorten one first." }));
     const name = input.name === other.name ? other.name : keep.name;
-    await ContactMutation.merge(keep.id, other.id, { name, phone: keep.phone || other.phone, company: keep.company || other.company, note });
+    try {
+      await ContactMutation.merge(keep.id, other.id, { name, phone: keep.phone || other.phone, company: keep.company || other.company, note });
+    } catch (e) {
+      if (!(e instanceof ContactsChanged)) throw e;
+      return fail(t({ id: "contacts.merge_addresses", message: `Together they have more than ${CONTACT_EMAILS_MAX} addresses, the most a contact holds. Remove some first.` }));
+    }
     return ok(t({ id: "contacts.merged", message: `${name} is now one contact.` }));
   },
 ]);
 
-/** What an import does with someone: "new", "completed" (an existing contact gets what it lacked), "same" (nothing to add). */
-export type ImportOutcome = "new" | "completed" | "same";
+/**
+ * What an import does with someone: "new", "completed" (an existing contact gets what it lacked), "same" (nothing to add).
+ * Their contact has no room for every address: "partly" when something was added, "full" when nothing was.
+ */
+export type ImportOutcome = "new" | "completed" | "same" | "partly" | "full";
 
 /**
  * A batch of people read from a file: says what each would be, and saves them unless it's only to see. They are matched by
@@ -159,13 +163,15 @@ async function takeIn(mailboxId: string, sent: FilePerson[], save: boolean): Pro
     const outcomes: ImportOutcome[] = [];
     const added: FilePerson[] = [];
     // By contact: several people in the batch can be the same one, by different addresses.
-    const completed = new Map<string, { id: string } & Omit<FilePerson, "name">>();
+    const completed = new Map<string, Completed>();
     // An address goes to one contact, even when two people in the batch have it.
     const taken = new Set(byEmail.keys());
     for (const p of people) {
       const id = p.emails.map((e) => byEmail.get(e)).find(Boolean) ?? (p.emails.length ? undefined : [...contacts.values()].find((c) => !c.addresses && c.search === searchName(p.name) && digits(c.phone) === digits(p.phone))?.id);
       const known = id ? contacts.get(id) : undefined;
-      const emails = p.emails.filter((e) => !taken.has(e)).slice(0, known ? Math.max(0, CONTACT_EMAILS_MAX - known.addresses) : CONTACT_EMAILS_MAX);
+      const free = p.emails.filter((e) => !taken.has(e));
+      const emails = free.slice(0, known ? Math.max(0, CONTACT_EMAILS_MAX - known.addresses) : CONTACT_EMAILS_MAX);
+      const left = free.length > emails.length;
       for (const e of emails) taken.add(e);
       if (!known) {
         // Everything they had went to someone earlier in the batch.
@@ -177,11 +183,12 @@ async function takeIn(mailboxId: string, sent: FilePerson[], save: boolean): Pro
         continue;
       }
       const fill = { phone: known.phone ? "" : p.phone, company: known.company ? "" : p.company, note: known.note ? "" : p.note };
-      if (!emails.length && !fill.phone && !fill.company && !fill.note) outcomes.push("same");
+      if (!emails.length && !fill.phone && !fill.company && !fill.note) outcomes.push(left ? "full" : "same");
       else {
-        outcomes.push("completed");
-        const c = completed.get(known.id) ?? { id: known.id, emails: [], phone: "", company: "", note: "" };
-        completed.set(known.id, { id: c.id, emails: [...c.emails, ...emails], phone: c.phone || fill.phone, company: c.company || fill.company, note: c.note || fill.note });
+        outcomes.push(left ? "partly" : "completed");
+        const was = { addresses: known.addresses, phone: !!known.phone, company: !!known.company, note: !!known.note };
+        const c = completed.get(known.id) ?? { id: known.id, emails: [], phone: "", company: "", note: "", was };
+        completed.set(known.id, { ...c, emails: [...c.emails, ...emails], phone: c.phone || fill.phone, company: c.company || fill.company, note: c.note || fill.note });
         // What it has by now is what the next ones in the batch find.
         known.addresses += emails.length;
         known.phone ||= p.phone;
@@ -191,18 +198,19 @@ async function takeIn(mailboxId: string, sent: FilePerson[], save: boolean): Pro
     }
     return { outcomes, added, completed: [...completed.values()] };
   };
-  let { outcomes, added, completed } = await plan();
-  if (save && (added.length || completed.length)) {
-    try {
-      await ContactMutation.importPeople(mailbox.id, added, completed, me());
-    } catch (e) {
-      if (!isTaken(e)) throw e;
-      // A teammate saved one of them in between: looked at again, once.
-      ({ outcomes, added, completed } = await plan());
-      await ContactMutation.importPeople(mailbox.id, added, completed, me());
+  // A teammate who writes to the same contacts in between: looked at again, so what's answered is what was saved.
+  for (let tries = 1; ; tries++) {
+    const { outcomes, added, completed } = await plan();
+    if (save && (added.length || completed.length)) {
+      try {
+        await ContactMutation.importPeople(mailbox.id, added, completed, me());
+      } catch (e) {
+        if (tries < 8 && (isTaken(e) || e instanceof ContactsChanged)) continue;
+        throw e;
+      }
     }
+    return ok(undefined, { data: outcomes });
   }
-  return ok(undefined, { data: outcomes });
 }
 
 /** What importing these people would do. Nothing is saved. */

@@ -49,6 +49,16 @@ export const Review: Story = {
   },
 };
 
+/** Someone has more addresses than a contact holds: said before importing. */
+export const NoRoom: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await openImport(canvasElement);
+    await choose(dialog, `${csv}Karim Haddad,karim@more.example\n`);
+    await expect(await within(dialog).findByText(/1 person has more addresses than their contact can hold \(20\)/)).toBeInTheDocument();
+    await expect(within(dialog).getByText("Contact full")).toBeInTheDocument();
+  },
+};
+
 export const Imported: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openImport(canvasElement);

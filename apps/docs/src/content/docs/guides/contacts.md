@@ -27,7 +27,7 @@ When someone was saved twice, open one, choose **Merge with another contact**, t
 
 The **⋮** menu beside **New contact**:
 
-- **Import contacts…** takes a CSV file (from Gmail, Outlook or another address book) or a vCard file (`.vcf`), up to 10,000 people. You see who is new, who gets completed and who is already there before anything is saved. Importing the same file twice adds nobody twice, and what you wrote about someone stays.
+- **Import contacts…** takes a CSV file (from Gmail, Outlook or another address book) or a vCard file (`.vcf`), up to 10,000 people. You see who is new, who gets completed and who is already there before anything is saved. Importing the same file twice adds nobody twice, and what you wrote about someone stays. A contact holds 20 addresses: if someone in the file has more, the extra ones are left out and the import says so.
 - **Export as CSV** or **Export as vCard** downloads all the mailbox's contacts. Both can be imported again.
 
 ## Who sees them

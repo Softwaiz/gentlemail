@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Upload } from "lucide-react";
+import { Info, Loader2, Upload } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 import { type ImportOutcome, importContacts, importContactsDone, previewImport } from "@/app/actions/contacts";
@@ -9,6 +9,7 @@ import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/app/components/ui/dialog";
 import { Initials } from "@/app/components/ui/initials";
 import { CONTACT_FILE_BATCH, CONTACT_FILE_MAX, ContactFileError, type FilePerson, readContactFile } from "@/lib/contact-files";
+import { CONTACT_EMAILS_MAX } from "@/lib/contacts";
 import { initials } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { plural, t } from "@lingui/core/macro";
@@ -117,8 +118,9 @@ export function ImportContacts({ mailboxId, open, onOpenChange }: { mailboxId: s
   };
 
   const outcomes = state.at === "file" ? [] : state.outcomes;
-  const count = (o: ImportOutcome) => outcomes.filter((x) => x === o).length;
-  const toSave = count("new") + count("completed");
+  const count = (...of: ImportOutcome[]) => outcomes.filter((x) => of.includes(x)).length;
+  const toSave = count("new", "completed", "partly");
+  const noRoom = count("partly", "full");
   return (
     <Dialog open={open} onOpenChange={change}>
       <DialogContent showCloseButton={!saving} className="gap-0" onEscapeKeyDown={(e) => saving && e.preventDefault()} onInteractOutside={(e) => saving && e.preventDefault()}>
@@ -179,9 +181,21 @@ export function ImportContacts({ mailboxId, open, onOpenChange }: { mailboxId: s
                 <>
                   <ul className="grid grid-cols-3 gap-2" aria-label={t({ id: "contacts.import_summary", message: "What the import does" })}>
                     <Count n={count("new")} label={t({ id: "contacts.import_new", message: "New" })} />
-                    <Count n={count("completed")} label={t({ id: "contacts.import_completed", message: "Completed" })} />
-                    <Count n={count("same")} label={t({ id: "contacts.import_same", message: "Already here" })} />
+                    <Count n={count("completed", "partly")} label={t({ id: "contacts.import_completed", message: "Completed" })} />
+                    <Count n={count("same", "full")} label={t({ id: "contacts.import_same", message: "Already here" })} />
                   </ul>
+                  {noRoom > 0 && (
+                    <p className="flex items-start gap-2.5 rounded-xl bg-foreground/4 px-3 py-2.5 text-[13px] leading-relaxed">
+                      <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      {t({
+                        id: "contacts.import_no_room",
+                        message: plural(noRoom, {
+                          one: `# person has more addresses than their contact can hold (${CONTACT_EMAILS_MAX}). The extra ones are left out.`,
+                          other: `# people have more addresses than their contact can hold (${CONTACT_EMAILS_MAX}). The extra ones are left out.`,
+                        }),
+                      })}
+                    </p>
+                  )}
                   {state.at === "review" && (
                     <ul className="scrollbar-thin -mx-2 max-h-64 overflow-y-auto overscroll-contain">
                       {state.people.slice(0, SHOWN).map((p, i) => (
@@ -261,6 +275,7 @@ export function ImportContacts({ mailboxId, open, onOpenChange }: { mailboxId: s
 
 function outcomeText(o: ImportOutcome) {
   if (o === "new") return t({ id: "contacts.import_new", message: "New" });
+  if (o === "partly" || o === "full") return t({ id: "contacts.import_full", message: "Contact full" });
   return o === "completed" ? t({ id: "contacts.import_completed", message: "Completed" }) : t({ id: "contacts.import_same", message: "Already here" });
 }
 

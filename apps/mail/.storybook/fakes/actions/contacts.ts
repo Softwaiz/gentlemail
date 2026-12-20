@@ -37,8 +37,8 @@ export const suggestRecipients = async (typed: string) => {
   return all.filter((s) => fold(s.name).includes(fold(typed)) || s.email.startsWith(typed.toLowerCase())).slice(0, 8);
 };
 
-/** Anna is there already, Élodie gets an address more, everyone else is new. */
-const outcome = (p: { name: string }) => (p.name === "Anna Lopez" ? "same" : p.name === "Élodie Martin" ? "completed" : "new");
+/** Anna is there already, Élodie gets an address more, Karim's contact is full, everyone else is new. */
+const outcome = (p: { name: string }) => (p.name === "Anna Lopez" ? "same" : p.name === "Élodie Martin" ? "completed" : p.name === "Karim Haddad" ? "full" : "new");
 const takeIn = async (_mailboxId: string, people: { name: string }[]) => {
   await answer(undefined);
   if (server.mode === "fail") throw new Error("Something went wrong on the server.");

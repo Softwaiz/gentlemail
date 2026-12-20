@@ -13,7 +13,7 @@ import { ActionButton, ActionForm, ConfirmAction, FormDialog } from "@/app/compo
 import { Code, CodeSamples, type Sample } from "@/app/components/code-samples";
 import { highlight } from "@/lib/highlight";
 import { FormSelect, type Option } from "@/app/components/form-select";
-import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/key-dialog";
+import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/connections/key-dialog";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { Field, Section, StatusBadge } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
@@ -25,7 +25,7 @@ import { missing, showError } from "@/app/pages/errors";
 import { PageTabs, type PageTab } from "@/app/components/page-tabs";
 import { Pager } from "@/app/components/pager";
 import { pageWindow } from "@/lib/pages";
-import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/access-summary";
+import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/connections/access-summary";
 import { ConnectionCards } from "@/app/components/connections";
 import { EmptyState, NoKeyArt, NoWebhookArt } from "@/app/components/empty-state";
 import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";

@@ -6,7 +6,7 @@ import { $getRoot } from "lexical";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { FormError } from "@/app/components/action-form";
-import { RichEditor } from "@/app/components/rich-editor";
+import { RichEditor } from "@/app/components/editor";
 import { Field } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";

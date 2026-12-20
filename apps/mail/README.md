@@ -278,9 +278,10 @@ apps/mail/
     │   ├── api.ts           public REST API (/api/v1)
     │   ├── actions/         server functions: serverAction (mutations), serverQuery (reads);
     │   │                    each checks access itself (guards.ts), whatever page it is posted to
-    │   ├── pages/           pages (server components): mailbox, compose, admin, domains, developers, auth, errors;
-    │   │                    a split page draws through a view in <page>-views.tsx (see Storybook)
-    │   └── components/      shared UI; ui/ holds the shadcn components; *.stories.tsx beside what they show
+    │   ├── pages/           pages (server components): a folder each when there are several files (campaigns/,
+    │   │                    contacts/, admin/…): index.tsx loads, views.tsx draws (see Storybook)
+    │   └── components/      UI, in a folder per area (campaigns/, contacts/, compose/, mail/…); ui/ holds the
+    │                        shadcn components; *.stories.tsx beside what they show
     └── lib/
         ├── db.ts            row types and shared queries (mailbox access, attachments…)
         ├── auth.ts          PBKDF2 passwords, D1 sessions
@@ -339,7 +340,7 @@ Screens and components, in each of their states, with made-up data: no account, 
 How it fits the code:
 
 - **Stories sit beside what they show** (`button.stories.tsx` next to `button.tsx`).
-- **Pages are split in two**: the page in `<page>.tsx` loads (database, request, redirects), and a view in `<page>-views.tsx` only draws what it's given. Stories use the view. A page not split yet has stories for the components on it. Splitting moves the markup unchanged; a redesign comes in its own pull request.
+- **Pages are split in two**: the page in `index.tsx` loads (database, request, redirects), and a view in `views.tsx`, in the same folder, only draws what it's given. Stories use the view. A page not split yet has stories for the components on it. Splitting moves the markup unchanged; a redesign comes in its own pull request.
 - **Nothing in a story reaches the server.** `.storybook/vite.config.ts` replaces every `serverAction` and `serverQuery` in `src/app/actions/` with a fake: an action answers `{ ok: true }`, a query answers nothing. `.storybook/fakes/actions/<module>.ts` gives specific answers (see `mail.ts`). Anything else exported from an actions module, or an actions file that isn't a `.ts` directly in that folder, stops the build. `cloudflare:workers` is a stub holding only plain settings (`APP_NAME`), and rwsdk's client `navigate` only logs. Forms and links to the app's pages stay on the story, and cookies aren't set (`.storybook/fakes/browser.ts`).
 - **Made-up data has fixed dates** (`"09:41"`, `"Yesterday"`), never "now", so stories look the same every day.
 - **Checks in `play` functions test state, not motion**: that a menu is open (`aria-expanded`), not that it has finished sliding in. Wait for what fades in (`waitFor`). A check that reads words pins its language (`globals: { language: "en" }`), so the toolbar can't break it.

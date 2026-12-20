@@ -4,12 +4,12 @@ import { Forward, Paperclip, Reply, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { type DeleteResult, deleteDrafts, restoreDrafts } from "@/app/actions/drafts";
-import { dock } from "@/app/components/compose-dock";
-import { threadReply, useInlineDraftId } from "@/app/components/thread-reply";
+import { dock } from "@/app/components/compose/dock";
+import { threadReply, useInlineDraftId } from "@/app/components/mail/thread-reply";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { RowCard } from "@/app/components/ui/row-card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/app/components/ui/tooltip";
-import type { DraftItem } from "@/app/pages/drafts-views";
+import type { DraftItem } from "@/app/pages/drafts/views";
 import { cn } from "@/lib/utils";
 import { plural, t } from "@lingui/core/macro";
 

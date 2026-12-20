@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { requestInfo, serverQuery } from "rwsdk/worker";
 import { signedIn } from "@/app/actions/guards";
-import type { MessageDetails } from "@/app/components/message-details";
+import type { MessageDetails } from "@/app/components/mail/message-details";
 import { getMessageForUser, parseAddrs, switcherGroups } from "@/lib/db";
 import { authChecks, headerBlock, parseHeaders } from "@/lib/headers";
 import { formatAddr, formatBytes, formatDate } from "@/lib/util";

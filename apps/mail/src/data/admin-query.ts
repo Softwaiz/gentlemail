@@ -10,7 +10,7 @@ import { type MailboxSending, domainSender } from "@/lib/route";
 import type { FallbackReason } from "@/lib/send-errors";
 import { type Sender, type SenderRow, type SesEvents, readySesEvents, senderByEmail, sesEvents, toSender } from "@/lib/senders";
 import { type SesAccount, sesAccount, sesCredentials } from "@/lib/ses";
-import { type UpdateNews, updateNews } from "@/lib/updates";
+import { type UpdateNews, isUpdateCheckOn, updateNews } from "@/lib/updates";
 import { domainOf } from "@/lib/util";
 import type { DeliveryRow, WebhookRow } from "@/lib/webhooks";
 
@@ -284,7 +284,7 @@ export class AdminQuery {
   /* ---------- Updates ---------- */
 
   static async isUpdateCheckOn(): Promise<boolean> {
-    return !(await exists(env.DB.prepare("SELECT 1 FROM settings WHERE key = 'update_check' AND value = '0'")));
+    return isUpdateCheckOn();
   }
 
   static async updateNews(user: User): Promise<UpdateNews | null> {

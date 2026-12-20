@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/app/components/ui/alert";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import type { SesAccount } from "@/lib/ses";
-import { SES_IAM_POLICY_JSON, SES_KEYS_DOCS } from "@/lib/ses-policy";
+import { SES_IAM_POLICY_JSON, SES_KEYS_DOCS } from "@/lib/ses/policy";
 import { cn } from "@/lib/utils";
 import { dateLocale, formatDate } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";

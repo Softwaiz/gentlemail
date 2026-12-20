@@ -3,13 +3,13 @@
 import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, adminOnly, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
-import { AdminMutation } from "@/data/admin-mutation";
-import { checkCampaignPace, checkPaceSettings } from "@/lib/campaign-pace";
-import { readConditions } from "@/lib/campaign-conditions";
-import { type PreviewPerson, countRecipients, personOption, someRecipients } from "@/lib/campaign-recipients";
-import { HEADER_IMAGE_LIMIT, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaign-image";
-import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaign-render";
-import { campaignFooter } from "@/lib/campaign-footer";
+import { AdminMutation } from "@/data/admin/mutation";
+import { checkCampaignPace, checkPaceSettings } from "@/lib/campaigns/pace";
+import { readConditions } from "@/lib/campaigns/conditions";
+import { type PreviewPerson, countRecipients, personOption, someRecipients } from "@/lib/campaigns/recipients";
+import { HEADER_IMAGE_LIMIT, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
+import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaigns/render";
+import { campaignFooter } from "@/lib/campaigns/footer";
 import {
   type VersionInput,
   campaignSettings,
@@ -22,7 +22,7 @@ import {
   saveCampaign,
   setHeaderImage,
 } from "@/lib/campaigns";
-import { COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
+import { COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
 import { senderNotYours } from "@/app/actions/campaign-sending-errors";
 import { getMailboxForUser } from "@/lib/db";
 import { LOCALES, isLocale } from "@/lib/i18n";

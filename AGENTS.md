@@ -37,7 +37,7 @@ A release promotes what is in `dev` into `main`. [`release.yml`](.github/workflo
 
 ## Code conventions
 - **Data access is plain SQL** through the D1 binding with bound parameters (`env.DB.prepare("… WHERE id = ?").bind(id)`). No ORM.
-- **Database calls live in `apps/mail/src/data/`, in two classes per area**: `<Area>Query` (`<area>-query.ts`) only reads, `<Area>Mutation` (`<area>-mutation.ts`) only writes. Static methods, named for what they do, with their types written out.
+- **Database calls live in `apps/mail/src/data/`, in two classes per area**: `<Area>Query` (`<area>/query.ts`) only reads, `<Area>Mutation` (`<area>/mutation.ts`) only writes. Static methods, named for what they do, with their types written out.
   - **New code follows this**: no SQL and no `env.DB` in `src/app/` (pages, actions, routes, the API, MCP). A new area gets its own pair; an area that has one uses it.
   - **One owner per operation.** What several areas need is written once, by the area that owns the data, and the others call it.
   - **Neither class checks who may act**: routes and actions do, before calling (`requireAdmin`, `adminOnly`, mailbox access). So never put `"use server"` in these files: browsers could then call them directly. A read of what one person may see takes that person and applies it in its SQL, counts and pages included.

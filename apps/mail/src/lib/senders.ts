@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import type { AwsCredentials } from "@/lib/aws";
 import { block } from "@/lib/do-not-send";
 import { normalizeEmail } from "@/lib/lists";
-import { noConfigurationSet } from "@/lib/send-errors";
+import { noConfigurationSet } from "@/lib/send/errors";
 import { SAME_KEYS, sameKeysBinds, sesAccount, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { snsCall, xmlValue } from "@/lib/sns";
 import { domainOf, now } from "@/lib/util";

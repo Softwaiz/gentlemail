@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SES_IAM_POLICY, refusedAction } from "../src/lib/ses-policy.ts";
+import { SES_IAM_POLICY, refusedAction } from "../src/lib/ses/policy.ts";
 
 test("the docs show the same policy as the app", () => {
   const page = readFileSync(new URL("../../docs/src/content/docs/guides/sending.md", import.meta.url), "utf8");

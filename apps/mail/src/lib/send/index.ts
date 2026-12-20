@@ -1,7 +1,7 @@
 import { isBlocked } from "@/lib/do-not-send";
 import { base64, buildMime } from "@/lib/mime";
 import { senderByEmail, sesEvents } from "@/lib/senders";
-import { sendErrorKind } from "@/lib/send-errors";
+import { sendErrorKind } from "@/lib/send/errors";
 import { sesCall, sesCredentials, SesError } from "@/lib/ses";
 
 /*

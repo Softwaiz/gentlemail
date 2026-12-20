@@ -1,5 +1,5 @@
-import { AdminMutation } from "@/data/admin-mutation";
-import { AdminQuery } from "@/data/admin-query";
+import { AdminMutation } from "@/data/admin/mutation";
+import { AdminQuery } from "@/data/admin/query";
 import { requestInfo } from "rwsdk/worker";
 import { sesMessage } from "@/app/actions/ses-errors";
 import { createIdentity, deleteIdentity, fetchIdentity, NoPublicHttps, readIdentity, recheckDomain, senderDomain, type SenderRow, type SenderStatus, setMailFrom, setUpEvents } from "@/lib/senders";

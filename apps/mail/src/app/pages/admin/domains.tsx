@@ -7,7 +7,7 @@ import { itemCard } from "@/app/components/bottom-bar";
 import { deleteDomain, setDomainActive } from "@/app/actions/admin";
 import { ActionSwitch, ConfirmAction } from "@/app/components/action-form";
 import { missing } from "@/app/pages/errors";
-import { AdminQuery, type DomainWithCount } from "@/data/admin-query";
+import { AdminQuery, type DomainWithCount } from "@/data/admin/query";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 

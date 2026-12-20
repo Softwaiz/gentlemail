@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
-import { readImage } from "./signature";
-import { newId } from "./util";
+import { readImage } from "../signature";
+import { newId } from "../util";
 
 /*
  * A campaign's header image (PRD 16, item 19): picked in the editor, kept in the app's R2 bucket under the campaign,

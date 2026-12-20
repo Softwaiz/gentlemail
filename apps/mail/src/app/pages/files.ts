@@ -2,9 +2,9 @@ import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { notFound } from "@/app/http";
 import { type AttachmentRow, getHtmlBody, getMailboxForUser, getMessageForUser, listAttachments } from "@/lib/db";
-import { isUploadedImage, readHeaderImage } from "@/lib/campaign-image";
-import { PIXEL, campaignImageOf, recordOpen } from "@/lib/campaign-opens";
-import { readOpen } from "@/lib/list-links";
+import { isUploadedImage, readHeaderImage } from "@/lib/campaigns/image";
+import { PIXEL, campaignImageOf, recordOpen } from "@/lib/campaigns/opens";
+import { readOpen } from "@/lib/lists/links";
 import { escapeHtml, htmlHasOwnColors } from "@/lib/util";
 
 const disposition = (type: "inline" | "attachment", filename: string) => {

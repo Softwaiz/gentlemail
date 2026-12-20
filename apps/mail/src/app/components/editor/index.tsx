@@ -73,7 +73,7 @@ import { t } from "@lingui/core/macro";
 
 /*
  * The composer's body: formatted text, posted as HTML in a hidden "html" field.
- * The server keeps only the formatting this toolbar can make (src/lib/compose-html.ts)
+ * The server keeps only the formatting this toolbar can make (src/lib/compose/html.ts)
  * and writes the plain-text version from it.
  */
 

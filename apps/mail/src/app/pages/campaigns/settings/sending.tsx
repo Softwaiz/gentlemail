@@ -1,5 +1,5 @@
 import { CampaignDefaultsSection } from "@/app/components/campaigns/defaults";
-import { AdminQuery } from "@/data/admin-query";
+import { AdminQuery } from "@/data/admin/query";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
 
 /**

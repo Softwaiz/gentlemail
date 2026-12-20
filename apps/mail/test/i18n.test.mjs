@@ -1,4 +1,4 @@
-// Translations: every word on screen comes from a catalog key (see src/lib/i18n.ts), and every
+// Translations: every word on screen comes from a catalog key (see src/lib/i18n/index.ts), and every
 // key has its English and French text. Run with `npm test`; `npm run i18n` updates the catalogs.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-import type { ComposerData, ComposerLoad, ComposerOpen } from "@/lib/composer";
+import type { ComposerData, ComposerLoad, ComposerOpen } from "@/lib/compose";
 import { answer } from "../server";
 
 /* Specific answers for src/app/actions/composer.ts: a made-up message to write, new or a reply. */

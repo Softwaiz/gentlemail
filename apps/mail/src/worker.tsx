@@ -1,4 +1,4 @@
-import { contactHandler, contactsHandler, createContactHandler, deleteContactHandler, updateContactHandler } from "@/app/api-contacts";
+import { contactHandler, contactsHandler, createContactHandler, deleteContactHandler, updateContactHandler } from "@/app/api/contacts";
 import { exportListCsv } from "@/app/pages/lists/csv";
 import {
   deleteSubscriberHandler,
@@ -8,7 +8,7 @@ import {
   putSubscribersHandler,
   subscriberHandler,
   subscribersHandler,
-} from "@/app/api-lists";
+} from "@/app/api/lists";
 import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { layout, render, route } from "rwsdk/router";
@@ -34,7 +34,7 @@ import { DraftsPage } from "@/app/pages/drafts";
 import { ListPage, ListsPage } from "@/app/pages/lists";
 import { CampaignSettingsPage } from "@/app/pages/campaigns/settings";
 import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, subscribePost, unsubscribePost } from "@/app/pages/list-pages";
-import { purgeOldRequests } from "@/lib/list-pages";
+import { purgeOldRequests } from "@/lib/lists/pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
 import { sesHookHandler } from "@/app/ses-hook";
@@ -45,7 +45,7 @@ import { type User, getUserFromRequest } from "@/lib/auth";
 import { listMailboxesForUser } from "@/lib/db";
 import { handleInbound } from "@/lib/inbound";
 import { retryDueDeliveries } from "@/lib/webhooks";
-import { rearmCampaigns } from "@/lib/campaign-sender";
+import { rearmCampaigns } from "@/lib/campaigns/sender";
 import { purgeOldSpam } from "@/lib/spam";
 import { checkNewDomains } from "@/lib/senders";
 import type { Theme } from "@/lib/theme";
@@ -76,7 +76,7 @@ import { checkForUpdates } from "@/lib/updates";
 import { t } from "@lingui/core/macro";
 
 // The campaign sender (one Durable Object per campaign) is exported from the Worker's entry module.
-export { CampaignSender } from "@/lib/campaign-sender";
+export { CampaignSender } from "@/lib/campaigns/sender";
 
 export type AppContext = {
   user: User | null;
@@ -125,7 +125,7 @@ const app = defineApp([
   route("/raw/:id", [requireUser, rawHandler]),
   route("/signature-logo/:mailboxId", [requireUser, signatureLogoHandler]),
   route("/body/:id", [requireUser, bodyHandler]),
-  // Public API (API keys, no cookies). See src/app/api.ts.
+  // Public API (API keys, no cookies). See src/app/api/index.ts.
   route("/api/v1/send", { post: sendHandler }),
   route("/api/v1/mailboxes", { get: mailboxesHandler }),
   route("/api/v1/messages", { get: listHandler }),

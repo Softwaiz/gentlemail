@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
-import type { User } from "./auth";
-import { type Mailbox, type MessageRow, getHtmlBody, listAttachments, replyRecipients } from "./db";
-import { type DraftFile, draftFiles, getDraft, publicFile, threadDrafts } from "./drafts";
-import { replyIntro } from "./outbound";
-import { hasSignature, logoUrl, signatureLook } from "./signature";
-import { signatureBlock } from "./signature-html";
-import { formatAddr, htmlToText, textToHtml } from "./util";
+import type { User } from "../auth";
+import { type Mailbox, type MessageRow, getHtmlBody, listAttachments, replyRecipients } from "../db";
+import { type DraftFile, draftFiles, getDraft, publicFile, threadDrafts } from "../drafts";
+import { replyIntro } from "../outbound";
+import { hasSignature, logoUrl, signatureLook } from "../signature";
+import { signatureBlock } from "../signature/html";
+import { formatAddr, htmlToText, textToHtml } from "../util";
 
 /*
  * What a composer opens with, wherever it's drawn: the full page, a panel docked at the bottom

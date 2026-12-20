@@ -275,14 +275,15 @@ apps/mail/
     │   ├── headers.ts       security headers and CSP
     │   ├── http.ts          redirects, CSRF origin check, sign-in middleware
     │   ├── access.tsx       route middleware: admin only, mailbox access, 404 / 403
-    │   ├── api.ts           public REST API (/api/v1)
+    │   ├── api/             public REST API (/api/v1): index.ts, contacts.ts, lists.ts
     │   ├── actions/         server functions: serverAction (mutations), serverQuery (reads);
     │   │                    each checks access itself (guards.ts), whatever page it is posted to
     │   ├── pages/           pages (server components): a folder each when there are several files (campaigns/,
     │   │                    contacts/, admin/…): index.tsx loads, views.tsx draws (see Storybook)
     │   └── components/      UI, in a folder per area (campaigns/, contacts/, compose/, mail/…); ui/ holds the
     │                        shadcn components; *.stories.tsx beside what they show
-    └── lib/
+    ├── data/                database calls, a folder per area: query.ts reads, mutation.ts writes
+    └── lib/                 the rest, in a folder per area when it has several files (campaigns/, lists/, ses/…)
         ├── db.ts            row types and shared queries (mailbox access, attachments…)
         ├── auth.ts          PBKDF2 passwords, D1 sessions
         ├── inbound.ts       receive: parse → spam rules → D1/R2 → webhooks and notifications

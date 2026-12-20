@@ -8,7 +8,7 @@ import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
 import { Hint } from "@/app/components/ui/tooltip";
-import { type Condition, EMAIL, type Field, LANGUAGE, MAX_CONDITIONS, NO_VALUE, OPERATORS, type Operator, kindOf } from "@/lib/campaign-conditions";
+import { type Condition, EMAIL, type Field, LANGUAGE, MAX_CONDITIONS, NO_VALUE, OPERATORS, type Operator, kindOf } from "@/lib/campaigns/conditions";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
 

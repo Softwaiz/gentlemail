@@ -14,7 +14,7 @@ import { messageJson } from "@/lib/webhooks";
  *   GET  /api/v1/messages/:id         one message with text and HTML (scope: read)
  *   POST /api/v1/messages/:id         mark read/unread, archive, trash, star… (scope: organize)
  *   GET  /api/v1/attachments/:id      attachment bytes (scope: read)
- * Contacts are in src/app/api-contacts.ts, lists in src/app/api-lists.ts.
+ * Contacts are in src/app/api/contacts.ts, lists in src/app/api/lists.ts.
  *
  * A key's access is a set of grants (all mailboxes, a domain, a mailbox), each
  * with read, organize, send, contacts_read and/or contacts_write; every request is checked against the mailbox it touches.

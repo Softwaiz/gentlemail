@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createFromReadableStream, encodeReply } from 'react-server-dom-webpack/client.edge';
 import { BASE, q, sha256, startWorker } from './harness.mjs';
-import { parseCsv, csvRecord, CSV_EXPORT_MARKER, CSV_EXPORT_VERSION, deduplicateRows } from '../src/lib/list-csv.ts';
+import { parseCsv, csvRecord, CSV_EXPORT_MARKER, CSV_EXPORT_VERSION, deduplicateRows } from '../src/lib/lists/csv.ts';
 
 let mf, db, request;
 const ADMIN = 'csv-admin', CAMPAIGNER = 'csv-campaigner', MEMBER = 'csv-member';

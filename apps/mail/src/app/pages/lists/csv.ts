@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import type { RequestInfo } from 'rwsdk/worker';
 import { campaignsOnly } from '@/app/actions/guards';
 import { fieldsOf, getList, parseFields, type MemberRow } from '@/lib/lists';
-import { CSV_EXPORT_MARKER, CSV_EXPORT_VERSION, csvRecord } from '@/lib/list-csv';
+import { CSV_EXPORT_MARKER, CSV_EXPORT_VERSION, csvRecord } from '@/lib/lists/csv';
 
 /** A download checks access itself as well as at the route; keyset reads bound memory use. */
 export async function exportListCsv({ ctx, params, request }: RequestInfo) {

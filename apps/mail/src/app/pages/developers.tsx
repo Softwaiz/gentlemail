@@ -30,7 +30,7 @@ import { ConnectionCards } from "@/app/components/connections";
 import { EmptyState, NoKeyArt, NoWebhookArt } from "@/app/components/empty-state";
 import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";
 import type { Grant, ListGrant } from "@/lib/apikeys";
-import { AdminQuery } from "@/data/admin-query";
+import { AdminQuery } from "@/data/admin/query";
 import { formatDate } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { EVENTS, type WebhookRow, publicUrl } from "@/lib/webhooks";

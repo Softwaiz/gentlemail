@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { removeHeaderImageAction, uploadHeaderImageAction } from "@/app/actions/campaigns";
 import { ConfirmAction, FormError, useServerAction } from "@/app/components/action-form";
 import { Button } from "@/app/components/ui/button";
-import { headerImageUrl } from "@/lib/campaign-render";
+import { headerImageUrl } from "@/lib/campaigns/render";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
 

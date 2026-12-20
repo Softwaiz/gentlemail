@@ -8,7 +8,7 @@ import { FormError } from "@/app/components/action-form";
 import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/app/components/ui/dialog";
 import { Initials } from "@/app/components/ui/initials";
-import { CONTACT_FILE_BATCH, CONTACT_FILE_MAX, ContactFileError, type FilePerson, readContactFile } from "@/lib/contact-files";
+import { CONTACT_FILE_BATCH, CONTACT_FILE_MAX, ContactFileError, type FilePerson, readContactFile } from "@/lib/contacts/files";
 import { CONTACT_EMAILS_MAX } from "@/lib/contacts";
 import { initials } from "@/lib/util";
 import { cn } from "@/lib/utils";

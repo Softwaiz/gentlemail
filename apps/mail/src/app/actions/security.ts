@@ -6,8 +6,8 @@ import { type ActionResult, adminOnly, fail, ok, signedIn, signedInForMfaSetup, 
 import { appName } from "@/app/components/brand";
 import { clearMfa, formatSecret, newTotpSecret, otpauthUri, qrDataUrl, replaceRecoveryCodes, verifySecondFactor } from "@/lib/mfa";
 import { now } from "@/lib/util";
-import { AdminMutation } from "@/data/admin-mutation";
-import { AdminQuery } from "@/data/admin-query";
+import { AdminMutation } from "@/data/admin/mutation";
+import { AdminQuery } from "@/data/admin/query";
 import { t } from "@lingui/core/macro";
 
 /*

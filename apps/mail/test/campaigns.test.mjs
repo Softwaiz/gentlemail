@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { fill, headerImageUrl, renderCampaign, variablesIn, versionFor } from "../src/lib/campaign-render.ts";
-import { checkCampaignPace, checkPaceSettings, clampPace, effectivePace, readPaceSettings } from "../src/lib/campaign-pace.ts";
-import { countRecipients } from "../src/lib/campaign-recipients.ts";
+import { fill, headerImageUrl, renderCampaign, variablesIn, versionFor } from "../src/lib/campaigns/render.ts";
+import { checkCampaignPace, checkPaceSettings, clampPace, effectivePace, readPaceSettings } from "../src/lib/campaigns/pace.ts";
+import { countRecipients } from "../src/lib/campaigns/recipients.ts";
 
 let mf, db, request;
 const ADMIN = "session-campaigns-admin";

@@ -7,18 +7,18 @@ import { type Domain, type Mailbox, isDomainActive } from "@/lib/db";
 import { type DoNotSendReason, isBlocked } from "@/lib/do-not-send";
 import { isMfaRequired } from "@/lib/mfa";
 import { type MailboxSending, domainSender } from "@/lib/route";
-import type { FallbackReason } from "@/lib/send-errors";
+import type { FallbackReason } from "@/lib/send/errors";
 import { type Sender, type SenderRow, type SesEvents, readySesEvents, senderByEmail, sesEvents, toSender } from "@/lib/senders";
 import { type SesAccount, sesAccount, sesCredentials } from "@/lib/ses";
 import { type UpdateNews, isUpdateCheckOn, updateNews } from "@/lib/updates";
 import { domainOf } from "@/lib/util";
 import type { DeliveryRow, WebhookRow } from "@/lib/webhooks";
-import { exists, likeText, rows } from "./rows";
+import { exists, likeText, rows } from "../rows";
 
 /*
  * Everything only admins read from the database: the Admin section and Campaign settings. Their pages and actions read
  * through AdminQuery alone. What the rest of the app reads too (whether two-step is required, the SES account…) has its
- * SQL in src/lib/, and is called from here. Writes are in admin-mutation.ts.
+ * SQL in src/lib/, and is called from here. Writes are in mutation.ts.
  *
  * Nothing here checks access: the routes (requireAdmin) and each action (adminOnly) do, before calling it.
  * So never add "use server" to this file: browsers could then call these directly.

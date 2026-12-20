@@ -1,12 +1,12 @@
 import { env } from "cloudflare:workers";
-import type { FilePerson } from "@/lib/contact-files";
+import type { FilePerson } from "@/lib/contacts/files";
 import { CONTACT_EMAILS_MAX, searchName } from "@/lib/contacts";
 import { type Addr, newId, now } from "@/lib/util";
 
 /*
  * Everything written about contacts. Called only from server actions, which check that the person can open the mailbox,
  * check what was typed and choose the message shown. Nothing here does, so never add "use server" to this file: browsers
- * could then call these directly. Reads are in contact-query.ts.
+ * could then call these directly. Reads are in query.ts.
  */
 
 /** Who saves a contact: a person, or a program by the name of its API key. */

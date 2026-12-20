@@ -7,7 +7,7 @@ import { RecipientField } from "@/app/components/compose/recipient-field";
 import { RichEditor } from "@/app/components/editor";
 import { Badge } from "@/app/components/ui/badge";
 import { Checkbox } from "@/app/components/ui/checkbox";
-import type { ComposerData } from "@/lib/composer";
+import type { ComposerData } from "@/lib/compose";
 import { formatBytes } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";

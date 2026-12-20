@@ -2,8 +2,8 @@
 
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok } from "@/app/actions/guards";
-import { AdminMutation } from "@/data/admin-mutation";
-import { AdminQuery } from "@/data/admin-query";
+import { AdminMutation } from "@/data/admin/mutation";
+import { AdminQuery } from "@/data/admin/query";
 import { t } from "@lingui/core/macro";
 
 /** Closes the notice for the newest version, for this person. A newer one brings it back. */

@@ -2,7 +2,7 @@
 
 import { requestInfo, serverQuery } from "rwsdk/worker";
 import { signedIn } from "@/app/actions/guards";
-import { type ComposerLoad, type ComposerOpen, loadComposer } from "@/lib/composer";
+import { type ComposerLoad, type ComposerOpen, loadComposer } from "@/lib/compose";
 import { getMailboxForUser } from "@/lib/db";
 
 /**

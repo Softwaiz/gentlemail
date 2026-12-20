@@ -1,4 +1,4 @@
-import type { OpenClaim } from "./list-links";
+import type { OpenClaim } from "../lists/links";
 
 /*
  * Opens (PRD 16, item 28), off unless a campaign turns them on. Each email of such a campaign loads its header image,

@@ -29,7 +29,7 @@ import { type AdminMailboxTab, AdminMailboxTabs, MailboxAccessView, MailboxDetai
 import { NewMailbox } from "@/app/components/mailboxes/new";
 import { MailboxRouteSection } from "@/app/components/mailboxes/route";
 import { EmptyState, NoDomainArt, NoMailboxArt } from "@/app/components/empty-state";
-import { type AdminUser, AdminQuery } from "@/data/admin-query";
+import { type AdminUser, AdminQuery } from "@/data/admin/query";
 import { domainOf } from "@/lib/db";
 import { t } from "@lingui/core/macro";
 

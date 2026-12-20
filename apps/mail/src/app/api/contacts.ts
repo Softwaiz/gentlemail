@@ -1,6 +1,6 @@
 import { mailboxFor, readJson, withKey } from "@/app/api";
-import { type Author, type ContactFields, ContactMutation, ContactsChanged } from "@/data/contact-mutation";
-import { ContactQuery, type FullContact } from "@/data/contact-query";
+import { type Author, type ContactFields, ContactMutation, ContactsChanged } from "@/data/contacts/mutation";
+import { ContactQuery, type FullContact } from "@/data/contacts/query";
 import { type ApiAuth, type Scope, apiError, apiJson, can, mailboxesWith } from "@/lib/apikeys";
 import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE_MAX, CONTACT_PHONE_MAX } from "@/lib/contacts";
 import { isEmail } from "@/lib/util";

@@ -4,10 +4,10 @@ import { env } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, signedIn, signedInForMfaSetup, text } from "@/app/actions/guards";
 import { appName } from "@/app/components/brand";
-import { formatSecret, newTotpSecret, otpauthUri, qrDataUrl, replaceRecoveryCodes, verifySecondFactor } from "@/lib/mfa";
+import { clearMfa, formatSecret, newTotpSecret, otpauthUri, qrDataUrl, replaceRecoveryCodes, verifySecondFactor } from "@/lib/mfa";
 import { now } from "@/lib/util";
-import { endConnections } from "@/lib/apikeys";
-import { forgetAllDevices } from "@/lib/notifications";
+import { AdminMutation } from "@/data/admin-mutation";
+import { AdminQuery } from "@/data/admin-query";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -16,11 +16,6 @@ import { t } from "@lingui/core/macro";
  */
 
 const me = () => requestInfo.ctx.user!;
-
-const clearMfa = (userId: string) => [
-  env.DB.prepare("UPDATE users SET mfa_secret = NULL, mfa_enabled_at = NULL, mfa_last_step = NULL WHERE id = ?").bind(userId),
-  env.DB.prepare("DELETE FROM mfa_recovery_codes WHERE user_id = ?").bind(userId),
-];
 
 /** Step 1: a new secret, shown as a QR code and as text. Not active until a code from it is confirmed. */
 export const startMfaSetupAction = serverAction([
@@ -83,9 +78,7 @@ export const setRequireMfaAction = serverAction([
   async (_id: string, on: boolean): Promise<ActionResult> => {
     // Required at once for everyone, this admin included: without their own, they'd be locked out of the page they're on.
     if (on && !me().mfa) return fail(t({ id: "mfa.yours_first", message: "Set up two-step verification for yourself first, then require it for everyone." }));
-    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('require_mfa', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-      .bind(on ? "1" : "0")
-      .run();
+    await AdminMutation.setMfaRequired(on);
     return ok(
       on
         ? t({ id: "mfa.required_now_others", message: "Two-step verification is now required. People without it set it up the next time they open a page." })
@@ -99,10 +92,10 @@ export const resetUserMfaAction = serverAction([
   adminOnly,
   async (userId: string): Promise<ActionResult> => {
     if (userId === me().id) return fail(t({ id: "mfa.reset_self", message: "Use your own Security page to change your two-step verification." }));
-    const user = await env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(userId).first<{ name: string }>();
+    const user = await AdminQuery.user(userId);
     if (!user) return fail(t({ id: "errors.user_gone", message: "This user no longer exists." }));
-    await env.DB.batch([...clearMfa(userId), env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId), ...endConnections(userId)]);
-    await forgetAllDevices(userId);
+    await AdminMutation.resetUserMfa(userId);
+    await AdminMutation.forgetUserDevices(userId);
     return ok(
       t({
         id: "mfa.reset_done",

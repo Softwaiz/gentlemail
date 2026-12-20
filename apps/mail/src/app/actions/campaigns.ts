@@ -3,6 +3,7 @@
 import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, adminOnly, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
+import { AdminMutation } from "@/data/admin-mutation";
 import { checkCampaignPace, checkPaceSettings } from "@/lib/campaign-pace";
 import { readConditions } from "@/lib/campaign-conditions";
 import { type PreviewPerson, countRecipients, personOption, someRecipients } from "@/lib/campaign-recipients";
@@ -19,7 +20,6 @@ import {
   isEditable,
   maySendFrom,
   saveCampaign,
-  saveCampaignSettings,
   setHeaderImage,
 } from "@/lib/campaigns";
 import { COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
@@ -326,7 +326,7 @@ export const saveCampaignSettingsAction = serverAction([
       );
     }
     const language = text(form, "language");
-    await saveCampaignSettings({
+    await AdminMutation.saveCampaignSettings({
       postalAddress: String(form.get("postal_address") ?? "").trim().replace(/\r\n/g, "\n").slice(0, 500),
       pace: checked.settings,
       language: isLocale(language) ? language : "en",

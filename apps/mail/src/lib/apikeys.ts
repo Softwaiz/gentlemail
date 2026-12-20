@@ -1,7 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { sha256 } from "./auth";
 import { ACCESS_PREFIX } from "./token-prefixes";
-import { b64url, domainOf, json, newId, now } from "./util";
+import { domainOf, json, now } from "./util";
 
 /*
  * API keys. A key holds grants; each grant gives read, organize and/or send
@@ -104,7 +104,8 @@ export async function listGrantsFromForm(form: FormData): Promise<ListGrant[]> {
   return grants;
 }
 
-const listGrantStatements = (keyId: string, grants: ListGrant[]) => [
+/** Replaces a key's Lists grants (statements for a batch). */
+export const listGrantStatements = (keyId: string, grants: ListGrant[]) => [
   env.DB.prepare("DELETE FROM api_key_list_grants WHERE key_id = ?").bind(keyId),
   ...grants.map((g) =>
     env.DB.prepare("INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) VALUES (?, ?, ?, ?)").bind(keyId, g.list_id, g.can_read, g.can_write),
@@ -126,34 +127,6 @@ export async function listActiveListGrants(kind: "keys" | "connections" = "keys"
     .bind(...(userId ? [userId] : []))
     .all<ListGrant & { key_id: string }>();
   return results;
-}
-
-/** Creates a key and returns the plain value. It is shown once and only its hash is stored. */
-export async function createApiKey(input: { name: string; grants: Grant[]; listGrants?: ListGrant[]; userId: string }) {
-  const key = `gm_${b64url(crypto.getRandomValues(new Uint8Array(32)))}`;
-  const id = newId();
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO api_keys (id, name, prefix, key_hash, mailbox_id, scopes, created_by, created_at)
-       VALUES (?, ?, ?, ?, NULL, '', ?, ?)`,
-    ).bind(id, input.name, key.slice(0, 10), await sha256(key), input.userId, now()),
-    ...grantStatements(id, input.grants),
-    ...listGrantStatements(id, input.listGrants ?? []),
-  ]);
-  return { id, key };
-}
-
-/**
- * Replaces a key's grants; the key itself is unchanged. Also clears the legacy
- * api_keys.mailbox_id, whose ON DELETE CASCADE would otherwise delete the key
- * along with that mailbox.
- */
-export async function setApiKeyGrants(keyId: string, grants: Grant[], listGrants?: ListGrant[]) {
-  await env.DB.batch([
-    env.DB.prepare("UPDATE api_keys SET mailbox_id = NULL WHERE id = ?").bind(keyId),
-    ...grantStatements(keyId, grants),
-    ...(listGrants ? listGrantStatements(keyId, listGrants) : []),
-  ]);
 }
 
 /** Grants of every live key, or of every live assistant connection, or of one person's (one query, however many). */

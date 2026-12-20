@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { Plus } from "lucide-react";
 import type { RequestInfo } from "rwsdk/worker";
 import {
@@ -9,8 +8,6 @@ import {
 } from "@/app/actions/admin";
 import { ActionSwitch, ConfirmAction, FormDialog } from "@/app/components/action-form";
 import { resetUserMfaAction, setRequireMfaAction } from "@/app/actions/security";
-import { isMfaRequired } from "@/lib/mfa";
-import { isUpdateCheckOn } from "@/lib/updates";
 import { UpdateCheck } from "@/app/components/update-check";
 import { FormSelect } from "@/app/components/form-select";
 import { cn } from "@/lib/utils";
@@ -23,19 +20,17 @@ import { Input } from "@/app/components/ui/input";
 import { PasswordInput } from "@/app/components/password-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { missing } from "@/app/pages/errors";
-import { DomainsGrid, listDomainsWithCounts } from "@/app/pages/domains";
+import { DomainsGrid } from "@/app/pages/domains";
 import { AdminTabs, adminSub, adminTabs } from "@/app/pages/developers";
 import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";
 import { CheckList } from "@/app/components/check-list";
-import { type AdminMailboxTab, AdminMailboxTabs, MailboxAccessView, MailboxDetailsView, MailboxSignatureView, type MailboxUser } from "@/app/pages/admin-mailbox-views";
+import { type AdminMailboxTab, AdminMailboxTabs, MailboxAccessView, MailboxDetailsView, MailboxSignatureView } from "@/app/pages/admin-mailbox-views";
 import { NewMailbox } from "@/app/components/new-mailbox";
 import { MailboxRouteSection } from "@/app/components/mailbox-route";
 import { EmptyState, NoDomainArt, NoMailboxArt } from "@/app/components/empty-state";
-import { type Mailbox, domainOf } from "@/lib/db";
-import { mailboxSending, sesFallbacks, sesReadiness } from "@/lib/route";
+import { type AdminUser, AdminQuery } from "@/data/admin-query";
+import { domainOf } from "@/lib/db";
 import { t } from "@lingui/core/macro";
-
-type UserRow = { id: string; email: string; name: string; role: string; created_at: number; mfa_enabled_at: number | null; can_campaign: number };
 
 /** Called while rendering, so the names are in the reader's language. */
 const roles = () => [
@@ -50,28 +45,22 @@ export type AdminSection = "domains" | "users" | "mailboxes" | "updates";
 
 export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "domains") {
   const user = ctx.user!;
-  const [{ results: mailboxes }, { results: users }, { results: members }, domains, mfaRequired, updateCheck, { tabs }, ses] = await Promise.all([
-    env.DB.prepare(
-      `SELECT m.*,
-        (SELECT COUNT(*) FROM messages x WHERE x.mailbox_id = m.id) AS total,
-        (SELECT GROUP_CONCAT(u.name, ', ') FROM mailbox_members mm JOIN users u ON u.id = mm.user_id WHERE mm.mailbox_id = m.id) AS member_names,
-        (SELECT MAX(s.status = 'verified') FROM senders s WHERE s.domain = substr(m.address, instr(m.address, '@') + 1) COLLATE NOCASE) AS ses_ready
-       FROM mailboxes m ORDER BY m.address`,
-    ).all<Mailbox & { total: number; member_names: string | null; ses_ready: number | null }>(),
-    env.DB.prepare("SELECT id, email, name, role, created_at, mfa_enabled_at, can_campaign FROM users ORDER BY created_at").all<UserRow>(),
-    env.DB.prepare("SELECT mailbox_id, user_id FROM mailbox_members").all<{ mailbox_id: string; user_id: string }>(),
-    listDomainsWithCounts(),
-    isMfaRequired(),
-    isUpdateCheckOn(),
+  const [mailboxes, users, members, domains, mfaRequired, updateCheck, { tabs }, ses] = await Promise.all([
+    AdminQuery.mailboxes(),
+    AdminQuery.users(),
+    AdminQuery.memberships(),
+    AdminQuery.domains(),
+    AdminQuery.isMfaRequired(),
+    AdminQuery.isUpdateCheckOn(),
     adminTabs(section),
-    sesReadiness(),
+    AdminQuery.sesReadiness(),
   ]);
   const usable = domains.filter((d) => d.active);
   const memberUsers = users.filter((u) => u.role !== "admin");
   const mailboxItems = mailboxes.map((m) => ({ value: m.id, label: m.address, sub: m.display_name }));
   const accessOf = (uid: string) => new Set(members.filter((x) => x.user_id === uid).map((x) => x.mailbox_id));
 
-  const userFields = (u?: UserRow) => (
+  const userFields = (u?: AdminUser) => (
     <>
       {u && <input type="hidden" name="id" value={u.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -379,38 +368,23 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
 /** A mailbox's page in Admin, a tab at a time, each its own address. The open tab loads only what it shows. */
 export async function AdminMailboxPage(ri: RequestInfo, tab: AdminMailboxTab) {
   const { params, ctx } = ri;
-  const mailbox = await env.DB.prepare("SELECT * FROM mailboxes WHERE id = ?").bind(params.id).first<Mailbox>();
+  const mailbox = await AdminQuery.mailbox(params.id);
   if (!mailbox) return missing(ri, "mailbox");
-  const name = domainOf(mailbox.address);
   const [domain, members] = await Promise.all([
-    env.DB.prepare("SELECT id FROM domains WHERE name = ?").bind(name).first<{ id: string }>(),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM mailbox_members mm JOIN users u ON u.id = mm.user_id WHERE mm.mailbox_id = ? AND u.role != 'admin'").bind(mailbox.id).first<{ n: number }>(),
+    AdminQuery.mailboxDomain(mailbox),
+    AdminQuery.mailboxMemberCount(mailbox.id),
   ]);
 
   let body: React.ReactNode;
   if (tab === "signature") {
     body = <MailboxSignatureView id={mailbox.id} look={signatureLook(mailbox, logoUrl(mailbox))} />;
   } else if (tab === "access") {
-    const { results: users } = await env.DB.prepare(
-      `SELECT u.id, u.name, u.email, u.role,
-         EXISTS(SELECT 1 FROM mailbox_members mm WHERE mm.user_id = u.id AND mm.mailbox_id = ?) AS member
-       FROM users u ORDER BY u.name`,
-    )
-      .bind(mailbox.id)
-      .all<MailboxUser>();
-    body = <MailboxAccessView id={mailbox.id} users={users} />;
+    body = <MailboxAccessView id={mailbox.id} users={await AdminQuery.mailboxUsers(mailbox.id)} />;
   } else if (tab === "sending") {
-    const [sending, fallbacks] = await Promise.all([mailboxSending(mailbox), sesFallbacks(mailbox.id)]);
+    const [sending, fallbacks] = await Promise.all([AdminQuery.mailboxSending(mailbox), AdminQuery.sesFallbacks(mailbox.id)]);
     body = <MailboxRouteSection sending={sending} fallbacks={fallbacks} />;
   } else {
-    const sender = await env.DB.prepare(
-      `SELECT (SELECT COUNT(*) FROM lists l WHERE l.sender_id = s.id)
-         + (SELECT COUNT(*) FROM campaigns c WHERE c.sender_id = s.id AND c.status NOT IN ('done', 'cancelled')) AS uses,
-         s.identity_created = 1 AND NOT EXISTS (SELECT 1 FROM senders o WHERE o.domain = s.domain AND o.id != s.id) AS last
-       FROM senders s WHERE s.email = ?`,
-    )
-      .bind(mailbox.address.toLowerCase())
-      .first<{ uses: number; last: number }>();
+    const sender = await AdminQuery.mailboxSender(mailbox.address);
     body = (
       <MailboxDetailsView
         id={mailbox.id}
@@ -427,14 +401,14 @@ export async function AdminMailboxPage(ri: RequestInfo, tab: AdminMailboxTab) {
       <PageHeader title={mailbox.display_name} back={{ href: "/admin/mailboxes", label: t({ id: "admin.mailboxes", message: "Mailboxes" }) }} sub={mailbox.address}>
         {domain && (
           <Button variant="outline" asChild>
-            <a href={`/admin/domains/${domain.id}`}>{name}</a>
+            <a href={`/admin/domains/${domain.id}`}>{domainOf(mailbox.address)}</a>
           </Button>
         )}
         <Button variant="outline" asChild>
           <a href={`/mb/${mailbox.id}/inbox`}>{t({ id: "admin.open_inbox", message: "Open inbox" })}</a>
         </Button>
       </PageHeader>
-      <AdminMailboxTabs id={mailbox.id} tab={tab} members={members!.n} />
+      <AdminMailboxTabs id={mailbox.id} tab={tab} members={members} />
       <div className="max-w-3xl">{body}</div>
     </Shell>
   );

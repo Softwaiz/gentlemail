@@ -89,10 +89,6 @@ export async function closeUpdateNews(userId: string, version: string): Promise<
 
 export const forgetUpdateNews = (userId: string) => env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(laterKey(userId));
 
-export async function isUpdateCheckOn(): Promise<boolean> {
-  return (await read("update_check")).get("update_check") !== "0";
-}
-
 export async function setUpdateCheck(on: boolean): Promise<void> {
   await save("update_check", on ? "1" : "0").run();
   if (on) await checkForUpdates({ force: true });

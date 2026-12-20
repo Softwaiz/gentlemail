@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Info, RefreshCw } from "lucide-react";
+import { Info, RefreshCw } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { checkMailboxSending, setMailboxRoute } from "@/app/actions/admin";
@@ -8,6 +8,7 @@ import { FormError, useServerAction } from "@/app/components/action-form";
 import { DnsRecords } from "@/app/components/dns-records";
 import { Alert, AlertDescription, AlertTitle } from "@/app/components/ui/alert";
 import { Button } from "@/app/components/ui/button";
+import { Choice } from "@/app/components/ui/choice";
 import type { MailboxSending } from "@/lib/route";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
@@ -53,6 +54,7 @@ export function RouteChoice({
       <fieldset className="grid gap-2 sm:grid-cols-2">
         <legend className="mb-1.5 text-sm font-medium">{t({ id: "route.sends_through", message: "Sends through" })}</legend>
         <Choice
+          group="send_via"
           value="ses"
           picked={via === "ses"}
           onPick={onPick}
@@ -67,6 +69,7 @@ export function RouteChoice({
           }
         />
         <Choice
+          group="send_via"
           value="cloudflare"
           picked={via === "cloudflare"}
           onPick={onPick}
@@ -161,26 +164,5 @@ export function SendingSetup({ sending }: { sending: MailboxSending }) {
         )}
       </AnimatePresence>
     </div>
-  );
-}
-
-function Choice({ value, picked, onPick, disabled, name, hint }: { value: Via; picked: boolean; onPick: (v: Via) => void; disabled?: boolean; name: string; hint: string }) {
-  return (
-    <label
-      className={cn(
-        "relative flex items-start gap-3 rounded-xl bg-foreground/4 p-3.5 text-sm transition-[background-color,box-shadow] duration-150 has-focus-visible:ring-2 has-focus-visible:ring-violet",
-        picked && "bg-foreground/8 shadow-[inset_0_0_0_2px_var(--color-foreground)]",
-        disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer hover:bg-foreground/8",
-      )}
-    >
-      <input type="radio" name="send_via" value={value} checked={picked} disabled={disabled} onChange={() => onPick(value)} className="sr-only" aria-label={name} />
-      <span aria-hidden="true" className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full transition-colors duration-150", picked ? "bg-lime text-lime-ink" : "bg-foreground/12")}>
-        {picked && <Check className="size-3.5" strokeWidth={3} />}
-      </span>
-      <span className="min-w-0">
-        <span className="block font-semibold">{name}</span>
-        <span className="mt-0.5 block text-[13px] text-muted-foreground">{hint}</span>
-      </span>
-    </label>
   );
 }

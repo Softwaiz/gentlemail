@@ -61,10 +61,10 @@ export default defineConfig({
       lastUpdated: true,
       sidebar: [
         { label: "Start here", items: ["index", "deploy", "updating"] },
-        { label: "Using GentleMail", items: ["guides/drafts", "guides/notifications", "guides/signatures", "guides/lists", "guides/subscribe-pages", "guides/campaigns", "guides/sending", "guides/two-step", "guides/spam", "guides/languages", "mcp"] },
+        { label: "Using GentleMail", items: ["guides/drafts", "guides/contacts", "guides/notifications", "guides/signatures", "guides/lists", "guides/subscribe-pages", "guides/campaigns", "guides/sending", "guides/two-step", "guides/spam", "guides/languages", "mcp"] },
         {
           label: "API",
-          items: ["api", "sdk", { label: "SDK changelog", link: "/sdk/changelog/" }, "api/keys", "api/send", "api/read", "api/lists", "api/errors"],
+          items: ["api", "sdk", { label: "SDK changelog", link: "/sdk/changelog/" }, "api/keys", "api/send", "api/read", "api/contacts", "api/lists", "api/errors"],
         },
         { label: "Webhooks", items: ["webhooks", "webhooks/verify", "webhooks/recipes"] },
         { label: "Changelog", link: "/changelog/" },

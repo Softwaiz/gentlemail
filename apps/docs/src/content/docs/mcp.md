@@ -23,7 +23,7 @@ You also find it under **Security** in the webmail, in **Connected assistants**.
 
 ## Connect
 
-The assistant opens a GentleMail page. You sign in as usual, with two-step verification if it's on. You then tick what the assistant may **Read**, **Organize** (mark and move messages) and **Send**, mailbox by mailbox, and click **Allow**. If you may manage [lists](/docs/guides/lists/), you can also give it **Read** and **Write** on all lists or some. No key to copy: the assistant keeps its own sign-in and renews it by itself.
+The assistant opens a GentleMail page. You sign in as usual, with two-step verification if it's on. You then tick what the assistant may **Read**, **Organize** (mark and move messages) and **Send**, and whether it may **See** and **Edit contacts**, mailbox by mailbox, and click **Allow**. If you may manage [lists](/docs/guides/lists/), you can also give it **Read** and **Write** on all lists or some. No key to copy: the assistant keeps its own sign-in and renews it by itself.
 
 - **Claude (claude.ai, desktop and mobile):** on claude.ai, Settings → Connectors → **Add custom connector**, paste the address, then **Connect**. The connector then shows up in the desktop and mobile apps too.
 - **Claude Code:** run the command below, then `/mcp` in Claude Code and choose **Authenticate**.
@@ -47,21 +47,25 @@ Ask in your own words; the assistant picks the tools. For example:
 - "Move that message to spam."
 - "Send an email from hello@ to anna@example.com thanking her for the call, signed with my signature."
 - "How many people are on the product updates list? Who joined this week?"
+- "What's Ada Lopez's address? Write to her that the invoice is paid."
+- "Save the person who wrote this email in support@'s contacts."
 - "Anna from the call asked to get our newsletter: add anna@example.com to Product updates."
 
-When it's about to send, the assistant shows you the message and waits for your go-ahead. On a mailbox it may only read, it can't send, mark or move anything: tick **Organize** for the last three examples.
+When it's about to send, the assistant shows you the message and waits for your go-ahead. On a mailbox it may only read, it can't send, mark or move anything: tick **Organize** for that.
 
 ## What it can do
 
 | Tool | Needs | What it does |
 |---|---|---|
-| `list_mailboxes` | | The mailboxes it may use, and whether it may read, organize and send on each. |
+| `list_mailboxes` | | The mailboxes it may use, and what it may do on each. |
 | `search_messages` | Read | Lists a folder or searches subject, sender, recipients and text. A search covers every folder but spam and trash, unless the assistant names a folder. |
 | `get_message` | Read | One message as text, with recipients and attachment names. |
 | `get_thread` | Read | A conversation, oldest first. Past 25 messages, it gives the first one and the newest 24, and says how many it left out in between. |
 | `update_message` | Organize | Marks read or unread, stars, moves to inbox, archive, spam or trash. |
 | `send_email` | Send | Sends a new message from a mailbox. |
 | `reply` | Read and Send | Replies in the conversation, quoting the original, optionally to everyone. |
+| `find_contacts` | See contacts | The people saved as [contacts](/docs/guides/contacts/), searched by name, company or address. |
+| `add_contact` | Edit contacts | Saves someone in a mailbox's contacts, after showing you who. It can't change or delete one. |
 | `list_lists` | Lists: Read | The lists it may read, with how many people are subscribed, waiting, unsubscribed and bounced. |
 | `find_subscribers` | Lists: Read | The people on a list, searched by email or name, or by status. |
 | `add_subscriber` | Lists: Write | Adds someone who agreed to receive a list, or updates them. Someone who unsubscribed stays off it. Without Lists: Read, the answer shows only what it sent, never what the list already knows about the person. People it adds show the source `api`, as for an API key. |

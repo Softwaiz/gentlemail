@@ -22,7 +22,7 @@ export function AuthorizeView({ clientName, userEmail, targets, allowAll, lists,
         {shareableMail ? (
           <Trans id="oauth.intro">
             An app that calls itself <span className={strong}>“{clientName}”</span> wants to use mail as{" "}
-            <span className={strong}>{userEmail}</span>. Choose what it may read, organize and send. You can disconnect it at any time
+            <span className={strong}>{userEmail}</span>. Choose what it may do in each mailbox. You can disconnect it at any time
             under Security.
           </Trans>
         ) : (

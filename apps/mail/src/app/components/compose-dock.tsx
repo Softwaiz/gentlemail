@@ -6,6 +6,7 @@ import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useRedu
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { navigate } from "rwsdk/client";
 import { toast } from "sonner";
+import { offerToSave } from "@/app/components/save-recipients";
 import { openComposer } from "@/app/actions/composer";
 import type { ComposerApi, SaveState } from "@/app/components/compose-form";
 import { SaveStatus } from "@/app/components/compose-form";
@@ -416,6 +417,7 @@ function Panel({ panel, userId }: { panel: DockPanel; userId: string }) {
                     dock.remove(panel.key);
                     toast.success(r.message ?? t({ id: "done.sent", message: "Message sent." }), {
                       id: panel.key,
+                      ...offerToSave(r.unsaved),
                       action: r.redirect ? { label: t({ id: "dock.view", message: "View message" }), onClick: () => navigate(r.redirect!) } : undefined,
                     });
                   },

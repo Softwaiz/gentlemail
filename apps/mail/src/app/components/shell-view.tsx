@@ -1,4 +1,4 @@
-import { Archive, FileText, Megaphone, Inbox, Newspaper, OctagonAlert, PenLine, Send, Settings, Shield, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Archive, ContactRound, FileText, Megaphone, Inbox, Newspaper, OctagonAlert, PenLine, Send, Settings, Shield, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { UpdateNews } from "@/lib/updates";
 import { FOLDERS, type Folder, type SwitcherGroup, folderName } from "@/lib/db";
@@ -12,6 +12,7 @@ import { SidebarNav } from "./mobile-nav";
 import { buttonVariants } from "./ui/button";
 import { CountBadge } from "./ui/count-badge";
 import { IconButton } from "./ui/icon-button";
+import { SaveRecipients } from "./save-recipients";
 import { Toaster } from "./ui/sonner";
 import { UpdateNotice } from "./update-notice";
 import { UserMenu } from "./user-menu";
@@ -32,7 +33,7 @@ export type ShellViewProps = {
   unread?: Partial<Record<Folder, number>>;
   /** This person's drafts in the open mailbox. */
   drafts?: number;
-  /** The selected sidebar item: a folder, "settings", "lists", "campaigns", "campaign-settings", "admin" (also API keys and webhooks), "security" or "notifications". */
+  /** The selected sidebar item: a folder, "contacts", "settings", "lists", "campaigns", "campaign-settings", "admin" (also API keys and webhooks), "security" or "notifications". */
   folder?: string;
   flash?: { msg?: string | null; err?: string | null };
   /** A newer GentleMail, for admins. */
@@ -176,6 +177,12 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
                   ),
                 ])}
               </nav>
+              {/* The mailbox's too, but people and not mail: set apart from the folders. */}
+              <nav aria-label={t({ id: "shell.contacts", message: "Contacts" })} className="mt-3 flex flex-col gap-0.5">
+                <NavItem href={`/mb/${current.id}/contacts`} active={folder === "contacts"} icon={ContactRound} i={3 + FOLDERS.length}>
+                  {t({ id: "shell.contacts", message: "Contacts" })}
+                </NavItem>
+              </nav>
             </>
           )}
           {all.length === 0 && <p className="px-3 text-xs text-sidebar-muted">{t({ id: "shell.no_mailboxes", message: "No mailboxes yet." })}</p>}
@@ -265,6 +272,8 @@ export function ShellView({ user, groups, mailboxId, unread = {}, drafts = 0, fo
       <PushSync unread={all.reduce((n, m) => n + (m.unread || 0), 0)} appName={appName()} />
       {/* At the top: the bottom of the screen is where messages are written. */}
       <Toaster position="top-center" />
+      {/* Opens where that message was, for the people just written to. */}
+      <SaveRecipients />
     </div>
   );
 }

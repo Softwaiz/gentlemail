@@ -1,3 +1,4 @@
+import { contactHandler, contactsHandler, createContactHandler, deleteContactHandler, updateContactHandler } from "@/app/api-contacts";
 import { exportListCsv } from "@/app/pages/list-csv";
 import {
   deleteSubscriberHandler,
@@ -19,7 +20,7 @@ import { chooseLocale, createI18n, followRequestI18n, isLocale, localeCookie, lo
 import { Document } from "@/app/document";
 import { setCommonHeaders } from "@/app/headers";
 import { checkOrigin, cors, redirect, requireSignedIn, requireUser } from "@/app/http";
-import { pageNotFound, requireAdmin, requireCampaigns, requireFolder, requireMailbox, requireRecord, requireThread } from "@/app/access";
+import { pageNotFound, requireAdmin, requireCampaigns, requireContact, requireFolder, requireMailbox, requireRecord, requireThread } from "@/app/access";
 import { AdminMailboxPage, AdminPage } from "@/app/pages/admin";
 import { AdminDomainPage } from "@/app/pages/domains";
 import { Button } from "@/app/components/ui/button";
@@ -27,6 +28,8 @@ import { SignOutForm } from "@/app/components/push";
 import { AuthCard, LoginPage, LoginVerifyPage, SetupPage, loginAction, loginVerifyAction, logoutAction, setupAction } from "@/app/pages/auth";
 import { SecurityPage } from "@/app/pages/security";
 import { ComposePage, SettingsPage } from "@/app/pages/compose";
+import { ContactPage, ContactsLayout, ContactsPage } from "@/app/pages/contacts";
+import { exportContacts } from "@/app/pages/contacts-export";
 import { DraftsPage } from "@/app/pages/drafts";
 import { ListPage, ListsPage } from "@/app/pages/lists";
 import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
@@ -116,6 +119,8 @@ const app = defineApp([
   // The web app manifest (install on a phone or computer; notifications on an iPhone need it).
   route("/manifest.webmanifest", { get: manifestHandler }),
   route("/attachments/:id", [requireUser, attachmentHandler]),
+  route("/mb/:mailboxId/contacts/export.csv", [requireUser, requireMailbox, exportContacts("csv")]),
+  route("/mb/:mailboxId/contacts/export.vcf", [requireUser, requireMailbox, exportContacts("vcf")]),
   route("/lists/:id/export.csv", [requireUser, requireCampaigns, exportListCsv]),
   route("/raw/:id", [requireUser, rawHandler]),
   route("/signature-logo/:mailboxId", [requireUser, signatureLogoHandler]),
@@ -126,6 +131,8 @@ const app = defineApp([
   route("/api/v1/messages", { get: listHandler }),
   route("/api/v1/messages/:id", { get: messageHandler, post: messageActionHandler }),
   route("/api/v1/attachments/:id", { get: attachmentApiHandler }),
+  route("/api/v1/contacts", { get: contactsHandler, post: createContactHandler }),
+  route("/api/v1/contacts/:id", { get: contactHandler, patch: updateContactHandler, delete: deleteContactHandler }),
   route("/api/v1/lists", { get: listsHandler }),
   route("/api/v1/lists/:id", { get: listApiHandler }),
   route("/api/v1/lists/:id/subscribers", { get: subscribersHandler, put: putSubscribersHandler }),
@@ -206,6 +213,10 @@ const app = defineApp([
     route("/mb/:mailboxId/settings/blocked", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "blocked")]),
     route("/mb/:mailboxId/settings/trusted", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "trusted")]),
     route("/mb/:mailboxId/drafts", [requireUser, requireMailbox, DraftsPage]),
+    layout(ContactsLayout, [
+      route("/mb/:mailboxId/contacts", [requireUser, requireMailbox, ContactsPage]),
+      route("/mb/:mailboxId/contacts/:contactId", [requireUser, requireMailbox, requireContact, ContactPage]),
+    ]),
     // The list and the open email share a layout, so the list stays while emails open beside it.
     layout(MailLayout, [
       route("/mb/:mailboxId/thread/:threadId", [requireUser, requireMailbox, requireThread, ThreadPage]),

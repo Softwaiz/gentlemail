@@ -1,3 +1,4 @@
+import { isEmail } from "./email.ts";
 import { readerZone } from "./timezone";
 import { t } from "@lingui/core/macro";
 import { i18n } from "@/lib/i18n";
@@ -81,8 +82,7 @@ export function parseAddressList(input: string): Addr[] {
     });
 }
 
-const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
-export const isEmail = (s: string) => EMAIL_RE.test(s);
+export { isEmail };
 
 export const formatAddr = (a: Addr) => (a.name ? `${a.name} <${a.address}>` : a.address);
 

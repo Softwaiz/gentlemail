@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { sha256 } from "./auth";
-import { CONNECTION_USABLE_SQL, type Grant, type ListGrant } from "./apikeys";
+import { CONNECTION_USABLE_SQL, GRANT_COLUMNS, type Grant, type ListGrant, SCOPES, grantBits } from "./apikeys";
 import { ACCESS_PREFIX, CODE_PREFIX, REFRESH_PREFIX } from "./token-prefixes";
 import { b64url, newId, now } from "./util";
 
@@ -263,10 +263,9 @@ export async function exchangeCode(client: OAuthClient, form: FormData): Promise
     ).bind(newId(), client.name, row.user_id, t, client.id, codeId),
     env.DB.prepare(`DELETE FROM api_key_grants WHERE key_id = ${keyOf} AND ${codeLive}`).bind(...of, codeId),
     ...grants.map((g) =>
-      // `?? 0`: a sign-in started before organize existed has no such field.
       env.DB.prepare(
-        `INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize, can_send) SELECT ${keyOf}, ?, ?, ?, ?, ? WHERE ${codeLive}`,
-      ).bind(...of, g.target_type, g.target_id, g.can_read, g.can_organize ?? 0, g.can_send, codeId),
+        `INSERT INTO api_key_grants (key_id, target_type, target_id, ${GRANT_COLUMNS}) SELECT ${keyOf}, ?, ?, ${SCOPES.map(() => "?").join(", ")} WHERE ${codeLive}`,
+      ).bind(...of, g.target_type, g.target_id, ...grantBits(g), codeId),
     ),
     env.DB.prepare(`DELETE FROM api_key_list_grants WHERE key_id = ${keyOf} AND ${codeLive}`).bind(...of, codeId),
     ...listGrants.map((g) =>

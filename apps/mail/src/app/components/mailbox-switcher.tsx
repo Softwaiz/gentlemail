@@ -17,7 +17,7 @@ import { plural, t } from "@lingui/core/macro";
 
 type Current = { id: string; address: string; name: string };
 
-const FOLDERS = ["inbox", "sent", "archive", "spam", "trash", "drafts", "settings"];
+const FOLDERS = ["inbox", "sent", "archive", "spam", "trash", "drafts", "contacts", "settings"];
 /** What cmdk matches a search on, and knows a row by. */
 const valueOf = (m: { address: string; name: string }) => `${m.address} ${m.name}`.toLowerCase();
 

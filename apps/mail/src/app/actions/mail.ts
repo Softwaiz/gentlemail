@@ -3,6 +3,8 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
+import { ContactMutation } from "@/data/contact-mutation";
+import { ContactQuery } from "@/data/contact-query";
 import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
 import { type MessageRow, deleteMessageForever, getMailboxForUser, isFolder } from "@/lib/db";
 import { SendError, sendMail } from "@/lib/outbound";
@@ -10,7 +12,7 @@ import { deleteStored, draftFiles, draftFilesForSending, getDraft } from "@/lib/
 import { readSignature } from "@/lib/signature";
 import { signatureProblemText } from "@/app/actions/signature-errors";
 import { learnFrom } from "@/lib/spam";
-import { byteLength, chunks, isEmail, parseAddressList } from "@/lib/util";
+import { type Addr, byteLength, chunks, isEmail, parseAddressList } from "@/lib/util";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
 import { i18n } from "@/lib/i18n";
@@ -141,7 +143,7 @@ export const markThreadRead = serverAction([
 
 export const sendMessage = serverAction([
   signedIn,
-  async (form: FormData): Promise<ActionResult> => {
+  async (form: FormData): Promise<ActionResult<{ mailboxId: string; people: Addr[] }>> => {
     const mailbox = await mailboxFor(text(form, "mailbox_id"));
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
     if (!mailbox.active) return fail(t({ id: "errors.mailbox_off", message: "This mailbox is turned off, so it can't send." }));
@@ -213,16 +215,22 @@ export const sendMessage = serverAction([
         files,
         original,
         mode,
-        alsoRun: draft ? [env.DB.prepare("DELETE FROM drafts WHERE id = ?").bind(draft.id)] : [],
+        alsoRun: [
+          ContactMutation.rememberRecipients(mailbox.id, [...to, ...cc, ...bcc]),
+          ...(draft ? [env.DB.prepare("DELETE FROM drafts WHERE id = ?").bind(draft.id)] : []),
+        ],
       });
     } catch (e) {
       return fail(e instanceof SendError ? sendErrorText(e) : t({ id: "errors.send_failed", message: "Sending failed. Try again in a moment." }));
     }
     if (stored.length) waitUntil(deleteStored(stored.map((f) => f.r2_key)));
+    // Sent whatever happens here: not knowing who is saved only means not offering to save them.
+    const people = await ContactQuery.unsaved(requestInfo.ctx.user!, mailbox, [...to, ...cc, ...bcc]).catch(() => []);
+    const data = people.length ? { mailboxId: mailbox.id, people } : undefined;
     if (original && mode === "reply") {
-      return ok(t({ id: "done.reply_sent", message: "Reply sent." }), { redirect: `/mb/${mailbox.id}/thread/${original.thread_id}?f=${original.folder}` });
+      return ok(t({ id: "done.reply_sent", message: "Reply sent." }), { redirect: `/mb/${mailbox.id}/thread/${original.thread_id}?f=${original.folder}`, data });
     }
-    return ok(t({ id: "done.sent", message: "Message sent." }), { redirect: `/mb/${mailbox.id}/sent` });
+    return ok(t({ id: "done.sent", message: "Message sent." }), { redirect: `/mb/${mailbox.id}/sent`, data });
   },
 ]);
 

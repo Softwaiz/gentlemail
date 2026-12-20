@@ -1,4 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { ContactMutation } from "@/data/contact-mutation";
 import { type Mailbox, type MessageRow, domainOf, getHtmlBody, isDomainActive, parseAddrs } from "./db";
 import { blockedAmong } from "./do-not-send";
 import { sendMailboxWithSes } from "./route";
@@ -324,6 +325,7 @@ export async function sendMail(input: SendInput): Promise<string> {
       sentVia,
       fallbackReason,
     ),
+    ContactMutation.sentTo(id, [...input.to, ...input.cc, ...input.bcc]),
   ];
 
   for (const f of files) {

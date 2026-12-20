@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { redirect, requireUser } from "@/app/http";
 import { showError } from "@/app/pages/errors";
+import { ContactQuery } from "@/data/contact-query";
 import { getMailboxForUser, isFolder } from "@/lib/db";
 
 /*
@@ -42,6 +43,13 @@ export async function requireThread(ri: RequestInfo) {
     .bind(ri.params.mailboxId, ri.params.threadId)
     .first();
   if (!found) return showError(ri, "message", ri.params.mailboxId);
+}
+
+/** A contact of this mailbox. */
+export async function requireContact(ri: RequestInfo) {
+  if (ri.isAction) return; // the page handles a contact that the action just deleted
+  const contact = await ContactQuery.editableContact(ri.ctx.user!, ri.params.contactId);
+  if (contact?.mailbox_id !== ri.params.mailboxId) return showError(ri, "contact", ri.params.mailboxId);
 }
 
 /** Admin pages for one record (/admin/domains/:id, …). */

@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, Download, Forward, Info, Paperclip, Reply, ReplyAll } from "lucide-react";
+import { ChevronDown, Download, Forward, Info, Paperclip, Reply, ReplyAll, UserPlus } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { updateMessages } from "@/app/actions/mail";
+import { AddContact, type Person } from "@/app/components/add-contact";
 import { MessageDetailsDialog } from "@/app/components/message-details";
 import { ReplyLink } from "@/app/components/thread-reply";
 import { DropdownMenuItem } from "@/app/components/ui/dropdown-menu";
@@ -28,6 +29,8 @@ export type MessageCardProps = {
   /** How it left, when it was sent from here, and whether that was because SES couldn't (RouteBadge). */
   sentVia?: "cloudflare" | "ses" | null;
   fellBack?: boolean;
+  /** Who can be saved as contacts: the sender, then To and Cc (and Bcc, when it was sent from here). Not this mailbox. */
+  contacts: Person[];
   /** "to …, cc …", shown when unfolded. */
   recipients: string;
   /** The first words, shown when folded. */
@@ -51,6 +54,7 @@ export type MessageCardProps = {
 export function MessageCard(m: MessageCardProps) {
   const [open, setOpen] = useState(m.open);
   const [details, setDetails] = useState(false);
+  const [adding, setAdding] = useState(false);
   const still = useReducedMotion();
   const body = useId();
   const [, start] = useTransition();
@@ -107,6 +111,7 @@ export function MessageCard(m: MessageCardProps) {
             <Info />
           </IconButton>
         )}
+        <AddContact mailboxId={m.mailboxId} people={m.contacts} open={adding} onOpenChange={setAdding} className={cn("max-sm:hidden", !open && "hidden")} />
         <StarToggle starred={starred} onClick={star} />
         <MoreMenu label={t({ id: "thread.more", message: "More" })}>
           <DropdownMenuItem asChild>
@@ -124,6 +129,11 @@ export function MessageCard(m: MessageCardProps) {
               <Forward /> {t({ id: "thread.forward", message: "Forward" })}
             </ReplyLink>
           </DropdownMenuItem>
+          {m.contacts.some((p) => !p.contact) && (
+            <DropdownMenuItem onSelect={() => setAdding(true)} className="sm:hidden">
+              <UserPlus /> {t({ id: "contacts.add", message: "Add contact" })}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => setDetails(true)}>
             <Info /> {t({ id: "details.title", message: "Message details" })}
           </DropdownMenuItem>

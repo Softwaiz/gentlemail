@@ -8,6 +8,7 @@ import { openComposer } from "@/app/actions/composer";
 import type { ComposerApi } from "@/app/components/compose-form";
 import { Composer } from "@/app/components/composer";
 import { Button } from "@/app/components/ui/button";
+import { offerToSave } from "@/app/components/save-recipients";
 import { IconButton } from "@/app/components/ui/icon-button";
 import type { ComposerData, ComposerOpen } from "@/lib/composer";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,9 @@ export const useInlineDraftId = () =>
 
 const composeHref = (mailboxId: string, o: ComposerOpen) =>
   `/mb/${mailboxId}/compose?${o.draftId ? `draft=${o.draftId}` : o.reply ? `reply=${o.reply}${o.all ? "&all=1" : ""}` : `forward=${o.forward}`}`;
+
+/** French words are longer: on a narrow phone the three buttons only fit without their icons, with less room around the words. */
+const narrow = "max-[26.25rem]:[html:lang(fr)_&]:px-2 max-[26.25rem]:[html:lang(fr)_&_svg]:hidden";
 
 /** A Reply, Reply all or Forward link that opens inline. Ctrl/⌘-click still opens the full page in a new tab. */
 export function ReplyLink({ mailboxId, open, ...rest }: React.ComponentProps<"a"> & { mailboxId: string; open: ComposerOpen }) {
@@ -162,7 +166,7 @@ export function ThreadReply({ mailboxId, userId, replyTo, forward, draftId }: { 
                 },
                 onSent: (r) => {
                   threadReply.close();
-                  if (r.message) toast.success(r.message);
+                  if (r.message) toast.success(r.message, offerToSave(r.unsaved));
                 },
                 onDiscarded: () => threadReply.close(),
               }}
@@ -182,17 +186,17 @@ export function ThreadReply({ mailboxId, userId, replyTo, forward, draftId }: { 
           open && "hidden",
         )}
       >
-        <Button variant="raised" className="h-11 px-5 max-sm:flex-1" asChild>
+        <Button variant="raised" className={cn("h-11 px-5 max-sm:flex-1", narrow)} asChild>
           <ReplyLink mailboxId={mailboxId} open={{ reply: replyTo }}>
             <Reply /> {t({ id: "thread.reply", message: "Reply" })}
           </ReplyLink>
         </Button>
-        <Button variant="surface" className="h-11 max-sm:px-3" asChild>
+        <Button variant="surface" className={cn("h-11 max-sm:px-3", narrow)} asChild>
           <ReplyLink mailboxId={mailboxId} open={{ reply: replyTo, all: true }}>
             <ReplyAll /> {t({ id: "thread.reply_all", message: "Reply all" })}
           </ReplyLink>
         </Button>
-        <Button variant="surface" className="h-11 max-sm:px-3" asChild>
+        <Button variant="surface" className={cn("h-11 max-sm:px-3", narrow)} asChild>
           <ReplyLink mailboxId={mailboxId} open={{ forward }}>
             <Forward /> {t({ id: "thread.forward", message: "Forward" })}
           </ReplyLink>

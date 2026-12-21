@@ -19,27 +19,8 @@
     "someRecipients(env.DB, ids, 20, conditions)",
     "prepare(`SELECT s.email, s.first_name, s.last_name, s.language, s.fields FROM subscribers s WHERE s.id = ? AND EXISTS (SELECT 1 FROM list_members lm JOIN campaign_lists cl ON cl.list_id = lm.list_id AND cl.campaign_id = ? WHERE lm.subscriber_id = s.id)`)"
   ],
-  "actions/connections.ts": [
-    "mine = \"id = ?1 AND user_id IS NOT NULL AND (user_id = ?2 OR ?3 = 'admin')\"",
-    "env.DB.batch(…)",
-    "prepare(`DELETE FROM oauth_codes WHERE EXISTS (SELECT 1 FROM api_keys WHERE ${mine} AND client_id = oauth_codes.client_id AND user_id = oauth_codes.user_id)`)",
-    "prepare(`DELETE FROM api_keys WHERE ${mine}`)"
-  ],
   "actions/drafts.ts": [
-    "prepare(\"SELECT 1 FROM drafts WHERE id = ? AND mailbox_id = ? AND user_id = ? AND deleted_at IS NOT NULL\")",
-    "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")",
-    "prepare(`INSERT INTO drafts (id, mailbox_id, user_id, mode, original_id, thread_id, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`)",
-    "prepare(`UPDATE drafts SET to_text = ?, cc_text = ?, bcc_text = ?, subject = ?, html = ?, body = ?, signature = ?, version = version + 1, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL ${input.force ? \"\" : \"AND version = ?\"} RETURNING version`)",
-    "prepare(\"INSERT INTO draft_files (id, draft_id, filename, content_type, size, r2_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)\")",
-    "prepare(\"UPDATE drafts SET updated_at = ? WHERE id = ?\")",
-    "env.DB.batch(…)",
-    "prepare(\"DELETE FROM draft_files WHERE id = ?\")",
-    "prepare(`UPDATE drafts SET deleted_at = ? WHERE mailbox_id = ? AND user_id = ? AND deleted_at IS ${deleted === null ? \"NOT NULL\" : \"NULL\"} AND id IN (${part.map(() => \"?\").join(\",\")}) RETURNING id`)",
-    "markDeleted(input.mailboxId, input.ids, now())",
-    "markDeleted(input.mailboxId, input.ids, null)"
-  ],
-  "actions/language.ts": [
-    "prepare(\"UPDATE users SET language = ? WHERE id = ?\")"
+    "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")"
   ],
   "actions/lists.ts": [
     "prepare(\"SELECT 1 FROM lists LIMIT 1\")",
@@ -66,23 +47,12 @@
     "update(\"folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END, spam_reason = NULL\")",
     "prepare(`UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0 ${input.folder === \"trash\" ? \"\" : \"AND folder != 'trash'\"}`)",
     "prepare(\"SELECT * FROM messages WHERE id = ? AND mailbox_id = ?\")",
-    "prepare(\"DELETE FROM drafts WHERE id = ?\")",
     "env.DB.batch(…)",
     "prepare(\"UPDATE mailboxes SET display_name = ? WHERE id = ?\")",
     "prepare(\"DELETE FROM sender_rules WHERE id = ? AND mailbox_id = ?\")"
   ],
   "actions/notifications.ts": [
-    "prepare(\"SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
-    "prepare(\"UPDATE push_subscriptions SET active = ? WHERE id = ?\")",
-    "prepare(\"DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
-    "prepare(\"SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
-    "prepare(\"SELECT * FROM push_subscriptions WHERE user_id = ? AND active = 1\")",
     "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")"
-  ],
-  "actions/security.ts": [
-    "prepare(\"UPDATE users SET mfa_secret = ?, mfa_last_step = NULL WHERE id = ? AND mfa_enabled_at IS NULL\")",
-    "prepare(\"UPDATE users SET mfa_enabled_at = ? WHERE id = ? AND mfa_secret IS NOT NULL\")",
-    "env.DB.batch(…)"
   ],
   "api/index.ts": [
     "prepare(\"SELECT * FROM mailboxes WHERE address = ? COLLATE NOCASE\")",
@@ -134,9 +104,6 @@
   "pages/compose.tsx": [
     "prepare(\"SELECT * FROM sender_rules WHERE mailbox_id = ? ORDER BY created_at DESC\")"
   ],
-  "pages/drafts/index.tsx": [
-    "prepare(`SELECT draft_id, COUNT(*) AS n FROM draft_files WHERE draft_id IN (${part.map(() => \"?\").join(\",\")}) GROUP BY draft_id`)"
-  ],
   "pages/files.ts": [
     "prepare(\"SELECT * FROM attachments WHERE id = ?\")",
     "recordOpen(env.DB, claim, Date.now())",
@@ -170,7 +137,6 @@
   "pages/security.tsx": [
     "prepare(\"SELECT id, name FROM domains WHERE id IN (SELECT value FROM json_each(?))\")",
     "prepare(\"SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))\")",
-    "prepare(\"SELECT mfa_enabled_at FROM users WHERE id = ?\")",
     "prepare(\"SELECT id, name FROM lists\")"
   ]
 }

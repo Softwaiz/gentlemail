@@ -1,5 +1,4 @@
 import { env } from "cloudflare:workers";
-import { type ApiKeyRow, type Connection, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import type { User } from "@/lib/auth";
 import type { AwsCredentials } from "@/lib/aws";
 import { type Domain, type Mailbox, isDomainActive } from "@/lib/db";
@@ -15,8 +14,8 @@ import { exists, likeText, rows } from "../rows";
 import { type CampaignSettings, SettingQuery } from "../settings/query";
 
 /*
- * Everything only admins read from the database: the Admin section and Campaign settings. Their pages and actions read
- * through AdminQuery alone. What the rest of the app reads too (whether two-step is required, the SES account…) has its
+ * What only admins read from the database and no area owns yet: it moves to its own pair (as users/ and api-keys/ did),
+ * area by area. What the rest of the app reads too (whether two-step is required, the SES account…) has its
  * SQL in src/lib/, and is called from here. Writes are in mutation.ts.
  *
  * Nothing here checks access: the routes (requireAdmin) and each action (adminOnly) do, before calling it.
@@ -25,14 +24,12 @@ import { type CampaignSettings, SettingQuery } from "../settings/query";
 
 export type DomainWithCount = Domain & { mailboxes: number };
 export type AdminMailbox = Mailbox & { total: number; member_names: string | null; ses_ready: number | null };
-export type AdminUser = { id: string; email: string; name: string; role: string; created_at: number; mfa_enabled_at: number | null; can_campaign: number };
 export type MailboxUser = { id: string; name: string; email: string; role: string; member: number };
 export type AdminWebhook = WebhookRow & { last_status: string | null; failed: number };
 export type BlockedRow = { email: string; reason: DoNotSendReason; detail: string; created_at: number };
 export type AdminCounts = Record<"domains" | "users" | "mailboxes" | "keys" | "assistants" | "webhooks", number>;
 
 type Named = { id: string; name: string };
-type KeyKind = "keys" | "connections";
 type Page = { size: number; offset: number };
 
 /** The do-not-send addresses matching a search: a WHERE and its binds. */
@@ -204,52 +201,7 @@ export class AdminQuery {
     );
   }
 
-  /* ---------- Users ---------- */
-
-  static async users(): Promise<AdminUser[]> {
-    return rows<AdminUser>(env.DB.prepare("SELECT id, email, name, role, created_at, mfa_enabled_at, can_campaign FROM users ORDER BY created_at"));
-  }
-
-  static async user(id: string): Promise<Pick<AdminUser, "id" | "name" | "role"> | null> {
-    return env.DB.prepare("SELECT id, name, role FROM users WHERE id = ?").bind(id).first<Pick<AdminUser, "id" | "name" | "role">>();
-  }
-
-  static async emailTaken(email: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email));
-  }
-
-  /** Whether everyone must use two-step verification. */
-  static async isMfaRequired(): Promise<boolean> {
-    return SettingQuery.isMfaRequired();
-  }
-
   /* ---------- API keys and assistants ---------- */
-
-  /** A page of the keys made here, active ones first. Assistants are in connections(). */
-  static async apiKeys({ size, offset }: Page): Promise<ApiKeyRow[]> {
-    return rows<ApiKeyRow>(
-      env.DB.prepare("SELECT * FROM api_keys WHERE user_id IS NULL ORDER BY revoked_at IS NOT NULL, created_at DESC LIMIT ? OFFSET ?").bind(size, offset),
-    );
-  }
-
-  static async activeKeyExists(id: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM api_keys WHERE id = ? AND revoked_at IS NULL AND user_id IS NULL").bind(id));
-  }
-
-  /** A page of the assistants connected by signing in, everyone's. */
-  static async connections({ size, offset }: Page): Promise<Connection[]> {
-    return listConnections(undefined, { limit: size, offset });
-  }
-
-  /** What every live key, or every live assistant, may do on mailboxes. */
-  static async grants(kind: KeyKind): Promise<(Grant & { key_id: string })[]> {
-    return listActiveGrants(kind);
-  }
-
-  /** What every live key, or every live assistant, may do on lists. */
-  static async listGrants(kind: KeyKind): Promise<(ListGrant & { key_id: string })[]> {
-    return listActiveListGrants(kind);
-  }
 
   /** The lists a key can be given. */
   static async listNames(): Promise<Named[]> {

@@ -5,22 +5,17 @@ import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
 import { getMailboxForUser } from "@/lib/db";
 import {
-  type DeviceRow,
   type NotifyMode,
   NOTIFY_MODES,
-  type DeviceState,
   deviceLabel,
-  deviceState,
   listLines,
   pushToDevices,
-  saveDevice,
-  savePrefs,
-  saveRule,
-  setThreadMuted,
   testText,
 } from "@/lib/notifications";
 import { publicUrl } from "@/lib/webhooks";
 import { isPushEndpoint, vapidKeys } from "@/lib/webpush";
+import { NotificationMutation } from "@/data/notifications/mutation";
+import { type DeviceState, NotificationQuery } from "@/data/notifications/query";
 import { t } from "@lingui/core/macro";
 
 const me = () => requestInfo.ctx.user!;
@@ -59,7 +54,7 @@ export const registerDevice = serverAction([
   async (input: SubscriptionInput): Promise<{ ok: true; id: string } | { ok: false }> => {
     const sub = subscriptionFrom(input);
     if (!sub) return { ok: false };
-    const id = await saveDevice(me().id, sub, deviceLabel(requestInfo.request.headers.get("User-Agent") ?? ""));
+    const id = await NotificationMutation.addDevice(me().id, sub, deviceLabel(requestInfo.request.headers.get("User-Agent") ?? ""));
     return { ok: true, id };
   },
 ]);
@@ -74,22 +69,18 @@ export const checkDevice = serverQuery(
     signedIn,
     async (input: SubscriptionInput): Promise<DeviceState> => {
       const sub = subscriptionFrom(input);
-      return sub ? deviceState(me().id, sub) : { status: "unknown" };
+      return sub ? NotificationQuery.deviceState(me().id, sub) : { status: "unknown" };
     },
   ],
   // A read, sent as a POST: a GET would put the subscription's address and secret in the URL (and in logs).
   { method: "POST" },
 );
 
-/** This person's own device, or null. */
-const ownDevice = (id: string) =>
-  env.DB.prepare("SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?").bind(String(id), me().id).first<DeviceRow>();
-
 export const setDeviceActive = serverAction([
   signedIn,
   async (id: string, active: boolean): Promise<ActionResult> => {
-    if (!(await ownDevice(id))) return fail(t({ id: "notify.device_missing", message: "That device isn't set up any more." }));
-    await env.DB.prepare("UPDATE push_subscriptions SET active = ? WHERE id = ?").bind(active ? 1 : 0, id).run();
+    if (!(await NotificationMutation.setDeviceActive(me().id, String(id), active)))
+      return fail(t({ id: "notify.device_missing", message: "That device isn't set up any more." }));
     return ok(
       active
         ? t({ id: "notify.device_resumed", message: "Notifications are back on for this device." })
@@ -102,7 +93,7 @@ export const setDeviceActive = serverAction([
 export const removeDevice = serverAction([
   signedIn,
   async (id: string): Promise<ActionResult> => {
-    await env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?").bind(String(id), me().id).run();
+    await NotificationMutation.removeDevice(me().id, String(id));
     return ok(t({ id: "notify.device_removed", message: "Device removed. It won't get notifications any more." }));
   },
 ]);
@@ -112,9 +103,8 @@ export const sendTestNotification = serverAction([
   signedIn,
   async (id: string | null): Promise<ActionResult> => {
     const user = me();
-    const { results: devices } = id
-      ? await env.DB.prepare("SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?").bind(String(id), user.id).all<DeviceRow>()
-      : await env.DB.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? AND active = 1").bind(user.id).all<DeviceRow>();
+    const one = id ? await NotificationQuery.device(user.id, String(id)) : null;
+    const devices = id ? (one ? [one] : []) : await NotificationQuery.activeDevices(user.id);
     if (!devices.length) return fail(t({ id: "notify.test_none", message: "Turn notifications on for a device first." }));
     const r = await pushToDevices(devices, { ...testText(user.language), url: "/account/notifications", tag: "test", test: true });
     if (!r.sent) return fail(t({ id: "notify.test_failed", message: "The notification couldn't be sent. Try turning notifications off and on again on that device." }));
@@ -147,7 +137,7 @@ export const saveNotificationPrefs = serverAction([
     if (quiet && (start === null || end === null)) return fail(t({ id: "notify.quiet_invalid", message: "Give a start and an end time for quiet hours." }));
     if (quiet && start === end) return fail(t({ id: "notify.quiet_same", message: "Quiet hours need to start and end at different times." }));
     const zone = text(form, "time_zone");
-    await savePrefs(me().id, {
+    await NotificationMutation.savePrefs(me().id, {
       preview: form.get("preview") === "on",
       quietStart: quiet ? start : null,
       quietEnd: quiet ? end : null,
@@ -166,7 +156,7 @@ export const saveNotificationRule = serverAction([
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
     const mode = text(form, "mode") as NotifyMode;
     if (!NOTIFY_MODES.includes(mode)) return fail(t({ id: "notify.mode_invalid", message: "Pick what to be notified about." }));
-    await saveRule(user.id, mailbox.id, {
+    await NotificationMutation.saveRule(user.id, mailbox.id, {
       mode,
       senders: listLines(String(form.get("senders") ?? "")).map((s) => s.slice(0, 254)),
       keywords: listLines(String(form.get("keywords") ?? "")).map((s) => s.slice(0, 100)),
@@ -187,7 +177,7 @@ export const muteThread = serverAction([
     const threadId = String(input.threadId);
     const exists = await env.DB.prepare("SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1").bind(mailbox.id, threadId).first();
     if (!exists) return fail(t({ id: "errors.thread_missing", message: "That conversation doesn't exist any more." }));
-    await setThreadMuted(user.id, mailbox.id, threadId, !!input.muted);
+    await NotificationMutation.setMuted(user.id, mailbox.id, threadId, !!input.muted);
     return ok(
       input.muted
         ? t({ id: "notify.muted", message: "Muted. You won't be notified about this conversation." })

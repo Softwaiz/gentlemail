@@ -8,7 +8,7 @@ Website: https://gentlemail.dev · [Deploy guide](https://gentlemail.dev/docs/de
 
 - **Receive**: Email Routing catch-all on your domain → this Worker's `email()` handler → parsed with `postal-mime`
 - **Store**: messages, mailboxes, users and sessions in **D1**; raw `.eml`, attachments and oversized HTML in **R2**
-- **Send**: Cloudflare Email Service `send_email` binding (no API key; Workers Paid includes 3,000 a month, then $0.35 per 1,000)
+- **Send**: Cloudflare Email Service `send_email` binding (no API key; Workers Paid includes 3,000 a month, then $0.35 per 1,000), or your own Amazon SES account for the mailboxes you choose. [Campaigns](https://gentlemail.dev/docs/guides/campaigns/) always go through SES
 
 **No Cloudflare API token, no account ID.** GentleMail never calls the Cloudflare API. It talks to D1, R2 and Email Service through [bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/) declared in `wrangler.jsonc`, which the Worker gets automatically when it's deployed. So there's no `CLOUDFLARE_API_TOKEN` or account ID to create, paste or rotate in the app. The only Cloudflare login involved is your own: the Deploy button and Workers Builds use your dashboard session, and the command line uses `wrangler login`.
 
@@ -111,7 +111,7 @@ The app runs on `workers.dev` until you give it a hostname like `mail.example.co
 1. **Receive:** from another address (Gmail, for example), write to one of your mailboxes. It should appear in its Inbox within seconds.
 2. **Unknown address:** write to an address with no mailbox. The sender should get a bounce (550).
 3. **Send:** reply from GentleMail. It should arrive in Gmail's inbox, and Gmail's **Show original** should say `SPF: PASS` and `DKIM: PASS`.
-4. **API:** create a key with the `send` scope in **Admin → API & webhooks**, then:
+4. **API:** create a key with **Send** on that mailbox in **Admin → API keys**, then:
    ```sh
    curl -X POST https://<your-app>/api/v1/send \
      -H "Authorization: Bearer gm_…" -H "Content-Type: application/json" \
@@ -183,13 +183,31 @@ To stop needing this, move to a clone: follow [Deploy](#1-deploy) with your own 
 | Mail lands in Spam | See [Spam](#spam). **Not spam** moves it back and trusts the sender. |
 
 ## Features
-- Admin adds domains (with a live DNS check and the exact setup commands), creates mailboxes (`anything@any-added-domain`) and users, and assigns who can use which mailbox
-- Disabling a domain rejects its inbound mail and blocks sending from it
+**Mail**
 - Inbox / Sent / Archive / Spam / Trash, conversations (threaded by `In-Reply-To`/`References`, subject fallback), search
 - Compose, reply, reply-all, forward (forwards original attachments), file attachments up to 25 MB
-- Per-mailbox sender name + signature (toggle per message)
+- [Drafts](https://gentlemail.dev/docs/guides/drafts/) saved as you write, on every device you sign in on
+- Sender name and [signature](https://gentlemail.dev/docs/guides/signatures/) per mailbox (toggle per message)
 - Attachments: view (images/PDF/text) or download; inline `cid:` images; download original `.eml`
+- Message details: SPF, DKIM and DMARC results and all the headers
 - HTML mail rendered in a sandboxed iframe, scripts blocked, remote images blocked unless you click "Open with images"
+
+**People**
+- [Contacts](https://gentlemail.dev/docs/guides/contacts/) per mailbox: suggestions while you write, merging, CSV and vCard import and export; admins choose who sees them
+- [Notifications](https://gentlemail.dev/docs/guides/notifications/) on phones and computers, with rules per mailbox, quiet hours and muted conversations; the webmail installs as an app
+- [English and French](https://gentlemail.dev/docs/guides/languages/), each person their own; light and dark
+
+**Lists and campaigns** (sent through [your Amazon SES account](https://gentlemail.dev/docs/guides/sending/))
+- [Lists](https://gentlemail.dev/docs/guides/lists/) with fields of their own, CSV import and export, and [public pages](https://gentlemail.dev/docs/guides/subscribe-pages/) to subscribe, confirm and unsubscribe
+- [Campaigns](https://gentlemail.dev/docs/guides/campaigns/) with templates, variables, segments, language versions and optional open tracking, sent a few at a time; replies come back to a mailbox
+- A do-not-send list, filled by bounces and complaints
+
+**Admin**
+- Admin adds domains (with a live DNS check and the exact setup commands), creates mailboxes (`anything@any-added-domain`) and users, and assigns who can use which mailbox
+- Disabling a domain rejects its inbound mail and blocks sending from it
+- A mailbox can send through Amazon SES instead of Cloudflare, which takes over when SES can't send
+- [Two-step verification](#two-step-verification), for whoever wants it or required for everyone
+- [AI assistants](https://gentlemail.dev/docs/mcp/) (Claude, ChatGPT, Cursor…) connect by signing in, with the access each person ticks
 - Mail to unknown/disabled addresses is rejected with 550
 
 ## Spam
@@ -202,13 +220,14 @@ Cloudflare Email Routing rejects mail that fails SPF and DKIM, fails the sender'
 "Not spam" moves it back and trusts the sender from then on; trusted senders skip every rule. Both lists are under **Mailbox settings**. Spam doesn't trigger webhooks and is deleted after 30 days by the hourly purge.
 
 ## API & webhooks
-Create keys and webhooks in **Admin → API & webhooks** (the page has a full quick reference).
+Create keys in **Admin → API keys** and webhooks in **Admin → Webhooks**; the **Quick reference** tab beside them has the main calls. The full documentation is at [gentlemail.dev/docs/api](https://gentlemail.dev/docs/api/), and the [JavaScript SDK](https://gentlemail.dev/docs/sdk/) wraps it.
 
-- **API keys** carry exactly the access you give them: **Read** and/or **Send**, set separately on all mailboxes, on whole domains (which also covers mailboxes added to the domain later) and on individual mailboxes. A key can mix them, for example read on all of `example.com` plus send from `billing@other.com` only. Change a key's access at any time with **Edit access**; the program keeps the same key. Only a SHA-256 fingerprint of the key is stored.
+- **API keys** carry exactly the access you give them: **Read**, **Organize** (mark and move messages), **Send**, **See contacts** and **Edit contacts**, set separately on all mailboxes, on whole domains (which also covers mailboxes added to the domain later) and on individual mailboxes. A key can mix them, for example read on all of `example.com` plus send from `billing@other.com` only. Change a key's access at any time with **Edit access**; the program keeps the same key. **Lists** are apart: Read and Write on every list or on some. Only a SHA-256 fingerprint of the key is stored.
   - `GET /api/v1/mailboxes` lists the mailboxes the key can use, with `"permissions": ["read", "send"]` on each.
   - `POST /api/v1/send`: JSON `{from, to, cc, bcc, subject, text, html, attachments: [{filename, content (base64), content_type}], reply_to_message_id, signature}`. Replying with `reply_to_message_id` also needs Read on that mailbox, since the reply quotes and threads the original.
   - `GET /api/v1/mailboxes`, `GET /api/v1/messages?mailbox=&folder=&unread=true&since=`, `GET /api/v1/messages/:id`, `POST /api/v1/messages/:id {"action": "archive"}`, `GET /api/v1/attachments/:id`
-- **Webhooks** receive `message.received` (not for spam) and/or `message.sent` as signed JSON:
+  - [`/api/v1/contacts`](https://gentlemail.dev/docs/api/contacts/) lists, adds, changes and deletes contacts; [`/api/v1/lists`](https://gentlemail.dev/docs/api/lists/) reads lists and adds, changes or unsubscribes their subscribers.
+- **Webhooks** receive the events you tick as signed JSON: `message.received` (not for spam), `message.sent`, `subscriber.subscribed`, `subscriber.unsubscribed` and `campaign.replied`.
   `X-GentleMail-Signature: v1=<hex HMAC-SHA256(secret, timestamp + "." + body)>`. Non-2xx answers are retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h by a once-a-minute cron.
 
 ## Two-step verification
@@ -240,7 +259,9 @@ Session cookies are `HttpOnly` and `SameSite=Lax`, and attachments of risky type
 | Language / tooling | TypeScript, Wrangler 4, npm or pnpm | |
 
 ## Database and migrations
-**No ORM.** Queries are plain SQL run through the D1 binding with prepared statements and bound parameters (`env.DB.prepare("… WHERE id = ?").bind(id)`). Row shapes are TypeScript types next to the queries (`src/lib/db.ts` and each `src/lib/*.ts`). There's no Drizzle, Kysely or Prisma to learn or generate.
+**No ORM.** Queries are plain SQL run through the D1 binding with prepared statements and bound parameters (`env.DB.prepare("… WHERE id = ?").bind(id)`). There's no Drizzle, Kysely or Prisma to learn or generate.
+
+**Where the queries are:** in `src/data/`, a folder per area with two classes. What only reads is in `query.ts`, what changes data in `mutation.ts`: `DraftQuery.list(…)` and `DraftMutation.save(…)` are in `src/data/drafts/`. They don't check who may act: the page or the server action does, before calling them. Work with several steps (receiving and sending mail, sign-in, campaigns) is in `src/lib/`, with its own queries. Older code still has some queries in `src/app/` and `src/lib/`; they move to `src/data/` area by area ([the rules](../../AGENTS.md#code-conventions)).
 
 **Schema changes are SQL files** in `migrations/`, numbered in order (`0001_init.sql`, `0002_domains.sql`, …). D1 records which ones it has applied in a `d1_migrations` table, so each runs once.
 
@@ -283,7 +304,8 @@ apps/mail/
     │   └── components/      UI, in a folder per area (campaigns/, contacts/, compose/, mail/…); ui/ holds the
     │                        shadcn components; *.stories.tsx beside what they show
     ├── data/                database calls, a folder per area: query.ts reads, mutation.ts writes
-    └── lib/                 the rest, in a folder per area when it has several files (campaigns/, lists/, ses/…)
+    └── lib/                 work with several steps (receiving and sending mail, sign-in, campaigns) and helpers,
+                             in a folder per area when it has several files (campaigns/, lists/, ses/…)
         ├── db.ts            row types and shared queries (mailbox access, attachments…)
         ├── auth.ts          PBKDF2 passwords, D1 sessions
         ├── inbound.ts       receive: parse → spam rules → D1/R2 → webhooks and notifications

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { navigate } from "rwsdk/client";
 import { toast } from "sonner";
 import { sendMessage } from "@/app/actions/mail";
-import { type DraftFields, type DraftResult, addDraftFiles, discardDraft, removeDraftFile, restoreDrafts, saveDraft } from "@/app/actions/drafts";
+import { type DraftResult, addDraftFiles, discardDraft, removeDraftFile, restoreDrafts, saveDraft } from "@/app/actions/drafts";
 import { FormError } from "@/app/components/action-form";
 import type { ActionResult } from "@/app/actions/guards";
 import {
@@ -22,7 +22,7 @@ import {
 import { offerToSave } from "@/app/components/contacts/save-recipients";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
-import type { DraftFile } from "@/lib/drafts";
+import type { DraftFields, DraftFile } from "@/lib/drafts";
 import { type Addr, formatBytes } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";

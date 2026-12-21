@@ -20,6 +20,9 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 - Admins choose who sees a mailbox's contacts in **Admin → Mailboxes → Manage → Access**: the people with access, everyone, or some others too. It never opens the mailbox's emails. ([#108](https://github.com/Softwaiz/gentlemail/pull/108))
 - API keys and AI assistants can have **See contacts** and **Edit contacts** on a mailbox, apart from Read, Organize and Send. With them, `/api/v1/contacts` lists, adds, changes and deletes contacts, and assistants get `find_contacts` and `add_contact`. Keys and assistants you already have get neither until you tick them. See [the contacts API](https://gentlemail.dev/docs/api/contacts/). ([#108](https://github.com/Softwaiz/gentlemail/pull/108))
 
+### Changed
+- The README's feature lists are up to date: contacts, lists and campaigns, notifications, drafts, sending through Amazon SES, and every permission and event of the API and webhooks. ([#113](https://github.com/Softwaiz/gentlemail/pull/113))
+
 ### Fixed
 - A tab left open while GentleMail is updated no longer goes blank when you move to another page that the update changed: it reloads on its own, once the new version is up. Tabs opened before this version still need one reload by hand after the update. ([#111](https://github.com/Softwaiz/gentlemail/pull/111))
 - On a phone in French, **Répondre**, **Répondre à tous** and **Transférer** fit the screen: they were wider, and the whole page slid sideways. ([#107](https://github.com/Softwaiz/gentlemail/pull/107))

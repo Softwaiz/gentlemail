@@ -210,6 +210,16 @@ describe("files", () => {
     assert.equal((await upload(a.id, [["x.txt", "x"]], S2)).status, "gone");
   });
 
+  test("a file is removed only by the draft's writer, and only from that draft", async () => {
+    const a = await upload(null, [["mine.txt", "mine"]]);
+    const b = await upload(null, [["other.txt", "other"]]);
+    const remove = (id, session) => call("removeDraftFile", [{ mailboxId: "mb1", id, fileId: a.files[0].id }], session);
+    assert.equal((await remove(a.id, S2)).status, "gone");
+    assert.deepEqual((await remove(b.id)).files.map((f) => f.filename), ["other.txt"]);
+    assert.equal((await stored()).filter((k) => k.includes(a.id)).length, 1);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM draft_files WHERE draft_id = ?").bind(a.id).first()).n, 1);
+  });
+
   test("an upload no draft holds is deleted a day later, not before", async () => {
     const bucket = await mf.getR2Bucket("MAIL_BUCKET");
     await bucket.put("drafts/mb1/none/orphan", "x");

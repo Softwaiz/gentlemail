@@ -7,11 +7,11 @@ import { Pane, threadTitle } from "@/app/components/pane";
 import { MarkThreadRead, ThreadBar } from "@/app/components/mail/thread-actions";
 import { IconButton } from "@/app/components/ui/icon-button";
 import { ContactQuery } from "@/data/contacts/query";
-import { isThreadMuted } from "@/lib/notifications";
+import { NotificationQuery } from "@/data/notifications/query";
 import { MailFrame } from "@/app/components/mail/frame";
 import { draftItem } from "@/app/pages/drafts";
 import { ThreadDraft } from "@/app/pages/drafts/views";
-import { threadDrafts } from "@/lib/drafts";
+import { DraftQuery } from "@/data/drafts/query";
 import { ThreadReply } from "@/app/components/mail/thread-reply";
 import { missing } from "@/app/pages/errors";
 import { redirect } from "@/app/http";
@@ -57,8 +57,8 @@ export async function ThreadPage(ri: RequestInfo) {
 
   const last = msgs[msgs.length - 1];
   const lastIncoming = [...msgs].reverse().find((m) => m.direction === "in") ?? last;
-  const drafts = await threadDrafts(user, mailbox.id, params.threadId);
-  const muted = await isThreadMuted(user.id, mailbox.id, params.threadId);
+  const drafts = await DraftQuery.inThread(user, mailbox.id, params.threadId);
+  const muted = await NotificationQuery.isMuted(user.id, mailbox.id, params.threadId);
   const onEmails = new Map(msgs.map((m) => [m.id, peopleOn(m, mailbox.address)]));
   const saved = new Map(
     (await ContactQuery.savedAddresses(user, mailbox.id, [...onEmails.values()].flat().map((p) => p.address))).map((s) => [s.email.toLowerCase(), s]),

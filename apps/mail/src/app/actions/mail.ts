@@ -7,7 +7,9 @@ import { ContactQuery } from "@/data/contacts/query";
 import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
 import { type MessageRow, deleteMessageForever, getMailboxForUser, isFolder } from "@/lib/db";
 import { SendError, sendMail } from "@/lib/outbound";
-import { deleteStored, draftFiles, draftFilesForSending, getDraft } from "@/lib/drafts";
+import { DraftMutation } from "@/data/drafts/mutation";
+import { DraftQuery } from "@/data/drafts/query";
+import { deleteStored, draftFilesForSending } from "@/lib/drafts";
 import { readSignature } from "@/lib/signature";
 import { signatureProblemText } from "@/app/actions/signature-errors";
 import { learnFrom } from "@/lib/spam";
@@ -156,8 +158,8 @@ export const sendMessage = serverAction([
 
     // Written in a draft: its files were uploaded as they were added, and it goes once the message is sent.
     const draftId = text(form, "draft_id");
-    const draft = draftId ? await getDraft(requestInfo.ctx.user!, mailbox.id, draftId) : null;
-    const stored = draft ? await draftFiles(draft.id) : [];
+    const draft = draftId ? await DraftQuery.get(requestInfo.ctx.user!, mailbox.id, draftId) : null;
+    const stored = draft ? await DraftQuery.files(draft.id) : [];
     const files = [];
     if (draft) {
       const kept = await draftFilesForSending(draft.id);
@@ -214,7 +216,7 @@ export const sendMessage = serverAction([
         files,
         original,
         mode,
-        alsoRun: draft ? [env.DB.prepare("DELETE FROM drafts WHERE id = ?").bind(draft.id)] : [],
+        alsoRun: draft ? [DraftMutation.remove(draft.id)] : [],
       });
     } catch (e) {
       return fail(e instanceof SendError ? sendErrorText(e) : t({ id: "errors.send_failed", message: "Sending failed. Try again in a moment." }));

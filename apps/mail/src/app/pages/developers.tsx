@@ -31,6 +31,7 @@ import { EmptyState, NoKeyArt, NoWebhookArt } from "@/app/components/empty-state
 import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";
 import type { Grant, ListGrant } from "@/lib/apikeys";
 import { AdminQuery } from "@/data/admin/query";
+import { ApiKeyQuery } from "@/data/api-keys/query";
 import { formatDate } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import { EVENTS, type WebhookRow, publicUrl } from "@/lib/webhooks";
@@ -250,9 +251,9 @@ export async function DevelopersPage(ri: RequestInfo) {
   if (tab === "keys") {
     const w = pageWindow(counts.keys, asked);
     const [keys, allGrants, allListGrants, lists] = await Promise.all([
-      AdminQuery.apiKeys(w),
-      AdminQuery.grants("keys"),
-      AdminQuery.listGrants("keys"),
+      ApiKeyQuery.list(w),
+      ApiKeyQuery.grants("keys"),
+      ApiKeyQuery.listGrants("keys"),
       AdminQuery.listNames(),
     ]);
     const listNames = new Map(lists.map((l) => [l.id, l.name]));
@@ -351,9 +352,9 @@ export async function DevelopersPage(ri: RequestInfo) {
   } else if (tab === "assistants") {
     const w = pageWindow(counts.assistants, asked);
     const [connections, grants, listGrants, lists] = await Promise.all([
-      AdminQuery.connections(w),
-      AdminQuery.grants("connections"),
-      AdminQuery.listGrants("connections"),
+      ApiKeyQuery.connections(w),
+      ApiKeyQuery.grants("connections"),
+      ApiKeyQuery.listGrants("connections"),
       AdminQuery.listNames(),
     ]);
     body = (

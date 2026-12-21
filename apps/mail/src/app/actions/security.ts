@@ -1,13 +1,13 @@
 "use server";
 
-import { env } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, signedIn, signedInForMfaSetup, text } from "@/app/actions/guards";
 import { appName } from "@/app/components/brand";
-import { clearMfa, formatSecret, newTotpSecret, otpauthUri, qrDataUrl, replaceRecoveryCodes, verifySecondFactor } from "@/lib/mfa";
-import { now } from "@/lib/util";
-import { AdminMutation } from "@/data/admin/mutation";
-import { AdminQuery } from "@/data/admin/query";
+import { formatSecret, newTotpSecret, otpauthUri, qrDataUrl, replaceRecoveryCodes, verifySecondFactor } from "@/lib/mfa";
+import { NotificationMutation } from "@/data/notifications/mutation";
+import { SettingMutation } from "@/data/settings/mutation";
+import { UserMutation } from "@/data/users/mutation";
+import { UserQuery } from "@/data/users/query";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -24,9 +24,7 @@ export const startMfaSetupAction = serverAction([
     const user = me();
     if (user.mfa) return fail(t({ id: "mfa.already_on", message: "Two-step verification is already on." }));
     const secret = newTotpSecret();
-    await env.DB.prepare("UPDATE users SET mfa_secret = ?, mfa_last_step = NULL WHERE id = ? AND mfa_enabled_at IS NULL")
-      .bind(secret, user.id)
-      .run();
+    await UserMutation.setMfaSecret(user.id, secret);
     const issuer = `${appName()} (${new URL(requestInfo.request.url).hostname})`;
     const uri = otpauthUri(secret, user.email, issuer);
     return ok(undefined, { data: { secret: formatSecret(secret), qr: qrDataUrl(uri), uri } });
@@ -41,7 +39,7 @@ export const confirmMfaSetupAction = serverAction([
     if (user.mfa) return fail(t({ id: "mfa.already_on", message: "Two-step verification is already on." }));
     const check = await verifySecondFactor(user.id, text(form, "code"), { pendingSetup: true });
     if (!check.ok) return fail(t({ id: "mfa.setup_mismatch", message: "That code didn't match. Check the time on your phone is set automatically, then try the newest code." }));
-    await env.DB.prepare("UPDATE users SET mfa_enabled_at = ? WHERE id = ? AND mfa_secret IS NOT NULL").bind(now(), user.id).run();
+    await UserMutation.turnOnMfa(user.id);
     const codes = await replaceRecoveryCodes(user.id);
     // The page re-renders after this; the panel keeps showing the codes (its state survives) until they're saved.
     return ok(undefined, { data: { codes } });
@@ -66,7 +64,7 @@ export const disableMfaAction = serverAction([
     if (!user.mfa) return ok();
     const check = await verifySecondFactor(user.id, text(form, "code"), { allowRecovery: true });
     if (!check.ok) return fail(t({ id: "mfa.mismatch_recovery", message: "That code didn't match. Use the newest code from your app, or a recovery code." }));
-    await env.DB.batch(clearMfa(user.id));
+    await UserMutation.turnOffMfa(user.id);
     return ok(t({ id: "mfa.off_done", message: "Two-step verification is off." }));
   },
 ]);
@@ -78,7 +76,7 @@ export const setRequireMfaAction = serverAction([
   async (_id: string, on: boolean): Promise<ActionResult> => {
     // Required at once for everyone, this admin included: without their own, they'd be locked out of the page they're on.
     if (on && !me().mfa) return fail(t({ id: "mfa.yours_first", message: "Set up two-step verification for yourself first, then require it for everyone." }));
-    await AdminMutation.setMfaRequired(on);
+    await SettingMutation.setMfaRequired(on);
     return ok(
       on
         ? t({ id: "mfa.required_now_others", message: "Two-step verification is now required. People without it set it up the next time they open a page." })
@@ -92,10 +90,10 @@ export const resetUserMfaAction = serverAction([
   adminOnly,
   async (userId: string): Promise<ActionResult> => {
     if (userId === me().id) return fail(t({ id: "mfa.reset_self", message: "Use your own Security page to change your two-step verification." }));
-    const user = await AdminQuery.user(userId);
+    const user = await UserQuery.get(userId);
     if (!user) return fail(t({ id: "errors.user_gone", message: "This user no longer exists." }));
-    await AdminMutation.resetUserMfa(userId);
-    await AdminMutation.forgetUserDevices(userId);
+    await UserMutation.resetMfa(userId);
+    await NotificationMutation.removeAllDevices(userId);
     return ok(
       t({
         id: "mfa.reset_done",

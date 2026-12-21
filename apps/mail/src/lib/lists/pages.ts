@@ -1,9 +1,10 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { msg } from "@lingui/core/macro";
+import { ListQuery } from "@/data/lists/query";
 import { blockedAmong } from "../do-not-send";
 import { type Locale, createI18n, isLocale } from "../i18n";
 import { confirmUrl } from "./links";
-import { type ListRow, type MemberStatus, cleanName, emitMemberEvents, erasedHash, getList, normalizeEmail, unsubscribe } from ".";
+import { type ListRow, type MemberStatus, cleanName, emitMemberEvents, erasedHash, normalizeEmail, unsubscribe } from ".";
 import { hit } from "../rate-limit";
 import { type Send, sendWithSes } from "../send";
 import { sesEvents } from "../senders";
@@ -204,7 +205,7 @@ type Request = { id: string; email: string; first_name: string; last_name: strin
  */
 export async function confirmSubscription(requestId: string, listId: string, confirm: boolean): Promise<ConfirmOutcome | null> {
   const [list, request] = await Promise.all([
-    getList(listId),
+    ListQuery.get(listId),
     env.DB.prepare("SELECT id, email, first_name, last_name, language, created_at, confirmed_at FROM subscribe_requests WHERE id = ? AND list_id = ?")
       .bind(requestId, listId)
       .first<Request>(),
@@ -280,7 +281,7 @@ async function sameSenderLists(subscriberId: string, senderId: string, except: s
  * (empty if they had already left them all).
  */
 export async function leave(subscriberId: string, listId: string, scope: "list" | "sender", via: "link" | "header"): Promise<string[]> {
-  const list = await getList(listId);
+  const list = await ListQuery.get(listId);
   if (!list) return [];
   const ids = [listId];
   if (scope === "sender" && list.sender_id) ids.push(...(await sameSenderLists(subscriberId, list.sender_id, listId)).map((l) => l.id));

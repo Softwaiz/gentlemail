@@ -1,11 +1,13 @@
 import { env } from "cloudflare:workers";
+import { ListQuery } from "@/data/lists/query";
 import { sha256 } from "../auth";
 import { isLocale } from "../i18n";
 import { chunks, isEmail, newId, now } from "../util";
 import { emitEvents } from "../webhooks";
 
 /*
- * Lists people subscribe to, and their subscribers. Lists belong to the whole instance; who may manage them is
+ * Who is on a list: adding people, changing them, leaving and erasing. Reading lists, and changing a list itself,
+ * is data/lists/. Lists belong to the whole instance; who may manage them is
  * checked by the callers (campaignsOnly, requireCampaigns). One rule matters above all: someone who left a list is
  * never made subscribed again by the operator (by hand, the API or an import), only by subscribing again themselves.
  */
@@ -48,72 +50,6 @@ export type MemberRow = {
 export const PAGE_SIZE = 50;
 const NAME_MAX = 120;
 const TEXT_MAX = 200;
-
-const emptyCounts = (): Counts => ({ subscribed: 0, pending: 0, unsubscribed: 0, bounced: 0 });
-
-/** Every list with how many people are in each status, by name. */
-export async function listLists(): Promise<(ListRow & { counts: Counts })[]> {
-  const [{ results: lists }, { results: counts }] = await Promise.all([
-    env.DB.prepare("SELECT * FROM lists ORDER BY name COLLATE NOCASE").all<ListRow>(),
-    env.DB.prepare("SELECT list_id, status, COUNT(*) AS n FROM list_members GROUP BY list_id, status").all<{ list_id: string; status: MemberStatus; n: number }>(),
-  ]);
-  const byList = new Map<string, Counts>();
-  for (const c of counts) {
-    const k = byList.get(c.list_id) ?? emptyCounts();
-    k[c.status] = c.n;
-    byList.set(c.list_id, k);
-  }
-  return lists.map((l) => ({ ...l, counts: byList.get(l.id) ?? emptyCounts() }));
-}
-
-export const getList = (id: string) => env.DB.prepare("SELECT * FROM lists WHERE id = ?").bind(id).first<ListRow>();
-
-export async function countsOf(listId: string): Promise<Counts> {
-  const { results } = await env.DB.prepare("SELECT status, COUNT(*) AS n FROM list_members WHERE list_id = ? GROUP BY status")
-    .bind(listId)
-    .all<{ status: MemberStatus; n: number }>();
-  const counts = emptyCounts();
-  for (const r of results) counts[r.status] = r.n;
-  return counts;
-}
-
-export async function fieldsOf(listId: string): Promise<ListField[]> {
-  const { results } = await env.DB.prepare("SELECT key, label, type, position FROM list_fields WHERE list_id = ? ORDER BY position, key")
-    .bind(listId)
-    .all<ListField>();
-  return results;
-}
-
-/** A page of a list's subscribers, newest first, optionally searched (email or name) and filtered by status. */
-export async function listMembers(listId: string, opts: { q?: string; status?: MemberStatus | null; page?: number; limit?: number; clamp?: boolean }) {
-  const where = ["lm.list_id = ?"];
-  const binds: (string | number)[] = [listId];
-  if (opts.status) {
-    where.push("lm.status = ?");
-    binds.push(opts.status);
-  }
-  const q = opts.q?.trim();
-  if (q) {
-    const like = `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
-    where.push("(s.email LIKE ? ESCAPE '\\' OR s.first_name LIKE ? ESCAPE '\\' OR s.last_name LIKE ? ESCAPE '\\' OR (s.first_name || ' ' || s.last_name) LIKE ? ESCAPE '\\')");
-    binds.push(like, like, like, like);
-  }
-  const size = Math.min(100, Math.max(1, Math.floor(opts.limit ?? PAGE_SIZE)));
-  const from = `FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE ${where.join(" AND ")}`;
-  const total = (await env.DB.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...binds).first<{ n: number }>())?.n ?? 0;
-  // On screen, a page past the end (the last people on it just left, or an old link) shows the last page. The API
-  // (clamp: false) answers an empty page, which is how a client paging through knows it's done.
-  const asked = Math.max(1, Math.floor(opts.page ?? 1));
-  const page = opts.clamp === false ? asked : Math.min(asked, Math.max(1, Math.ceil(total / size)));
-  const [{ results }] = await Promise.all([
-    env.DB.prepare(
-      `SELECT ${MEMBER_COLUMNS} ${from} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?`,
-    )
-      .bind(...binds, size, (page - 1) * size)
-      .all<MemberRow>(),
-  ]);
-  return { rows: results, total, page };
-}
 
 /* ---------- Checking what's typed ---------- */
 
@@ -456,15 +392,6 @@ export async function eraseSubscriber(subscriberId: string) {
   return true;
 }
 
-/** Deletes a list with its members. People left on no list at all are removed too: nothing is kept about them for nothing. */
-export async function deleteList(listId: string) {
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM lists WHERE id = ?").bind(listId),
-    env.DB.prepare("DELETE FROM api_key_list_grants WHERE list_id = ?").bind(listId),
-    env.DB.prepare("DELETE FROM subscribers WHERE NOT EXISTS (SELECT 1 FROM list_members lm WHERE lm.subscriber_id = subscribers.id)"),
-  ]);
-}
-
 /* ---------- For the API and webhooks ---------- */
 
 const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
@@ -492,38 +419,12 @@ export function subscriberJson(m: MemberRow, list: { id: string; name: string },
   };
 }
 
-const MEMBER_COLUMNS = "s.id, s.email, s.first_name, s.last_name, s.language, s.fields, lm.status, lm.source, lm.joined_at, lm.left_at, lm.left_via, lm.created_at";
-
-/** These people as members of this list (any number of ids), in no particular order. */
-export async function membersById(listId: string, ids: string[]): Promise<MemberRow[]> {
-  const rows: MemberRow[] = [];
-  for (const part of chunks([...new Set(ids)])) {
-    const { results } = await env.DB.prepare(
-      `SELECT ${MEMBER_COLUMNS} FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id
-       WHERE lm.list_id = ? AND s.id IN (${part.map(() => "?").join(", ")})`,
-    )
-      .bind(listId, ...part)
-      .all<MemberRow>();
-    rows.push(...results);
-  }
-  return rows;
-}
-
-/** One member of a list, by id or by email address. */
-export const memberOf = (listId: string, idOrEmail: string) =>
-  env.DB.prepare(
-    `SELECT ${MEMBER_COLUMNS} FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id
-     WHERE lm.list_id = ? AND ${idOrEmail.includes("@") ? "s.email = ?" : "s.id = ?"}`,
-  )
-    .bind(listId, idOrEmail.includes("@") ? normalizeEmail(idOrEmail) : idOrEmail)
-    .first<MemberRow>();
-
 /** Tells webhooks that these people joined or left a list. Call it after the change, in waitUntil(). */
 export async function emitMemberEvents(event: "subscriber.subscribed" | "subscriber.unsubscribed", listId: string, ids: string[]) {
   if (!ids.length) return;
-  const list = await getList(listId);
+  const list = await ListQuery.get(listId);
   if (!list) return;
-  const [rows, fields] = await Promise.all([membersById(listId, ids), fieldsOf(listId)]);
+  const [rows, fields] = await Promise.all([ListQuery.subscribersById(listId, ids), ListQuery.fields(listId)]);
   const keys = fields.map((f) => f.key);
   // Each delivery is only recorded if the person still exists: someone erased meanwhile is never sent.
   await emitEvents(rows.map((m) => ({ event, data: subscriberJson(m, list, keys), subscriberId: m.id })));

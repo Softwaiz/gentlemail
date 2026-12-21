@@ -131,6 +131,23 @@ test('100-person batches cross D1 bind limits, retries do not duplicate subscrib
 });
 
 
+test("an export holds this list's people only, with their status on it", async () => {
+  const t = Date.now();
+  await db.batch([
+    db.prepare("INSERT INTO lists (id,name,created_at,updated_at) VALUES ('other','Other list',?,?)").bind(t, t),
+    ...['both', 'elsewhere'].map((id) => db.prepare("INSERT INTO subscribers (id,email,created_at,updated_at) VALUES (?,?,?,?)").bind(id, `${id}@example.test`, t, t)),
+    ...[['csv', 'both', 'subscribed'], ['other', 'both', 'unsubscribed'], ['other', 'elsewhere', 'subscribed']].map(([list, id, status]) =>
+      db.prepare("INSERT INTO list_members (list_id,subscriber_id,status,source,created_at,updated_at) VALUES (?,?,?,'manual',?,?)").bind(list, id, status, t, t)),
+  ]);
+  const people = async (list) => {
+    const csv = parseCsv(await (await request(`/lists/${list}/export.csv`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text(), ',');
+    return csv.rows.map((r) => [r.values[0], r.values[csv.headers.indexOf('status')]]).filter(([email]) => /^(both|elsewhere)@/.test(email));
+  };
+  assert.deepEqual(await people('csv'), [['both@example.test', 'subscribed']]);
+  assert.deepEqual(await people('other'), [['both@example.test', 'unsubscribed'], ['elsewhere@example.test', 'subscribed']]);
+  await db.batch([db.prepare("DELETE FROM lists WHERE id = 'other'"), db.prepare("DELETE FROM subscribers WHERE id IN ('both','elsewhere')")]);
+});
+
 test('GentleMail exports round-trip formula-like text and apostrophes without changing shared subscriber data', async () => {
   const names = ['+33 6 12 34', '=SUM(1)', '-a value', '@someone', "'a name", "'+33", "''two quotes"];
   for (const [i, name] of names.entries()) await imports(row(`roundtrip${i}@example.test`, name, name), ['email','first_name','field:company']);

@@ -159,11 +159,6 @@ export class AdminQuery {
 
   /* ---------- API keys and assistants ---------- */
 
-  /** The lists a key can be given. */
-  static async listNames(): Promise<Named[]> {
-    return rows<Named>(env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE"));
-  }
-
   /* ---------- Updates ---------- */
 
   static async isUpdateCheckOn(): Promise<boolean> {

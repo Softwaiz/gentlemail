@@ -1,4 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { ListQuery } from "@/data/lists/query";
 import { sha256 } from "./auth";
 import { ACCESS_PREFIX } from "./token-prefixes";
 import { domainOf, json, now } from "./util";
@@ -88,8 +89,8 @@ export async function listGrantsFromForm(form: FormData): Promise<ListGrant[]> {
   if (!form.has("list_read") && !form.has("list_write")) return [];
   const read = new Set(form.getAll("list_read").map(String));
   const write = new Set(form.getAll("list_write").map(String));
-  const { results } = await env.DB.prepare("SELECT id FROM lists").all<{ id: string }>();
-  const known = new Set(["all", ...results.map((l) => `list:${l.id}`)]);
+  const lists = await ListQuery.names();
+  const known = new Set(["all", ...lists.map((l) => `list:${l.id}`)]);
   const grants: ListGrant[] = [];
   for (const target of new Set([...read, ...write])) {
     if (!known.has(target)) continue;

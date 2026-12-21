@@ -91,6 +91,22 @@ function seed() {
   rows.push(`INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES ('client1', 'Made-up assistant', '["https://assistant.test/back"]', ${t});`);
   // Keys (one revoked), an assistant of an admin's and one of a member's, on mailboxes and on a list; the member has two-step on.
   rows.push(`INSERT INTO lists (id, name, created_at, updated_at) VALUES ('l1', 'Made-up list', ${t}, ${t});`);
+  // A second list with fields and 60 people (two pages) in every status, some also on the first, and a draft campaign to it.
+  rows.push(`INSERT INTO senders (id, email, name, domain, status, created_at, updated_at) VALUES ('s1', 'news@alpha.test', 'News', 'alpha.test', 'verified', ${t}, ${t});`);
+  rows.push(`INSERT INTO lists (id, name, description, confirm, sender_id, created_at, updated_at) VALUES ('l2', 'another list', 'About this list', 1, 's1', ${t}, ${t});`);
+  [["company", "Company", "text"], ["size", "Size", "number"], ["since", "Since", "date"]].forEach(([key, label, type], i) =>
+    rows.push(`INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('l2', ${q(key)}, ${q(label)}, ${q(type)}, ${2 - i});`),
+  );
+  for (let i = 0; i < 60; i++) {
+    const status = ["subscribed", "subscribed", "pending", "unsubscribed", "bounced"][i % 5];
+    const at = t + Math.floor(i / 2) * 1000; // two at a time joined together, so ties are ordered too
+    rows.push(`INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at) VALUES ('p${i}', 'person${i}@people.test', ${q(i % 3 ? `Per_son ${i}` : "")}, ${q(i % 4 ? "100%" : "")}, ${q(i % 2 ? "fr" : null)}, ${q(JSON.stringify(i % 2 ? { company: `Company ${i}`, size: i } : {}))}, ${at}, ${at});`);
+    for (const list of i % 10 ? ["l2"] : ["l1", "l2"])
+      rows.push(`INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, left_at, left_via, created_at, updated_at) VALUES (${q(list)}, 'p${i}', ${q(status)}, 'import', ${q(status === "pending" ? null : at)}, ${q(status === "unsubscribed" ? at : null)}, ${q(status === "unsubscribed" ? "link" : null)}, ${at}, ${at});`);
+  }
+  rows.push(`INSERT INTO campaigns (id, number, name, sender_id, created_at, updated_at) VALUES ('c1', 1, 'Made-up campaign', 's1', ${t}, ${t});`);
+  rows.push(`INSERT INTO campaign_lists (campaign_id, list_id) VALUES ('c1', 'l2');`);
+  rows.push(`INSERT INTO campaign_versions (campaign_id, language, subject, html, text, updated_at) VALUES ('c1', 'en', 'Hello', '<p>Hello {{company}}</p>', 'Hello {{company}}', ${t});`);
   for (const [id, owner, revoked] of [["k1", null, null], ["k2", null, t], ["a1", "uAdmin", null], ["a2", "uMember", null]]) {
     rows.push(`INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at, revoked_at, user_id, client_id) VALUES (${q(id)}, ${q(`Key ${id}`)}, 'gm_test', ${q(id)}, '', ${t}, ${q(revoked)}, ${q(owner)}, ${q(owner && "client1")});`);
     rows.push(`INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize, can_send) VALUES (${q(id)}, 'mailbox', 'mA1', 1, 0, 1);`);
@@ -152,22 +168,24 @@ const SCENARIOS = {
       "/mb/mA1/compose", "/mb/mA1/thread/t0?f=inbox", "/mb/mA2/inbox", "/mb/mB1/inbox", "/mb/mA1/inbox?q=Subject",
       "/admin", "/admin/users", "/admin/api", "/admin/api/keys", "/admin/api/assistants", "/admin/api/webhooks", "/admin/webhooks/h1", "/admin/webhooks/h2", "/admin/webhooks/h3", "404 /admin/webhooks/nope",
       "/admin/domains/dA", "404 /admin/domains/nope", "/admin/mailboxes/mA1", "/account/security", "404 /mb/nope/inbox", "404 /nope", consent, "/oauth/authorize?client_id=nope",
+      "/lists", "/lists/l1", "/lists/l2", "/lists/l2?page=2", "/lists/l2?page=9", "/lists/l2?status=pending", "/lists/l2?q=100%25", "/lists/l2?q=r_s&status=subscribed", "/lists/l2?q=nobody", "404 /lists/nope",
+      "/lists/l1/export.csv", "/lists/l2/export.csv", "404 /lists/nope/export.csv", "/campaigns", "/campaigns/c1",
     ],
   },
   adminFrench: {
     headers: { ...session("uAdmin"), ...french },
-    pages: ["/mb/mA1/inbox", "/mb/mA1/settings", "/admin", "/account/security", "404 /nope", consent],
+    pages: ["/mb/mA1/inbox", "/mb/mA1/settings", "/admin", "/account/security", "404 /nope", consent, "/lists", "/lists/l2"],
   },
   member: {
     headers: session("uMember"),
-    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox"],
+    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox", "403 /lists", "403 /lists/l2"],
   },
   /** Signed in, with no mailbox to open. */
   noMailbox: { headers: session("uNobody"), pages: ["303 /", "/no-mailbox"] },
   signedOut: {
     pages: [
       "/login", "/login?err=signin_timeout&next=/mb", "401 POST /login email=nobody@alpha.test&password=wrong&next=/mb",
-      "303 /setup", "303 /login/verify", "303 /mb/mA1/inbox",
+      "303 /setup", "303 /login/verify", "303 /mb/mA1/inbox", "/l/l1", "/l/l2", "404 /l/nope",
     ],
   },
   signedOutFrench: { headers: french, pages: ["/login", "401 POST /login email=nobody@alpha.test&password=wrong"] },

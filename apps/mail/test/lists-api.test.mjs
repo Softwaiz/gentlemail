@@ -254,6 +254,14 @@ describe("adding and updating through the API", () => {
     assert.equal(list.data.counts.subscribed + list.data.counts.unsubscribed > 100, true);
   });
 
+  test("someone on two lists is answered as each list has them", async () => {
+    for (const list of ["l1", "l2"]) await put({ email: "two@x.test" }, "allLists", list);
+    await call("allLists", "DELETE", "/api/v1/lists/l1/subscribers/two@x.test");
+    const statuses = [];
+    for (const list of ["l1", "l2"]) statuses.push((await put({ email: "two@x.test" }, "allLists", list)).data.subscriber.status);
+    assert.deepEqual(statuses, ["unsubscribed", "subscribed"]);
+  });
+
   test("PATCH changes only what's given; an address someone else has is refused", async () => {
     await put({ email: "pat@x.test", first_name: "Pat", last_name: "Lee", fields: { company: "A" } });
     const r = await call("allLists", "PATCH", "/api/v1/lists/l1/subscribers/pat@x.test", { last_name: "Kim", fields: { seats: 3 } });

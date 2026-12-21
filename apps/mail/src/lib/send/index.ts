@@ -1,6 +1,7 @@
-import { isBlocked } from "@/lib/do-not-send";
+import { DoNotSendQuery } from "@/data/do-not-send/query";
+import { SenderQuery } from "@/data/senders/query";
 import { base64, buildMime } from "@/lib/mime";
-import { senderByEmail, sesEvents } from "@/lib/senders";
+import { sesEvents } from "@/lib/senders";
 import { sendErrorKind } from "@/lib/send/errors";
 import { sesCall, sesCredentials, SesError } from "@/lib/ses";
 
@@ -51,10 +52,10 @@ export const sendWithSes: Send = async (mail) => {
     return fail("not_connected", "the SES keys can't be opened with this SETTINGS_KEY");
   }
   if (!creds) return fail("not_connected", "Amazon SES isn't connected");
-  const sender = await senderByEmail(mail.from.address);
+  const sender = await SenderQuery.byEmail(mail.from.address);
   if (!sender) return fail("not_connected", `${mail.from.address} isn't a sender`);
   if (sender.status !== "verified") return fail("not_connected", `${mail.from.address} isn't verified in SES yet`);
-  if (await isBlocked(mail.to)) return fail("rejected", "the address is on the do-not-send list");
+  if (await DoNotSendQuery.has(mail.to)) return fail("rejected", "the address is on the do-not-send list");
 
   const events = await sesEvents();
   // Never a campaign whose bounces and complaints would be lost: it stops until they're set up again.

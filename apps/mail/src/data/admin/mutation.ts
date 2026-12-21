@@ -1,20 +1,13 @@
 import { env } from "cloudflare:workers";
-import type { AwsCredentials } from "@/lib/aws";
 import type { ContactsFor } from "@/lib/contacts";
 import type { Mailbox } from "@/lib/db";
-import { block } from "@/lib/do-not-send";
-import { normalizeEmail } from "@/lib/lists";
-import type { DnsRecord, SenderStatus } from "@/lib/senders";
-import { type SesAccount, forgetSes, saveSes, saveSesAccount } from "@/lib/ses";
 import { closeUpdateNews, setUpdateCheck } from "@/lib/updates";
 import { newId, now } from "@/lib/util";
-import { SettingMutation } from "../settings/mutation";
-import type { CampaignSettings } from "../settings/query";
 
 /*
  * What only admins write to the database and no area owns yet: it moves to its own pair (as users/ and api-keys/ did),
- * area by area. What the rest of the app writes too, or what needs the insides of a module (SES's sealed keys), has
- * its SQL in src/lib/, and is called from here. Reads are in query.ts.
+ * area by area. What needs the insides of a module (update checks) has its SQL in src/lib/, and is called
+ * from here. Reads are in query.ts.
  *
  * Called only from the server actions in app/actions/, which check that it's an admin (adminOnly), check what
  * was typed and choose the message shown. Nothing here does, so never add "use server" to this file: browsers
@@ -101,72 +94,5 @@ export class AdminMutation {
   /** Closes the notice for this version, for this person. */
   static async closeUpdateNews(userId: string, version: string): Promise<void> {
     await closeUpdateNews(userId, version);
-  }
-
-  /* ---------- Campaign settings: Amazon SES ---------- */
-
-  /** Saves the keys (sealed) and what SES said, with `changes`: all of it or nothing. */
-  static async saveSes(creds: AwsCredentials, account: SesAccount, changes: D1PreparedStatement[]): Promise<void> {
-    await saveSes(creds, account, changes);
-  }
-
-  static async saveSesAccount(account: SesAccount): Promise<void> {
-    await saveSesAccount(account);
-  }
-
-  /** Deletes the keys and what SES said, with `change`: both or neither. */
-  static async forgetSes(change: D1PreparedStatement): Promise<void> {
-    await forgetSes(change);
-  }
-
-  /* ---------- Campaign settings: senders ---------- */
-
-  /** Saves a new sender with what SES said about its domain; throws (UNIQUE) if the address is one already. */
-  static async addSender(s: {
-    email: string;
-    name: string;
-    domain: string;
-    status: SenderStatus;
-    records: DnsRecord[];
-    identityCreated: boolean;
-    forMailbox: boolean;
-  }): Promise<void> {
-    const t = now();
-    await env.DB.prepare(
-      "INSERT INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, for_mailbox, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-      .bind(newId(), normalizeEmail(s.email), s.name, s.domain, s.status, JSON.stringify(s.records), t, s.identityCreated ? 1 : 0, s.forMailbox ? 1 : 0, t, t)
-      .run();
-  }
-
-  /** Opens a sender made for a mailbox to everyone with the Campaigns right. */
-  static async shareSender(id: string, name: string): Promise<void> {
-    await env.DB.prepare("UPDATE senders SET for_mailbox = 0, name = ?, updated_at = ? WHERE id = ?").bind(name, now(), id).run();
-  }
-
-  /** Remembers that GentleMail added this domain to SES, so it's removed from there with its last sender. */
-  static async setIdentityCreated(domain: string): Promise<void> {
-    await env.DB.prepare("UPDATE senders SET identity_created = 1 WHERE domain = ?").bind(domain).run();
-  }
-
-  /** Only the row: release it from SES first (releaseSender in app/actions/add-sender.ts). */
-  static async removeSender(id: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(id).run();
-  }
-
-  /* ---------- Campaign settings: do not send, and sending ---------- */
-
-  /** Puts an address on the do-not-send list by hand. */
-  static async blockAddress(email: string, detail: string): Promise<void> {
-    await block(email, "manual", detail);
-  }
-
-  /** Takes an address off the do-not-send list. */
-  static async unblockAddress(email: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM do_not_send WHERE email = ?").bind(normalizeEmail(email)).run();
-  }
-
-  static async saveCampaignSettings(settings: CampaignSettings): Promise<void> {
-    await SettingMutation.saveCampaignSettings(settings);
   }
 }

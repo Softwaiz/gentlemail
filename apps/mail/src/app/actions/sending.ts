@@ -5,10 +5,8 @@ import { serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
 import { baseUrl, eventsProblem } from "@/app/actions/add-sender";
 import { noSettingsKey, sesMessage } from "@/app/actions/ses-errors";
-import { AdminMutation } from "@/data/admin/mutation";
-import { AdminQuery } from "@/data/admin/query";
-import { fetchAccount, hasSettingsKey, SES_REGIONS } from "@/lib/ses";
-import { changeSesOwner, checkNewDomains, leaveSesEvents, setUpEvents } from "@/lib/senders";
+import { fetchAccount, forgetSes, hasSettingsKey, SES_REGIONS, saveSes, saveSesAccount, sesCredentials } from "@/lib/ses";
+import { changeSesOwner, checkNewDomains, leaveSesEvents, sesEvents, setUpEvents } from "@/lib/senders";
 import { awsOwner } from "@/lib/sns";
 import { t } from "@lingui/core/macro";
 
@@ -30,9 +28,9 @@ export const connectSesAction = serverAction([
       const account = await fetchAccount(creds);
       // In one step with the new keys, so nothing goes out on what was true of another account.
       const { moved, changes } = await changeSesOwner(await awsOwner(creds));
-      await AdminMutation.saveSes(creds, account, changes);
+      await saveSes(creds, account, changes);
       // Also when an earlier try saved the keys but couldn't set the reports up.
-      const events = await AdminQuery.sesEvents();
+      const events = await sesEvents();
       const problem = events && (moved || events.lost) ? await setUpEvents(creds, baseUrl()).then(() => null, eventsProblem) : null;
       // After the set-up, so the questions don't use up the rate SES allows it.
       if (moved) waitUntil(checkNewDomains(creds));
@@ -53,9 +51,9 @@ export const refreshSesAction = serverAction([
   adminOnly,
   async (): Promise<ActionResult> => {
     try {
-      const creds = await AdminQuery.sesCredentials();
+      const creds = await sesCredentials();
       if (!creds) return fail(t({ id: "ses.not_connected", message: "Amazon SES isn't connected." }));
-      await AdminMutation.saveSesAccount(await fetchAccount(creds));
+      await saveSesAccount(await fetchAccount(creds));
       return ok(t({ id: "ses.checked", message: "Checked with Amazon SES." }));
     } catch (e) {
       return fail(sesMessage(e));
@@ -67,7 +65,7 @@ export const refreshSesAction = serverAction([
 export const disconnectSesAction = serverAction([
   adminOnly,
   async (): Promise<ActionResult> => {
-    await AdminMutation.forgetSes(leaveSesEvents());
+    await forgetSes(leaveSesEvents());
     return ok(t({ id: "ses.disconnected", message: "Amazon SES is disconnected. The keys are deleted from GentleMail; they still exist at AWS." }));
   },
 ]);

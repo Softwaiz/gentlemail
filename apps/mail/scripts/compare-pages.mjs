@@ -93,6 +93,11 @@ function seed() {
   rows.push(`INSERT INTO lists (id, name, created_at, updated_at) VALUES ('l1', 'Made-up list', ${t}, ${t});`);
   // A second list with fields and 60 people (two pages) in every status, some also on the first, and a draft campaign to it.
   rows.push(`INSERT INTO senders (id, email, name, domain, status, created_at, updated_at) VALUES ('s1', 'news@alpha.test', 'News', 'alpha.test', 'verified', ${t}, ${t});`);
+  // More senders: one that isn't verified, a mailbox's own; and addresses nothing is sent to, over two pages.
+  rows.push(`INSERT INTO senders (id, email, name, domain, status, dns, created_at, updated_at) VALUES ('s2', 'later@beta.test', '', 'beta.test', 'pending', '[{"kind":"dmarc","type":"TXT","name":"_dmarc.beta.test","value":"v=DMARC1; p=none;","status":"recommended"}]', ${t}, ${t});`);
+  rows.push(`INSERT INTO senders (id, email, name, domain, status, for_mailbox, created_at, updated_at) VALUES ('s3', 'one@alpha.test', 'One', 'alpha.test', 'verified', 1, ${t}, ${t});`);
+  for (let i = 0; i < 60; i++)
+    rows.push(`INSERT INTO do_not_send (email, reason, detail, created_at) VALUES ('stop_${i}@people.test', ${q(["bounce", "complaint", "manual"][i % 3])}, ${q(i % 2 ? `why ${i}` : "")}, ${t + Math.floor(i / 2)});`);
   rows.push(`INSERT INTO lists (id, name, description, confirm, sender_id, created_at, updated_at) VALUES ('l2', 'another list', 'About this list', 1, 's1', ${t}, ${t});`);
   [["company", "Company", "text"], ["size", "Size", "number"], ["since", "Since", "date"]].forEach(([key, label, type], i) =>
     rows.push(`INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('l2', ${q(key)}, ${q(label)}, ${q(type)}, ${2 - i});`),
@@ -170,6 +175,8 @@ const SCENARIOS = {
       "/admin/domains/dA", "404 /admin/domains/nope", "/admin/mailboxes/mA1", "/account/security", "404 /mb/nope/inbox", "404 /nope", consent, "/oauth/authorize?client_id=nope",
       "/lists", "/lists/l1", "/lists/l2", "/lists/l2?page=2", "/lists/l2?page=9", "/lists/l2?status=pending", "/lists/l2?q=100%25", "/lists/l2?q=r_s&status=subscribed", "/lists/l2?q=nobody", "404 /lists/nope",
       "/lists/l1/export.csv", "/lists/l2/export.csv", "404 /lists/nope/export.csv", "/campaigns", "/campaigns/c1",
+      "/campaigns/settings", "/campaigns/settings/senders", "/campaigns/settings/do-not-send", "/campaigns/settings/do-not-send?page=2", "/campaigns/settings/do-not-send?q=stop_5", "/campaigns/settings/do-not-send?q=nobody", "/campaigns/settings/sending",
+      "/admin/mailboxes", "/admin/mailboxes/mA1/sending", "/admin/mailboxes/mB1", "/admin/mailboxes/mB1/sending",
     ],
   },
   adminFrench: {
@@ -178,7 +185,7 @@ const SCENARIOS = {
   },
   member: {
     headers: session("uMember"),
-    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox", "403 /lists", "403 /lists/l2"],
+    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox", "403 /lists", "403 /lists/l2", "403 /campaigns/settings/senders", "403 /campaigns/settings/do-not-send"],
   },
   /** Signed in, with no mailbox to open. */
   noMailbox: { headers: session("uNobody"), pages: ["303 /", "/no-mailbox"] },

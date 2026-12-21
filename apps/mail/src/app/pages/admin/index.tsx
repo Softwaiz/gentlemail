@@ -30,6 +30,7 @@ import { NewMailbox } from "@/app/components/mailboxes/new";
 import { MailboxRouteSection } from "@/app/components/mailboxes/route";
 import { EmptyState, NoDomainArt, NoMailboxArt } from "@/app/components/empty-state";
 import { AdminQuery } from "@/data/admin/query";
+import { SenderQuery } from "@/data/senders/query";
 import { DomainQuery } from "@/data/domains/query";
 import { SettingQuery } from "@/data/settings/query";
 import { UserQuery, type UserRow } from "@/data/users/query";
@@ -395,7 +396,7 @@ export async function AdminMailboxPage(ri: RequestInfo, tab: AdminMailboxTab) {
     const [sending, fallbacks] = await Promise.all([AdminQuery.mailboxSending(mailbox), AdminQuery.sesFallbacks(mailbox.id)]);
     body = <MailboxRouteSection sending={sending} fallbacks={fallbacks} />;
   } else {
-    const sender = await AdminQuery.mailboxSender(mailbox.address);
+    const sender = await SenderQuery.usage(mailbox.address);
     body = (
       <MailboxDetailsView
         id={mailbox.id}

@@ -1,20 +1,18 @@
 import { env } from "cloudflare:workers";
 import type { User } from "@/lib/auth";
-import type { AwsCredentials } from "@/lib/aws";
 import type { Mailbox } from "@/lib/db";
-import { type DoNotSendReason, isBlocked } from "@/lib/do-not-send";
-import { type MailboxSending, domainSender } from "@/lib/route";
+import type { MailboxSending } from "@/lib/route";
 import type { FallbackReason } from "@/lib/send/errors";
-import { type Sender, type SenderRow, type SesEvents, readySesEvents, senderByEmail, sesEvents, toSender } from "@/lib/senders";
-import { type SesAccount, sesAccount, sesCredentials } from "@/lib/ses";
+import { toSender } from "@/lib/senders";
+import { sesAccount } from "@/lib/ses";
 import { type UpdateNews, isUpdateCheckOn, updateNews } from "@/lib/updates";
 import { domainOf } from "@/lib/util";
-import { exists, likeText, rows } from "../rows";
-import { type CampaignSettings, SettingQuery } from "../settings/query";
+import { exists, rows } from "../rows";
+import { SenderQuery } from "../senders/query";
 
 /*
  * What only admins read from the database and no area owns yet: it moves to its own pair (as users/ and api-keys/ did),
- * area by area. What the rest of the app reads too (whether two-step is required, the SES account…) has its
+ * area by area. What the rest of the app reads too (the news of an update) has its
  * SQL in src/lib/, and is called from here. Writes are in mutation.ts.
  *
  * Nothing here checks access: the routes (requireAdmin) and each action (adminOnly) do, before calling it.
@@ -23,17 +21,7 @@ import { type CampaignSettings, SettingQuery } from "../settings/query";
 
 export type AdminMailbox = Mailbox & { total: number; member_names: string | null; ses_ready: number | null };
 export type MailboxUser = { id: string; name: string; email: string; role: string; member: number };
-export type BlockedRow = { email: string; reason: DoNotSendReason; detail: string; created_at: number };
 export type AdminCounts = Record<"domains" | "users" | "mailboxes" | "keys" | "assistants" | "webhooks", number>;
-
-type Named = { id: string; name: string };
-type Page = { size: number; offset: number };
-
-/** The do-not-send addresses matching a search: a WHERE and its binds. */
-function blockedWhere(q: string): { where: string; binds: string[] } {
-  if (!q) return { where: "", binds: [] };
-  return { where: "WHERE email LIKE ? ESCAPE '\\'", binds: [`%${likeText(q.toLowerCase())}%`] };
-}
 
 export class AdminQuery {
   /** How many each of Admin's tabs holds. */
@@ -117,23 +105,11 @@ export class AdminQuery {
     );
   }
 
-  /** The SES sender with a mailbox's address: how many lists and campaigns use it, and whether it's the last on a domain GentleMail added. */
-  static async mailboxSender(address: string): Promise<{ uses: number; last: number } | null> {
-    return env.DB.prepare(
-      `SELECT (SELECT COUNT(*) FROM lists l WHERE l.sender_id = s.id)
-         + (SELECT COUNT(*) FROM campaigns c WHERE c.sender_id = s.id AND c.status NOT IN ('done', 'cancelled')) AS uses,
-         s.identity_created = 1 AND NOT EXISTS (SELECT 1 FROM senders o WHERE o.domain = s.domain AND o.id != s.id) AS last
-       FROM senders s WHERE s.email = ?`,
-    )
-      .bind(address.toLowerCase())
-      .first<{ uses: number; last: number }>();
-  }
-
   /** A mailbox's way out, for its Sending tab and the New mailbox steps. */
   static async mailboxSending(mailbox: Pick<Mailbox, "id" | "address" | "send_via">): Promise<MailboxSending> {
     const [account, row] = await Promise.all([
       sesAccount(),
-      domainSender(domainOf(mailbox.address)),
+      SenderQuery.forDomain(domainOf(mailbox.address)),
     ]);
     const sender = row && toSender(row);
     return { id: mailbox.id, address: mailbox.address, send_via: mailbox.send_via, connected: !!account, status: sender?.status ?? null, records: sender?.records ?? [] };
@@ -157,8 +133,6 @@ export class AdminQuery {
     );
   }
 
-  /* ---------- API keys and assistants ---------- */
-
   /* ---------- Updates ---------- */
 
   static async isUpdateCheckOn(): Promise<boolean> {
@@ -169,35 +143,15 @@ export class AdminQuery {
     return updateNews(user);
   }
 
-  /* ---------- Campaign settings: Amazon SES ---------- */
-
-  /** What SES said last time, or null when it isn't connected. */
-  static async sesAccount(): Promise<SesAccount | null> {
-    return sesAccount();
-  }
-
-  /** The saved keys, opened: only to call Amazon with, never to show. */
-  static async sesCredentials(): Promise<AwsCredentials | null> {
-    return sesCredentials();
-  }
-
-  /** How bounce reports reach this app, even if their set-up stopped half way. */
-  static async sesEvents(): Promise<SesEvents | null> {
-    return sesEvents();
-  }
-
-  /** The same, only once their set-up is complete. */
-  static async readySesEvents(): Promise<SesEvents | null> {
-    return readySesEvents();
-  }
+  /* ---------- Amazon SES ---------- */
 
   /** For the New mailbox steps: whether SES is connected, and the domains it may send for. */
   static async sesReadiness(): Promise<{ connected: boolean; ready: Set<string> }> {
-    const [account, domains] = await Promise.all([
+    const [account, ready] = await Promise.all([
       sesAccount(),
-      rows<{ domain: string }>(env.DB.prepare("SELECT DISTINCT domain FROM senders WHERE status = 'verified'")),
+      SenderQuery.verifiedDomains(),
     ]);
-    return { connected: !!account, ready: new Set(domains.map((d) => d.domain.toLowerCase())) };
+    return { connected: !!account, ready };
   }
 
   /** How many messages mailboxes sent through SES since the month began (UTC). Campaigns are counted apart. */
@@ -207,69 +161,10 @@ export class AdminQuery {
     return row!.n;
   }
 
-  /* ---------- Campaign settings: senders ---------- */
-
-  static async senders(): Promise<Sender[]> {
-    const senders = await rows<SenderRow>(env.DB.prepare("SELECT * FROM senders ORDER BY email COLLATE NOCASE"));
-    return senders.map(toSender);
-  }
-
-  static async sender(id: string): Promise<SenderRow | null> {
-    return env.DB.prepare("SELECT * FROM senders WHERE id = ?").bind(id).first<SenderRow>();
-  }
-
-  static async senderByEmail(email: string): Promise<SenderRow | null> {
-    return senderByEmail(email);
-  }
-
-  /** Whether a domain has a sender, and if GentleMail added it to SES. Null: no sender on it. */
-  static async senderDomain(domain: string): Promise<{ identity_created: number } | null> {
-    return env.DB.prepare("SELECT identity_created FROM senders WHERE domain = ? LIMIT 1").bind(domain).first<{ identity_created: number }>();
-  }
-
-  static async domainHasOtherSenders(domain: string, senderId: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM senders WHERE domain = ? AND id != ? LIMIT 1").bind(domain, senderId));
-  }
-
   /** A mailbox on this domain that sends through SES, other than `exceptId`. */
   static async sesMailboxOnDomain(domain: string, exceptId: string): Promise<{ address: string } | null> {
     return env.DB.prepare("SELECT address FROM mailboxes WHERE send_via = 'ses' AND id != ? AND substr(address, instr(address, '@') + 1) = ? COLLATE NOCASE LIMIT 1")
       .bind(exceptId, domain)
       .first<{ address: string }>();
-  }
-
-  /* ---------- Campaign settings: do not send, and sending ---------- */
-
-  /** How many the Senders and Do not send tabs hold. */
-  static async campaignSettingsCounts(): Promise<{ senders: number; blocked: number }> {
-    const counts = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM senders) AS senders, (SELECT COUNT(*) FROM do_not_send) AS blocked").first<{
-      senders: number;
-      blocked: number;
-    }>();
-    return counts!;
-  }
-
-  /** How many do-not-send addresses match a search. */
-  static async blockedCount(q: string): Promise<number> {
-    const { where, binds } = blockedWhere(q);
-    const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM do_not_send ${where}`).bind(...binds).first<{ n: number }>();
-    return row!.n;
-  }
-
-  /** A page of the do-not-send addresses that match a search, newest first. */
-  static async blockedAddresses(q: string, { size, offset }: Page): Promise<BlockedRow[]> {
-    const { where, binds } = blockedWhere(q);
-    return rows<BlockedRow>(
-      env.DB.prepare(`SELECT email, reason, detail, created_at FROM do_not_send ${where} ORDER BY created_at DESC, email LIMIT ? OFFSET ?`).bind(...binds, size, offset),
-    );
-  }
-
-  static async isBlocked(email: string): Promise<boolean> {
-    return isBlocked(email);
-  }
-
-  /** The postal address, language and pace new campaigns start with. */
-  static async campaignSettings(): Promise<CampaignSettings> {
-    return SettingQuery.campaignSettings();
   }
 }

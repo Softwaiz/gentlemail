@@ -1,4 +1,4 @@
-import type { BlockedRow } from "@/data/admin/query";
+import type { DoNotSendReason, DoNotSendRow } from "@/data/do-not-send/query";
 import { CircleAlert, Plus, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { blockAddressAction, checkSenderAction, createSenderAction, removeSenderAction, sendTestAction, setUpEventsAction, unblockAddressAction } from "@/app/actions/senders";
 import { ActionButton, ConfirmAction, FormDialog } from "@/app/components/action-form";
@@ -12,7 +12,6 @@ import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { Hint } from "@/app/components/ui/tooltip";
-import type { DoNotSendReason } from "@/lib/do-not-send";
 import type { Sender, SenderStatus, SesEvents } from "@/lib/senders";
 import { formatDate } from "@/lib/util";
 import { cn } from "@/lib/utils";
@@ -221,7 +220,7 @@ export function SesReports({ events, connected }: { events: SesEvents | null; co
 }
 
 export type DoNotSendViewProps = {
-  rows: BlockedRow[];
+  rows: DoNotSendRow[];
   /** How many match the search, over every page. */
   total: number;
   q: string;

@@ -3,6 +3,9 @@
 import { AdminMutation } from "@/data/admin/mutation";
 import { NotificationMutation } from "@/data/notifications/mutation";
 import { AdminQuery } from "@/data/admin/query";
+import { SenderMutation } from "@/data/senders/mutation";
+import { SenderQuery } from "@/data/senders/query";
+import { sesAccount, sesCredentials } from "@/lib/ses";
 import { DomainMutation } from "@/data/domains/mutation";
 import { DomainQuery } from "@/data/domains/query";
 import { type WebhookFields, WebhookMutation } from "@/data/webhooks/mutation";
@@ -75,12 +78,12 @@ export const deleteDomain = serverAction([
 
 /** Makes a mailbox's address a sender in Amazon SES, if it isn't one yet. */
 async function senderFor(address: string, name: string): Promise<{ added: boolean; problem?: string | null } | { error: string }> {
-  if (!(await AdminQuery.sesAccount())) return { error: t({ id: "route.needs_ses", message: "To send through Amazon SES, connect your SES account first." }) };
+  if (!(await sesAccount())) return { error: t({ id: "route.needs_ses", message: "To send through Amazon SES, connect your SES account first." }) };
   const email = normalizeEmail(address);
-  if (await AdminQuery.senderByEmail(email)) return { added: false };
+  if (await SenderQuery.byEmail(email)) return { added: false };
   const r = await addSender(email, name.slice(0, 100), true);
   // Added by someone else meanwhile: it's a sender, which is what's needed.
-  if (!r.ok && !(await AdminQuery.senderByEmail(email))) return { error: r.error };
+  if (!r.ok && !(await SenderQuery.byEmail(email))) return { error: r.error };
   return { added: r.ok, problem: r.ok ? r.problem : null };
 }
 
@@ -108,8 +111,8 @@ export const createMailbox = serverAction([
     try {
       id = await AdminMutation.addMailbox({ address, name, sendVia: via, memberIds: form.getAll("members").map(String) });
     } catch (e) {
-      const row = sender.added ? await AdminQuery.senderByEmail(normalizeEmail(address)) : null;
-      if (row && !(await releaseSender(row))) await AdminMutation.removeSender(row.id);
+      const row = sender.added ? await SenderQuery.byEmail(address) : null;
+      if (row && !(await releaseSender(row))) await SenderMutation.remove(row.id);
       // The same address created twice at once.
       if (/UNIQUE/i.test(String(e))) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
       throw e;
@@ -177,7 +180,7 @@ export const checkMailboxSending = serverAction([
     const mailbox = await AdminQuery.mailbox(String(id));
     if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     try {
-      const creds = await AdminQuery.sesCredentials();
+      const creds = await sesCredentials();
       if (!creds) return fail(t({ id: "route.needs_ses", message: "To send through Amazon SES, connect your SES account first." }));
       await recheckDomain(creds, domainOf(mailbox.address).toLowerCase());
     } catch (e) {
@@ -223,7 +226,7 @@ export const deleteMailbox = serverAction([
     if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     if (confirm.trim().toLowerCase() !== mailbox.address.toLowerCase()) return fail(t({ id: "admin.type_exact_address_confirm", message: "Type the exact address to confirm." }));
     // SES first: if it refuses, nothing is deleted, and it can be tried again (or without the sender).
-    const sender = withSender === true ? await AdminQuery.senderByEmail(normalizeEmail(mailbox.address)) : null;
+    const sender = withSender === true ? await SenderQuery.byEmail(mailbox.address) : null;
     const problem = sender && (await releaseSender(sender, mailbox.id));
     if (problem) return fail(problem);
     await AdminMutation.removeMailbox(id, sender?.id);

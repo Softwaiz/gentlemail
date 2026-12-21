@@ -1,7 +1,8 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { msg } from "@lingui/core/macro";
+import { DoNotSendQuery } from "@/data/do-not-send/query";
 import { ListQuery } from "@/data/lists/query";
-import { blockedAmong } from "../do-not-send";
+import { SenderQuery } from "@/data/senders/query";
 import { type Locale, createI18n, isLocale } from "../i18n";
 import { confirmUrl } from "./links";
 import { type ListRow, type MemberStatus, cleanName, emitMemberEvents, erasedHash, normalizeEmail, unsubscribe } from ".";
@@ -38,13 +39,11 @@ const ADDRESS_LIMIT = 3;
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
 
-export type SenderRow = { id: string; email: string; name: string; status: "pending" | "verified" | "failed" };
-
 /** Why a list can't send confirmation emails yet, or null when it can. */
 export type SendingProblem = "no_sender" | "sender_unverified" | "ses_not_connected" | "ses_paused" | "no_reports";
 
 export const senderOf = (list: Pick<ListRow, "sender_id">) =>
-  list.sender_id ? env.DB.prepare("SELECT id, email, name, status FROM senders WHERE id = ?").bind(list.sender_id).first<SenderRow>() : Promise.resolve(null);
+  list.sender_id ? SenderQuery.get(list.sender_id) : Promise.resolve(null);
 
 export async function sendingProblem(list: Pick<ListRow, "sender_id">): Promise<SendingProblem | null> {
   const sender = await senderOf(list);
@@ -114,7 +113,7 @@ export async function subscribeFromPage(list: ListRow, input: PageInput, opts: {
   if (!(await hit(`subscribe:list:${list.id}`, LIST_LIMIT, HOUR))) return "rate_limited";
   const problem = await sendingProblem(list);
   if (list.confirm && problem) return "closed";
-  if ((await blockedAmong([email])).size) return "done";
+  if ((await DoNotSendQuery.among([email])).size) return "done";
 
   const details = {
     first_name: cleanName(input.firstName ?? "").slice(0, 200),
@@ -218,7 +217,7 @@ export async function confirmSubscription(requestId: string, listId: string, con
   const member = await env.DB.prepare("SELECT s.id, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email = ?")
     .bind(listId, request.email)
     .first<{ id: string; status: MemberStatus | null }>();
-  if ((await blockedAmong([request.email])).size || member?.status === "bounced") return about("expired");
+  if ((await DoNotSendQuery.among([request.email])).size || member?.status === "bounced") return about("expired");
   if (member?.status === "subscribed") return about("already");
   if (!confirm) return about("ask");
 

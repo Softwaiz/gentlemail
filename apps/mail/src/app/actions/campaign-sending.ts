@@ -7,7 +7,8 @@ import { cancelCampaign, pauseCampaign, resumeCampaign, startCampaign, testSend 
 import { campaignFooter } from "@/lib/campaigns/footer";
 import { senderOf } from "@/lib/campaigns/sender";
 import { senderNotYours } from "@/app/actions/campaign-sending-errors";
-import { getCampaign, maySendFrom, sendProblems } from "@/lib/campaigns";
+import { getCampaign, sendProblems } from "@/lib/campaigns";
+import { SenderQuery } from "@/data/senders/query";
 import { normalizeEmail } from "@/lib/lists";
 import { sendWithSes } from "@/lib/send";
 import { isEmail } from "@/lib/util";
@@ -31,7 +32,7 @@ export const testSendAction = serverAction([
   async (id: string, addresses: string): Promise<ActionResult> => {
     const c = await getCampaign(id);
     if (!c) return gone();
-    if (c.sender_id && !(await maySendFrom(requestInfo.ctx.user!, c.sender_id))) return fail(senderNotYours());
+    if (c.sender_id && !(await SenderQuery.maySendFrom(requestInfo.ctx.user!, c.sender_id))) return fail(senderNotYours());
     const to = [...new Set(String(addresses ?? "").split(/[\s,;]+/).map(normalizeEmail).filter(Boolean))];
     if (!to.length || to.some((a) => !isEmail(a))) return fail(t({ id: "campaigns.test_invalid", message: "Enter one or more valid email addresses." }));
     if (to.length > TEST_MAX) return fail(t({ id: "campaigns.test_too_many", message: `A test goes to ${TEST_MAX} addresses at most.` }));
@@ -61,7 +62,7 @@ export const startCampaignAction = serverAction([
     const c = await getCampaign(id);
     if (!c) return gone();
     if (c.status !== "draft") return changed();
-    if (c.sender_id && !(await maySendFrom(requestInfo.ctx.user!, c.sender_id))) return fail(senderNotYours());
+    if (c.sender_id && !(await SenderQuery.maySendFrom(requestInfo.ctx.user!, c.sender_id))) return fail(senderNotYours());
     const { problems } = await sendProblems(c);
     if (problems.length) return fail(t({ id: "campaigns.not_ready", message: "This campaign isn't ready to send: see what's missing above the editor." }));
     const now = Date.now();
@@ -92,7 +93,7 @@ export const resumeCampaignAction = serverAction([
   async (id: string): Promise<ActionResult> => {
     const c = await getCampaign(id);
     if (!c) return gone();
-    if (c.sender_id && !(await maySendFrom(requestInfo.ctx.user!, c.sender_id))) return fail(senderNotYours());
+    if (c.sender_id && !(await SenderQuery.maySendFrom(requestInfo.ctx.user!, c.sender_id))) return fail(senderNotYours());
     const now = Date.now();
     const next = await resumeCampaign(env.DB, id, now);
     if (next === null) return changed();

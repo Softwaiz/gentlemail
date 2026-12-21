@@ -1,8 +1,9 @@
-import { env, waitUntil } from "cloudflare:workers";
+import { waitUntil } from "cloudflare:workers";
+import { SenderQuery } from "@/data/senders/query";
 import type { AwsCredentials } from "@/lib/aws";
 import { base64, buildMailboxMime, type MailboxMail } from "@/lib/mime";
 import { type FallbackReason, noConfigurationSet, routeFailure } from "@/lib/send/errors";
-import { checkDomain, type DnsRecord, loseSesEvents, readySesEvents, type SenderRow, type SenderStatus } from "@/lib/senders";
+import { checkDomain, type DnsRecord, loseSesEvents, readySesEvents, type SenderStatus } from "@/lib/senders";
 import { SesAnswerLost, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { asciiAddress, now } from "@/lib/util";
 
@@ -41,10 +42,6 @@ export type MailboxSending = {
   records: DnsRecord[];
 };
 
-/** The sender that says whether SES may send for a domain: a verified one first. */
-export const domainSender = (domain: string) =>
-  env.DB.prepare("SELECT * FROM senders WHERE domain = ? COLLATE NOCASE ORDER BY status = 'verified' DESC, checked_at DESC LIMIT 1").bind(domain).first<SenderRow>();
-
 /** Whether SES can be reached, whatever it says. Asked for a few seconds: a short break in the network isn't SES being down. */
 async function sesAnswers(creds: AwsCredentials) {
   for (const wait of [0, 1000, 2000]) {
@@ -71,7 +68,7 @@ export async function sendMailboxWithSes(given: MailboxMail & { bcc: MailboxMail
   }
   if (!creds) return fall("not_connected", "Amazon SES isn't connected");
   const keys = creds;
-  const sender = await domainSender(domain);
+  const sender = await SenderQuery.forDomain(domain);
   // What SES says of the domain now, asked after this message: its DNS records may be there, or gone.
   const recheck = () => {
     if (sender && now() - (sender.checked_at ?? 0) > RECHECK)

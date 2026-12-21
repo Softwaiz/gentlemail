@@ -10,7 +10,7 @@ import { headerImageUrl } from "@/lib/campaigns/render";
 import { READY_TEMPLATES } from "@/lib/campaigns/templates";
 import { expectedEnd } from "@/lib/campaigns/pace";
 import { paceOf } from "@/lib/campaigns/engine";
-import { campaignProgress, getCampaign, isEditable, latestReplies, listCampaigns, listIdsOf, sendProblems, verifiedSenders, versionsOf } from "@/lib/campaigns";
+import { campaignProgress, getCampaign, isEditable, latestReplies, listCampaigns, listIdsOf, sendProblems, versionsOf } from "@/lib/campaigns";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import { LOCALES, LOCALE_NAMES, i18n, isLocale } from "@/lib/i18n";
 import { formatDate } from "@/lib/util";
@@ -18,6 +18,7 @@ import type { CampaignProgressProps } from "./views";
 import { t } from "@lingui/core/macro";
 import { CampaignView, CampaignsView } from "./views";
 import { ListQuery } from "@/data/lists/query";
+import { SenderQuery } from "@/data/senders/query";
 import { SettingQuery } from "@/data/settings/query";
 
 /** Campaigns: admins, and people an admin gave the Campaigns right (the route checks). */
@@ -52,7 +53,7 @@ export async function CampaignPage(ri: RequestInfo) {
     versionsOf(c.id),
     listIdsOf(c.id),
     ListQuery.list(),
-    verifiedSenders(user),
+    SenderQuery.verifiedFor(user),
     listMailboxAddressesForUser(user),
     sendProblems(c, settings),
   ]);
@@ -102,8 +103,7 @@ export async function CampaignPage(ri: RequestInfo) {
   }
   const sender = senders.find((s) => s.id === c.sender_id);
   // The sender already chosen stays offered when it's no longer verified, marked so (the send checks flag it too), or is a mailbox this person can't open.
-  const chosenSender =
-    c.sender_id && !sender ? await env.DB.prepare("SELECT id, email, name, status FROM senders WHERE id = ?").bind(c.sender_id).first<{ id: string; email: string; name: string; status: string }>() : null;
+  const chosenSender = c.sender_id && !sender ? await SenderQuery.get(c.sender_id) : null;
   const none = { value: "none", label: t({ id: "campaigns.none", message: "None" }) };
   const firstList = lists.find((l) => chosen.includes(l.id));
   return (

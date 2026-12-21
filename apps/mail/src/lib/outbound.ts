@@ -2,7 +2,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { ContactMutation } from "@/data/contacts/mutation";
 import { DomainQuery } from "@/data/domains/query";
 import { type Mailbox, type MessageRow, domainOf, getHtmlBody, parseAddrs } from "./db";
-import { blockedAmong } from "./do-not-send";
+import { DoNotSendQuery } from "@/data/do-not-send/query";
 import { sendMailboxWithSes } from "./route";
 import type { FallbackReason } from "./send/errors";
 import { hasSignature, outgoingSignature } from "./signature";
@@ -192,7 +192,7 @@ export async function sendMail(input: SendInput): Promise<string> {
   if (recipients.length > 50) throw new SendError("Maximum 50 recipients per email.");
   // Before any route: an address that bounced isn't tried again, through SES or through Cloudflare instead.
   if (mailbox.send_via === "ses") {
-    const blocked = await blockedAmong(recipients.flatMap((a) => [a.address, asciiAddress(a.address)]));
+    const blocked = await DoNotSendQuery.among(recipients.flatMap((a) => [a.address, asciiAddress(a.address)]));
     if (blocked.size) throw new SendError(`On the do-not-send list: ${[...blocked].join(", ")}`, "recipient_blocked");
   }
 

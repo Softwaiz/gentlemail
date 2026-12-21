@@ -13,7 +13,6 @@
   ],
   "actions/campaigns.ts": [
     "prepare(\"SELECT 1 FROM campaigns LIMIT 1\")",
-    "prepare(\"SELECT 1 FROM senders WHERE id = ? AND status = 'verified'\")",
     "countRecipients(env.DB, ids, conditions)",
     "countRecipients(env.DB, ids)",
     "someRecipients(env.DB, ids, 20, conditions)",
@@ -21,9 +20,6 @@
   ],
   "actions/drafts.ts": [
     "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")"
-  ],
-  "actions/lists.ts": [
-    "prepare(\"SELECT 1 FROM senders WHERE id = ? AND status = 'verified'\")"
   ],
   "actions/mail.ts": [
     "col = input.scope === \"message\" ? \"id\" : \"thread_id\"",
@@ -90,8 +86,7 @@
     "someRecipients(env.DB, chosen, 20, conditions)",
     "countRecipients(env.DB, chosen)",
     "paceOf(env.DB, c)",
-    "openedCount(env.DB, c.id)",
-    "prepare(\"SELECT id, email, name, status FROM senders WHERE id = ?\")"
+    "openedCount(env.DB, c.id)"
   ],
   "pages/compose.tsx": [
     "prepare(\"SELECT * FROM sender_rules WHERE mailbox_id = ? ORDER BY created_at DESC\")"
@@ -100,9 +95,6 @@
     "prepare(\"SELECT * FROM attachments WHERE id = ?\")",
     "recordOpen(env.DB, claim, Date.now())",
     "campaignImageOf(env.DB, claim.campaignId)"
-  ],
-  "pages/lists/index.tsx": [
-    "prepare(\"SELECT id, email, name FROM senders WHERE status = 'verified' ORDER BY email\")"
   ],
   "pages/mailbox/index.tsx": [
     "url = new URL(request.url)",

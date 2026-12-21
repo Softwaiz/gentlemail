@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import type { DnsRecord, Sender } from "@/lib/senders";
-import type { BlockedRow } from "@/data/admin/query";
+import type { DoNotSendRow } from "@/data/do-not-send/query";
 import { DoNotSendView, SendersView, SesReports } from "./views";
 
 /* Campaigns → Settings: Senders, Do not send, and the bounce reports' line. Made-up domains and fixed dates. */
@@ -83,7 +83,7 @@ export const WholeDomain: Story = {
   },
 };
 
-const rows: BlockedRow[] = [
+const rows: DoNotSendRow[] = [
   { email: "gone@example.org", reason: "bounce", detail: "smtp; 550 5.1.1 user unknown", created_at: at },
   { email: "angry@example.net", reason: "complaint", detail: "abuse", created_at: at - 86400e3 },
   { email: "asked@example.com", reason: "manual", detail: "Asked us by phone", created_at: at - 3 * 86400e3 },

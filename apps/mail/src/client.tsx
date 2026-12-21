@@ -22,6 +22,9 @@ function keepZone() {
 const { handleResponse, onHydrated } = initClientNavigation();
 initClient({
   handleResponse,
+  // A tab left open across an update can be sent a part of the page its old code doesn't have (a new or moved
+  // file). Instead of going blank, it keeps the page as it is, waits until the new version answers, and reloads.
+  onModuleNotFound: "reloadWhenReady",
   onHydrated: () => {
     onHydrated();
     keepZone();

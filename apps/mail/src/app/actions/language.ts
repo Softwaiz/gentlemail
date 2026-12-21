@@ -1,9 +1,9 @@
 "use server";
 
-import { env } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedInForMfaSetup } from "@/app/actions/guards";
 import { isLocale, localeCookie } from "@/lib/i18n";
+import { UserMutation } from "@/data/users/mutation";
 import { t } from "@lingui/core/macro";
 
 /**
@@ -15,7 +15,7 @@ export const setLanguageAction = serverAction([
   signedInForMfaSetup,
   async (language: string | null): Promise<ActionResult> => {
     if (language !== null && !isLocale(language)) return fail(t({ id: "errors.unknown_language", message: "Unknown language." }));
-    await env.DB.prepare("UPDATE users SET language = ? WHERE id = ?").bind(language, requestInfo.ctx.user!.id).run();
+    await UserMutation.setLanguage(requestInfo.ctx.user!.id, language);
     requestInfo.response.headers.append("Set-Cookie", localeCookie(language, requestInfo.request));
     return ok();
   },

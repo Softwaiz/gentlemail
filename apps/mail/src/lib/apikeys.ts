@@ -73,16 +73,6 @@ export async function grantsFromForm(form: FormData, allowed?: Set<string>): Pro
   return grants;
 }
 
-/** Replaces a key's grants (statements for a batch). */
-export const grantStatements = (keyId: string, grants: Grant[]) => [
-  env.DB.prepare("DELETE FROM api_key_grants WHERE key_id = ?").bind(keyId),
-  ...grants.map((g) =>
-    env.DB.prepare(
-      `INSERT INTO api_key_grants (key_id, target_type, target_id, ${GRANT_COLUMNS}) VALUES (?, ?, ?, ${SCOPES.map(() => "?").join(", ")})`,
-    ).bind(keyId, g.target_type, g.target_id, ...grantBits(g)),
-  ),
-];
-
 /* ---------- The Lists permission ---------- */
 
 /** Read and/or write on every list (list_id "") or on one list. Separate from mailbox grants. */
@@ -107,55 +97,10 @@ export async function listGrantsFromForm(form: FormData): Promise<ListGrant[]> {
   return grants;
 }
 
-/** Replaces a key's Lists grants (statements for a batch). */
-export const listGrantStatements = (keyId: string, grants: ListGrant[]) => [
-  env.DB.prepare("DELETE FROM api_key_list_grants WHERE key_id = ?").bind(keyId),
-  ...grants.map((g) =>
-    env.DB.prepare("INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) VALUES (?, ?, ?, ?)").bind(keyId, g.list_id, g.can_read, g.can_write),
-  ),
-];
-
 /** A grant names all lists, including future ones, or a list that still exists. */
-const liveListGrantSql = (alias: string) => `(${alias}.list_id = '' OR EXISTS (SELECT 1 FROM lists l WHERE l.id = ${alias}.list_id))`;
-
-/** The Lists grants of every live API key, or of every live assistant connection, or of one person's (one query). */
-export async function listActiveListGrants(kind: "keys" | "connections" = "keys", userId?: string): Promise<(ListGrant & { key_id: string })[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT g.* FROM api_key_list_grants g JOIN api_keys k ON k.id = g.key_id
-     WHERE k.revoked_at IS NULL AND k.user_id IS ${kind === "keys" ? "NULL" : "NOT NULL"}
-       AND ${liveListGrantSql("g")}
-       ${kind === "connections" ? "AND EXISTS (SELECT 1 FROM users u WHERE u.id = k.user_id AND (u.role = 'admin' OR u.can_campaign = 1))" : ""}
-       ${userId ? "AND k.user_id = ?" : ""}`,
-  )
-    .bind(...(userId ? [userId] : []))
-    .all<ListGrant & { key_id: string }>();
-  return results;
-}
-
-/** Grants of every live key, or of every live assistant connection, or of one person's (one query, however many). */
-export async function listActiveGrants(kind: "keys" | "connections" = "keys", userId?: string): Promise<(Grant & { key_id: string })[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT g.* FROM api_key_grants g JOIN api_keys k ON k.id = g.key_id
-     WHERE k.revoked_at IS NULL AND k.user_id IS ${kind === "keys" ? "NULL" : "NOT NULL"} ${userId ? "AND k.user_id = ?" : ""}`,
-  )
-    .bind(...(userId ? [userId] : []))
-    .all<Grant & { key_id: string }>();
-  return results;
-}
+export const liveListGrantSql = (alias: string) => `(${alias}.list_id = '' OR EXISTS (SELECT 1 FROM lists l WHERE l.id = ${alias}.list_id))`;
 
 export type Connection = ApiKeyRow & { user_email: string };
-
-/** Assistants connected by signing in: one person's, or everyone's (admin). */
-export async function listConnections(userId?: string, page?: { limit: number; offset: number }) {
-  const { results } = await env.DB.prepare(
-    `SELECT k.*, u.email AS user_email FROM api_keys k JOIN users u ON u.id = k.user_id
-     WHERE k.revoked_at IS NULL ${userId ? "AND k.user_id = ?" : ""} ORDER BY k.created_at DESC
-     ${page ? "LIMIT ? OFFSET ?" : ""}`,
-  )
-    .bind(...(userId ? [userId] : []), ...(page ? [page.limit, page.offset] : []))
-    .all<Connection>();
-  return results;
-}
 
 /**
  * SQL condition: grant `g` covers mailbox `b`. The same rule as permFor():
@@ -259,15 +204,6 @@ export const CONNECTION_REACHES_SQL = `(CASE WHEN (SELECT role FROM users WHERE 
 export const CONNECTION_USABLE_SQL = `${CONNECTION_REACHES_SQL} AND NOT EXISTS (
   SELECT 1 FROM users u WHERE u.id = k.user_id AND u.mfa_enabled_at IS NULL
     AND ${MFA_REQUIRED_SQL})`;
-
-/**
- * Ends every assistant connection of this person, and sign-ins not yet traded
- * for tokens (statements for a batch): their password or two-step was reset.
- */
-export const endConnections = (userId: string) => [
-  env.DB.prepare("DELETE FROM api_keys WHERE user_id = ?").bind(userId),
-  env.DB.prepare("DELETE FROM oauth_codes WHERE user_id = ?").bind(userId),
-];
 
 /**
  * Checks the Bearer key. With a scope, the key must hold it on at least one

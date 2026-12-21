@@ -88,6 +88,15 @@ function seed() {
   }
   // An AI assistant asking to connect.
   rows.push(`INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES ('client1', 'Made-up assistant', '["https://assistant.test/back"]', ${t});`);
+  // Keys (one revoked), an assistant of an admin's and one of a member's, on mailboxes and on a list; the member has two-step on.
+  rows.push(`INSERT INTO lists (id, name, created_at, updated_at) VALUES ('l1', 'Made-up list', ${t}, ${t});`);
+  for (const [id, owner, revoked] of [["k1", null, null], ["k2", null, t], ["a1", "uAdmin", null], ["a2", "uMember", null]]) {
+    rows.push(`INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at, revoked_at, user_id, client_id) VALUES (${q(id)}, ${q(`Key ${id}`)}, 'gm_test', ${q(id)}, '', ${t}, ${q(revoked)}, ${q(owner)}, ${q(owner && "client1")});`);
+    rows.push(`INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize, can_send) VALUES (${q(id)}, 'mailbox', 'mA1', 1, 0, 1);`);
+    rows.push(`INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) VALUES (${q(id)}, 'l1', 1, 0);`);
+  }
+  rows.push(`UPDATE users SET mfa_secret = 'AAAA', mfa_enabled_at = ${t} WHERE id = 'uMember';`);
+  for (const [code, used] of [["c1", null], ["c2", null], ["c3", t]]) rows.push(`INSERT INTO mfa_recovery_codes (user_id, code_hash, used_at) VALUES ('uMember', ${q(code)}, ${q(used)});`);
   // An admin whose password was right and whose two-step code is still due.
   rows.push(`INSERT INTO login_challenges (id, user_id, next, expires_at) VALUES (${q(sha256("challenge-uAdmin"))}, 'uAdmin', '/', ${Date.now() + 600e3});`);
   const mail = [["mA1", "inbox", 0], ["mA1", "inbox", 0], ["mA1", "inbox", 1], ["mA1", "archive", 0], ["mA1", "spam", 0], ["mA1", "sent", 1], ["mB1", "inbox", 0]];
@@ -122,7 +131,7 @@ const SCENARIOS = {
     pages: [
       "/mb/mA1/inbox", "/mb/mA1/sent", "/mb/mA1/archive", "/mb/mA1/spam", "/mb/mA1/trash", "/mb/mA1/settings",
       "/mb/mA1/compose", "/mb/mA1/thread/t0?f=inbox", "/mb/mA2/inbox", "/mb/mB1/inbox", "/mb/mA1/inbox?q=Subject",
-      "/admin", "/admin/api", "/account/security", "404 /mb/nope/inbox", "404 /nope", consent, "/oauth/authorize?client_id=nope",
+      "/admin", "/admin/users", "/admin/api", "/admin/api/assistants", "/account/security", "404 /mb/nope/inbox", "404 /nope", consent, "/oauth/authorize?client_id=nope",
     ],
   },
   adminFrench: {

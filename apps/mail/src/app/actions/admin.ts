@@ -2,6 +2,10 @@
 
 import { AdminMutation } from "@/data/admin/mutation";
 import { AdminQuery } from "@/data/admin/query";
+import { ApiKeyMutation } from "@/data/api-keys/mutation";
+import { ApiKeyQuery } from "@/data/api-keys/query";
+import { UserMutation } from "@/data/users/mutation";
+import { UserQuery } from "@/data/users/query";
 import { signatureProblemText } from "@/app/actions/signature-errors";
 import { readSignature } from "@/lib/signature";
 import { requestInfo, serverAction } from "rwsdk/worker";
@@ -22,7 +26,7 @@ import { t } from "@lingui/core/macro";
 /*
  * Admin mutations. Each one checks the caller is an admin (adminOnly), then
  * returns an ActionResult; rwsdk re-renders the current page with fresh data.
- * The database calls themselves are in src/data/admin/query.ts and mutation.ts.
+ * The database calls themselves are in src/data/.
  */
 
 const DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -236,8 +240,8 @@ export const createUserAction = serverAction([
     if (!text(form, "name")) return fail(t({ id: "admin.enter_name", message: "Enter a name." }));
     if (!isEmail(email)) return fail(t({ id: "admin.enter_valid_login_email", message: "Enter a valid login email." }));
     if (password.length < 10) return fail(t({ id: "admin.password_needs_least_10", message: "The password needs at least 10 characters." }));
-    if (await AdminQuery.emailTaken(email)) return fail(t({ id: "admin.someone_already_signs_email", message: "Someone already signs in with that email." }));
-    await AdminMutation.addUser({
+    if (await UserQuery.emailTaken(email)) return fail(t({ id: "admin.someone_already_signs_email", message: "Someone already signs in with that email." }));
+    await UserMutation.add({
       name: text(form, "name"),
       email,
       password,
@@ -253,7 +257,7 @@ export const updateUserAction = serverAction([
   adminOnly,
   async (form: FormData): Promise<ActionResult> => {
     const id = text(form, "id");
-    const user = await AdminQuery.user(id);
+    const user = await UserQuery.get(id);
     if (!user) return fail(t({ id: "admin.user_no_longer_exists", message: "This user no longer exists." }));
     const isSelf = id === me().id;
     const email = text(form, "email").toLowerCase();
@@ -267,7 +271,7 @@ export const updateUserAction = serverAction([
     // Your own password: every session but this one.
     const changed = password ? { hash: await hashPassword(password), keepSession: isSelf ? await currentSessionId(requestInfo.request) : null } : undefined;
     try {
-      await AdminMutation.saveUser(id, {
+      await UserMutation.save(id, {
         name: text(form, "name"),
         email,
         role,
@@ -288,7 +292,7 @@ export const deleteUserAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
     if (id === me().id) return fail(t({ id: "admin.cant_remove_yourself", message: "You can't remove yourself." }));
-    await AdminMutation.removeUser(id);
+    await UserMutation.remove(id);
     return ok(t({ id: "admin.user_removed_their_mailboxes", message: "User removed. Their mailboxes and mail are kept." }));
   },
 ]);
@@ -303,7 +307,7 @@ export const createKeyAction = serverAction([
     const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
     if (!grants.length && !listGrants.length) return fail(t({ id: "admin.tick_read_organize_send", message: "Tick at least one box, on a mailbox or on a list." }));
     // The key goes back in the action result only, never into a URL or the page.
-    const key = await AdminMutation.addKey({ name, grants, listGrants, userId: me().id });
+    const key = await ApiKeyMutation.add({ name, grants, listGrants, userId: me().id });
     return ok(t({ id: "admin.key_created", message: "Key created." }), { data: { name, key } });
   },
 ]);
@@ -312,11 +316,11 @@ export const createKeyAction = serverAction([
 export const updateKeyAccessAction = serverAction([
   adminOnly,
   async (id: string, form: FormData): Promise<ActionResult> => {
-    if (!(await AdminQuery.activeKeyExists(id))) return fail(t({ id: "admin.key_no_longer_exists", message: "This key no longer exists or was revoked." }));
+    if (!(await ApiKeyQuery.isActive(id))) return fail(t({ id: "admin.key_no_longer_exists", message: "This key no longer exists or was revoked." }));
     const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
     if (!grants.length && !listGrants.length)
       return fail(t({ id: "admin.tick_read_organize_send_2", message: "Tick at least one box, on a mailbox or on a list, or revoke the key instead." }));
-    await AdminMutation.setKeyGrants(id, grants, listGrants);
+    await ApiKeyMutation.setGrants(id, grants, listGrants);
     return ok(t({ id: "admin.key_access_updated_applies", message: "Key access updated. It applies from the next request." }));
   },
 ]);
@@ -324,7 +328,7 @@ export const updateKeyAccessAction = serverAction([
 export const revokeKeyAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
-    await AdminMutation.revokeKey(id);
+    await ApiKeyMutation.revoke(id);
     return ok(t({ id: "admin.key_revoked_programs_using", message: "Key revoked. Programs using it are refused from now on." }));
   },
 ]);

@@ -8,9 +8,10 @@ import { PageHeader, Shell, flashFrom } from "@/app/components/shell";
 import { Section } from "@/app/components/section";
 import { redirect, safeNext } from "@/app/http";
 import { AuthCard } from "@/app/pages/auth/views";
-import { type Grant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
-import { recoveryCodesLeft } from "@/lib/mfa";
+import type { Grant } from "@/lib/apikeys";
+import { ApiKeyQuery } from "@/data/api-keys/query";
 import { SettingQuery } from "@/data/settings/query";
+import { UserQuery } from "@/data/users/query";
 import { publicUrl } from "@/lib/webhooks";
 import { readerZone } from "@/lib/timezone";
 import { dateLocale } from "@/lib/util";
@@ -40,13 +41,13 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
     url.searchParams.set("next", "/");
     return redirect(url.pathname + url.search);
   }
-  const [row, codesLeft, required, connections, grants, listGrants, { results: lists }] = await Promise.all([
-    env.DB.prepare("SELECT mfa_enabled_at FROM users WHERE id = ?").bind(user.id).first<{ mfa_enabled_at: number | null }>(),
-    recoveryCodesLeft(user.id),
+  const [mfaEnabledAt, codesLeft, required, connections, grants, listGrants, { results: lists }] = await Promise.all([
+    UserQuery.mfaEnabledAt(user.id),
+    UserQuery.recoveryCodesLeft(user.id),
     SettingQuery.isMfaRequired(),
-    listConnections(user.id),
-    listActiveGrants("connections", user.id),
-    listActiveListGrants("connections", user.id),
+    ApiKeyQuery.connections({ userId: user.id }),
+    ApiKeyQuery.grants("connections", user.id),
+    ApiKeyQuery.listGrants("connections", user.id),
     // List names only for someone who may hold list access: nobody else's page reads them.
     user.campaigns ? env.DB.prepare("SELECT id, name FROM lists").all<{ id: string; name: string }>() : Promise.resolve({ results: [] as { id: string; name: string }[] }),
   ]);
@@ -56,11 +57,11 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
   const back = next ? safeNext(next) : null;
 
   const flash = flashFrom(request, { msg: ["recovery_used"], err: ["recovery_last"] });
-  const on = !!row?.mfa_enabled_at;
+  const on = mfaEnabledAt !== null;
   const panel = (
     <MfaPanel
       enabled={on}
-      enabledAt={row?.mfa_enabled_at ? new Date(row.mfa_enabled_at).toLocaleDateString(dateLocale(), { dateStyle: "medium", timeZone: readerZone() ?? "UTC" }) : null}
+      enabledAt={mfaEnabledAt ? new Date(mfaEnabledAt).toLocaleDateString(dateLocale(), { dateStyle: "medium", timeZone: readerZone() ?? "UTC" }) : null}
       codesLeft={codesLeft}
       required={required}
       email={user.email}

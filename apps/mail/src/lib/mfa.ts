@@ -131,13 +131,6 @@ export async function replaceRecoveryCodes(userId: string): Promise<string[]> {
   return codes;
 }
 
-export async function recoveryCodesLeft(userId: string): Promise<number> {
-  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM mfa_recovery_codes WHERE user_id = ? AND used_at IS NULL")
-    .bind(userId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
-}
-
 /* ---------- Checking a code for a user ---------- */
 
 type MfaRow = { mfa_secret: string | null; mfa_enabled_at: number | null; mfa_last_step: number | null };
@@ -171,11 +164,3 @@ export async function verifySecondFactor(
   }
   return { ok: false };
 }
-
-/* ---------- Settings ---------- */
-
-/** Turns someone's two-step off, with its recovery codes. */
-export const clearMfa = (userId: string) => [
-  env.DB.prepare("UPDATE users SET mfa_secret = NULL, mfa_enabled_at = NULL, mfa_last_step = NULL WHERE id = ?").bind(userId),
-  env.DB.prepare("DELETE FROM mfa_recovery_codes WHERE user_id = ?").bind(userId),
-];

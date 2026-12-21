@@ -4,16 +4,17 @@ import {
   CHALLENGE_MAX_ATTEMPTS,
   createLoginChallenge,
   createSession,
-  createUser,
   destroySession,
   endLoginChallenge,
   getLoginChallenge,
   verifyPassword,
 } from "@/lib/auth";
-import { recoveryCodesLeft, verifySecondFactor } from "@/lib/mfa";
+import { verifySecondFactor } from "@/lib/mfa";
 import { field, flashText, redirect, safeNext, withFlash } from "@/app/http";
 import { LoginView, SetupView, VerifyView } from "@/app/pages/auth/views";
 import { forgetDevice } from "@/lib/notifications";
+import { UserMutation } from "@/data/users/mutation";
+import { UserQuery } from "@/data/users/query";
 import { plural, t } from "@lingui/core/macro";
 
 export { AuthCard } from "@/app/pages/auth/views";
@@ -82,7 +83,7 @@ export async function loginVerifyAction({ request, response }: RequestInfo) {
   headers.append("Set-Cookie", await createSession(challenge.user_id, request));
   let next = safeNext(challenge.next);
   if (result.usedRecovery) {
-    const left = await recoveryCodesLeft(challenge.user_id);
+    const left = await UserQuery.recoveryCodesLeft(challenge.user_id);
     // Security says how many codes are left, then offers to continue to `next` (an assistant's sign-in, say).
     const security = next === "/" ? "/account/security" : `/account/security?next=${encodeURIComponent(next)}`;
     // The security page shows how many codes are left.
@@ -122,11 +123,10 @@ export async function setupAction({ request, response }: RequestInfo) {
     response.status = 400;
     return <SetupView hasToken {...kept} err={t({ id: "setup.password_short", message: "Password too short: use 10 characters or more." })} bad="password" />;
   }
-  const id = await createUser({
+  const id = await UserMutation.addFirstAdmin({
     email: field(form, "email"),
     name: field(form, "name") || "Admin",
     password,
-    role: "admin",
   });
   const cookie = await createSession(id, request);
   return redirect("/admin", { "Set-Cookie": cookie });

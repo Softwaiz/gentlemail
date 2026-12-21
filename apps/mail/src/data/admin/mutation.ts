@@ -1,24 +1,21 @@
 import { env } from "cloudflare:workers";
-import { type Grant, type ListGrant, endConnections, grantStatements, listGrantStatements } from "@/lib/apikeys";
-import { createUser, sha256 } from "@/lib/auth";
 import type { AwsCredentials } from "@/lib/aws";
 import type { ContactsFor } from "@/lib/contacts";
 import type { Mailbox } from "@/lib/db";
 import { block } from "@/lib/do-not-send";
 import { normalizeEmail } from "@/lib/lists";
-import { clearMfa } from "@/lib/mfa";
 import { forgetAllDevices } from "@/lib/notifications";
 import type { DnsRecord, SenderStatus } from "@/lib/senders";
 import { type SesAccount, forgetSes, saveSes, saveSesAccount } from "@/lib/ses";
-import { closeUpdateNews, forgetUpdateNews, setUpdateCheck } from "@/lib/updates";
-import { b64url, newId, now } from "@/lib/util";
+import { closeUpdateNews, setUpdateCheck } from "@/lib/updates";
+import { newId, now } from "@/lib/util";
 import { newSecret } from "@/lib/webhooks";
 import { SettingMutation } from "../settings/mutation";
 import type { CampaignSettings } from "../settings/query";
 
 /*
- * Everything only admins write to the database: the Admin section and Campaign settings. Their actions write through
- * AdminMutation alone. What the rest of the app writes too, or what needs the insides of a module (SES's sealed keys), has
+ * What only admins write to the database and no area owns yet: it moves to its own pair (as users/ and api-keys/ did),
+ * area by area. What the rest of the app writes too, or what needs the insides of a module (SES's sealed keys), has
  * its SQL in src/lib/, and is called from here. Reads are in query.ts.
  *
  * Called only from the server actions in app/actions/, which check that it's an admin (adminOnly), check what
@@ -26,8 +23,6 @@ import type { CampaignSettings } from "../settings/query";
  * could then call these directly.
  */
 
-type Role = "admin" | "member";
-type UserFields = { name: string; email: string; role: Role; canCampaign: boolean; /** Only kept for members: admins open every mailbox. */ mailboxIds: string[] };
 type WebhookFields = { name: string; url: string; events: string[]; mailboxId: string | null };
 
 /** Replaces the member list of a mailbox (admins always have access, so they're skipped). */
@@ -36,16 +31,6 @@ function memberStatements(mailboxId: string, userIds: string[]): D1PreparedState
     env.DB.prepare("DELETE FROM mailbox_members WHERE mailbox_id = ?").bind(mailboxId),
     ...userIds.map((uid) =>
       env.DB.prepare("INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) SELECT ?, id FROM users WHERE id = ? AND role != 'admin'").bind(mailboxId, uid),
-    ),
-  ];
-}
-
-/** Replaces the mailboxes a user can open. */
-function accessStatements(userId: string, mailboxIds: string[]): D1PreparedStatement[] {
-  return [
-    env.DB.prepare("DELETE FROM mailbox_members WHERE user_id = ?").bind(userId),
-    ...mailboxIds.map((mid) =>
-      env.DB.prepare("INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) SELECT id, ? FROM mailboxes WHERE id = ?").bind(userId, mid),
     ),
   ];
 }
@@ -134,85 +119,9 @@ export class AdminMutation {
 
   /* ---------- Users ---------- */
 
-  static async addUser({ name, email, role, canCampaign, mailboxIds, password }: UserFields & { password: string }): Promise<void> {
-    const id = await createUser({ email, name, password, role });
-    await env.DB.batch([
-      env.DB.prepare("UPDATE users SET can_campaign = ? WHERE id = ?").bind(canCampaign ? 1 : 0, id),
-      ...(role === "member" ? accessStatements(id, mailboxIds) : []),
-    ]);
-  }
-
-  /**
-   * Saves a user, all or nothing; throws if the email is someone else's. `password`, when it changes, also ends their
-   * assistants' connections and their sessions, except `keepSession`.
-   */
-  static async saveUser(id: string, u: UserFields & { password?: { hash: string; keepSession: string | null } }): Promise<void> {
-    const statements = [
-      env.DB.prepare("UPDATE users SET name = ?, email = ?, role = ?, can_campaign = ? WHERE id = ?").bind(u.name, u.email, u.role, u.canCampaign ? 1 : 0, id),
-    ];
-    if (u.password) {
-      statements.push(
-        env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(u.password.hash, id),
-        ...endConnections(id),
-        env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?").bind(id, u.password.keepSession),
-      );
-    }
-    if (u.role === "member") statements.push(...accessStatements(id, u.mailboxIds));
-    await env.DB.batch(statements);
-  }
-
-  static async removeUser(id: string): Promise<void> {
-    await env.DB.batch([env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id), forgetUpdateNews(id)]);
-  }
-
   /** Turns off notifications on every device of this person. */
   static async forgetUserDevices(id: string): Promise<void> {
     await forgetAllDevices(id);
-  }
-
-  /* ---------- Two-step verification ---------- */
-
-  static async setMfaRequired(on: boolean): Promise<void> {
-    await SettingMutation.setMfaRequired(on);
-  }
-
-  /** Turns someone's two-step off, signs them out everywhere and ends their assistants' connections. */
-  static async resetUserMfa(id: string): Promise<void> {
-    await env.DB.batch([...clearMfa(id), env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id), ...endConnections(id)]);
-  }
-
-  /* ---------- API keys ---------- */
-
-  /** Creates a key and returns the plain value. It is shown once and only its hash is stored. */
-  static async addKey(k: { name: string; grants: Grant[]; listGrants: ListGrant[]; userId: string }): Promise<string> {
-    const key = `gm_${b64url(crypto.getRandomValues(new Uint8Array(32)))}`;
-    const id = newId();
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO api_keys (id, name, prefix, key_hash, mailbox_id, scopes, created_by, created_at)
-         VALUES (?, ?, ?, ?, NULL, '', ?, ?)`,
-      ).bind(id, k.name, key.slice(0, 10), await sha256(key), k.userId, now()),
-      ...grantStatements(id, k.grants),
-      ...listGrantStatements(id, k.listGrants),
-    ]);
-    return key;
-  }
-
-  /**
-   * Replaces a key's grants; the key itself is unchanged. Also clears the legacy
-   * api_keys.mailbox_id, whose ON DELETE CASCADE would otherwise delete the key
-   * along with that mailbox.
-   */
-  static async setKeyGrants(id: string, grants: Grant[], listGrants: ListGrant[]): Promise<void> {
-    await env.DB.batch([
-      env.DB.prepare("UPDATE api_keys SET mailbox_id = NULL WHERE id = ?").bind(id),
-      ...grantStatements(id, grants),
-      ...listGrantStatements(id, listGrants),
-    ]);
-  }
-
-  static async revokeKey(id: string): Promise<void> {
-    await env.DB.prepare("UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND user_id IS NULL").bind(now(), id).run();
   }
 
   /* ---------- Webhooks ---------- */

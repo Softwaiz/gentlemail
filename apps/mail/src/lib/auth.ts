@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { newId, now } from "./util";
+import { now } from "./util";
 import { MFA_REQUIRED_SQL } from "@/data/settings/query";
 
 export type User = {
@@ -156,19 +156,4 @@ export async function getLoginChallenge(request: Request): Promise<LoginChalleng
 export async function endLoginChallenge(id: string, request: Request): Promise<string> {
   await env.DB.prepare("DELETE FROM login_challenges WHERE id = ?").bind(id).run();
   return cookieHeader("", 0, isSecure(request), CHALLENGE_COOKIE, "/login");
-}
-
-export async function createUser(input: {
-  email: string;
-  name: string;
-  password: string;
-  role: "admin" | "member";
-}): Promise<string> {
-  const id = newId();
-  await env.DB.prepare(
-    "INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  )
-    .bind(id, input.email.trim().toLowerCase(), input.name.trim(), await hashPassword(input.password), input.role, now())
-    .run();
-  return id;
 }

@@ -29,7 +29,9 @@ import { type AdminMailboxTab, AdminMailboxTabs, MailboxAccessView, MailboxDetai
 import { NewMailbox } from "@/app/components/mailboxes/new";
 import { MailboxRouteSection } from "@/app/components/mailboxes/route";
 import { EmptyState, NoDomainArt, NoMailboxArt } from "@/app/components/empty-state";
-import { type AdminUser, AdminQuery } from "@/data/admin/query";
+import { AdminQuery } from "@/data/admin/query";
+import { SettingQuery } from "@/data/settings/query";
+import { UserQuery, type UserRow } from "@/data/users/query";
 import { domainOf } from "@/lib/db";
 import { t } from "@lingui/core/macro";
 
@@ -48,10 +50,10 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
   const user = ctx.user!;
   const [mailboxes, users, members, domains, mfaRequired, updateCheck, { tabs }, ses] = await Promise.all([
     AdminQuery.mailboxes(),
-    AdminQuery.users(),
+    UserQuery.list(),
     AdminQuery.memberships(),
     AdminQuery.domains(),
-    AdminQuery.isMfaRequired(),
+    SettingQuery.isMfaRequired(),
     AdminQuery.isUpdateCheckOn(),
     adminTabs(section),
     AdminQuery.sesReadiness(),
@@ -61,7 +63,7 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
   const mailboxItems = mailboxes.map((m) => ({ value: m.id, label: m.address, sub: m.display_name }));
   const accessOf = (uid: string) => new Set(members.filter((x) => x.user_id === uid).map((x) => x.mailbox_id));
 
-  const userFields = (u?: AdminUser) => (
+  const userFields = (u?: UserRow) => (
     <>
       {u && <input type="hidden" name="id" value={u.id} />}
       <div className="grid gap-4 sm:grid-cols-2">

@@ -17,9 +17,25 @@ Pick one of these ways. They all end with the same Worker; what changes is how y
 
 | | Our releases | Good for |
 |---|---|---|
+| **deploy.gentlemail.dev** | Its copy doesn't follow them: the first update is settled by hand | Starting without a terminal |
 | **A clone in your own repository** (recommended) | `git pull`, your settings kept | An instance you keep |
 | **Deploy to Cloudflare button** | Its copy doesn't follow them: the first update is settled by hand | Trying GentleMail |
 | **Command line only** | `git pull`, then deploy yourself | Deploying from your computer |
+
+### deploy.gentlemail.dev
+
+[deploy.gentlemail.dev](https://deploy.gentlemail.dev) is our own service. You connect GitHub and Cloudflare, choose a domain and check everything on one page; nothing is created before you press **Deploy**. It then creates, on your accounts:
+
+- a private repository on GitHub with the latest release, which Cloudflare builds and deploys on every push;
+- the Worker, the D1 database and the R2 bucket, or an existing database or bucket you pick;
+- Email Sending and Email Routing on your domain, with its catch-all rule sending every address to GentleMail. If the domain already has a catch-all rule, it asks before replacing it;
+- the webmail's address, such as `mail.example.com`.
+
+At the end it gives you the setup page's link and its one-time token. [Create the admin account](#2-create-the-admin-account), add the same domain in **Admin → Domains** (skip the commands there, they're done), then [create your mailboxes](#4-create-mailboxes-and-users).
+
+**What it can reach.** On GitHub, it uses its access for the one repository it creates. On Cloudflare, you approve the list of permissions on Cloudflare's own page: it covers Workers, D1, R2, DNS, email, and the token Cloudflare's builds deploy with. We keep these connections encrypted. Choose **Remove it** before deploying and our Cloudflare access ends with the deploy (unless another of your installs still uses it), or remove it later under **Your installs**; GitHub access is removed in your GitHub settings. GentleMail keeps running either way. Your mail stays in your own database and bucket.
+
+That repository doesn't share GentleMail's history, so [updating it](/docs/updating/#a-repository-made-by-the-deploy-button) takes the same steps as one made by the Deploy button.
 
 ### A clone in your own repository (recommended)
 
@@ -71,9 +87,11 @@ Steps 1 to 3 above, without a repository of your own: clone, set the Worker name
 
 ## 2. Create the admin account
 
-Open `https://<your-worker>.<your-subdomain>.workers.dev/setup`, enter your `SETUP_TOKEN` and create the admin account. The setup page works only once.
+Open `https://<your-worker>.<your-subdomain>.workers.dev/setup`, enter your `SETUP_TOKEN` and create the admin account. The setup page works only once. With deploy.gentlemail.dev, use the link and token it shows at the end.
 
 ## 3. Connect a domain
+
+Installed with deploy.gentlemail.dev? For the domain you chose there, only add it in **Admin → Domains**: the commands are done.
 
 1. In the app, open **Admin → Domains → Add domain**. Its page shows a live DNS check and these commands, already filled in:
    ```sh
@@ -132,7 +150,7 @@ GentleMail runs in your Cloudflare account and keeps your mail, users and settin
 
 Mail itself goes through Cloudflare Email Routing (in) and Email Service (out), which are part of your Cloudflare account.
 
-On our side, gentlemail.dev doesn't record or count the requests for the list of releases: we don't know who runs GentleMail.
+On our side, gentlemail.dev doesn't record or count the requests for the list of releases: GentleMail doesn't tell us who runs it. If you installed with [deploy.gentlemail.dev](#deploygentlemaildev), that service keeps your email address, the accounts you connected and the list of your installs.
 
 ## Troubleshooting
 

@@ -22,7 +22,7 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ### Changed
 - The README's feature lists are up to date: contacts, lists and campaigns, notifications, drafts, sending through Amazon SES, and every permission and event of the API and webhooks. ([#113](https://github.com/Softwaiz/gentlemail/pull/113))
-- **deploy.gentlemail.dev** is in the READMEs and the [deploy guide](https://gentlemail.dev/docs/deploy/#deploygentlemaildev) as the way to install without a terminal: what it creates on your accounts, what it can reach, and how to remove its access. ([#115](https://github.com/Softwaiz/gentlemail/pull/115))
+- **GentleMail Auto Deploy** (deploy.gentlemail.dev) is in the READMEs and the [deploy guide](https://gentlemail.dev/docs/deploy/#gentlemail-auto-deploy) as the way to install without a terminal: what it creates on your accounts, what it can reach, and how to remove its access. ([#115](https://github.com/Softwaiz/gentlemail/pull/115))
 
 ### Fixed
 - A tab left open while GentleMail is updated no longer goes blank when you move to another page that the update changed: it reloads on its own, once the new version is up. Tabs opened before this version still need one reload by hand after the update. ([#111](https://github.com/Softwaiz/gentlemail/pull/111))

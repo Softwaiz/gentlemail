@@ -9,12 +9,14 @@ One deployment serves any number of domains, mailboxes and people for the $5/mon
 
 **Website:** https://gentlemail.dev · **Deploy guide:** https://gentlemail.dev/docs/deploy/ · **Docs:** https://gentlemail.dev/docs · **[Changelog](CHANGELOG.md)**
 
-- **Inbox and outbox**: a real webmail for people (conversations, search, attachments, spam folder, blocking) and a REST API for code.
+- **Inbox and outbox**: a real webmail for people (conversations, search, drafts, attachments, signatures, spam folder), on a computer or a phone, in English and French, and a REST API with a [JavaScript SDK](https://gentlemail.dev/docs/sdk/) for code.
 - **Many domains, one deployment**: add domains and mailboxes in Admin, and choose which people can open which mailboxes.
+- **Contacts**: an address book per mailbox, shared by the people who can open it, with suggestions as you type, CSV and vCard import and export.
+- **Lists and campaigns**: subscribe and unsubscribe pages, then newsletters to your lists or a segment of them, with replies back in a mailbox. Sent through your own Amazon SES account.
 - **Notifications**: new mail on your phone and computer (Web Push, no third-party service), with rules per mailbox, quiet hours and muted conversations.
-- **Webhooks**: signed `message.received` and `message.sent` events with retries, to automate invoices, support alerts and more.
+- **Webhooks**: signed events with retries when mail arrives or leaves, someone joins or leaves a list, or replies to a campaign.
 - **AI assistants (MCP)**: connect Claude, ChatGPT or Cursor by signing in; they search, read and answer mail in the mailboxes you tick, and ask before sending.
-- **Your infrastructure**: mail is stored in your own D1 database and R2 bucket, and sent with Cloudflare Email Service.
+- **Your infrastructure**: mail is stored in your own D1 database and R2 bucket, and sent with Cloudflare Email Service, or your Amazon SES account for the mailboxes you choose.
 
 <p align="center"><img src=".github/assets/inbox-light.png" alt="The GentleMail inbox: mailboxes and folders on the left, conversations as cards on the right"></p>
 

@@ -140,7 +140,7 @@ export const sameKeysBinds = (creds: AwsCredentials) => [creds.region, creds.acc
 /** What SES said last time, or null when SES isn't connected. Never the keys. */
 export async function sesAccount(): Promise<SesAccount | null> {
   const saved = await SettingQuery.get(ACCOUNT);
-  return saved ? (JSON.parse(saved) as SesAccount) : null;
+  return saved === null ? null : (JSON.parse(saved) as SesAccount);
 }
 
 /**
@@ -149,7 +149,7 @@ export async function sesAccount(): Promise<SesAccount | null> {
  */
 export async function sesCredentials(): Promise<AwsCredentials | null> {
   const sealed = await SettingQuery.get(SEALED);
-  if (!sealed) return null;
+  if (sealed === null) return null;
   return JSON.parse(await open(env.SETTINGS_KEY, "ses", sealed)) as AwsCredentials;
 }
 

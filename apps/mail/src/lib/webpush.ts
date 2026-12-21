@@ -65,7 +65,7 @@ const VAPID_KEY = "vapid_keys";
  */
 export async function vapidKeys(subject: string): Promise<VapidKeys> {
   const kept = await SettingQuery.get(VAPID_KEY);
-  if (kept) return JSON.parse(kept) as VapidKeys;
+  if (kept !== null) return JSON.parse(kept) as VapidKeys;
   const keys = await generateVapidKeys(subject);
   // Two first requests at once: the first one saved wins, and both use it.
   await SettingMutation.putIfMissing(VAPID_KEY, JSON.stringify(keys));
@@ -76,7 +76,7 @@ export async function vapidKeys(subject: string): Promise<VapidKeys> {
 /** The saved keys, or null when no device has ever been set up for notifications. */
 export async function savedVapidKeys(): Promise<VapidKeys | null> {
   const saved = await SettingQuery.get(VAPID_KEY);
-  return saved ? (JSON.parse(saved) as VapidKeys) : null;
+  return saved === null ? null : (JSON.parse(saved) as VapidKeys);
 }
 
 /** `vapid t=…, k=…` for one push service (the JWT's audience is its origin), valid 12 hours. */

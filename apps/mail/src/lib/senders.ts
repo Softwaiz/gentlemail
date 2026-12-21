@@ -214,7 +214,7 @@ const OLD_TOPIC = 14 * 86_400_000;
 
 export async function sesEvents(): Promise<SesEvents | null> {
   const saved = await SettingQuery.get(EVENTS);
-  return saved ? (JSON.parse(saved) as SesEvents) : null;
+  return saved === null ? null : (JSON.parse(saved) as SesEvents);
 }
 
 export const saveSesEvents = (e: SesEvents) => SettingMutation.put(EVENTS, JSON.stringify(e)).run();

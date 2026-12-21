@@ -15,6 +15,7 @@ Instructions for anyone changing this repository, human or AI coding agent. Cont
 The documentation is `apps/docs` ([Astro Starlight](https://starlight.astro.build)), served at [gentlemail.dev/docs](https://gentlemail.dev/docs/). Pages are Markdown files in `apps/docs/src/content/docs/`.
 
 - A pull request that changes what people see or do (a page, a setting, an API field or error, a webhook, a deploy or upgrade step) updates the docs page about it, in the same pull request.
+- A new feature also updates the feature lists in both READMEs, in the same pull request: the short one in [README.md](README.md) if it's something people would choose GentleMail for, and **Features** in [apps/mail/README.md](apps/mail/README.md#features) always.
 - The changelog page is built from `CHANGELOG.md` at build time. Don't copy release notes into the docs.
 - Links between pages start with `/docs/` (`[API keys](/docs/api/keys/)`).
 - From `apps/docs`: `npm run dev` to preview, `npm run build` must pass.

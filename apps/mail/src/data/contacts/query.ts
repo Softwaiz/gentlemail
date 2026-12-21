@@ -2,11 +2,11 @@ import { env } from "cloudflare:workers";
 import type { User } from "@/lib/auth";
 import { foldName } from "@/lib/contacts";
 import type { Addr } from "@/lib/util";
-import { type Mailboxes, exists, likeText, rows } from "./rows";
+import { type Mailboxes, exists, likeText, rows } from "../rows";
 
 /*
  * Everything read about contacts: the webmail's pages and actions read through ContactQuery alone. Writes are in
- * contact-mutation.ts; who sees a mailbox's contacts is set by admins (AdminQuery, AdminMutation).
+ * mutation.ts; who sees a mailbox's contacts is set by admins (AdminQuery, AdminMutation).
  *
  * Every method takes the person asking, and its SQL only finds what they may see. Whether they may use the mailbox they
  * write to is for the action to check. So never add "use server" to this file: browsers could then choose who is asking.

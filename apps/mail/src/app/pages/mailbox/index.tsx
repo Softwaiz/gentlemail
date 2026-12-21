@@ -6,7 +6,7 @@ import { MessageCard } from "@/app/components/mail/message-card";
 import { Pane, threadTitle } from "@/app/components/pane";
 import { MarkThreadRead, ThreadBar } from "@/app/components/mail/thread-actions";
 import { IconButton } from "@/app/components/ui/icon-button";
-import { ContactQuery } from "@/data/contact-query";
+import { ContactQuery } from "@/data/contacts/query";
 import { isThreadMuted } from "@/lib/notifications";
 import { MailFrame } from "@/app/components/mail/frame";
 import { draftItem } from "@/app/pages/drafts";

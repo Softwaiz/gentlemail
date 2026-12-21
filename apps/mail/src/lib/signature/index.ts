@@ -1,10 +1,10 @@
 import { env } from "cloudflare:workers";
-import { cleanComposerHtml, composerText } from "./compose-html";
-import type { Mailbox } from "./db";
-import { isSendableUrl } from "./links";
-import type { OutgoingFile } from "./outbound";
-import { LOGO_DEFAULT, LOGO_MAX, LOGO_MIN, type SignatureLook, signatureBlock } from "./signature-html";
-import { byteLength, newId } from "./util";
+import { cleanComposerHtml, composerText } from "../compose/html";
+import type { Mailbox } from "../db";
+import { isSendableUrl } from "../links";
+import type { OutgoingFile } from "../outbound";
+import { LOGO_DEFAULT, LOGO_MAX, LOGO_MIN, type SignatureLook, signatureBlock } from "./html";
+import { byteLength, newId } from "../util";
 
 /* A mailbox's signature: saving it, and adding it to what the mailbox sends. */
 

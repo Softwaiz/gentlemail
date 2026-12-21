@@ -1,6 +1,6 @@
 import type { RequestInfo } from "rwsdk/worker";
-import { ContactQuery } from "@/data/contact-query";
-import { csvContact, csvTitles, vcard } from "@/lib/contact-files";
+import { ContactQuery } from "@/data/contacts/query";
+import { csvContact, csvTitles, vcard } from "@/lib/contacts/files";
 import { getMailboxForUser } from "@/lib/db";
 
 const SIZE = 200;

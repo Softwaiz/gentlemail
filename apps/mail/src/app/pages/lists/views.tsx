@@ -24,7 +24,7 @@ import { Input } from "@/app/components/ui/input";
 import { NameInput } from "@/app/components/ui/name-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { Textarea } from "@/app/components/ui/textarea";
-import type { SendingProblem } from "@/lib/list-pages";
+import type { SendingProblem } from "@/lib/lists/pages";
 import type { Counts, FieldType, ListField, MemberSource, MemberStatus } from "@/lib/lists";
 import { cn } from "@/lib/utils";
 import { dateLocale } from "@/lib/util";

@@ -1,4 +1,4 @@
-import type { MailboxUser } from "@/data/admin-query";
+import type { MailboxUser } from "@/data/admin/query";
 import { deleteMailbox, setMailboxMembers, updateMailbox } from "@/app/actions/admin";
 import { ActionForm, ConfirmAction } from "@/app/components/action-form";
 import { CheckList } from "@/app/components/check-list";

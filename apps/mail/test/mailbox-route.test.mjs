@@ -8,7 +8,7 @@ import { Response as WorkerResponse } from "miniflare";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
 import { buildMailboxMime } from "../src/lib/mime.ts";
-import { routeFailure } from "../src/lib/send-errors.ts";
+import { routeFailure } from "../src/lib/send/errors.ts";
 
 const ADMIN = "session-route-admin", MEMBER = "session-route-member", KEY = "gm_route_test_key";
 const SETTINGS_KEY = "s".repeat(64);

@@ -3,7 +3,7 @@
 import { waitUntil } from 'cloudflare:workers';
 import { serverAction, serverQuery } from 'rwsdk/worker';
 import { campaignsOnly, fail, ok, type ActionResult } from './guards';
-import { CSV_BATCH, CSV_MAX_BYTES, type CsvMapping, type CsvRow, type CsvResult } from '@/lib/list-csv';
+import { CSV_BATCH, CSV_MAX_BYTES, type CsvMapping, type CsvRow, type CsvResult } from '@/lib/lists/csv';
 import { fieldsOf, getList, readFieldValues, saveSubscribers, emitMemberEvents, type SubscriberInput } from '@/lib/lists';
 import { type ListField } from '@/lib/lists';
 import { isEmail } from '@/lib/util';

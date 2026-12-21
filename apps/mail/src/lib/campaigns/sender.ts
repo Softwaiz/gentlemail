@@ -1,15 +1,15 @@
 import { DurableObject, env } from "cloudflare:workers";
-import { type EngineDeps, runBatch } from "./campaign-engine";
-import { campaignFooter } from "./campaign-footer";
-import { openUrl, unsubscribeUrl } from "./list-links";
-import { sendWithSes } from "./send";
-import { sesLimits } from "./ses";
-import { publicUrl } from "./webhooks";
+import { type EngineDeps, runBatch } from "./engine";
+import { campaignFooter } from "./footer";
+import { openUrl, unsubscribeUrl } from "../lists/links";
+import { sendWithSes } from "../send";
+import { sesLimits } from "../ses";
+import { publicUrl } from "../webhooks";
 
 /*
  * One Durable Object per campaign (PRD 16, item 23): it holds the campaign's alarm, runs one batch at a time, and
  * sets the next alarm when a batch is done. Pausing deletes the alarm. The batches themselves are in
- * campaign-engine.ts; this file only connects them to the Worker: the database, Amazon SES (never Cloudflare Email
+ * engine.ts; this file only connects them to the Worker: the database, Amazon SES (never Cloudflare Email
  * Service), the signed unsubscribe links and the footer in each person's language. sendWithSes sends with the
  * instance's SES configuration set, so bounces and complaints come back.
  */

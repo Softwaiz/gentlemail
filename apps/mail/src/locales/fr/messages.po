@@ -611,7 +611,7 @@ msgid "drafts.file_missing"
 msgstr "Un fichier de ce brouillon est illisible. Retirez-le et ajoutez-le à nouveau."
 
 #. js-lingui-explicit-id
-#: src/lib/campaign-templates.ts:27
+#: src/lib/campaigns/templates.ts:27
 msgid "campaigns.template_newsletter_hint"
 msgstr "Un mot d'accueil, quelques nouvelles et une signature."
 
@@ -1235,7 +1235,7 @@ msgid "campaigns.template_blank_hint"
 msgstr "Une page vide."
 
 #. js-lingui-explicit-id
-#: src/lib/campaign-templates.ts:69
+#: src/lib/campaigns/templates.ts:69
 msgid "campaigns.template_invitation_hint"
 msgstr "Un événement : quoi, quand, où, et un bouton pour dire oui."
 
@@ -1250,7 +1250,7 @@ msgid "segments.and"
 msgstr "et"
 
 #. js-lingui-explicit-id
-#: src/lib/campaign-templates.ts:49
+#: src/lib/campaigns/templates.ts:49
 msgid "campaigns.template_announcement"
 msgstr "Annonce"
 
@@ -1995,7 +1995,7 @@ msgid "segments.add"
 msgstr "Condition"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:78
+#: src/lib/lists/pages.ts:78
 msgid "list_mail.button"
 msgstr "Confirmer mon abonnement"
 
@@ -2015,7 +2015,7 @@ msgid "list_page.confirm_ask"
 msgstr "Confirmez votre abonnement"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:74
+#: src/lib/lists/pages.ts:74
 msgid "list_mail.confirm_subject"
 msgstr "Confirmez votre abonnement à {list}"
 
@@ -3299,7 +3299,7 @@ msgid "admin.hello"
 msgstr "bonjour"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:76
+#: src/lib/lists/pages.ts:76
 msgid "list_mail.hello"
 msgstr "Bonjour,"
 
@@ -3370,7 +3370,7 @@ msgid "oauth.given_to"
 msgstr "Si vous l'autorisez, l'accès est donné à"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:79
+#: src/lib/lists/pages.ts:79
 msgid "list_mail.ignore"
 msgstr "Si vous n'avez rien demandé, ignorez cet e-mail : vous ne serez pas ajouté."
 
@@ -3508,7 +3508,7 @@ msgid "setup.token_wrong"
 msgstr "Jeton de configuration invalide."
 
 #. js-lingui-explicit-id
-#: src/lib/campaign-templates.ts:68
+#: src/lib/campaigns/templates.ts:68
 msgid "campaigns.template_invitation"
 msgstr "Invitation"
 
@@ -4415,7 +4415,7 @@ msgid "senders.email_placeholder"
 msgstr "news@news.example.com"
 
 #. js-lingui-explicit-id
-#: src/lib/campaign-templates.ts:26
+#: src/lib/campaigns/templates.ts:26
 msgid "campaigns.template_newsletter"
 msgstr "Numéro de newsletter"
 
@@ -5079,7 +5079,7 @@ msgid "notify.senders_hint"
 msgstr "Un par ligne : une adresse (jane@example.com) ou un domaine entier (@example.com)."
 
 #. js-lingui-explicit-id
-#: src/lib/campaign-templates.ts:50
+#: src/lib/campaigns/templates.ts:50
 msgid "campaigns.template_announcement_hint"
 msgstr "Une nouvelle, et où la voir."
 
@@ -8233,7 +8233,7 @@ msgid "notify.unmuted"
 msgstr "Sourdine retirée. Vous serez de nouveau notifié pour cette conversation."
 
 #. js-lingui-explicit-id
-#: src/lib/campaign-footer.ts:11
+#: src/lib/campaigns/footer.ts:11
 msgid "campaign_mail.unsubscribe"
 msgstr "Se désabonner"
 
@@ -8690,7 +8690,7 @@ msgid "contacts.same_name"
 msgstr "Vous avez déjà un contact nommé {0}. Y ajouter cette adresse ?"
 
 #. js-lingui-explicit-id
-#: src/lib/list-pages.ts:77
+#: src/lib/lists/pages.ts:77
 msgid "list_mail.asked"
 msgstr "Vous avez demandé à recevoir {list}. Confirmez que c'est bien vous avec ce lien :"
 
@@ -8798,7 +8798,7 @@ msgid "list_page.not_on"
 msgstr "Vous n'êtes pas abonné à {0}"
 
 #. js-lingui-explicit-id
-#: src/lib/campaign-footer.ts:10
+#: src/lib/campaigns/footer.ts:10
 msgid "campaign_mail.reason"
 msgstr "Vous recevez cet e-mail car vous êtes abonné(e) à {list}."
 

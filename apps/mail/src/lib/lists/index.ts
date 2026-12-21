@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
-import { sha256 } from "./auth";
-import { isLocale } from "./i18n";
-import { chunks, isEmail, newId, now } from "./util";
-import { emitEvents } from "./webhooks";
+import { sha256 } from "../auth";
+import { isLocale } from "../i18n";
+import { chunks, isEmail, newId, now } from "../util";
+import { emitEvents } from "../webhooks";
 
 /*
  * Lists people subscribe to, and their subscribers. Lists belong to the whole instance; who may manage them is

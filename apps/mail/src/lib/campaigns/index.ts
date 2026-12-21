@@ -1,13 +1,13 @@
 import { env } from "cloudflare:workers";
-import { type Pace, type PaceSettings, readPaceSettings } from "./campaign-pace";
-import { type Condition, conditionsOf, fieldsOf, kindOf, usable } from "./campaign-conditions";
-import { countRecipients } from "./campaign-recipients";
-import { copyHeaderImage, isUploadedImage } from "./campaign-image";
-import { readyTemplate } from "./campaign-templates";
-import { type Locale, isLocale } from "./i18n";
-import { sesEvents } from "./senders";
-import { sesAccount } from "./ses";
-import { newId, now } from "./util";
+import { type Pace, type PaceSettings, readPaceSettings } from "./pace";
+import { type Condition, conditionsOf, fieldsOf, kindOf, usable } from "./conditions";
+import { countRecipients } from "./recipients";
+import { copyHeaderImage, isUploadedImage } from "./image";
+import { readyTemplate } from "./templates";
+import { type Locale, isLocale } from "../i18n";
+import { sesEvents } from "../senders";
+import { sesAccount } from "../ses";
+import { newId, now } from "../util";
 
 /*
  * Campaigns (PRD 16, phase 3): what's stored and read. Who may do what is checked by the callers (campaignsOnly,

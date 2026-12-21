@@ -4,7 +4,7 @@ import { Shell } from "@/app/components/shell";
 import { missing } from "@/app/pages/errors";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
 import { PAGE_SIZE, countsOf, fieldsOf, getList, isStatus, listLists, listMembers, parseFields } from "@/lib/lists";
-import { sendingProblem, senderOf } from "@/lib/list-pages";
+import { sendingProblem, senderOf } from "@/lib/lists/pages";
 import { formatDate } from "@/lib/util";
 import { publicUrl } from "@/lib/webhooks";
 import { ListView, ListsView } from "./views";

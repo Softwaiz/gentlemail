@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { previewCsv, importCsv, importDone } from '@/app/actions/list-csv';
 import { type ListField } from '@/lib/lists';
-import { CSV_MAX_BYTES, CSV_BATCH, CsvParseError, csvRecord, parseCsv, deduplicateRows, type ParsedCsv, type CsvMapping, type CsvResult, type CsvRow } from '@/lib/list-csv';
+import { CSV_MAX_BYTES, CSV_BATCH, CsvParseError, csvRecord, parseCsv, deduplicateRows, type ParsedCsv, type CsvMapping, type CsvResult, type CsvRow } from '@/lib/lists/csv';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, Check, Download, Upload } from 'lucide-react';
 import { Button } from '../ui/button';

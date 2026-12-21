@@ -1,14 +1,14 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { msg } from "@lingui/core/macro";
-import { blockedAmong } from "./do-not-send";
-import { type Locale, createI18n, isLocale } from "./i18n";
-import { confirmUrl } from "./list-links";
-import { type ListRow, type MemberStatus, cleanName, emitMemberEvents, erasedHash, getList, normalizeEmail, unsubscribe } from "./lists";
-import { hit } from "./rate-limit";
-import { type Send, sendWithSes } from "./send";
-import { sesEvents } from "./senders";
-import { sesAccount } from "./ses";
-import { escapeHtml, isEmail, newId, now } from "./util";
+import { blockedAmong } from "../do-not-send";
+import { type Locale, createI18n, isLocale } from "../i18n";
+import { confirmUrl } from "./links";
+import { type ListRow, type MemberStatus, cleanName, emitMemberEvents, erasedHash, getList, normalizeEmail, unsubscribe } from ".";
+import { hit } from "../rate-limit";
+import { type Send, sendWithSes } from "../send";
+import { sesEvents } from "../senders";
+import { sesAccount } from "../ses";
+import { escapeHtml, isEmail, newId, now } from "../util";
 
 /*
  * What the public list pages do (PRD 16): subscribe on /l/<list>, confirm on /l/confirm/<token>, leave on

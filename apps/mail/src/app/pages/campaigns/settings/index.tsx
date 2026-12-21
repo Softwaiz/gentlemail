@@ -6,7 +6,7 @@ import { SendingSection } from "@/app/components/campaigns/sending-section";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { DoNotSendView, SendersView, SesReports } from "@/app/pages/campaigns/settings/views";
 import { pageWindow } from "@/lib/pages";
-import { AdminQuery } from "@/data/admin-query";
+import { AdminQuery } from "@/data/admin/query";
 import { isSubdomain } from "@/lib/senders";
 import { hasSettingsKey, SES_REGIONS } from "@/lib/ses";
 import { t } from "@lingui/core/macro";

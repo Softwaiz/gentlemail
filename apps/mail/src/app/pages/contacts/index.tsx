@@ -5,7 +5,7 @@ import { Pane } from "@/app/components/pane";
 import { Shell } from "@/app/components/shell";
 import { ContactView } from "@/app/pages/contacts/views";
 import { missing } from "@/app/pages/errors";
-import { ContactQuery } from "@/data/contact-query";
+import { ContactQuery } from "@/data/contacts/query";
 import { CONTACTS_STEP, EXCHANGES_STEP } from "@/lib/contacts";
 import { getMailboxForUser } from "@/lib/db";
 import { formatDate } from "@/lib/util";

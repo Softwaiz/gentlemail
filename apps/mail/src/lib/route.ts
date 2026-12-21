@@ -1,7 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import type { AwsCredentials } from "@/lib/aws";
 import { base64, buildMailboxMime, type MailboxMail } from "@/lib/mime";
-import { type FallbackReason, noConfigurationSet, routeFailure } from "@/lib/send-errors";
+import { type FallbackReason, noConfigurationSet, routeFailure } from "@/lib/send/errors";
 import { checkDomain, type DnsRecord, loseSesEvents, readySesEvents, type SenderRow, type SenderStatus } from "@/lib/senders";
 import { SesAnswerLost, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { asciiAddress, now } from "@/lib/util";

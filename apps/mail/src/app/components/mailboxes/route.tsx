@@ -3,7 +3,7 @@ import { SendingSetup } from "@/app/components/mailboxes/sending";
 import { Section } from "@/app/components/section";
 import { Alert, AlertDescription, AlertTitle } from "@/app/components/ui/alert";
 import type { MailboxSending } from "@/lib/route";
-import type { FallbackReason } from "@/lib/send-errors";
+import type { FallbackReason } from "@/lib/send/errors";
 import { formatDate } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
 

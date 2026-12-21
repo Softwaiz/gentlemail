@@ -1,11 +1,11 @@
-import { type Pace, effectivePace, readPaceSettings } from "./campaign-pace.ts";
-import { conditionsOf } from "./campaign-conditions.ts";
-import { RECIPIENT_WHERE, recipientsWhere } from "./campaign-recipients.ts";
-import { type Footer, headerImageUrl, renderCampaign, versionFor } from "./campaign-render.ts";
-import type { OutgoingMail, Send, SendResult } from "./send";
+import { type Pace, effectivePace, readPaceSettings } from "./pace.ts";
+import { conditionsOf } from "./conditions.ts";
+import { RECIPIENT_WHERE, recipientsWhere } from "./recipients.ts";
+import { type Footer, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
+import type { OutgoingMail, Send, SendResult } from "../send";
 
 /*
- * Sending a campaign over time (PRD 16, item 23). One Durable Object per campaign (campaign-sender.ts) calls
+ * Sending a campaign over time (PRD 16, item 23). One Durable Object per campaign (sender.ts) calls
  * runBatch() from its alarm, and sets the next alarm to what it returns. Everything here takes its database, its
  * `send` and its clock, so the tests run it with Miniflare's database and a fake Send. Campaigns never go through
  * Cloudflare Email Service: there is no other way out of this file than `send`.
@@ -24,11 +24,11 @@ export type EngineDeps = {
   sleep: (ms: number) => Promise<void>;
   /** The instance's public address, which header images are loaded from (/campaign-image/…). */
   base: string;
-  /** The address one person's email loads its image from when the campaign records opens (list-links.ts, /o/<token>). */
+  /** The address one person's email loads its image from when the campaign records opens (lists/links.ts, /o/<token>). */
   openUrl: (c: { campaignId: string; subscriberId: string }) => Promise<string>;
-  /** The signed unsubscribe link for one person (list-links.ts). */
+  /** The signed unsubscribe link for one person (lists/links.ts). */
   unsubscribeUrl: (c: { subscriberId: string; listId: string; campaignId: string }) => Promise<string>;
-  /** The footer in the person's language (campaign-footer.ts). */
+  /** The footer in the person's language (footer.ts). */
   footer: (language: string | null, info: CampaignFooterInfo) => Footer;
   /** What SES allows now: its per-second rate and what's left of its 24-hour quota. Null when SES isn't connected. */
   ses: () => Promise<{ maxPerSecond: number; remaining24h: number } | null>;

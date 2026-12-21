@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
-import { readContactFile } from "../src/lib/contact-files.ts";
+import { readContactFile } from "../src/lib/contacts/files.ts";
 import { APP, BASE, q, sha256, startWorker } from "./harness.mjs";
 
 // Jen and Arthur open noreply@; Omar opens only sales@; Ada is an admin.

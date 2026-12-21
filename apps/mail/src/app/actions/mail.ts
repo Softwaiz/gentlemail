@@ -3,8 +3,8 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
-import { ContactQuery } from "@/data/contact-query";
-import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
+import { ContactQuery } from "@/data/contacts/query";
+import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
 import { type MessageRow, deleteMessageForever, getMailboxForUser, isFolder } from "@/lib/db";
 import { SendError, sendMail } from "@/lib/outbound";
 import { deleteStored, draftFiles, draftFilesForSending, getDraft } from "@/lib/drafts";

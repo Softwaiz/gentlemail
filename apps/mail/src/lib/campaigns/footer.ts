@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro";
-import type { Footer } from "./campaign-render";
-import { createI18n, isLocale } from "./i18n";
+import type { Footer } from "./render";
+import { createI18n, isLocale } from "../i18n";
 
 /*
  * The footer of every campaign email (PRD 16, decision 8), in the subscriber's language from the app's catalogs

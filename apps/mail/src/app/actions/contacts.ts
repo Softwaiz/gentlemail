@@ -2,9 +2,9 @@
 
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn } from "@/app/actions/guards";
-import { type Completed, ContactMutation, ContactsChanged } from "@/data/contact-mutation";
-import { type ContactRow, ContactQuery, type Suggestion } from "@/data/contact-query";
-import { CONTACT_FILE_BATCH, type FilePerson, digits } from "@/lib/contact-files";
+import { type Completed, ContactMutation, ContactsChanged } from "@/data/contacts/mutation";
+import { type ContactRow, ContactQuery, type Suggestion } from "@/data/contacts/query";
+import { CONTACT_FILE_BATCH, type FilePerson, digits } from "@/lib/contacts/files";
 import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE_MAX, CONTACT_PHONE_MAX, foldName, searchName } from "@/lib/contacts";
 import { getMailboxForUser } from "@/lib/db";
 import { type Addr, isEmail } from "@/lib/util";

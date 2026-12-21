@@ -10,7 +10,7 @@ import { Composer } from "@/app/components/compose";
 import { Button } from "@/app/components/ui/button";
 import { offerToSave } from "@/app/components/contacts/save-recipients";
 import { IconButton } from "@/app/components/ui/icon-button";
-import type { ComposerData, ComposerOpen } from "@/lib/composer";
+import type { ComposerData, ComposerOpen } from "@/lib/compose";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
 

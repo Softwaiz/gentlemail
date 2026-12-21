@@ -6,7 +6,7 @@
  *
  * No Worker imports: it takes the database, so the tests run it directly.
  */
-import { type Condition, conditionsWhere, fieldsOf } from "./campaign-conditions.ts";
+import { type Condition, conditionsWhere, fieldsOf } from "./conditions.ts";
 
 /** People who would get a campaign sent to the lists in the JSON array bound in its place. Alias `s` is the subscriber. */
 export const RECIPIENT_WHERE = `

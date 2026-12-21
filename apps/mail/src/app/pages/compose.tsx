@@ -10,7 +10,7 @@ import { missing } from "@/app/pages/errors";
 import { redirect } from "@/app/http";
 import type { SenderRule } from "@/lib/spam";
 import { getMailboxForUser } from "@/lib/db";
-import { loadComposer } from "@/lib/composer";
+import { loadComposer } from "@/lib/compose";
 import { logoUrl, signatureLook } from "@/lib/signature";
 import { t } from "@lingui/core/macro";
 

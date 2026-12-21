@@ -1,8 +1,8 @@
 import type { RequestInfo } from "rwsdk/worker";
 import { field, redirect } from "@/app/http";
 import { LOCALES, LOCALE_NAMES, type Locale, createI18n, isLocale } from "@/lib/i18n";
-import { readLink } from "@/lib/list-links";
-import { confirmSubscription, leave, leavePage, pageIpAllowed, sendingProblem, setLanguage, subscribeFromPage } from "@/lib/list-pages";
+import { readLink } from "@/lib/lists/links";
+import { confirmSubscription, leave, leavePage, pageIpAllowed, sendingProblem, setLanguage, subscribeFromPage } from "@/lib/lists/pages";
 import { getList } from "@/lib/lists";
 import { allowTurnstile, turnstileSiteKey, verifyTurnstile } from "@/lib/turnstile";
 import { publicUrl } from "@/lib/webhooks";

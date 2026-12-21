@@ -22,7 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/app/components/ui/button";
-import type { ComposerData, ComposerOpen } from "@/lib/composer";
+import type { ComposerData, ComposerOpen } from "@/lib/compose";
 import { cn } from "@/lib/utils";
 import { plural, t } from "@lingui/core/macro";
 

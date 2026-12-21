@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { redirect, requireUser } from "@/app/http";
 import { showError } from "@/app/pages/errors";
-import { ContactQuery } from "@/data/contact-query";
+import { ContactQuery } from "@/data/contacts/query";
 import { getMailboxForUser, isFolder } from "@/lib/db";
 
 /*

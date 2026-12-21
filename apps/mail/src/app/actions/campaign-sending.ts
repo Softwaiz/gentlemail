@@ -3,9 +3,9 @@
 import { env } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, campaignsOnly, fail, ok } from "@/app/actions/guards";
-import { cancelCampaign, pauseCampaign, resumeCampaign, startCampaign, testSend } from "@/lib/campaign-engine";
-import { campaignFooter } from "@/lib/campaign-footer";
-import { senderOf } from "@/lib/campaign-sender";
+import { cancelCampaign, pauseCampaign, resumeCampaign, startCampaign, testSend } from "@/lib/campaigns/engine";
+import { campaignFooter } from "@/lib/campaigns/footer";
+import { senderOf } from "@/lib/campaigns/sender";
 import { senderNotYours } from "@/app/actions/campaign-sending-errors";
 import { getCampaign, maySendFrom, sendProblems } from "@/lib/campaigns";
 import { normalizeEmail } from "@/lib/lists";

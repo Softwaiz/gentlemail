@@ -18,7 +18,7 @@ import { newSecret } from "@/lib/webhooks";
 /*
  * Everything only admins write to the database: the Admin section and Campaign settings. Their actions write through
  * AdminMutation alone. What the rest of the app writes too, or what needs the insides of a module (SES's sealed keys), has
- * its SQL in src/lib/, and is called from here. Reads are in admin-query.ts.
+ * its SQL in src/lib/, and is called from here. Reads are in query.ts.
  *
  * Called only from the server actions in app/actions/, which check that it's an admin (adminOnly), check what
  * was typed and choose the message shown. Nothing here does, so never add "use server" to this file: browsers

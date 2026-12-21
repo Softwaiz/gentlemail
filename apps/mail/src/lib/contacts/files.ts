@@ -1,6 +1,6 @@
-import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE_MAX, CONTACT_PHONE_MAX, foldName } from "./contacts.ts";
-import { csvCell, parseCsv } from "./list-csv.ts";
-import { isEmail } from "./email.ts";
+import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE_MAX, CONTACT_PHONE_MAX, foldName } from "./index.ts";
+import { csvCell, parseCsv } from "../lists/csv.ts";
+import { isEmail } from "../email.ts";
 
 /*
  * Contacts in files: read from what Gmail, Outlook, phones and other address books export (CSV or vCard), and written as

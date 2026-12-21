@@ -851,4 +851,11 @@ describe("each campaign on its own", () => {
     assert.equal(await as("p9"), "Hi Oli");
     assert.equal(await as("p2"), "Hi", "on another campaign's list only");
   });
+
+  test("only the instance's first campaign says it's the first", async () => {
+    await db.prepare("DELETE FROM campaigns").run();
+    const create = async () => (await call("createCampaignAction", [form({ name: "First?", template: "blank" })])).redirect;
+    assert.match(await create(), /^\/campaigns\/[^/?]+\?first=1$/);
+    assert.match(await create(), /^\/campaigns\/[^/?]+$/);
+  });
 });

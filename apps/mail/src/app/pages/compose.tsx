@@ -1,16 +1,16 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
-import { Composer } from "@/app/components/composer";
-import { ToPanelButton } from "@/app/components/compose-dock";
+import { Composer } from "@/app/components/compose";
+import { ToPanelButton } from "@/app/components/compose/dock";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { Button } from "@/app/components/ui/button";
 import { Bell, Shield } from "lucide-react";
-import { MailboxSettingsTabs, type MailboxSettingsTab, NameSignatureView, SenderRulesView } from "@/app/pages/mailbox-settings-views";
+import { MailboxSettingsTabs, type MailboxSettingsTab, NameSignatureView, SenderRulesView } from "@/app/pages/mailbox/settings-views";
 import { missing } from "@/app/pages/errors";
 import { redirect } from "@/app/http";
 import type { SenderRule } from "@/lib/spam";
 import { getMailboxForUser } from "@/lib/db";
-import { loadComposer } from "@/lib/composer";
+import { loadComposer } from "@/lib/compose";
 import { logoUrl, signatureLook } from "@/lib/signature";
 import { t } from "@lingui/core/macro";
 

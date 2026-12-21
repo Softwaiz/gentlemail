@@ -1,5 +1,5 @@
-import { contactHandler, contactsHandler, createContactHandler, deleteContactHandler, updateContactHandler } from "@/app/api-contacts";
-import { exportListCsv } from "@/app/pages/list-csv";
+import { contactHandler, contactsHandler, createContactHandler, deleteContactHandler, updateContactHandler } from "@/app/api/contacts";
+import { exportListCsv } from "@/app/pages/lists/csv";
 import {
   deleteSubscriberHandler,
   listHandler as listApiHandler,
@@ -8,7 +8,7 @@ import {
   putSubscribersHandler,
   subscriberHandler,
   subscribersHandler,
-} from "@/app/api-lists";
+} from "@/app/api/lists";
 import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { layout, render, route } from "rwsdk/router";
@@ -22,30 +22,30 @@ import { setCommonHeaders } from "@/app/headers";
 import { checkOrigin, cors, redirect, requireSignedIn, requireUser } from "@/app/http";
 import { pageNotFound, requireAdmin, requireCampaigns, requireContact, requireFolder, requireMailbox, requireRecord, requireThread } from "@/app/access";
 import { AdminMailboxPage, AdminPage } from "@/app/pages/admin";
-import { AdminDomainPage } from "@/app/pages/domains";
+import { AdminDomainPage } from "@/app/pages/admin/domains";
 import { Button } from "@/app/components/ui/button";
 import { SignOutForm } from "@/app/components/push";
 import { AuthCard, LoginPage, LoginVerifyPage, SetupPage, loginAction, loginVerifyAction, logoutAction, setupAction } from "@/app/pages/auth";
 import { SecurityPage } from "@/app/pages/security";
 import { ComposePage, SettingsPage } from "@/app/pages/compose";
 import { ContactPage, ContactsLayout, ContactsPage } from "@/app/pages/contacts";
-import { exportContacts } from "@/app/pages/contacts-export";
+import { exportContacts } from "@/app/pages/contacts/export";
 import { DraftsPage } from "@/app/pages/drafts";
 import { ListPage, ListsPage } from "@/app/pages/lists";
-import { CampaignSettingsPage } from "@/app/pages/campaign-settings";
+import { CampaignSettingsPage } from "@/app/pages/campaigns/settings";
 import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, subscribePost, unsubscribePost } from "@/app/pages/list-pages";
-import { purgeOldRequests } from "@/lib/list-pages";
+import { purgeOldRequests } from "@/lib/lists/pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
 import { sesHookHandler } from "@/app/ses-hook";
 import { attachmentHandler, bodyHandler, campaignImageHandler, openHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
-import { FolderPage, MailLayout } from "@/app/pages/mail-layout";
+import { FolderPage, MailLayout } from "@/app/pages/mailbox/layout";
 import { ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
 import { listMailboxesForUser } from "@/lib/db";
 import { handleInbound } from "@/lib/inbound";
 import { retryDueDeliveries } from "@/lib/webhooks";
-import { rearmCampaigns } from "@/lib/campaign-sender";
+import { rearmCampaigns } from "@/lib/campaigns/sender";
 import { purgeOldSpam } from "@/lib/spam";
 import { checkNewDomains } from "@/lib/senders";
 import type { Theme } from "@/lib/theme";
@@ -76,7 +76,7 @@ import { checkForUpdates } from "@/lib/updates";
 import { t } from "@lingui/core/macro";
 
 // The campaign sender (one Durable Object per campaign) is exported from the Worker's entry module.
-export { CampaignSender } from "@/lib/campaign-sender";
+export { CampaignSender } from "@/lib/campaigns/sender";
 
 export type AppContext = {
   user: User | null;
@@ -125,7 +125,7 @@ const app = defineApp([
   route("/raw/:id", [requireUser, rawHandler]),
   route("/signature-logo/:mailboxId", [requireUser, signatureLogoHandler]),
   route("/body/:id", [requireUser, bodyHandler]),
-  // Public API (API keys, no cookies). See src/app/api.ts.
+  // Public API (API keys, no cookies). See src/app/api/index.ts.
   route("/api/v1/send", { post: sendHandler }),
   route("/api/v1/mailboxes", { get: mailboxesHandler }),
   route("/api/v1/messages", { get: listHandler }),
@@ -140,7 +140,7 @@ const app = defineApp([
   route("/api/*", apiNotFound),
   // Amazon SES's bounces and complaints, posted by SNS and checked by its signature (src/app/ses-hook.ts).
   route("/hooks/ses", sesHookHandler),
-  // MCP for AI assistants (src/app/mcp.ts), and OAuth so they connect by signing in (src/app/pages/oauth.tsx).
+  // MCP for AI assistants (src/app/mcp.ts), and OAuth so they connect by signing in (src/app/pages/oauth/index.tsx).
   // These answer browser-based assistants too (CORS); they read tokens, never cookies.
   route("/mcp", cors("/mcp", ["GET", "POST"], mcpHandler)),
   route("/.well-known/oauth-protected-resource", cors("/.well-known/oauth-protected-resource", ["GET", "HEAD"], protectedResourceMetadata)),
@@ -155,7 +155,7 @@ const app = defineApp([
     route("/login", { get: LoginPage, post: loginAction }),
     route("/login/verify", { get: LoginVerifyPage, post: loginVerifyAction }),
     route("/oauth/authorize", { get: AuthorizePage, post: authorizeAction }),
-    // Public list pages, for anyone (no sign-in): subscribe, confirm, unsubscribe. See src/app/pages/list-pages.tsx.
+    // Public list pages, for anyone (no sign-in): subscribe, confirm, unsubscribe. See src/app/pages/list-pages/index.tsx.
     route("/l/confirm/:token", { get: ConfirmPage, post: confirmPost }),
     route("/l/:id/thanks", { get: ThanksPage }),
     route("/l/:id", { get: SubscribePage, post: subscribePost }),

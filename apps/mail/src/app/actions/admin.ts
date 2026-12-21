@@ -1,7 +1,7 @@
 "use server";
 
-import { AdminMutation } from "@/data/admin-mutation";
-import { AdminQuery } from "@/data/admin-query";
+import { AdminMutation } from "@/data/admin/mutation";
+import { AdminQuery } from "@/data/admin/query";
 import { signatureProblemText } from "@/app/actions/signature-errors";
 import { readSignature } from "@/lib/signature";
 import { requestInfo, serverAction } from "rwsdk/worker";
@@ -22,7 +22,7 @@ import { t } from "@lingui/core/macro";
 /*
  * Admin mutations. Each one checks the caller is an admin (adminOnly), then
  * returns an ActionResult; rwsdk re-renders the current page with fresh data.
- * The database calls themselves are in src/data/admin-query.ts and admin-mutation.ts.
+ * The database calls themselves are in src/data/admin/query.ts and mutation.ts.
  */
 
 const DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;

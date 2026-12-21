@@ -1,9 +1,9 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { ContactMutation } from "@/data/contact-mutation";
+import { ContactMutation } from "@/data/contacts/mutation";
 import { type Mailbox, type MessageRow, domainOf, getHtmlBody, isDomainActive, parseAddrs } from "./db";
 import { blockedAmong } from "./do-not-send";
 import { sendMailboxWithSes } from "./route";
-import type { FallbackReason } from "./send-errors";
+import type { FallbackReason } from "./send/errors";
 import { hasSignature, outgoingSignature } from "./signature";
 import { resolveThreadId } from "./threads";
 import { emitMessageEvent } from "./webhooks";

@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { conditionsWhere, readConditions } from "../src/lib/campaign-conditions.ts";
-import { countRecipients, someRecipients } from "../src/lib/campaign-recipients.ts";
-import { startCampaign } from "../src/lib/campaign-engine.ts";
+import { conditionsWhere, readConditions } from "../src/lib/campaigns/conditions.ts";
+import { countRecipients, someRecipients } from "../src/lib/campaigns/recipients.ts";
+import { startCampaign } from "../src/lib/campaigns/engine.ts";
 
 let mf, db, request;
 const CAMPAIGNER = "session-segments-campaigner";

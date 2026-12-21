@@ -3,8 +3,8 @@ import type { RequestInfo } from "rwsdk/worker";
 import { appName } from "@/app/components/brand";
 import { json } from "@/app/http";
 import { MESSAGE_ACTIONS, actOnMessage, getMessage, listMailboxes, listMessages, messageFor, readableSql, sendMessage } from "@/app/api";
-import { createContact, listContacts } from "@/app/api-contacts";
-import { putSubscribers, readLists, readSubscribers } from "@/app/api-lists";
+import { createContact, listContacts } from "@/app/api/contacts";
+import { putSubscribers, readLists, readSubscribers } from "@/app/api/lists";
 import { type ApiAuth, type ListAuth, type Scope, authenticate } from "@/lib/apikeys";
 import { type MessageRow, getHtmlBody, listAttachments, replyRecipients } from "@/lib/db";
 import { messageJson } from "@/lib/webhooks";
@@ -18,7 +18,7 @@ import pkg from "../../package.json";
  * back; there is no session and no server-sent stream. A caller authenticates
  * with a token from signing in (OAuth, src/lib/oauth.ts) or with an API key,
  * and every tool runs through the same functions and checks as the HTTP API
- * (src/app/api.ts), so it reaches exactly the mailboxes the API would.
+ * (src/app/api/index.ts), so it reaches exactly the mailboxes the API would.
  *
  * Mail is written by outside senders. Tool descriptions and results say to
  * treat it as data, and sending is marked as a non-read-only tool so clients

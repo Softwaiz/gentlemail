@@ -74,7 +74,7 @@ const pathOf = (url) => new URL(url).pathname;
 const confirmLink = (link) => request(pathOf(link), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "" });
 const requestOf = (email, list) => db.prepare("SELECT * FROM subscribe_requests WHERE email = ? AND list_id = ?").bind(email, list).first();
 
-/* The signed links, made here as the Worker makes them (list-links.ts). */
+/* The signed links, made here as the Worker makes them (src/lib/lists/links.ts). */
 const enc = new TextEncoder();
 const b64url = (bytes) => Buffer.from(bytes).toString("base64url");
 async function token(purpose, subscriberId, listId, campaignId = "") {

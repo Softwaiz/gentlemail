@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { signedIn } from "@/app/actions/guards";
-import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
+import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
 import { type MessageRow, getMailboxForUser } from "@/lib/db";
 import {
   DRAFT_FILES_LIMIT,

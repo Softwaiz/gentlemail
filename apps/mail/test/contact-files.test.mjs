@@ -1,7 +1,7 @@
 /* Contacts in files: what Gmail, Outlook, phones and our own exports write is read as the same people. */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { csvContact, csvTitles, readContactFile, vcard } from "../src/lib/contact-files.ts";
+import { csvContact, csvTitles, readContactFile, vcard } from "../src/lib/contacts/files.ts";
 
 const bytes = (text) => new TextEncoder().encode(text).buffer;
 const read = (text) => readContactFile(bytes(text));

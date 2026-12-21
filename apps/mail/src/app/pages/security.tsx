@@ -1,13 +1,13 @@
 import { env } from "cloudflare:workers";
 import { SignOutForm } from "@/app/components/push";
 import type { RequestInfo } from "rwsdk/worker";
-import { targetNames } from "@/app/components/access-summary";
+import { targetNames } from "@/app/components/connections/access-summary";
 import { Connections } from "@/app/components/connections";
 import { MfaPanel } from "@/app/components/mfa-panel";
 import { PageHeader, Shell, flashFrom } from "@/app/components/shell";
 import { Section } from "@/app/components/section";
 import { redirect, safeNext } from "@/app/http";
-import { AuthCard } from "@/app/pages/auth-views";
+import { AuthCard } from "@/app/pages/auth/views";
 import { type Grant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import { isMfaRequired, recoveryCodesLeft } from "@/lib/mfa";
 import { publicUrl } from "@/lib/webhooks";

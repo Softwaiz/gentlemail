@@ -5,7 +5,7 @@
 Open-source, multi-domain webmail, email API and webhooks that run entirely on your own Cloudflare account.
 One deployment serves any number of domains, mailboxes and people for the $5/month Workers Paid plan: no per-seat pricing, no API keys handed to a third party.
 
-**[Deploy with deploy.gentlemail.dev](https://deploy.gentlemail.dev)**: connect GitHub and Cloudflare, pick your domain, and GentleMail is set up on your own account. Or use one of these:
+**[GentleMail Auto Deploy](https://deploy.gentlemail.dev)**: connect GitHub and Cloudflare, pick your domain, and GentleMail is set up on your own account. Or use one of these:
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Softwaiz/gentlemail/tree/main/apps/mail) [![Install with Appflare](https://appflare.dev/badge.svg)](https://appflare.dev/install/gentlemail/)
 
@@ -44,13 +44,13 @@ One deployment serves any number of domains, mailboxes and people for the $5/mon
 
 ## Deploy your own
 
-1. **Deploy.** The easiest way is **[deploy.gentlemail.dev](https://deploy.gentlemail.dev)**, our own service: connect GitHub and Cloudflare, choose a domain, and it creates a private repository, the Worker, the database, the storage and the email routing on your accounts. No terminal needed. [What it can reach, and how to take that back](https://gentlemail.dev/docs/deploy/#deploygentlemaildev).
+1. **Deploy.** The easiest way is **[GentleMail Auto Deploy](https://deploy.gentlemail.dev)**, our own service at deploy.gentlemail.dev: connect GitHub and Cloudflare, choose a domain, and it creates a private repository, the Worker, the database, the storage and the email routing on your accounts. No terminal needed. [What it can reach, and how to take that back](https://gentlemail.dev/docs/deploy/#gentlemail-auto-deploy).
    For updates that are one `git pull`, [clone this repository into your own](https://gentlemail.dev/docs/deploy/#a-clone-in-your-own-repository-recommended) and connect it to a Worker with **Root directory** `apps/mail`.
    To try GentleMail, click **Deploy to Cloudflare** above: Cloudflare copies the app into a new repository on your GitHub account, creates the database and storage, asks for a one-time `SETUP_TOKEN`, then builds and deploys.
-   A repository made by deploy.gentlemail.dev or by the button doesn't follow our releases; [updating it](https://gentlemail.dev/docs/updating/) takes more steps.
+   A repository made by Auto Deploy or by the button doesn't follow our releases; [updating it](https://gentlemail.dev/docs/updating/) takes more steps.
    If you use [Appflare](https://appflare.dev), click **Install with Appflare** above: it installs a packaged GentleMail release into your account with no repository, creates the admin account from the install form, routes a domain's mail to it, and updates it from Appflare.
-2. **Claim it.** Open `/setup` on your new Worker and create the admin account (with Appflare, the install form already did; deploy.gentlemail.dev gives you the link and the token).
-3. **Connect a domain.** Add it in **Admin → Domains** and run the three commands it shows (deploy.gentlemail.dev already did what they do, for the domain you chose).
+2. **Claim it.** Open `/setup` on your new Worker and create the admin account (with Appflare, the install form already did; Auto Deploy gives you the link and the token).
+3. **Connect a domain.** Add it in **Admin → Domains** and run the three commands it shows (Auto Deploy already did what they do, for the domain you chose).
 4. **Create mailboxes and users**, then send yourself a test message.
 
 You need a Cloudflare account on Workers Paid and a domain whose DNS is on Cloudflare. The full guide (every step, configuration, an end-to-end test, updating and troubleshooting) is in **[apps/mail/README.md](apps/mail/README.md)**.
@@ -58,7 +58,7 @@ You need a Cloudflare account on Workers Paid and a domain whose DNS is on Cloud
 ## No Cloudflare API token
 GentleMail never asks for a Cloudflare API token or account ID: it reaches D1, R2 and Email Service through Worker bindings. [More on why](apps/mail/README.md#gentlemail).
 
-Installing with deploy.gentlemail.dev is the one case where you give us access to your Cloudflare account: you approve it on Cloudflare's own page, and can have it removed as soon as the deploy is done.
+Installing with Auto Deploy is the one case where you give us access to your Cloudflare account: you approve it on Cloudflare's own page, and can have it removed as soon as the deploy is done.
 
 ## What it contacts
 Your mail stays in your account. Once a day GentleMail reads the list of releases on gentlemail.dev to tell admins about new versions (nothing about your instance is sent, and you can turn it off in **Admin → Updates**). Apart from that it contacts only what you set up: your webhooks, Amazon SES if you connect it, and Cloudflare's public DNS when you check a domain. [The full list](https://gentlemail.dev/docs/deploy/#what-gentlemail-contacts).

@@ -131,11 +131,9 @@
     "prepare(\"SELECT mailbox_id FROM mailbox_members WHERE user_id = ?\")"
   ],
   "pages/oauth/index.tsx": [
-    "prepare(\"SELECT id, name FROM domains ORDER BY name\")",
     "prepare(\"SELECT id, name FROM lists ORDER BY name COLLATE NOCASE\")"
   ],
   "pages/security.tsx": [
-    "prepare(\"SELECT id, name FROM domains WHERE id IN (SELECT value FROM json_each(?))\")",
     "prepare(\"SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))\")",
     "prepare(\"SELECT id, name FROM lists\")"
   ]

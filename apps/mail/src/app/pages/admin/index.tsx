@@ -30,6 +30,7 @@ import { NewMailbox } from "@/app/components/mailboxes/new";
 import { MailboxRouteSection } from "@/app/components/mailboxes/route";
 import { EmptyState, NoDomainArt, NoMailboxArt } from "@/app/components/empty-state";
 import { AdminQuery } from "@/data/admin/query";
+import { DomainQuery } from "@/data/domains/query";
 import { SettingQuery } from "@/data/settings/query";
 import { UserQuery, type UserRow } from "@/data/users/query";
 import { domainOf } from "@/lib/db";
@@ -52,7 +53,7 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
     AdminQuery.mailboxes(),
     UserQuery.list(),
     AdminQuery.memberships(),
-    AdminQuery.domains(),
+    DomainQuery.list(),
     SettingQuery.isMfaRequired(),
     AdminQuery.isUpdateCheckOn(),
     adminTabs(section),
@@ -374,7 +375,7 @@ export async function AdminMailboxPage(ri: RequestInfo, tab: AdminMailboxTab) {
   const mailbox = await AdminQuery.mailbox(params.id);
   if (!mailbox) return missing(ri, "mailbox");
   const [domain, members] = await Promise.all([
-    AdminQuery.mailboxDomain(mailbox),
+    DomainQuery.byName(domainOf(mailbox.address)),
     AdminQuery.mailboxMemberCount(mailbox.id),
   ]);
 

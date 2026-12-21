@@ -2,6 +2,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { sha256 } from "./auth";
 import { ACCESS_PREFIX } from "./token-prefixes";
 import { domainOf, json, now } from "./util";
+import { DomainQuery } from "@/data/domains/query";
 import { MFA_REQUIRED_SQL } from "@/data/settings/query";
 
 /*
@@ -54,8 +55,8 @@ export async function grantsFromForm(form: FormData, allowed?: Set<string>): Pro
   const ticked = new Map(SCOPES.map((s) => [s, new Set(form.getAll(s).map(String))]));
   let known = allowed;
   if (!known) {
-    const [{ results: domains }, { results: mailboxes }] = await Promise.all([
-      env.DB.prepare("SELECT id FROM domains").all<{ id: string }>(),
+    const [domains, { results: mailboxes }] = await Promise.all([
+      DomainQuery.names(),
       env.DB.prepare("SELECT id FROM mailboxes").all<{ id: string }>(),
     ]);
     known = new Set(["all", ...domains.map((d) => `domain:${d.id}`), ...mailboxes.map((m) => `mailbox:${m.id}`)]);

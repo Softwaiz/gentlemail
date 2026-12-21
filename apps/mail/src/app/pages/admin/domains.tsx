@@ -7,7 +7,7 @@ import { itemCard } from "@/app/components/bottom-bar";
 import { deleteDomain, setDomainActive } from "@/app/actions/admin";
 import { ActionSwitch, ConfirmAction } from "@/app/components/action-form";
 import { missing } from "@/app/pages/errors";
-import { AdminQuery, type DomainWithCount } from "@/data/admin/query";
+import { DomainQuery, type DomainWithCount } from "@/data/domains/query";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 
@@ -113,10 +113,10 @@ const stateLabel = (s: Check["state"]) =>
 
 export async function AdminDomainPage(ri: RequestInfo) {
   const { params, ctx } = ri;
-  const domain = await AdminQuery.domain(params.id);
+  const domain = await DomainQuery.get(params.id);
   if (!domain) return missing(ri, "domain");
   const [mailboxes, checks] = await Promise.all([
-    AdminQuery.mailboxesOnDomain(domain.name),
+    DomainQuery.mailboxes(domain.name),
     checkDomain(domain.name),
   ]);
   const worker = __WORKER_NAME__ || "<worker-name>";

@@ -15,6 +15,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { Response as WorkerResponse } from "miniflare";
 import { BASE, q, sha256, startWorker } from "../test/harness.mjs";
 
 const APP = resolve(import.meta.dirname, "..");
@@ -97,6 +98,13 @@ function seed() {
   }
   rows.push(`UPDATE users SET mfa_secret = 'AAAA', mfa_enabled_at = ${t} WHERE id = 'uMember';`);
   for (const [code, used] of [["c1", null], ["c2", null], ["c3", t]]) rows.push(`INSERT INTO mfa_recovery_codes (user_id, code_hash, used_at) VALUES ('uMember', ${q(code)}, ${q(used)});`);
+  // A webhook that works, one that fails, and one turned off, for one mailbox, that was never sent anything.
+  for (const [id, mailbox, active, statuses] of [["h1", null, 1, ["success", "success"]], ["h2", "mA1", 1, ["success", "failed", "pending"]], ["h3", "mB1", 0, []]]) {
+    const at = t + Number(id[1]);
+    rows.push(`INSERT INTO webhooks (id, name, url, secret, mailbox_id, events, active, created_at) VALUES (${q(id)}, ${q(`Hook ${id}`)}, ${q(`https://hooks.test/${id}`)}, ${q(`secret-${id}`)}, ${q(mailbox)}, 'message.received,message.sent', ${active}, ${at});`);
+    statuses.forEach((status, i) => rows.push(`INSERT INTO webhook_deliveries (id, webhook_id, event, payload, status, attempts, last_status, last_error, created_at) VALUES (${q(`d-${id}-${i}`)}, ${q(id)}, 'message.received', '{}', ${q(status)}, ${i + 1}, ${status === "success" ? 200 : 500}, ${q(status === "success" ? null : "made-up error")}, ${at + i});`));
+  }
+  rows.push("INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize, can_send) VALUES ('a1', 'domain', 'dB', 1, 1, 0);");
   // The member's drafts (a new message with a file, a reply, one deleted from the list), device, rule and muted conversation.
   for (const [id, thread, deleted] of [["dr1", null, null], ["dr2", "t0", null], ["dr3", null, t]])
     rows.push(`INSERT INTO drafts (id, mailbox_id, user_id, mode, original_id, thread_id, to_text, subject, body, created_at, updated_at, deleted_at) VALUES (${q(id)}, 'mA1', 'uMember', ${q(thread && "reply")}, ${q(thread && "m0")}, ${q(thread)}, 'someone@elsewhere.test', ${q(`Draft ${id}`)}, 'Not sent yet', ${t}, ${t + (thread ? 1 : 0)}, ${q(deleted)});`);
@@ -116,6 +124,9 @@ function seed() {
   );
   return rows.join("\n");
 }
+
+/** Nothing is fetched from the internet, so an answer that changes (DNS, a new version) isn't a difference between the two. */
+const outbound = () => new WorkerResponse("{}");
 
 const session = (user) => ({ Cookie: `kb_session=session-${user}` });
 
@@ -139,7 +150,8 @@ const SCENARIOS = {
     pages: [
       "/mb/mA1/inbox", "/mb/mA1/sent", "/mb/mA1/archive", "/mb/mA1/spam", "/mb/mA1/trash", "/mb/mA1/settings",
       "/mb/mA1/compose", "/mb/mA1/thread/t0?f=inbox", "/mb/mA2/inbox", "/mb/mB1/inbox", "/mb/mA1/inbox?q=Subject",
-      "/admin", "/admin/users", "/admin/api", "/admin/api/assistants", "/account/security", "404 /mb/nope/inbox", "404 /nope", consent, "/oauth/authorize?client_id=nope",
+      "/admin", "/admin/users", "/admin/api", "/admin/api/keys", "/admin/api/assistants", "/admin/api/webhooks", "/admin/webhooks/h1", "/admin/webhooks/h2", "/admin/webhooks/h3", "404 /admin/webhooks/nope",
+      "/admin/domains/dA", "404 /admin/domains/nope", "/admin/mailboxes/mA1", "/account/security", "404 /mb/nope/inbox", "404 /nope", consent, "/oauth/authorize?client_id=nope",
     ],
   },
   adminFrench: {
@@ -210,7 +222,7 @@ async function render(app, root, out) {
   process.chdir(app);
   const version = versionOf(app);
   for (const [who, { headers = {}, empty, bindings }] of Object.entries(SCENARIOS)) {
-    const { mf, request } = await startWorker(empty ? "" : seed(), { app, bindings });
+    const { mf, request } = await startWorker(empty ? "" : seed(), { app, bindings, outbound });
     try {
       for (const page of PAGES.filter((p) => p.who === who)) {
         const { path, body } = page;

@@ -7,6 +7,7 @@ import { AuthorizeView } from "./views";
 import { flashText, json, redirect, requireUser, withFlash } from "@/app/http";
 import { AuthCard } from "@/app/pages/auth";
 import { grantAllows, grantsFromForm, listGrantsFromForm } from "@/lib/apikeys";
+import { DomainQuery } from "@/data/domains/query";
 import type { User } from "@/lib/auth";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import {
@@ -203,9 +204,9 @@ function redirectWith(uri: string, origin: string, state: string | null, values:
 /** What this person may give an assistant: an admin anything, anyone else the mailboxes they can open. */
 async function targetsFor(user: User) {
   const admin = user.role === "admin";
-  const [mailboxes, { results: domains }] = await Promise.all([
+  const [mailboxes, domains] = await Promise.all([
     listMailboxAddressesForUser(user),
-    admin ? env.DB.prepare("SELECT id, name FROM domains ORDER BY name").all<{ id: string; name: string }>() : { results: [] },
+    admin ? DomainQuery.names() : [],
   ]);
   const targets: AccessTargets = { domains, mailboxes };
   const allowed = new Set([

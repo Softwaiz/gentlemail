@@ -3,6 +3,10 @@
 import { AdminMutation } from "@/data/admin/mutation";
 import { NotificationMutation } from "@/data/notifications/mutation";
 import { AdminQuery } from "@/data/admin/query";
+import { DomainMutation } from "@/data/domains/mutation";
+import { DomainQuery } from "@/data/domains/query";
+import { type WebhookFields, WebhookMutation } from "@/data/webhooks/mutation";
+import { WebhookQuery } from "@/data/webhooks/query";
 import { ApiKeyMutation } from "@/data/api-keys/mutation";
 import { ApiKeyQuery } from "@/data/api-keys/query";
 import { UserMutation } from "@/data/users/mutation";
@@ -42,8 +46,8 @@ export const createDomain = serverAction([
   async (form: FormData): Promise<ActionResult> => {
     const name = text(form, "name").toLowerCase().replace(/^@/, "").replace(/\.$/, "");
     if (!DOMAIN_RE.test(name)) return fail(t({ id: "admin.doesnt_look_like_domain", message: "That doesn't look like a domain name, for example acme.com." }));
-    if (await AdminQuery.domainByName(name)) return fail(t({ id: "admin.domain_exists", message: `${name} is already added.` }));
-    const id = await AdminMutation.addDomain(name);
+    if (await DomainQuery.byName(name)) return fail(t({ id: "admin.domain_exists", message: `${name} is already added.` }));
+    const id = await DomainMutation.add(name);
     return ok(t({ id: "admin.domain_added", message: `${name} added. Finish connecting it below.` }), { redirect: `/admin/domains/${id}` });
   },
 ]);
@@ -51,7 +55,7 @@ export const createDomain = serverAction([
 export const setDomainActive = serverAction([
   adminOnly,
   async (id: string, active: boolean): Promise<ActionResult> => {
-    await AdminMutation.setDomainActive(id, active);
+    await DomainMutation.setActive(id, active);
     return ok(active ? t({ id: "admin.domain_turned", message: "Domain turned on." }) : t({ id: "admin.domain_turned_off_mail", message: "Domain turned off. Its mail is now rejected." }));
   },
 ]);
@@ -59,10 +63,10 @@ export const setDomainActive = serverAction([
 export const deleteDomain = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
-    const domain = await AdminQuery.domain(id);
+    const domain = await DomainQuery.get(id);
     if (!domain) return fail(t({ id: "admin.domain_no_longer_exists", message: "This domain no longer exists." }));
-    if (await AdminQuery.domainHasMailboxes(domain.name)) return fail(t({ id: "admin.delete_mailboxes_domain_first", message: "Delete the mailboxes on this domain first." }));
-    await AdminMutation.removeDomain(id);
+    if (await DomainQuery.hasMailboxes(domain.name)) return fail(t({ id: "admin.delete_mailboxes_domain_first", message: "Delete the mailboxes on this domain first." }));
+    await DomainMutation.remove(id);
     return ok(t({ id: "admin.domain_removed", message: `${domain.name} removed.` }), { redirect: "/admin/domains" });
   },
 ]);
@@ -90,7 +94,7 @@ export const createMailbox = serverAction([
     const local = text(form, "local").toLowerCase();
     const domain = text(form, "domain").toLowerCase();
     if (!domain) return fail(t({ id: "admin.pick_domain", message: "Pick a domain." }));
-    if (!(await AdminQuery.isDomainActive(domain))) return fail(t({ id: "admin.domain_unknown_turned_off", message: "That domain is unknown or turned off." }));
+    if (!(await DomainQuery.isActive(domain))) return fail(t({ id: "admin.domain_unknown_turned_off", message: "That domain is unknown or turned off." }));
     const address = `${local}@${domain}`;
     if (!LOCAL_RE.test(local) || !isEmail(address)) return fail(t({ id: "admin.use_letters_numbers_dots", message: "Use letters, numbers, dots, dashes or + before the @." }));
     if (await AdminQuery.addressTaken(address)) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
@@ -336,7 +340,7 @@ export const revokeKeyAction = serverAction([
 
 /* ---------- Webhooks ---------- */
 
-function readHook(form: FormData): { error: string } | { name: string; url: string; events: string[]; mailboxId: string | null } {
+function readHook(form: FormData): { error: string } | WebhookFields {
   const name = text(form, "name").slice(0, 80);
   const events = form.getAll("events").map(String).filter((e) => EVENTS.some((x) => x.id === e));
   let url: URL | null = null;
@@ -356,7 +360,7 @@ export const createWebhookAction = serverAction([
     const h = readHook(form);
     if ("error" in h) return fail(h.error);
     if (h.mailboxId && !(await AdminQuery.mailboxExists(h.mailboxId))) return fail(t({ id: "admin.pick_mailbox", message: "Pick a mailbox." }));
-    const id = await AdminMutation.addWebhook(h);
+    const id = await WebhookMutation.add(h);
     return ok(t({ id: "admin.webhook_added_copy_signing", message: "Webhook added. Copy the signing secret into your receiver." }), { redirect: `/admin/webhooks/${id}` });
   },
 ]);
@@ -368,7 +372,7 @@ export const updateWebhookAction = serverAction([
     const h = readHook(form);
     if ("error" in h) return fail(h.error);
     if (h.mailboxId && !(await AdminQuery.mailboxExists(h.mailboxId))) return fail(t({ id: "admin.pick_mailbox", message: "Pick a mailbox." }));
-    await AdminMutation.saveWebhook(id, { ...h, active: form.get("active") === "on" });
+    await WebhookMutation.save(id, { ...h, active: form.get("active") === "on" });
     return ok(t({ id: "admin.webhook_saved", message: "Webhook saved." }));
   },
 ]);
@@ -376,7 +380,7 @@ export const updateWebhookAction = serverAction([
 export const testWebhookAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
-    const hook = await AdminQuery.webhook(id);
+    const hook = await WebhookQuery.get(id);
     if (!hook) return fail(t({ id: "admin.webhook_no_longer_exists", message: "This webhook no longer exists." }));
     return (await sendTestEvent(hook)) ? ok(t({ id: "admin.test_event_delivered", message: "Test event delivered." })) : fail(t({ id: "admin.test_event_failed_see", message: "Test event failed. See the delivery log." }));
   },
@@ -385,8 +389,8 @@ export const testWebhookAction = serverAction([
 export const retryDeliveryAction = serverAction([
   adminOnly,
   async (hookId: string, deliveryId: string): Promise<ActionResult> => {
-    const hook = await AdminQuery.webhook(hookId);
-    const d = await AdminQuery.delivery(deliveryId, hookId);
+    const hook = await WebhookQuery.get(hookId);
+    const d = await WebhookQuery.delivery(hookId, deliveryId);
     if (!hook || !d) return fail(t({ id: "admin.delivery_no_longer_exists", message: "This delivery no longer exists." }));
     return (await attemptDelivery({ ...d, attempts: 0 }, hook)) ? ok(t({ id: "admin.delivered", message: "Delivered." })) : fail(t({ id: "admin.still_failing_retried_automatically", message: "Still failing. It's retried automatically." }));
   },
@@ -395,7 +399,7 @@ export const retryDeliveryAction = serverAction([
 export const rotateSecretAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
-    await AdminMutation.rotateWebhookSecret(id);
+    await WebhookMutation.rotateSecret(id);
     return ok(t({ id: "admin.new_secret_generated_update", message: "New secret generated. Update your receiver." }));
   },
 ]);
@@ -403,7 +407,7 @@ export const rotateSecretAction = serverAction([
 export const deleteWebhookAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
-    await AdminMutation.removeWebhook(id);
+    await WebhookMutation.remove(id);
     return ok(t({ id: "admin.webhook_deleted", message: "Webhook deleted." }), { redirect: "/admin/api/webhooks" });
   },
 ]);

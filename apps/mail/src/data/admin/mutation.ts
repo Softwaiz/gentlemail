@@ -4,7 +4,6 @@ import type { ContactsFor } from "@/lib/contacts";
 import type { Mailbox } from "@/lib/db";
 import { block } from "@/lib/do-not-send";
 import { normalizeEmail } from "@/lib/lists";
-import { forgetAllDevices } from "@/lib/notifications";
 import type { DnsRecord, SenderStatus } from "@/lib/senders";
 import { type SesAccount, forgetSes, saveSes, saveSesAccount } from "@/lib/ses";
 import { closeUpdateNews, setUpdateCheck } from "@/lib/updates";
@@ -115,13 +114,6 @@ export class AdminMutation {
       env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'mailbox' AND target_id = ?").bind(id),
       ...(senderId ? [env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(senderId)] : []),
     ]);
-  }
-
-  /* ---------- Users ---------- */
-
-  /** Turns off notifications on every device of this person. */
-  static async forgetUserDevices(id: string): Promise<void> {
-    await forgetAllDevices(id);
   }
 
   /* ---------- Webhooks ---------- */

@@ -20,17 +20,7 @@
     "prepare(`SELECT s.email, s.first_name, s.last_name, s.language, s.fields FROM subscribers s WHERE s.id = ? AND EXISTS (SELECT 1 FROM list_members lm JOIN campaign_lists cl ON cl.list_id = lm.list_id AND cl.campaign_id = ? WHERE lm.subscriber_id = s.id)`)"
   ],
   "actions/drafts.ts": [
-    "prepare(\"SELECT 1 FROM drafts WHERE id = ? AND mailbox_id = ? AND user_id = ? AND deleted_at IS NOT NULL\")",
-    "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")",
-    "prepare(`INSERT INTO drafts (id, mailbox_id, user_id, mode, original_id, thread_id, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`)",
-    "prepare(`UPDATE drafts SET to_text = ?, cc_text = ?, bcc_text = ?, subject = ?, html = ?, body = ?, signature = ?, version = version + 1, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL ${input.force ? \"\" : \"AND version = ?\"} RETURNING version`)",
-    "prepare(\"INSERT INTO draft_files (id, draft_id, filename, content_type, size, r2_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)\")",
-    "prepare(\"UPDATE drafts SET updated_at = ? WHERE id = ?\")",
-    "env.DB.batch(…)",
-    "prepare(\"DELETE FROM draft_files WHERE id = ?\")",
-    "prepare(`UPDATE drafts SET deleted_at = ? WHERE mailbox_id = ? AND user_id = ? AND deleted_at IS ${deleted === null ? \"NOT NULL\" : \"NULL\"} AND id IN (${part.map(() => \"?\").join(\",\")}) RETURNING id`)",
-    "markDeleted(input.mailboxId, input.ids, now())",
-    "markDeleted(input.mailboxId, input.ids, null)"
+    "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")"
   ],
   "actions/lists.ts": [
     "prepare(\"SELECT 1 FROM lists LIMIT 1\")",
@@ -57,17 +47,11 @@
     "update(\"folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END, spam_reason = NULL\")",
     "prepare(`UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0 ${input.folder === \"trash\" ? \"\" : \"AND folder != 'trash'\"}`)",
     "prepare(\"SELECT * FROM messages WHERE id = ? AND mailbox_id = ?\")",
-    "prepare(\"DELETE FROM drafts WHERE id = ?\")",
     "env.DB.batch(…)",
     "prepare(\"UPDATE mailboxes SET display_name = ? WHERE id = ?\")",
     "prepare(\"DELETE FROM sender_rules WHERE id = ? AND mailbox_id = ?\")"
   ],
   "actions/notifications.ts": [
-    "prepare(\"SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
-    "prepare(\"UPDATE push_subscriptions SET active = ? WHERE id = ?\")",
-    "prepare(\"DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
-    "prepare(\"SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
-    "prepare(\"SELECT * FROM push_subscriptions WHERE user_id = ? AND active = 1\")",
     "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")"
   ],
   "api/index.ts": [
@@ -119,9 +103,6 @@
   ],
   "pages/compose.tsx": [
     "prepare(\"SELECT * FROM sender_rules WHERE mailbox_id = ? ORDER BY created_at DESC\")"
-  ],
-  "pages/drafts/index.tsx": [
-    "prepare(`SELECT draft_id, COUNT(*) AS n FROM draft_files WHERE draft_id IN (${part.map(() => \"?\").join(\",\")}) GROUP BY draft_id`)"
   ],
   "pages/files.ts": [
     "prepare(\"SELECT * FROM attachments WHERE id = ?\")",

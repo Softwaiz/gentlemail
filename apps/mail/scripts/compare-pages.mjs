@@ -97,6 +97,14 @@ function seed() {
   }
   rows.push(`UPDATE users SET mfa_secret = 'AAAA', mfa_enabled_at = ${t} WHERE id = 'uMember';`);
   for (const [code, used] of [["c1", null], ["c2", null], ["c3", t]]) rows.push(`INSERT INTO mfa_recovery_codes (user_id, code_hash, used_at) VALUES ('uMember', ${q(code)}, ${q(used)});`);
+  // The member's drafts (a new message with a file, a reply, one deleted from the list), device, rule and muted conversation.
+  for (const [id, thread, deleted] of [["dr1", null, null], ["dr2", "t0", null], ["dr3", null, t]])
+    rows.push(`INSERT INTO drafts (id, mailbox_id, user_id, mode, original_id, thread_id, to_text, subject, body, created_at, updated_at, deleted_at) VALUES (${q(id)}, 'mA1', 'uMember', ${q(thread && "reply")}, ${q(thread && "m0")}, ${q(thread)}, 'someone@elsewhere.test', ${q(`Draft ${id}`)}, 'Not sent yet', ${t}, ${t + (thread ? 1 : 0)}, ${q(deleted)});`);
+  rows.push(`INSERT INTO draft_files (id, draft_id, filename, content_type, size, r2_key, created_at) VALUES ('f1', 'dr1', 'notes.txt', 'text/plain', 5, 'drafts/mA1/dr1/f1', ${t});`);
+  rows.push(`INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, label, active, created_at, last_error) VALUES ('p1', 'uMember', 'https://push.test/1', 'x', 'x', 'Chrome · Android', 0, ${t}, 'made-up error');`);
+  rows.push(`INSERT INTO notification_prefs (user_id, preview, quiet_start, quiet_end, time_zone, updated_at) VALUES ('uMember', 0, 1320, 420, 'Europe/Paris', ${t});`);
+  rows.push(`INSERT INTO notification_rules (user_id, mailbox_id, mode, senders, keywords, replies, updated_at) VALUES ('uMember', 'mA1', 'important', 'boss@elsewhere.test', 'invoice', 0, ${t});`);
+  rows.push(`INSERT INTO muted_threads (user_id, mailbox_id, thread_id, created_at) VALUES ('uMember', 'mA1', 't0', ${t});`);
   // An admin whose password was right and whose two-step code is still due.
   rows.push(`INSERT INTO login_challenges (id, user_id, next, expires_at) VALUES (${q(sha256("challenge-uAdmin"))}, 'uAdmin', '/', ${Date.now() + 600e3});`);
   const mail = [["mA1", "inbox", 0], ["mA1", "inbox", 0], ["mA1", "inbox", 1], ["mA1", "archive", 0], ["mA1", "spam", 0], ["mA1", "sent", 1], ["mB1", "inbox", 0]];
@@ -140,7 +148,7 @@ const SCENARIOS = {
   },
   member: {
     headers: session("uMember"),
-    pages: ["/mb/mA1/inbox", "/mb/mA1/settings", "/account/security", "403 /admin", "403 /mb/mB1/inbox"],
+    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox"],
   },
   /** Signed in, with no mailbox to open. */
   noMailbox: { headers: session("uNobody"), pages: ["303 /", "/no-mailbox"] },

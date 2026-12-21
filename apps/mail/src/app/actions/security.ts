@@ -4,7 +4,7 @@ import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, signedIn, signedInForMfaSetup, text } from "@/app/actions/guards";
 import { appName } from "@/app/components/brand";
 import { formatSecret, newTotpSecret, otpauthUri, qrDataUrl, replaceRecoveryCodes, verifySecondFactor } from "@/lib/mfa";
-import { AdminMutation } from "@/data/admin/mutation";
+import { NotificationMutation } from "@/data/notifications/mutation";
 import { SettingMutation } from "@/data/settings/mutation";
 import { UserMutation } from "@/data/users/mutation";
 import { UserQuery } from "@/data/users/query";
@@ -93,7 +93,7 @@ export const resetUserMfaAction = serverAction([
     const user = await UserQuery.get(userId);
     if (!user) return fail(t({ id: "errors.user_gone", message: "This user no longer exists." }));
     await UserMutation.resetMfa(userId);
-    await AdminMutation.forgetUserDevices(userId);
+    await NotificationMutation.removeAllDevices(userId);
     return ok(
       t({
         id: "mfa.reset_done",

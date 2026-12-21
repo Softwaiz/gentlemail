@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { msg } from "@lingui/core/macro";
 import type { MessageRow } from "./db";
 import { createI18n, isLocale } from "./i18n";
-import { type PushSubscriptionKeys, sendPush, savedVapidKeys } from "./webpush";
+import { sendPush, savedVapidKeys } from "./webpush";
 import { now } from "./util";
 
 /*
@@ -89,82 +89,15 @@ export function decide(
   return { notify: true, important };
 }
 
-/* ---------- Reading and saving settings ---------- */
+/* ---------- Settings as they're stored (read and saved in data/notifications/) ---------- */
 
-type PrefsRow = { preview: number; quiet_start: number | null; quiet_end: number | null; time_zone: string | null };
-type RuleRow = { mailbox_id: string; mode: NotifyMode; senders: string; keywords: string; replies: number };
+export type PrefsRow = { preview: number; quiet_start: number | null; quiet_end: number | null; time_zone: string | null };
+export type RuleRow = { mailbox_id: string; mode: NotifyMode; senders: string; keywords: string; replies: number };
 
-const prefsFrom = (r: PrefsRow | null): NotificationPrefs =>
+export const prefsFrom = (r: PrefsRow | null): NotificationPrefs =>
   r ? { preview: !!r.preview, quietStart: r.quiet_start, quietEnd: r.quiet_end, timeZone: r.time_zone } : DEFAULT_PREFS;
-const ruleFrom = (r: RuleRow | undefined | null): NotificationRule =>
+export const ruleFrom = (r: RuleRow | undefined | null): NotificationRule =>
   r ? { mode: r.mode, senders: listLines(r.senders), keywords: listLines(r.keywords), replies: !!r.replies } : DEFAULT_RULE;
-
-export async function getPrefs(userId: string) {
-  return prefsFrom(await env.DB.prepare("SELECT * FROM notification_prefs WHERE user_id = ?").bind(userId).first<PrefsRow>());
-}
-
-export async function savePrefs(userId: string, p: NotificationPrefs) {
-  await env.DB.prepare(
-    `INSERT INTO notification_prefs (user_id, preview, quiet_start, quiet_end, time_zone, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET preview = excluded.preview, quiet_start = excluded.quiet_start, quiet_end = excluded.quiet_end,
-       time_zone = excluded.time_zone, updated_at = excluded.updated_at`,
-  )
-    .bind(userId, p.preview ? 1 : 0, p.quietStart, p.quietEnd, p.timeZone, now())
-    .run();
-}
-
-/** This person's rules, by mailbox id; mailboxes without a row have the default. */
-export async function getRules(userId: string): Promise<Map<string, NotificationRule>> {
-  const { results } = await env.DB.prepare("SELECT * FROM notification_rules WHERE user_id = ?").bind(userId).all<RuleRow>();
-  return new Map(results.map((r) => [r.mailbox_id, ruleFrom(r)]));
-}
-
-export async function saveRule(userId: string, mailboxId: string, r: NotificationRule) {
-  await env.DB.prepare(
-    `INSERT INTO notification_rules (user_id, mailbox_id, mode, senders, keywords, replies, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id, mailbox_id) DO UPDATE SET mode = excluded.mode, senders = excluded.senders, keywords = excluded.keywords,
-       replies = excluded.replies, updated_at = excluded.updated_at`,
-  )
-    .bind(userId, mailboxId, r.mode, r.senders.join("\n"), r.keywords.join("\n"), r.replies ? 1 : 0, now())
-    .run();
-}
-
-/** Whether one person muted this conversation. False until the notifications migration is applied, so conversations still open. */
-export async function isThreadMuted(userId: string, mailboxId: string, threadId: string) {
-  try {
-    return !!(await env.DB.prepare("SELECT 1 FROM muted_threads WHERE user_id = ? AND mailbox_id = ? AND thread_id = ?")
-      .bind(userId, mailboxId, threadId)
-      .first());
-  } catch (e) {
-    if (/no such table/i.test(String(e))) return false;
-    throw e;
-  }
-}
-
-/**
- * Removes every device of this person: their password or two-step was reset, so a lost or stolen phone stops
- * showing their mail. Each browser unsubscribes on its next visit (the device is unknown). Nothing to do before the
- * notifications migration is applied.
- */
-export async function forgetAllDevices(userId: string) {
-  try {
-    await env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id = ?").bind(userId).run();
-  } catch (e) {
-    if (!/no such table/i.test(String(e))) throw e;
-  }
-}
-
-export async function setThreadMuted(userId: string, mailboxId: string, threadId: string, muted: boolean) {
-  await (muted
-    ? env.DB.prepare("INSERT INTO muted_threads (user_id, mailbox_id, thread_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(
-        userId,
-        mailboxId,
-        threadId,
-        now(),
-      )
-    : env.DB.prepare("DELETE FROM muted_threads WHERE user_id = ? AND mailbox_id = ? AND thread_id = ?").bind(userId, mailboxId, threadId)
-  ).run();
-}
 
 /* ---------- Devices ---------- */
 
@@ -180,10 +113,6 @@ export type DeviceRow = {
   last_sent_at: number | null;
   last_error: string | null;
 };
-
-export async function listDevices(userId: string) {
-  return (await env.DB.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC").bind(userId).all<DeviceRow>()).results;
-}
 
 /**
  * A short name for a device from its user agent: "Chrome · Android", "Safari · iPhone". Only names of
@@ -220,41 +149,6 @@ export function deviceLabel(ua: string) {
                 ? "Linux"
                 : "";
   return [browser, os].filter(Boolean).join(" · ");
-}
-
-/**
- * Turning notifications on (the person pressed the button on this device): saves it, or moves an
- * existing one (same endpoint) to this person. The only way a device is added.
- */
-export async function saveDevice(userId: string, sub: PushSubscriptionKeys, label: string) {
-  const id = crypto.randomUUID();
-  await env.DB.prepare(
-    `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, label, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-     ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
-       label = excluded.label, last_error = NULL`,
-  )
-    .bind(id, userId, sub.endpoint, sub.p256dh, sub.auth, label.slice(0, 80), now())
-    .run();
-  return (await env.DB.prepare("SELECT id FROM push_subscriptions WHERE endpoint = ?").bind(sub.endpoint).first<{ id: string }>())!.id;
-}
-
-export type DeviceState = { status: "ok"; id: string } | { status: "stale"; id: string } | { status: "unknown" };
-
-/**
- * Whether the server has this browser's subscription for this person, and with the browser's current
- * keys. Only reads: a device is added or updated by turning notifications on, never by a visit.
- */
-export async function deviceState(userId: string, sub: PushSubscriptionKeys): Promise<DeviceState> {
-  const row = await env.DB.prepare("SELECT id, p256dh, auth FROM push_subscriptions WHERE endpoint = ? AND user_id = ?")
-    .bind(sub.endpoint, userId)
-    .first<{ id: string; p256dh: string; auth: string }>();
-  if (!row) return { status: "unknown" };
-  return row.p256dh === sub.p256dh && row.auth === sub.auth ? { status: "ok", id: row.id } : { status: "stale", id: row.id };
-}
-
-/** Signing out on a device: its subscription for this person is forgotten. */
-export async function forgetDevice(userId: string, endpoint: string) {
-  await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?").bind(endpoint, userId).run();
 }
 
 /* ---------- Sending ---------- */

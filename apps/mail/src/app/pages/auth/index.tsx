@@ -12,7 +12,7 @@ import {
 import { verifySecondFactor } from "@/lib/mfa";
 import { field, flashText, redirect, safeNext, withFlash } from "@/app/http";
 import { LoginView, SetupView, VerifyView } from "@/app/pages/auth/views";
-import { forgetDevice } from "@/lib/notifications";
+import { NotificationMutation } from "@/data/notifications/mutation";
 import { UserMutation } from "@/data/users/mutation";
 import { UserQuery } from "@/data/users/query";
 import { plural, t } from "@lingui/core/macro";
@@ -97,7 +97,7 @@ export async function logoutAction({ request, ctx }: RequestInfo) {
   // this person's notifications.
   const form = await request.formData().catch(() => null);
   const endpoint = form?.get("push_endpoint");
-  if (ctx.user && typeof endpoint === "string" && endpoint) await forgetDevice(ctx.user.id, endpoint);
+  if (ctx.user && typeof endpoint === "string" && endpoint) await NotificationMutation.signOutDevice(ctx.user.id, endpoint);
   const cookie = await destroySession(request);
   return redirect("/login", { "Set-Cookie": cookie });
 }

@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import type { User } from "../auth";
 import { type Mailbox, type MessageRow, getHtmlBody, listAttachments, replyRecipients } from "../db";
-import { type DraftFile, draftFiles, getDraft, publicFile, threadDrafts } from "../drafts";
+import { DraftQuery } from "@/data/drafts/query";
+import { type DraftFile, publicFile } from "../drafts";
 import { replyIntro } from "../outbound";
 import { hasSignature, logoUrl, signatureLook } from "../signature";
 import { signatureBlock } from "../signature/html";
@@ -53,7 +54,7 @@ async function loadOriginal(mailbox: Mailbox, id: string | null | undefined) {
 }
 
 export async function loadComposer(user: User, mailbox: Mailbox, open: ComposerOpen): Promise<ComposerLoad> {
-  let draft = open.draftId ? await getDraft(user, mailbox.id, open.draftId) : null;
+  let draft = open.draftId ? await DraftQuery.get(user, mailbox.id, open.draftId) : null;
   // Sent or discarded since the link was made.
   if (open.draftId && !draft) return { ok: false, reason: "gone" };
   const replyId = draft ? (draft.mode === "reply" ? draft.original_id : null) : open.reply;
@@ -63,7 +64,7 @@ export async function loadComposer(user: User, mailbox: Mailbox, open: ComposerO
   const mode = original ? (replyId ? "reply" : "forward") : null;
 
   // Reply opens the reply already being written in this conversation, rather than a second one.
-  if (!draft && original && mode === "reply") [draft = null] = await threadDrafts(user, mailbox.id, original.thread_id);
+  if (!draft && original && mode === "reply") [draft = null] = await DraftQuery.inThread(user, mailbox.id, original.thread_id);
 
   let to = open.to ?? "";
   let cc = "";
@@ -93,7 +94,7 @@ export async function loadComposer(user: User, mailbox: Mailbox, open: ComposerO
     data: {
       mailboxId: mailbox.id,
       from: { name: mailbox.display_name, address: mailbox.address },
-      draft: { id: draft?.id ?? null, version: draft?.version ?? null, files: draft ? (await draftFiles(draft.id)).map(publicFile) : [] },
+      draft: { id: draft?.id ?? null, version: draft?.version ?? null, files: draft ? (await DraftQuery.files(draft.id)).map(publicFile) : [] },
       mode,
       original: original ? { id: original.id, threadId: original.thread_id, folder: original.folder } : null,
       to,

@@ -341,6 +341,21 @@ describe("new mail", () => {
     assert.equal((await pushesTo(B1.endpoint)).length, 1);
   });
 
+  test("a test to all devices reaches one's own that aren't paused", async () => {
+    const second = browser("device-u1-second");
+    const { id } = await call("registerDevice", [second.json]);
+    const isTest = (b) => (p) => decrypt(b, p.body).test === true;
+    assert.equal((await call("sendTestNotification", [null])).ok, true);
+    assert.deepEqual([(await pushesTo(B1.endpoint, 1, isTest(B1))).length, (await pushesTo(second.endpoint, 1, isTest(second))).length], [1, 1]);
+    assert.equal((await pushesTo(B2.endpoint, 0, isTest(B2))).length, 0, "nobody else's");
+    pushes = [];
+    await call("setDeviceActive", [id, false]);
+    assert.equal((await call("sendTestNotification", [null])).ok, true);
+    assert.equal((await pushesTo(B1.endpoint, 1, isTest(B1))).length, 1);
+    assert.equal((await pushesTo(second.endpoint, 0)).length, 0, "paused");
+    assert.equal((await call("removeDevice", [id])).ok, true);
+  });
+
   test("a device the browser dropped is forgotten", async () => {
     const gone = browser("gone");
     await call("registerDevice", [gone.json], S2);
@@ -378,6 +393,15 @@ describe("rules", () => {
     // Counted by subject: a push still on its way from an earlier test doesn't count.
     const got = await pushesTo(B3.endpoint, 1, (p) => decrypt(B3, p.body).body.startsWith("Only for u1"));
     assert.equal(got.length, 1, "the admin keeps their own rule");
+    await rule({ mode: "all" });
+  });
+
+  test("Notifications shows one's own rules, and nobody else's", async () => {
+    await rule({ mode: "important", senders: "only-u1@example.com", keywords: "Payslip" });
+    const page = async (session) => (await request("/account/notifications", { headers: { Cookie: `kb_session=${session}` } })).text();
+    const [mine, theirs] = [await page(S1), await page(S3)];
+    assert.ok(mine.includes("only-u1@example.com") && mine.includes("payslip"));
+    assert.ok(theirs.includes("hello@alpha.test") && !theirs.includes("only-u1@example.com") && !theirs.includes("payslip"));
     await rule({ mode: "all" });
   });
 

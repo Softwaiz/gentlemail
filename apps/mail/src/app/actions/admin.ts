@@ -1,6 +1,7 @@
 "use server";
 
 import { AdminMutation } from "@/data/admin/mutation";
+import { NotificationMutation } from "@/data/notifications/mutation";
 import { AdminQuery } from "@/data/admin/query";
 import { ApiKeyMutation } from "@/data/api-keys/mutation";
 import { ApiKeyQuery } from "@/data/api-keys/query";
@@ -283,7 +284,7 @@ export const updateUserAction = serverAction([
       return fail(t({ id: "admin.someone_else_already_signs", message: "Someone else already signs in with that email." }));
     }
     // A new password also turns off notifications on every device that had them: a lost phone stops showing this mail.
-    if (password) await AdminMutation.forgetUserDevices(id);
+    if (password) await NotificationMutation.removeAllDevices(id);
     return ok(t({ id: "admin.user_saved", message: "User saved." }));
   },
 ]);

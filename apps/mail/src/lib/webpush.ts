@@ -1,4 +1,6 @@
 import { env } from "cloudflare:workers";
+import { SettingMutation } from "@/data/settings/mutation";
+import { SettingQuery } from "@/data/settings/query";
 
 /*
  * Web Push, sent by the Worker itself with WebCrypto: no push provider and no dependency.
@@ -62,19 +64,19 @@ const VAPID_KEY = "vapid_keys";
  * with them: push services use it to reach whoever runs the server if something goes wrong.
  */
 export async function vapidKeys(subject: string): Promise<VapidKeys> {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(VAPID_KEY).first<{ value: string }>();
-  if (row) return JSON.parse(row.value) as VapidKeys;
+  const kept = await SettingQuery.get(VAPID_KEY);
+  if (kept) return JSON.parse(kept) as VapidKeys;
   const keys = await generateVapidKeys(subject);
   // Two first requests at once: the first one saved wins, and both use it.
-  await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING").bind(VAPID_KEY, JSON.stringify(keys)).run();
-  const saved = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(VAPID_KEY).first<{ value: string }>();
-  return JSON.parse(saved!.value) as VapidKeys;
+  await SettingMutation.putIfMissing(VAPID_KEY, JSON.stringify(keys));
+  const saved = await SettingQuery.get(VAPID_KEY);
+  return JSON.parse(saved!) as VapidKeys;
 }
 
 /** The saved keys, or null when no device has ever been set up for notifications. */
 export async function savedVapidKeys(): Promise<VapidKeys | null> {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(VAPID_KEY).first<{ value: string }>();
-  return row ? (JSON.parse(row.value) as VapidKeys) : null;
+  const saved = await SettingQuery.get(VAPID_KEY);
+  return saved ? (JSON.parse(saved) as VapidKeys) : null;
 }
 
 /** `vapid t=…, k=…` for one push service (the JWT's audience is its origin), valid 12 hours. */

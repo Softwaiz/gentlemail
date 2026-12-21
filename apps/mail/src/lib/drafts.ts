@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import type { User } from "./auth";
 import { chunks, makeSnippet } from "./util";
+import { SettingMutation } from "@/data/settings/mutation";
+import { SettingQuery } from "@/data/settings/query";
 
 /* Drafts: private to the person writing them, in a mailbox they can open. Every read here takes the user. */
 
@@ -107,8 +109,7 @@ const SWEEP_CURSOR = "draft_files_sweep_cursor";
  */
 export async function purgeOrphanDraftFiles(at = Date.now(), maxPages = 5) {
   const cutoff = at - ORPHAN_AFTER_MS;
-  const kept = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(SWEEP_CURSOR).first<{ value: string }>();
-  let cursor: string | undefined = kept?.value || undefined;
+  let cursor: string | undefined = (await SettingQuery.get(SWEEP_CURSOR)) || undefined;
   let removed = 0;
   for (let page = 0; page < maxPages; page++) {
     // A cursor kept from the last run that storage no longer takes: start over.
@@ -127,9 +128,7 @@ export async function purgeOrphanDraftFiles(at = Date.now(), maxPages = 5) {
     cursor = list.truncated ? list.cursor : undefined;
     if (!cursor) break;
   }
-  await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-    .bind(SWEEP_CURSOR, cursor ?? "")
-    .run();
+  await SettingMutation.put(SWEEP_CURSOR, cursor ?? "").run();
   return removed;
 }
 

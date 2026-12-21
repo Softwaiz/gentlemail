@@ -6,6 +6,8 @@ import { noConfigurationSet } from "@/lib/send/errors";
 import { SAME_KEYS, sameKeysBinds, sesAccount, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { snsCall, xmlValue } from "@/lib/sns";
 import { domainOf, now } from "@/lib/util";
+import { SettingMutation } from "@/data/settings/mutation";
+import { SettingQuery } from "@/data/settings/query";
 
 /*
  * Senders and SES events (PRD 16, items 16 and 17).
@@ -211,12 +213,11 @@ const EVENTS = "ses_events";
 const OLD_TOPIC = 14 * 86_400_000;
 
 export async function sesEvents(): Promise<SesEvents | null> {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(EVENTS).first<{ value: string }>();
-  return row ? (JSON.parse(row.value) as SesEvents) : null;
+  const saved = await SettingQuery.get(EVENTS);
+  return saved ? (JSON.parse(saved) as SesEvents) : null;
 }
 
-export const saveSesEvents = (e: SesEvents) =>
-  env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(EVENTS, JSON.stringify(e)).run();
+export const saveSesEvents = (e: SesEvents) => SettingMutation.put(EVENTS, JSON.stringify(e)).run();
 
 /** Whether what this topic posts is ours to read: "current" also confirms the subscription, "old" only reports. */
 export function topicState(e: SesEvents, arn: unknown, at = now()): "current" | "old" | null {
@@ -262,11 +263,11 @@ export const leaveSesEvents = () => leaveEvents(false);
  * same account, everything stays.
  */
 export async function changeSesOwner(owner: string): Promise<{ moved: boolean; changes: D1PreparedStatement[] }> {
-  const saved = (await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(OWNER).first<{ value: string }>())?.value;
+  const saved = await SettingQuery.get(OWNER);
   const events = await sesEvents();
   // Connected before the owner was kept: the topic's ARN names it (arn:aws:sns:<region>:<account>:<name>).
   const old = saved ?? events?.topicArn.split(":").slice(3, 5).join(":");
-  const save = env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").bind(OWNER, owner);
+  const save = SettingMutation.put(OWNER, owner);
   if (old === owner) {
     // Connected again after Disconnect: its topic is in use again. Not one still left from another account.
     const back = env.DB.prepare("UPDATE settings SET value = json_remove(value, '$.leftAt') WHERE key = ? AND instr(json_extract(value, '$.topicArn'), ?) > 0").bind(EVENTS, `:${owner}:`);

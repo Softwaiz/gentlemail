@@ -1,13 +1,13 @@
 import { env } from "cloudflare:workers";
-import { type Pace, type PaceSettings, readPaceSettings } from "./pace";
+import type { Pace } from "./pace";
 import { type Condition, conditionsOf, fieldsOf, kindOf, usable } from "./conditions";
 import { countRecipients } from "./recipients";
 import { copyHeaderImage, isUploadedImage } from "./image";
 import { readyTemplate } from "./templates";
-import { type Locale, isLocale } from "../i18n";
 import { sesEvents } from "../senders";
 import { sesAccount } from "../ses";
 import { newId, now } from "../util";
+import { type CampaignSettings, SettingQuery } from "@/data/settings/query";
 
 /*
  * Campaigns (PRD 16, phase 3): what's stored and read. Who may do what is checked by the callers (campaignsOnly,
@@ -54,28 +54,6 @@ export type VersionRow = {
 
 /** A campaign can be changed only before it starts. */
 export const isEditable = (s: CampaignStatus) => s === "draft";
-
-/* ---------- Instance settings (Campaigns → Settings, admins) ---------- */
-
-const POSTAL = "campaign_postal_address";
-const PACE = "campaign_pace";
-const LANGUAGE = "campaign_language";
-
-export type CampaignSettings = { postalAddress: string; pace: PaceSettings; language: Locale };
-
-export async function campaignSettings(): Promise<CampaignSettings> {
-  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN (?, ?, ?)").bind(POSTAL, PACE, LANGUAGE).all<{ key: string; value: string }>();
-  const get = (k: string) => results.find((r) => r.key === k)?.value ?? null;
-  const language = get(LANGUAGE);
-  return { postalAddress: get(POSTAL) ?? "", pace: readPaceSettings(get(PACE)), language: isLocale(language) ? language : "en" };
-}
-
-const put = (key: string, value: string) =>
-  env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value);
-
-export async function saveCampaignSettings(s: CampaignSettings) {
-  await env.DB.batch([put(POSTAL, s.postalAddress), put(PACE, JSON.stringify(s.pace)), put(LANGUAGE, s.language)]);
-}
 
 /* ---------- Reading ---------- */
 
@@ -300,7 +278,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
     listIdsOf(c.id),
     conditionsOf(env.DB, c.id),
     versionsOf(c.id),
-    settings ?? campaignSettings(),
+    settings ?? SettingQuery.campaignSettings(),
     c.sender_id ? env.DB.prepare("SELECT 1 AS ok FROM senders WHERE id = ? AND status = 'verified'").bind(c.sender_id).first() : null,
     c.reply_mailbox_id ? env.DB.prepare("SELECT 1 AS ok FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first() : null,
   ]);

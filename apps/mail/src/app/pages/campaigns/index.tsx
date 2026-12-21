@@ -10,7 +10,7 @@ import { headerImageUrl } from "@/lib/campaigns/render";
 import { READY_TEMPLATES } from "@/lib/campaigns/templates";
 import { expectedEnd } from "@/lib/campaigns/pace";
 import { paceOf } from "@/lib/campaigns/engine";
-import { campaignProgress, campaignSettings, getCampaign, isEditable, latestReplies, listCampaigns, listIdsOf, sendProblems, verifiedSenders, versionsOf } from "@/lib/campaigns";
+import { campaignProgress, getCampaign, isEditable, latestReplies, listCampaigns, listIdsOf, sendProblems, verifiedSenders, versionsOf } from "@/lib/campaigns";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import { LOCALES, LOCALE_NAMES, i18n, isLocale } from "@/lib/i18n";
 import { listLists } from "@/lib/lists";
@@ -18,6 +18,7 @@ import { formatDate } from "@/lib/util";
 import type { CampaignProgressProps } from "./views";
 import { t } from "@lingui/core/macro";
 import { CampaignView, CampaignsView } from "./views";
+import { SettingQuery } from "@/data/settings/query";
 
 /** Campaigns: admins, and people an admin gave the Campaigns right (the route checks). */
 export async function CampaignsPage({ ctx, request }: RequestInfo) {
@@ -46,7 +47,7 @@ export async function CampaignPage(ri: RequestInfo) {
   const user = ctx.user!;
   const c = await getCampaign(params.id);
   if (!c) return missing(ri, "campaign");
-  const settings = await campaignSettings();
+  const settings = await SettingQuery.campaignSettings();
   const [versions, chosen, lists, senders, mailboxes, check] = await Promise.all([
     versionsOf(c.id),
     listIdsOf(c.id),

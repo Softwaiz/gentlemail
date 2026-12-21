@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { type Grant, type ListGrant, endConnections, grantStatements, listGrantStatements } from "@/lib/apikeys";
 import { createUser, sha256 } from "@/lib/auth";
 import type { AwsCredentials } from "@/lib/aws";
-import { type CampaignSettings, saveCampaignSettings } from "@/lib/campaigns";
 import type { ContactsFor } from "@/lib/contacts";
 import type { Mailbox } from "@/lib/db";
 import { block } from "@/lib/do-not-send";
@@ -14,6 +13,8 @@ import { type SesAccount, forgetSes, saveSes, saveSesAccount } from "@/lib/ses";
 import { closeUpdateNews, forgetUpdateNews, setUpdateCheck } from "@/lib/updates";
 import { b64url, newId, now } from "@/lib/util";
 import { newSecret } from "@/lib/webhooks";
+import { SettingMutation } from "../settings/mutation";
+import type { CampaignSettings } from "../settings/query";
 
 /*
  * Everything only admins write to the database: the Admin section and Campaign settings. Their actions write through
@@ -172,9 +173,7 @@ export class AdminMutation {
   /* ---------- Two-step verification ---------- */
 
   static async setMfaRequired(on: boolean): Promise<void> {
-    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('require_mfa', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-      .bind(on ? "1" : "0")
-      .run();
+    await SettingMutation.setMfaRequired(on);
   }
 
   /** Turns someone's two-step off, signs them out everywhere and ends their assistants' connections. */
@@ -316,6 +315,6 @@ export class AdminMutation {
   }
 
   static async saveCampaignSettings(settings: CampaignSettings): Promise<void> {
-    await saveCampaignSettings(settings);
+    await SettingMutation.saveCampaignSettings(settings);
   }
 }

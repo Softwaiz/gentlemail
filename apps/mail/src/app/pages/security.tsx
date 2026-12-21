@@ -9,7 +9,8 @@ import { Section } from "@/app/components/section";
 import { redirect, safeNext } from "@/app/http";
 import { AuthCard } from "@/app/pages/auth/views";
 import { type Grant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
-import { isMfaRequired, recoveryCodesLeft } from "@/lib/mfa";
+import { recoveryCodesLeft } from "@/lib/mfa";
+import { SettingQuery } from "@/data/settings/query";
 import { publicUrl } from "@/lib/webhooks";
 import { readerZone } from "@/lib/timezone";
 import { dateLocale } from "@/lib/util";
@@ -42,7 +43,7 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
   const [row, codesLeft, required, connections, grants, listGrants, { results: lists }] = await Promise.all([
     env.DB.prepare("SELECT mfa_enabled_at FROM users WHERE id = ?").bind(user.id).first<{ mfa_enabled_at: number | null }>(),
     recoveryCodesLeft(user.id),
-    isMfaRequired(),
+    SettingQuery.isMfaRequired(),
     listConnections(user.id),
     listActiveGrants("connections", user.id),
     listActiveListGrants("connections", user.id),

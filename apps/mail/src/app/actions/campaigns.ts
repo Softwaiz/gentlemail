@@ -12,7 +12,6 @@ import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor 
 import { campaignFooter } from "@/lib/campaigns/footer";
 import {
   type VersionInput,
-  campaignSettings,
   createCampaign,
   deleteCampaign,
   duplicateCampaign,
@@ -28,6 +27,7 @@ import { getMailboxForUser } from "@/lib/db";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import { cleanName, parseFields } from "@/lib/lists";
 import { t } from "@lingui/core/macro";
+import { SettingQuery } from "@/data/settings/query";
 
 /*
  * Campaigns: writing them, and their settings. Every function checks the Campaigns right (campaignsOnly), and admin
@@ -64,7 +64,7 @@ export const createCampaignAction = serverAction([
     const name = cleanName(text(form, "name"));
     if (!name) return fail(t({ id: "campaigns.enter_name", message: "Give the campaign a name, such as December newsletter." }));
     const template = text(form, "template");
-    const settings = await campaignSettings();
+    const settings = await SettingQuery.campaignSettings();
     const first = !(await env.DB.prepare("SELECT 1 FROM campaigns LIMIT 1").first());
     const id = await createCampaign({ name, userId: user().id, language: settings.language, template: template && template !== "blank" ? template : null });
     // The instance's first campaign: its page congratulates instead of the notice.
@@ -125,7 +125,7 @@ export const saveCampaignAction = serverAction([
       senderId = sender;
     }
 
-    const settings = await campaignSettings();
+    const settings = await SettingQuery.campaignSettings();
     const pace = checkCampaignPace(text(form, "batch_size"), text(form, "interval_minutes"), settings.pace.limits);
     if (!pace.ok) {
       const { maxBatch, minInterval } = settings.pace.limits;
@@ -283,7 +283,7 @@ export const previewCampaignQuery = serverQuery(
       const html = await cleanComposerHtml(v.html, { headings: true });
       // The image is the one recorded (uploads are saved at once), from this app, as the page loads it.
       const c = await getCampaign(String(input.campaignId));
-      const settings = await campaignSettings();
+      const settings = await SettingQuery.campaignSettings();
       const str = (v: unknown, max = 2000) => String(v ?? "").slice(0, max);
       const rendered = renderCampaign(
         {

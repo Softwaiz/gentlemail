@@ -4,8 +4,10 @@
  *
  * Older files still have some. data-guard.left.json lists it by file (path from src/app/): each whole statement, and the
  * pieces it's put together from in that file (see data-guard.mjs). Anything else fails, even in a file that has others: a
- * new query, or an old one changed anywhere in its text. Not seen: what another file gives a statement (a parameter, or
- * SQL a function in src/lib/ returns).
+ * new query, or an old one changed anywhere in its text.
+ *
+ * Passing doesn't mean a query still returns the same: when a piece is added, the values bound and the access checks
+ * aren't seen (the full list is in data-guard.mjs). A change to those needs a test of what it does.
  *
  * Moving one out, remove its entry in the same pull request (and the file once it's empty). Fixing one where it is,
  * replace its entry with the text the failure shows, so the review sees the change. Never add one for new code.

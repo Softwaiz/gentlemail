@@ -17,6 +17,12 @@ const isMember = (n, name) => n.type === "MemberExpression" && nameOf(n) === nam
  *   that give a parameter its value. What a function returns belongs to that function's file;
  * - SQL kept outside a call;
  * - batch(), and any other use of env.DB (given to a function, renamed).
+ *
+ * It reads what the SQL says, not when it runs or with what. Not seen, so a change there needs a test of what it does:
+ * - the condition that decides whether a piece is added (`if (unread) where.push(…)`) or a statement runs;
+ * - the values given to bind();
+ * - the access checks before it;
+ * - what another file gives a statement (a parameter, or SQL a function in src/lib/ returns).
  */
 export function databaseUses(source, file = "file.tsx") {
   const { program, errors } = parseSync(file, source);

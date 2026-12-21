@@ -112,6 +112,25 @@ function seed() {
   rows.push(`INSERT INTO campaigns (id, number, name, sender_id, created_at, updated_at) VALUES ('c1', 1, 'Made-up campaign', 's1', ${t}, ${t});`);
   rows.push(`INSERT INTO campaign_lists (campaign_id, list_id) VALUES ('c1', 'l2');`);
   rows.push(`INSERT INTO campaign_versions (campaign_id, language, subject, html, text, updated_at) VALUES ('c1', 'en', 'Hello', '<p>Hello {{company}}</p>', 'Hello {{company}}', ${t});`);
+  // More campaigns, two pages of them, in every status: with people sent and waiting in two languages, opens, replies, conditions, and saved templates.
+  const statuses = ["draft", "scheduled", "sending", "paused", "done", "cancelled"];
+  for (let i = 2; i <= 31; i++) {
+    const [id, status, at] = [`c${i}`, statuses[i % 6], t + Math.floor(i / 2) * 1000];
+    rows.push(`INSERT INTO campaigns (id, number, name, sender_id, reply_mailbox_id, header_image, track_opens, status, batch_size, interval_minutes, scheduled_at, started_at, next_batch_at, stopped_reason, replies, created_at, updated_at)
+      VALUES (${q(id)}, ${i}, 'Campaign ${i}', ${q(["s1", "s2", "s3", null][i % 4])}, ${q([null, "mA1", "mB1"][i % 3])}, ${q(i % 5 ? "" : "https://images.test/top.png")}, ${i % 2}, ${q(status)}, ${i % 4 ? "NULL" : 20}, ${i % 4 ? "NULL" : 30},
+        ${status === "scheduled" ? 4000000000000 : "NULL"}, ${status === "draft" ? "NULL" : at}, ${["scheduled", "sending"].includes(status) ? 4000000000000 : "NULL"}, ${q(status === "paused" ? "not_connected" : null)}, ${i % 3}, ${at}, ${at});`);
+    for (const list of i % 7 ? ["l2"] : ["l1", "l2"]) rows.push(`INSERT INTO campaign_lists (campaign_id, list_id) VALUES (${q(id)}, ${q(list)});`);
+    for (const language of i % 2 ? ["fr", "en"] : ["en"]) rows.push(`INSERT INTO campaign_versions (campaign_id, language, subject, preview, html, text, button_label, button_url, updated_at) VALUES (${q(id)}, ${q(language)}, 'Subject ${i} ${language}', 'Preview', '<p>Hello</p>', 'Hello', 'Go', 'https://example.test/go', ${at});`);
+    if (i % 3 === 0) rows.push(`INSERT INTO campaign_conditions (campaign_id, position, field, operator, value) VALUES (${q(id)}, 0, 'company', 'contains', '"company"'), (${q(id)}, 1, 'size', 'more', '"10"');`);
+    if (status === "draft") continue;
+    for (let p = 0; p < 10; p++) {
+      const outcome = status === "scheduled" ? "waiting" : ["sent", "sent", "waiting", "failed", "skipped", "unknown", "sending", "cancelled"][(p + i) % 8];
+      rows.push(`INSERT INTO campaign_sends (campaign_id, subscriber_id, list_id, status, language, message_id, position, opened_at, open_count) VALUES (${q(id)}, 'p${p}', 'l2', ${q(outcome)}, ${q(outcome === "sent" ? (p % 2 && i % 2 ? "fr" : "en") : null)}, 'm-${i}-${p}', ${p}, ${outcome === "sent" && p % 3 ? at : "NULL"}, ${p % 3});`);
+    }
+    for (let r = 0; r < 12; r++)
+      rows.push(`INSERT INTO messages (id, mailbox_id, thread_id, folder, direction, from_addr, from_name, to_json, cc_json, bcc_json, subject, snippet, date, created_at, campaign_id, campaign_subscriber_id) VALUES ('reply-${i}-${r}', 'mB1', 'reply-${i}-${r}', ${q(r % 5 ? "archive" : "trash")}, 'in', 'person${r}@people.test', ${q(r % 2 ? "Someone" : "")}, '[]', '[]', '[]', 'Re: ${i} ${r}', '', ${at + r}, ${at + r}, ${q(id)}, ${q(r % 4 ? `p${r}` : null)});`);
+  }
+  for (const [id, name] of [["tpl1", "zebra template"], ["tpl2", "Another template"]]) rows.push(`INSERT INTO campaign_templates (id, name, created_at, updated_at) VALUES (${q(id)}, ${q(name)}, ${t}, ${t});`);
   for (const [id, owner, revoked] of [["k1", null, null], ["k2", null, t], ["a1", "uAdmin", null], ["a2", "uMember", null]]) {
     rows.push(`INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at, revoked_at, user_id, client_id) VALUES (${q(id)}, ${q(`Key ${id}`)}, 'gm_test', ${q(id)}, '', ${t}, ${q(revoked)}, ${q(owner)}, ${q(owner && "client1")});`);
     rows.push(`INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize, can_send) VALUES (${q(id)}, 'mailbox', 'mA1', 1, 0, 1);`);
@@ -174,18 +193,18 @@ const SCENARIOS = {
       "/admin", "/admin/users", "/admin/api", "/admin/api/keys", "/admin/api/assistants", "/admin/api/webhooks", "/admin/webhooks/h1", "/admin/webhooks/h2", "/admin/webhooks/h3", "404 /admin/webhooks/nope",
       "/admin/domains/dA", "404 /admin/domains/nope", "/admin/mailboxes/mA1", "/account/security", "404 /mb/nope/inbox", "404 /nope", consent, "/oauth/authorize?client_id=nope",
       "/lists", "/lists/l1", "/lists/l2", "/lists/l2?page=2", "/lists/l2?page=9", "/lists/l2?status=pending", "/lists/l2?q=100%25", "/lists/l2?q=r_s&status=subscribed", "/lists/l2?q=nobody", "404 /lists/nope",
-      "/lists/l1/export.csv", "/lists/l2/export.csv", "404 /lists/nope/export.csv", "/campaigns", "/campaigns/c1",
+      "/lists/l1/export.csv", "/lists/l2/export.csv", "404 /lists/nope/export.csv", "/campaigns", "/campaigns?page=2", "/campaigns?page=9", "/campaigns/c1", "404 /campaigns/nope", ...Array.from({ length: 12 }, (_, i) => `/campaigns/c${i + 2}`),
       "/campaigns/settings", "/campaigns/settings/senders", "/campaigns/settings/do-not-send", "/campaigns/settings/do-not-send?page=2", "/campaigns/settings/do-not-send?q=stop_5", "/campaigns/settings/do-not-send?q=nobody", "/campaigns/settings/sending",
       "/admin/mailboxes", "/admin/mailboxes/mA1/sending", "/admin/mailboxes/mB1", "/admin/mailboxes/mB1/sending",
     ],
   },
   adminFrench: {
     headers: { ...session("uAdmin"), ...french },
-    pages: ["/mb/mA1/inbox", "/mb/mA1/settings", "/admin", "/account/security", "404 /nope", consent, "/lists", "/lists/l2"],
+    pages: ["/mb/mA1/inbox", "/mb/mA1/settings", "/admin", "/account/security", "404 /nope", consent, "/lists", "/lists/l2", "/campaigns", "/campaigns/c4", "/campaigns/c5"],
   },
   member: {
     headers: session("uMember"),
-    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox", "403 /lists", "403 /lists/l2", "403 /campaigns/settings/senders", "403 /campaigns/settings/do-not-send"],
+    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox", "403 /lists", "403 /lists/l2", "403 /campaigns", "403 /campaigns/c2", "403 /campaigns/settings/senders", "403 /campaigns/settings/do-not-send"],
   },
   /** Signed in, with no mailbox to open. */
   noMailbox: { headers: session("uNobody"), pages: ["303 /", "/no-mailbox"] },

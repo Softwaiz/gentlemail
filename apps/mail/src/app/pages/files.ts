@@ -1,9 +1,11 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { notFound } from "@/app/http";
+import { CampaignMutation } from "@/data/campaigns/mutation";
+import { CampaignQuery } from "@/data/campaigns/query";
 import { type AttachmentRow, getHtmlBody, getMailboxForUser, getMessageForUser, listAttachments } from "@/lib/db";
 import { isUploadedImage, readHeaderImage } from "@/lib/campaigns/image";
-import { PIXEL, campaignImageOf, recordOpen } from "@/lib/campaigns/opens";
+import { PIXEL } from "@/lib/campaigns/opens";
 import { readOpen } from "@/lib/lists/links";
 import { escapeHtml, htmlHasOwnColors } from "@/lib/util";
 
@@ -91,7 +93,7 @@ export async function openHandler({ params, request, cf }: RequestInfo) {
   const token = String(params.token ?? "");
   const head = request.method === "HEAD";
   const claim = await readOpen(token);
-  if (claim && !head) cf.waitUntil(recordOpen(env.DB, claim, Date.now()).catch((e) => console.error("open not recorded", e)));
+  if (claim && !head) cf.waitUntil(CampaignMutation.recordOpen(claim).catch((e) => console.error("open not recorded", e)));
   try {
     // A made-up or changed token gets the invisible image only: it never reads a campaign.
     if (claim?.image) {
@@ -99,7 +101,7 @@ export async function openHandler({ params, request, cf }: RequestInfo) {
       const image = await readHeaderImage(claim.campaignId, claim.image);
       if (image) return imageResponse(image, head, "private, no-store, max-age=0");
     }
-    const c = claim && !claim.image ? await campaignImageOf(env.DB, claim.campaignId) : null;
+    const c = claim && !claim.image ? await CampaignQuery.headerImage(claim.campaignId) : null;
     if (c && isUploadedImage(c.header_image)) {
       const image = await readHeaderImage(c.id, c.header_image);
       if (image) return imageResponse(image, head, "private, no-store, max-age=0");

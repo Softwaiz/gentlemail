@@ -685,3 +685,170 @@ describe("header image", () => {
     assert.match(r.html, /<img src="https:\/\/example.com\/header.png"/);
   });
 });
+
+/* ---------- One campaign among others ---------- */
+
+describe("each campaign on its own", () => {
+  const T = 1795000000000;
+  const TABLES = [["campaigns", "id"], ["campaign_versions", "campaign_id"], ["campaign_lists", "campaign_id"], ["campaign_conditions", "campaign_id"], ["campaign_sends", "campaign_id"], ["messages", "campaign_id"]];
+  /** Everything stored about one campaign, replies included. */
+  const stored = async (id) => {
+    const all = {};
+    for (const [table, column] of TABLES) all[table] = (await db.prepare(`SELECT * FROM ${table} WHERE ${column} = ? ORDER BY rowid`).bind(id).all()).results;
+    return all;
+  };
+  const conditions = (value) => JSON.stringify([{ field: "company", op: "is", value }]);
+  const reply = (id, campaign, date = T, mailbox = "mb1", folder = "inbox") =>
+    db.prepare("INSERT INTO messages (id, mailbox_id, thread_id, folder, direction, from_addr, from_name, to_json, cc_json, bcc_json, subject, snippet, date, created_at, campaign_id, campaign_subscriber_id) VALUES (?, ?, ?, ?, 'in', 'bob@example.com', 'Bobby', '[]', '[]', '[]', ?, '', ?, ?, ?, 'p2')")
+      .bind(id, mailbox, id, folder, `Subject of ${id}`, date, date, campaign).run();
+  const send = (campaign, person, status, over = {}) =>
+    db.prepare("INSERT INTO campaign_sends (campaign_id, subscriber_id, list_id, status, language, message_id, position, opened_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)")
+      .bind(campaign, person, over.list ?? "l1", status, over.language ?? null, `${campaign}-${person}`, over.opened ?? null).run();
+  /** A page's words, tags off. */
+  const words = async (path, session = CAMPAIGNER) => {
+    const res = await page(path, session);
+    assert.equal(res.status, 200, path);
+    return (await res.text()).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!--.*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  };
+
+  test("saving, duplicating, picturing or deleting one leaves the others as they were", async () => {
+    const other = await newCampaign("The other one");
+    assert.equal((await call("saveCampaignAction", [editorForm(other, { name: "The other one", conditions: conditions("Acme") })])).ok, true);
+    await reply("other-reply", other);
+    const before = await stored(other);
+    assert.equal(before.campaign_lists.length, 2);
+    assert.equal(before.campaign_conditions.length, 1);
+    assert.equal(before.messages.length, 1);
+
+    const id = await newCampaign("Mine");
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { name: "Mine", list_ids: ["l3"], languages: ["fr"], default_language: "fr", subject_fr: "Salut", html_fr: "<p>x</p>", conditions: conditions("Beta") })])).ok, true);
+    const mine = await stored(id);
+    assert.deepEqual(mine.campaign_lists.map((l) => l.list_id), ["l3"]);
+    assert.deepEqual(mine.campaign_versions.map((v) => v.language), ["fr"]);
+    assert.equal(mine.campaign_conditions.length, 1);
+    const copy = (await call("duplicateCampaignAction", [id])).redirect.split("/").pop();
+    assert.deepEqual((await stored(copy)).campaign_versions.map((v) => v.subject), ["Salut"]);
+    assert.deepEqual((await stored(copy)).campaign_lists.map((l) => l.list_id), ["l3"]);
+    assert.deepEqual(await stored(id), mine, "the original too");
+    assert.equal((await call("uploadHeaderImageAction", [imageForm(id, png())])).ok, true);
+    assert.equal((await call("removeHeaderImageAction", [id])).ok, true);
+    await reply("my-reply", id);
+    assert.equal((await call("deleteCampaignAction", [id])).ok, true);
+    for (const [table, found] of Object.entries(await stored(id))) assert.deepEqual(found, [], table);
+    // Its reply stays in the mailbox, unlabelled.
+    assert.deepEqual(await db.prepare("SELECT campaign_id, campaign_subscriber_id FROM messages WHERE id = 'my-reply'").first(), { campaign_id: null, campaign_subscriber_id: null });
+
+    assert.deepEqual(await stored(other), before);
+  });
+
+  test("a campaign going out keeps its replies' labels when deleting it is refused", async () => {
+    const id = await newCampaign("Going out");
+    await reply("kept-label", id);
+    for (const status of ["sending", "scheduled", "paused"]) {
+      await db.prepare("UPDATE campaigns SET status = ? WHERE id = ?").bind(status, id).run();
+      const before = await stored(id);
+      assert.equal((await call("deleteCampaignAction", [id])).ok, false, status);
+      assert.deepEqual(await stored(id), before, status);
+    }
+    await db.prepare("UPDATE campaigns SET status = 'done' WHERE id = ?").bind(id).run();
+    assert.equal((await call("deleteCampaignAction", [id])).ok, true, "one that's finished goes");
+  });
+
+  test("a saved template is offered by name, and starts a campaign with its content, never with an uploaded image", async () => {
+    const add = (id, name, image) =>
+      db.prepare("INSERT INTO campaign_templates (id, name, subject, preview, html, text, button_label, button_url, header_image, created_at, updated_at) VALUES (?, ?, ?, 'Pre', ?, '', 'Go', 'https://example.com/go', ?, ?, ?)")
+        .bind(id, name, `Subject ${id}`, "<p>Fish &amp; chips</p><p>Two</p>", image, T, T).run();
+    await add("tpl-b", "zz Saved second", "0b8f8c1e-1111-4222-8333-444455556666");
+    await add("tpl-a", "ZY Saved first", "https://example.com/top.png");
+    const html = await (await page("/campaigns", CAMPAIGNER)).text();
+    assert.ok(html.indexOf("ZY Saved first") > 0 && html.indexOf("ZY Saved first") < html.indexOf("zz Saved second"), "by name, whatever the case");
+    const a = await stored(await newCampaign("From a", "tpl-a"));
+    const { subject, preview, html: body, text, button_label, button_url } = a.campaign_versions[0];
+    assert.deepEqual([subject, preview, body, text, button_label, button_url], ["Subject tpl-a", "Pre", "<p>Fish &amp; chips</p><p>Two</p>", "Fish & chips\nTwo", "Go", "https://example.com/go"]);
+    assert.equal(a.campaigns[0].header_image, "https://example.com/top.png");
+    assert.equal(a.campaigns[0].created_by, "uc");
+    assert.equal((await stored(await newCampaign("From b", "tpl-b"))).campaigns[0].header_image, "", "an uploaded image belongs to one campaign");
+    assert.equal((await stored(await newCampaign("From nothing", "tpl-gone"))).campaign_versions[0].subject, "", "a template that's gone: blank");
+  });
+
+  test("the campaigns page: the latest changed first, 25 a page, each with its own subject, lists and counts", async () => {
+    // 30 campaigns changed after every other, two at a time so ties are ordered by number.
+    const far = Date.now() + 1e9;
+    for (let i = 0; i < 30; i++)
+      await db.prepare("INSERT INTO campaigns (id, number, name, status, default_language, created_at, updated_at) VALUES (?, ?, ?, 'done', 'en', ?, ?)").bind(`pg${i}`, 1000 + i, `Paged-${String(i).padStart(2, "0")}.`, T, far + Math.floor(i / 2)).run();
+    for (const [language, subject] of [["en", "Default subject"], ["fr", "Sujet francais"]])
+      await db.prepare("INSERT INTO campaign_versions (campaign_id, language, subject, updated_at) VALUES ('pg29', ?, ?, ?)").bind(language, subject, T).run();
+    await db.prepare("INSERT INTO campaign_lists (campaign_id, list_id) VALUES ('pg29', 'l1'), ('pg29', 'l3'), ('pg28', 'l2')").run();
+    await send("pg29", "p1", "sent");
+    await send("pg29", "p2", "failed");
+    await send("pg29", "p3", "sent");
+    await send("pg28", "p1", "sent");
+    const names = (text) => [...text.matchAll(/Paged-(\d\d)\./g)].map((m) => Number(m[1])).filter((n, i, all) => all.indexOf(n) === i);
+    const first = await words("/campaigns");
+    assert.deepEqual(names(first), Array.from({ length: 25 }, (_, i) => 29 - i));
+    assert.deepEqual(names(await words("/campaigns?page=2")).slice(0, 5), [4, 3, 2, 1, 0]);
+    assert.deepEqual(names(await words("/campaigns?page=0")), names(first));
+    const row = first.slice(first.indexOf("Paged-29."), first.indexOf("Paged-28."));
+    assert.match(row, /Default subject/);
+    assert.match(row, /Product updates, Elsewhere|Elsewhere, Product updates/);
+    assert.match(row, /2 (of|\/) 3/);
+    const next = first.slice(first.indexOf("Paged-28."), first.indexOf("Paged-27."));
+    assert.match(next, /Events/);
+    assert.match(next, /1 (of|\/) 1/);
+    await db.prepare("DELETE FROM campaigns WHERE id LIKE 'pg%'").run();
+  });
+
+  test("a campaign's progress counts its own people: by outcome, by language, those who left since, opens and replies", async () => {
+    const make = async (name) => {
+      const id = await newCampaign(name);
+      await db.prepare("UPDATE campaigns SET status = 'done', started_at = ?, track_opens = 1 WHERE id = ?").bind(T, id).run();
+      return id;
+    };
+    const id = await make("Counted");
+    await db.prepare("INSERT INTO campaign_versions (campaign_id, language, subject, updated_at) VALUES (?, 'fr', 'Bonjour', ?)").bind(id, T).run();
+    await send(id, "p1", "sent", { opened: T }); // French
+    await send(id, "p2", "waiting"); // no language: the default version
+    await send(id, "p3", "sending");
+    await send(id, "p4", "sent", { language: "fr" }); // was sent the French one
+    await send(id, "p5", "failed");
+    await send(id, "p6", "skipped");
+    await send(id, "p7", "unknown");
+    await send(id, "p8", "cancelled");
+    // p4 and p6 left the list they got it from: one since it started, one before.
+    await db.prepare("UPDATE list_members SET left_at = ? WHERE list_id = 'l1' AND subscriber_id = 'p4'").bind(T + 1).run();
+    await db.prepare("UPDATE list_members SET left_at = ? WHERE list_id = 'l1' AND subscriber_id = 'p6'").bind(T - 1).run();
+    await reply("count-1", id, T + 1);
+    await reply("count-2", id, T + 2);
+    await reply("count-trash", id, T + 3, "mb1", "trash");
+    // Another campaign, to people who opened, left and answered as well.
+    const other = await make("Not counted");
+    for (const p of ["p1", "p2", "p4"]) await send(other, p, "sent", { opened: T });
+    await reply("count-other", other, T + 4);
+
+    const text = await words(`/campaigns/${id}`);
+    assert.match(text, /2 of 8 sent/);
+    for (const stat of ["Waiting 2", "Failed 1", "Skipped 1", "Not sure it went 1", "Unsubscribed since 1", "Opened 1", "English 0 of 4", "Français 2 of 2"]) assert.ok(text.includes(stat), `${stat}: ${text.slice(text.indexOf("of 8 sent"), text.indexOf("of 8 sent") + 900)}`);
+    const replies = text.slice(text.indexOf("Latest replies"));
+    assert.ok(replies.indexOf("Subject of count-2") > 0 && replies.indexOf("Subject of count-2") < replies.indexOf("Subject of count-1"), "the latest first");
+    assert.match(replies, /Bob /, "the subscriber's name");
+    assert.doesNotMatch(replies, /count-trash|count-other/);
+    assert.match(await words(`/campaigns/${other}`), /3 of 3 sent/);
+  });
+
+  test("two people picturing a draft at once: one image is kept, and it's the campaign's", async () => {
+    const id = await newCampaign("Raced");
+    const results = await Promise.all([png(), webp(), png(5), webp()].map((f) => call("uploadHeaderImageAction", [imageForm(id, f)])));
+    const image = await headerOf(id);
+    assert.ok(results.some((r) => r.ok && r.data.image === image), JSON.stringify(results));
+    assert.equal((await request(`/campaign-image/${id}/${image}`)).status, 200);
+    for (const r of results) if (r.ok && r.data.image !== image) assert.equal((await request(`/campaign-image/${id}/${r.data.image}`)).status, 404, "a replaced image is deleted");
+  });
+
+  test("the preview shows someone only for a campaign to one of their lists", async () => {
+    const id = await newCampaign("Preview scope");
+    assert.equal((await call("saveCampaignAction", [editorForm(id, { list_ids: ["l3"] })])).ok, true);
+    const as = async (subscriberId) => (await call("previewCampaignQuery", [previewInput(id, { subscriberId, subject: "Hi {{first_name}}", html: "<p>x</p>" })])).subject.trim();
+    assert.equal(await as("p9"), "Hi Oli");
+    assert.equal(await as("p2"), "Hi", "on another campaign's list only");
+  });
+});

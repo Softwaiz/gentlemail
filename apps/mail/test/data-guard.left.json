@@ -4,20 +4,6 @@
     "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")",
     "prepare(`SELECT 1 FROM ${table} WHERE id = ?`)"
   ],
-  "actions/campaign-sending.ts": [
-    "db: env.DB",
-    "startCampaign(env.DB, id, { at: when, now })",
-    "pauseCampaign(env.DB, id, Date.now())",
-    "resumeCampaign(env.DB, id, now)",
-    "cancelCampaign(env.DB, id, Date.now())"
-  ],
-  "actions/campaigns.ts": [
-    "prepare(\"SELECT 1 FROM campaigns LIMIT 1\")",
-    "countRecipients(env.DB, ids, conditions)",
-    "countRecipients(env.DB, ids)",
-    "someRecipients(env.DB, ids, 20, conditions)",
-    "prepare(`SELECT s.email, s.first_name, s.last_name, s.language, s.fields FROM subscribers s WHERE s.id = ? AND EXISTS (SELECT 1 FROM list_members lm JOIN campaign_lists cl ON cl.list_id = lm.list_id AND cl.campaign_id = ? WHERE lm.subscriber_id = s.id)`)"
-  ],
   "actions/drafts.ts": [
     "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")"
   ],
@@ -80,21 +66,13 @@
     "prepare(\"UPDATE login_challenges SET attempts = ? WHERE id = ?\")"
   ],
   "pages/campaigns/index.tsx": [
-    "prepare(\"SELECT id, name FROM campaign_templates ORDER BY name COLLATE NOCASE\")",
-    "prepare(\"SELECT id, address FROM mailboxes WHERE id = ?\")",
-    "conditionsOf(env.DB, c.id)",
-    "someRecipients(env.DB, chosen, 20, conditions)",
-    "countRecipients(env.DB, chosen)",
-    "paceOf(env.DB, c)",
-    "openedCount(env.DB, c.id)"
+    "prepare(\"SELECT id, address FROM mailboxes WHERE id = ?\")"
   ],
   "pages/compose.tsx": [
     "prepare(\"SELECT * FROM sender_rules WHERE mailbox_id = ? ORDER BY created_at DESC\")"
   ],
   "pages/files.ts": [
-    "prepare(\"SELECT * FROM attachments WHERE id = ?\")",
-    "recordOpen(env.DB, claim, Date.now())",
-    "campaignImageOf(env.DB, claim.campaignId)"
+    "prepare(\"SELECT * FROM attachments WHERE id = ?\")"
   ],
   "pages/mailbox/index.tsx": [
     "url = new URL(request.url)",

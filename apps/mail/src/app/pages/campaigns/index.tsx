@@ -3,20 +3,18 @@ import type { RequestInfo } from "rwsdk/worker";
 import { FirstTime } from "@/app/components/first-time";
 import { Shell } from "@/app/components/shell";
 import { missing } from "@/app/pages/errors";
-import { conditionsOf } from "@/lib/campaigns/conditions";
-import { countRecipients, personOption, someRecipients } from "@/lib/campaigns/recipients";
-import { openedCount } from "@/lib/campaigns/opens";
+import { personOption } from "@/lib/campaigns/recipients";
 import { headerImageUrl } from "@/lib/campaigns/render";
 import { READY_TEMPLATES } from "@/lib/campaigns/templates";
 import { expectedEnd } from "@/lib/campaigns/pace";
-import { paceOf } from "@/lib/campaigns/engine";
-import { campaignProgress, getCampaign, isEditable, latestReplies, listCampaigns, listIdsOf, sendProblems, versionsOf } from "@/lib/campaigns";
+import { isEditable, sendProblems } from "@/lib/campaigns";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import { LOCALES, LOCALE_NAMES, i18n, isLocale } from "@/lib/i18n";
 import { formatDate } from "@/lib/util";
 import type { CampaignProgressProps } from "./views";
 import { t } from "@lingui/core/macro";
 import { CampaignView, CampaignsView } from "./views";
+import { CampaignQuery } from "@/data/campaigns/query";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
 import { SettingQuery } from "@/data/settings/query";
@@ -24,9 +22,9 @@ import { SettingQuery } from "@/data/settings/query";
 /** Campaigns: admins, and people an admin gave the Campaigns right (the route checks). */
 export async function CampaignsPage({ ctx, request }: RequestInfo) {
   const asked = Number(new URL(request.url).searchParams.get("page")) || 1;
-  const [{ rows, page, pages }, { results: saved }] = await Promise.all([
-    listCampaigns(asked),
-    env.DB.prepare("SELECT id, name FROM campaign_templates ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
+  const [{ rows, page, pages }, saved] = await Promise.all([
+    CampaignQuery.list(asked),
+    CampaignQuery.templates(),
   ]);
   return (
     <Shell user={ctx.user!} folder="campaigns">
@@ -46,12 +44,12 @@ export async function CampaignsPage({ ctx, request }: RequestInfo) {
 export async function CampaignPage(ri: RequestInfo) {
   const { ctx, params } = ri;
   const user = ctx.user!;
-  const c = await getCampaign(params.id);
+  const c = await CampaignQuery.get(params.id);
   if (!c) return missing(ri, "campaign");
   const settings = await SettingQuery.campaignSettings();
   const [versions, chosen, lists, senders, mailboxes, check] = await Promise.all([
-    versionsOf(c.id),
-    listIdsOf(c.id),
+    CampaignQuery.versions(c.id),
+    CampaignQuery.listIds(c.id),
     ListQuery.list(),
     SenderQuery.verifiedFor(user),
     listMailboxAddressesForUser(user),
@@ -64,22 +62,22 @@ export async function CampaignPage(ri: RequestInfo) {
     const chosenBox = await env.DB.prepare("SELECT id, address FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first<{ id: string; address: string }>();
     if (chosenBox) mailboxes.push(chosenBox);
   }
-  const conditions = await conditionsOf(env.DB, c.id);
+  const conditions = await CampaignQuery.conditions(c.id);
   const [people, fieldRows, onLists] = await Promise.all([
-    someRecipients(env.DB, chosen, 20, conditions),
+    CampaignQuery.someRecipients(chosen, conditions),
     ListQuery.allFields(),
-    conditions.length ? countRecipients(env.DB, chosen) : null,
+    conditions.length ? CampaignQuery.countRecipients(chosen) : null,
   ]);
   const listFields: Record<string, { key: string; label: string; type: "text" | "number" | "date" }[]> = {};
   for (const f of fieldRows) (listFields[f.list_id] ??= []).push({ key: f.key, label: f.label, type: f.type });
   const fields = [...new Map(fieldRows.map((f) => [f.key, f])).values()];
-  const pace = await paceOf(env.DB, c);
+  const pace = await CampaignQuery.pace(c);
   let progress: CampaignProgressProps | undefined;
   if (c.status !== "draft") {
     const [p, replies, opened] = await Promise.all([
-      campaignProgress(c),
-      latestReplies(c, openable),
-      c.track_opens ? openedCount(env.DB, c.id) : null,
+      CampaignQuery.progress(c),
+      CampaignQuery.replies(c.id, openable),
+      c.track_opens ? CampaignQuery.opened(c.id) : null,
     ]);
     const from = Math.max(c.next_batch_at ?? Date.now(), Date.now());
     progress = {

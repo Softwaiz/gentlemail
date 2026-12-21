@@ -27,6 +27,8 @@ Your `wrangler.jsonc` is kept. If a release changes the same lines as you, Git s
 
 ### A repository made by the Deploy button
 
+The same goes for a repository made by [deploy.gentlemail.dev](/docs/deploy/#deploygentlemaildev).
+
 It has no history in common with GentleMail, so the first update is settled by hand. Clone your repository, then:
 
 ```sh
@@ -66,7 +68,7 @@ Expect this once, in the first release after 0.8.1, if you edited the file befor
 
 Some releases add a database migration (a numbered file in `migrations/`). **The new code needs it**: deploy the code without it and pages fail until it's applied.
 
-- **Workers Builds with the deploy command `npm run deploy`** (what the Deploy button sets up): the push deploys, and the migrations are applied first. Nothing else to do.
+- **Workers Builds with the deploy command `npm run deploy`** (what the Deploy button and deploy.gentlemail.dev set up): the push deploys, and the migrations are applied first. Nothing else to do.
 - **Command line:** run `npm run build && npm run deploy` from `apps/mail`. It applies the migrations, then deploys.
 - **Any other deploy command** (for example plain `npx wrangler deploy`): apply the migrations yourself, right before or right after the deploy:
   ```sh

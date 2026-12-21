@@ -2,6 +2,8 @@
 
 Multi-domain webmail, email API and webhooks that run entirely on your own Cloudflare account, built with [RedwoodSDK](https://rwsdk.com). One deployment serves any number of domains, mailboxes and people, for the $5/month Workers Paid plan.
 
+**[Deploy with deploy.gentlemail.dev](https://deploy.gentlemail.dev)**, our own service, or:
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Softwaiz/gentlemail/tree/main/apps/mail)
 
 Website: https://gentlemail.dev · [Deploy guide](https://gentlemail.dev/docs/deploy/) · [API and webhook docs](https://gentlemail.dev/docs) · Source: https://github.com/Softwaiz/gentlemail
@@ -10,7 +12,7 @@ Website: https://gentlemail.dev · [Deploy guide](https://gentlemail.dev/docs/de
 - **Store**: messages, mailboxes, users and sessions in **D1**; raw `.eml`, attachments and oversized HTML in **R2**
 - **Send**: Cloudflare Email Service `send_email` binding (no API key; Workers Paid includes 3,000 a month, then $0.35 per 1,000), or your own Amazon SES account for the mailboxes you choose. [Campaigns](https://gentlemail.dev/docs/guides/campaigns/) always go through SES
 
-**No Cloudflare API token, no account ID.** GentleMail never calls the Cloudflare API. It talks to D1, R2 and Email Service through [bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/) declared in `wrangler.jsonc`, which the Worker gets automatically when it's deployed. So there's no `CLOUDFLARE_API_TOKEN` or account ID to create, paste or rotate in the app. The only Cloudflare login involved is your own: the Deploy button and Workers Builds use your dashboard session, and the command line uses `wrangler login`.
+**No Cloudflare API token, no account ID.** GentleMail never calls the Cloudflare API. It talks to D1, R2 and Email Service through [bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/) declared in `wrangler.jsonc`, which the Worker gets automatically when it's deployed. So there's no `CLOUDFLARE_API_TOKEN` or account ID to create, paste or rotate in the app. The only Cloudflare login involved is your own: the Deploy button and Workers Builds use your dashboard session, and the command line uses `wrangler login`. If you install with [deploy.gentlemail.dev](#deploygentlemaildev), you give that service access on Cloudflare's own page; the app itself still has no token.
 
 ## Contents
 1. [What you need](#what-you-need)
@@ -34,9 +36,25 @@ Pick one of these ways. They all end with the same Worker; what changes is how y
 
 | | Our releases | Good for |
 |---|---|---|
+| **deploy.gentlemail.dev** | Its copy doesn't follow them: the first update is settled by hand | Starting without a terminal |
 | **A clone in your own repository** (recommended) | `git pull`, your settings kept | An instance you keep |
 | **Deploy to Cloudflare button** | Its copy doesn't follow them: the first update is settled by hand | Trying GentleMail |
 | **Command line only** | `git pull`, then deploy yourself | Deploying from your computer |
+
+### deploy.gentlemail.dev
+
+[deploy.gentlemail.dev](https://deploy.gentlemail.dev) is our own service. You connect GitHub and Cloudflare, choose a domain and check everything on one page; nothing is created before you press **Deploy**. It then creates, on your accounts:
+
+- a private repository on GitHub with the latest release, which Cloudflare builds and deploys on every push;
+- the Worker, the D1 database and the R2 bucket, or an existing database or bucket you pick;
+- Email Sending and Email Routing on your domain, with its catch-all rule sending every address to GentleMail. If the domain already has a catch-all rule, it asks before replacing it;
+- the webmail's address, such as `mail.example.com`.
+
+At the end it gives you the setup page's link and its one-time token. [Create the admin account](#2-create-the-admin-account), add the same domain in **Admin → Domains** (skip the commands there, they're done), then [create your mailboxes](#4-create-mailboxes-and-users).
+
+**What it can reach.** On GitHub, it uses its access for the one repository it creates. On Cloudflare, you approve the list of permissions on Cloudflare's own page: it covers Workers, D1, R2, DNS, email, and the token Cloudflare's builds deploy with. We keep these connections encrypted. Choose **Remove it** before deploying and our Cloudflare access ends with the deploy (unless another of your installs still uses it), or remove it later under **Your installs**; GitHub access is removed in your GitHub settings. GentleMail keeps running either way. Your mail stays in your own database and bucket.
+
+That repository doesn't share GentleMail's history, so [updating it](#updating) takes the same steps as one made by the Deploy button.
 
 ### A clone in your own repository (recommended)
 
@@ -89,6 +107,8 @@ Steps 1 to 3 above, without a repository of your own: clone, set the Worker name
 Open `https://<your-worker>.<your-subdomain>.workers.dev/setup`, enter your `SETUP_TOKEN` and create the admin account. The setup page works only once.
 
 ## 3. Connect a domain
+Installed with deploy.gentlemail.dev? For the domain you chose there, only add it in **Admin → Domains**: the commands are done.
+
 1. In the app, open **Admin → Domains → Add domain** and enter the domain. Its page shows a live DNS check and these commands, already filled in:
    ```sh
    npx wrangler email sending enable example.com    # allow sending from *@example.com
@@ -146,6 +166,8 @@ git pull --no-rebase upstream main && git push
 Your `wrangler.jsonc` is kept. If a release changes the same lines as you, Git shows a conflict there: keep your values and take the new lines. Once, in the first release after 0.8.1, it can conflict on the whole file if you edited it: see [a conflict in wrangler.jsonc](https://gentlemail.dev/docs/updating/#a-conflict-in-wranglerjsonc). On a fork, **Sync fork** on GitHub does the same without a terminal.
 
 ### A repository made by the Deploy button
+
+The same goes for a repository made by [deploy.gentlemail.dev](#deploygentlemaildev).
 
 It has no history in common with GentleMail, so the first update is settled by hand. Clone your repository, then:
 

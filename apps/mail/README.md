@@ -240,7 +240,9 @@ Session cookies are `HttpOnly` and `SameSite=Lax`, and attachments of risky type
 | Language / tooling | TypeScript, Wrangler 4, npm or pnpm | |
 
 ## Database and migrations
-**No ORM.** Queries are plain SQL run through the D1 binding with prepared statements and bound parameters (`env.DB.prepare("… WHERE id = ?").bind(id)`). Row shapes are TypeScript types next to the queries (`src/lib/db.ts` and each `src/lib/*.ts`). There's no Drizzle, Kysely or Prisma to learn or generate.
+**No ORM.** Queries are plain SQL run through the D1 binding with prepared statements and bound parameters (`env.DB.prepare("… WHERE id = ?").bind(id)`). There's no Drizzle, Kysely or Prisma to learn or generate.
+
+**Where the queries are:** in `src/data/`, a folder per area with two classes. What only reads is in `query.ts`, what changes data in `mutation.ts`: `DraftQuery.list(…)` and `DraftMutation.save(…)` are in `src/data/drafts/`. They don't check who may act: the page or the server action does, before calling them. Work with several steps (receiving and sending mail, sign-in, campaigns) is in `src/lib/`, with its own queries. Older code still has some queries in `src/app/` and `src/lib/`; they move to `src/data/` area by area ([the rules](../../AGENTS.md#code-conventions)).
 
 **Schema changes are SQL files** in `migrations/`, numbered in order (`0001_init.sql`, `0002_domains.sql`, …). D1 records which ones it has applied in a `d1_migrations` table, so each runs once.
 
@@ -283,7 +285,8 @@ apps/mail/
     │   └── components/      UI, in a folder per area (campaigns/, contacts/, compose/, mail/…); ui/ holds the
     │                        shadcn components; *.stories.tsx beside what they show
     ├── data/                database calls, a folder per area: query.ts reads, mutation.ts writes
-    └── lib/                 the rest, in a folder per area when it has several files (campaigns/, lists/, ses/…)
+    └── lib/                 work with several steps (receiving and sending mail, sign-in, campaigns) and helpers,
+                             in a folder per area when it has several files (campaigns/, lists/, ses/…)
         ├── db.ts            row types and shared queries (mailbox access, attachments…)
         ├── auth.ts          PBKDF2 passwords, D1 sessions
         ├── inbound.ts       receive: parse → spam rules → D1/R2 → webhooks and notifications

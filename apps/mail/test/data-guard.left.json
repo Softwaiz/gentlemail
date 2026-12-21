@@ -1,0 +1,176 @@
+{
+  "access.tsx": [
+    "prepare(\"SELECT 1 FROM mailboxes WHERE id = ?\")",
+    "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")",
+    "prepare(`SELECT 1 FROM ${table} WHERE id = ?`)"
+  ],
+  "actions/campaign-sending.ts": [
+    "db: env.DB",
+    "startCampaign(env.DB, id, { at: when, now })",
+    "pauseCampaign(env.DB, id, Date.now())",
+    "resumeCampaign(env.DB, id, now)",
+    "cancelCampaign(env.DB, id, Date.now())"
+  ],
+  "actions/campaigns.ts": [
+    "prepare(\"SELECT 1 FROM campaigns LIMIT 1\")",
+    "prepare(\"SELECT 1 FROM senders WHERE id = ? AND status = 'verified'\")",
+    "countRecipients(env.DB, ids, conditions)",
+    "countRecipients(env.DB, ids)",
+    "someRecipients(env.DB, ids, 20, conditions)",
+    "prepare(`SELECT s.email, s.first_name, s.last_name, s.language, s.fields FROM subscribers s WHERE s.id = ? AND EXISTS (SELECT 1 FROM list_members lm JOIN campaign_lists cl ON cl.list_id = lm.list_id AND cl.campaign_id = ? WHERE lm.subscriber_id = s.id)`)"
+  ],
+  "actions/connections.ts": [
+    "mine = \"id = ?1 AND user_id IS NOT NULL AND (user_id = ?2 OR ?3 = 'admin')\"",
+    "env.DB.batch(…)",
+    "prepare(`DELETE FROM oauth_codes WHERE EXISTS (SELECT 1 FROM api_keys WHERE ${mine} AND client_id = oauth_codes.client_id AND user_id = oauth_codes.user_id)`)",
+    "prepare(`DELETE FROM api_keys WHERE ${mine}`)"
+  ],
+  "actions/drafts.ts": [
+    "prepare(\"SELECT 1 FROM drafts WHERE id = ? AND mailbox_id = ? AND user_id = ? AND deleted_at IS NOT NULL\")",
+    "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")",
+    "prepare(`INSERT INTO drafts (id, mailbox_id, user_id, mode, original_id, thread_id, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`)",
+    "prepare(`UPDATE drafts SET to_text = ?, cc_text = ?, bcc_text = ?, subject = ?, html = ?, body = ?, signature = ?, version = version + 1, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL ${input.force ? \"\" : \"AND version = ?\"} RETURNING version`)",
+    "prepare(\"INSERT INTO draft_files (id, draft_id, filename, content_type, size, r2_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)\")",
+    "prepare(\"UPDATE drafts SET updated_at = ? WHERE id = ?\")",
+    "env.DB.batch(…)",
+    "prepare(\"DELETE FROM draft_files WHERE id = ?\")",
+    "prepare(`UPDATE drafts SET deleted_at = ? WHERE mailbox_id = ? AND user_id = ? AND deleted_at IS ${deleted === null ? \"NOT NULL\" : \"NULL\"} AND id IN (${part.map(() => \"?\").join(\",\")}) RETURNING id`)",
+    "markDeleted(input.mailboxId, input.ids, now())",
+    "markDeleted(input.mailboxId, input.ids, null)"
+  ],
+  "actions/language.ts": [
+    "prepare(\"UPDATE users SET language = ? WHERE id = ?\")"
+  ],
+  "actions/lists.ts": [
+    "prepare(\"SELECT 1 FROM lists LIMIT 1\")",
+    "prepare(\"INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)\")",
+    "prepare(\"SELECT 1 FROM senders WHERE id = ? AND status = 'verified'\")",
+    "prepare(\"UPDATE lists SET name = ?, description = ?, confirm = ?, sender_id = CASE WHEN ? THEN ? ELSE sender_id END, updated_at = ? WHERE id = ?\")",
+    "prepare(\"INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position) SELECT ?, ?, ?, ?, COALESCE(MAX(position), -1) + 1 FROM list_fields WHERE list_id = ?\")",
+    "prepare(\"DELETE FROM list_fields WHERE list_id = ? AND key = ?\")",
+    "prepare(\"SELECT fields FROM subscribers WHERE id = ?\")",
+    "prepare(\"SELECT s.email FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id WHERE s.id = ? AND lm.list_id = ?\")"
+  ],
+  "actions/mail.ts": [
+    "col = input.scope === \"message\" ? \"id\" : \"thread_id\"",
+    "inFolder = input.scope === \"thread\" && input.folder && isFolder(input.folder)",
+    "prepare(`SELECT * FROM messages WHERE mailbox_id = ? AND ${col} IN (${part.map(() => \"?\").join(\",\")}) ${inFolder ? \"AND folder = ?\" : \"\"}`)",
+    "env.DB.batch(…)",
+    "prepare(`UPDATE messages SET ${set} WHERE id IN (${part.map(() => \"?\").join(\",\")})`)",
+    "update(\"is_read = 1\")",
+    "update(\"is_read = 0\")",
+    "update(\"is_starred = 1\")",
+    "update(\"is_starred = 0\")",
+    "update(\"folder = ?\", input.action)",
+    "update(\"folder = 'spam', is_read = 1, spam_reason = ?\", \"You marked it as spam, so this sender is blocked.\")",
+    "update(\"folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END, spam_reason = NULL\")",
+    "prepare(`UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0 ${input.folder === \"trash\" ? \"\" : \"AND folder != 'trash'\"}`)",
+    "prepare(\"SELECT * FROM messages WHERE id = ? AND mailbox_id = ?\")",
+    "prepare(\"DELETE FROM drafts WHERE id = ?\")",
+    "env.DB.batch(…)",
+    "prepare(\"UPDATE mailboxes SET display_name = ? WHERE id = ?\")",
+    "prepare(\"DELETE FROM sender_rules WHERE id = ? AND mailbox_id = ?\")"
+  ],
+  "actions/notifications.ts": [
+    "prepare(\"SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
+    "prepare(\"UPDATE push_subscriptions SET active = ? WHERE id = ?\")",
+    "prepare(\"DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
+    "prepare(\"SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?\")",
+    "prepare(\"SELECT * FROM push_subscriptions WHERE user_id = ? AND active = 1\")",
+    "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")"
+  ],
+  "actions/security.ts": [
+    "prepare(\"UPDATE users SET mfa_secret = ?, mfa_last_step = NULL WHERE id = ? AND mfa_enabled_at IS NULL\")",
+    "prepare(\"UPDATE users SET mfa_enabled_at = ? WHERE id = ? AND mfa_secret IS NOT NULL\")",
+    "env.DB.batch(…)"
+  ],
+  "api/index.ts": [
+    "prepare(\"SELECT * FROM mailboxes WHERE address = ? COLLATE NOCASE\")",
+    "prepare(\"SELECT m.*, b.address AS mailbox_address FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE m.id = ?\")",
+    "covered = coveredMailboxes(auth)",
+    "prepare(`SELECT b.id, b.address, b.display_name, b.active, ${MAILBOX_PERMS_SQL} FROM ${covered.sql} GROUP BY b.id HAVING ${SCOPES.map((s) => `MAX(g.can_${s}) = 1`).join(\" OR \")} ORDER BY b.address`)",
+    "prepare(\"SELECT thread_id, sent_via FROM messages WHERE id = ?\")",
+    "where: string[] = []",
+    "where.push(\"m.mailbox_id = ?\")",
+    "readable = readableSql(auth)",
+    "where.push(readable.sql)",
+    "where.push(\"m.folder = ?\")",
+    "where.push(\"m.folder NOT IN ('spam', 'trash')\")",
+    "where.push(\"m.is_read = 0\")",
+    "s = searchSql(search)",
+    "where.push(s.sql)",
+    "where.push(\"m.date > ?\")",
+    "prepare(`SELECT m.*, b.address AS mailbox_address FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id ${where.length ? \"WHERE \" + where.join(\" AND \") : \"\"} ORDER BY m.date DESC LIMIT ?`)",
+    "ACTIONS: Record<string, string> = { read: \"is_read = 1\", unread: \"is_read = 0\", star: \"is_starred = 1\", unstar: \"is_starred = 0\", archive: \"folder = 'archive'\", trash: \"folder = 'trash'\", spam: \"folder = 'spam'\", inbox: \"folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END\", }",
+    "actOnMessage(auth, params.id, typeof b?.action === \"string\" ? b.action : \"\")",
+    "prepare(`UPDATE messages SET ${ACTIONS[action]} WHERE id = ?`)",
+    "prepare(`SELECT a.*, m.mailbox_id, b.address AS mailbox_address FROM attachments a JOIN messages m ON m.id = a.message_id JOIN mailboxes b ON b.id = m.mailbox_id WHERE a.id = ?`)"
+  ],
+  "mcp.ts": [
+    "readable = readableSql(auth)",
+    "from = `FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE m.thread_id = ? AND ${readable.sql}`",
+    "prepare(`SELECT m.*, b.address AS mailbox_address ${from} ORDER BY m.date ${order}, m.id ${order} LIMIT ?`)",
+    "env.DB.batch(…)",
+    "select(\"ASC\", 1)",
+    "select(\"DESC\", THREAD_LIMIT - 1)",
+    "prepare(`SELECT COUNT(*) AS n ${from}`)"
+  ],
+  "pages/auth/index.tsx": [
+    "prepare(\"SELECT COUNT(*) AS n FROM users\")",
+    "prepare(\"SELECT id, password_hash, mfa_enabled_at FROM users WHERE email = ?\")",
+    "prepare(\"UPDATE login_challenges SET attempts = ? WHERE id = ?\")"
+  ],
+  "pages/campaigns/index.tsx": [
+    "prepare(\"SELECT id, name FROM campaign_templates ORDER BY name COLLATE NOCASE\")",
+    "prepare(\"SELECT id, address FROM mailboxes WHERE id = ?\")",
+    "conditionsOf(env.DB, c.id)",
+    "someRecipients(env.DB, chosen, 20, conditions)",
+    "prepare(\"SELECT list_id, key, label, type FROM list_fields ORDER BY position, key\")",
+    "countRecipients(env.DB, chosen)",
+    "paceOf(env.DB, c)",
+    "openedCount(env.DB, c.id)",
+    "prepare(\"SELECT id, email, name, status FROM senders WHERE id = ?\")"
+  ],
+  "pages/compose.tsx": [
+    "prepare(\"SELECT * FROM sender_rules WHERE mailbox_id = ? ORDER BY created_at DESC\")"
+  ],
+  "pages/drafts/index.tsx": [
+    "prepare(`SELECT draft_id, COUNT(*) AS n FROM draft_files WHERE draft_id IN (${part.map(() => \"?\").join(\",\")}) GROUP BY draft_id`)"
+  ],
+  "pages/files.ts": [
+    "prepare(\"SELECT * FROM attachments WHERE id = ?\")",
+    "recordOpen(env.DB, claim, Date.now())",
+    "campaignImageOf(env.DB, claim.campaignId)"
+  ],
+  "pages/lists/csv.ts": [
+    "prepare(`SELECT s.id, s.email, s.first_name, s.last_name, s.language, s.fields, lm.status, lm.source, lm.joined_at, lm.left_at, lm.left_via, lm.created_at FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE lm.list_id = ? AND lm.subscriber_id > ? ORDER BY lm.subscriber_id LIMIT 100`)"
+  ],
+  "pages/lists/index.tsx": [
+    "prepare(\"SELECT id, email, name FROM senders WHERE status = 'verified' ORDER BY email\")"
+  ],
+  "pages/mailbox/index.tsx": [
+    "url = new URL(request.url)",
+    "folder = isFolder(url.searchParams.get(\"f\") ?? \"\") ? url.searchParams.get(\"f\")! : \"inbox\"",
+    "prepare(`SELECT * FROM messages WHERE mailbox_id = ? AND thread_id = ? ${folder === \"trash\" ? \"\" : \"AND folder != 'trash'\"} ORDER BY date ASC`)",
+    "prepare(`SELECT m.id, c.id AS campaign_id, c.name, s.email, s.first_name, s.last_name FROM messages m JOIN campaigns c ON c.id = m.campaign_id LEFT JOIN subscribers s ON s.id = m.campaign_subscriber_id WHERE m.mailbox_id = ? AND m.thread_id = ? AND m.campaign_id IS NOT NULL`)"
+  ],
+  "pages/mailbox/layout.tsx": [
+    "CAMPAIGN_NAME = \"(SELECT c.name FROM campaigns c WHERE c.id = m.campaign_id) AS campaign_name\"",
+    "search = searchSql(q)",
+    "prepare(`SELECT m.*, 1 AS thread_count, (1 - m.is_read) AS thread_unread, m.is_starred AS thread_starred, ${CAMPAIGN_NAME} FROM messages m WHERE m.mailbox_id = ? AND m.folder != 'trash' AND ${search.sql} ORDER BY m.date DESC LIMIT ? OFFSET ?`)",
+    "prepare(`SELECT m.*, s.thread_count, s.thread_unread, s.thread_starred, ${CAMPAIGN_NAME} FROM messages m JOIN ( SELECT thread_id, MAX(date) AS last, COUNT(*) AS thread_count, SUM(1 - is_read) AS thread_unread, MAX(is_starred) AS thread_starred FROM messages WHERE mailbox_id = ?1 AND folder = ?2 GROUP BY thread_id ) s ON s.thread_id = m.thread_id AND s.last = m.date WHERE m.mailbox_id = ?1 AND m.folder = ?2 GROUP BY m.thread_id ORDER BY m.date DESC LIMIT ?3 OFFSET ?4`)"
+  ],
+  "pages/notifications/index.tsx": [
+    "prepare(\"SELECT mailbox_id FROM mailbox_members WHERE user_id = ?\")"
+  ],
+  "pages/oauth/index.tsx": [
+    "prepare(\"SELECT id, name FROM domains ORDER BY name\")",
+    "prepare(\"SELECT id, name FROM lists ORDER BY name COLLATE NOCASE\")"
+  ],
+  "pages/security.tsx": [
+    "prepare(\"SELECT id, name FROM domains WHERE id IN (SELECT value FROM json_each(?))\")",
+    "prepare(\"SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))\")",
+    "prepare(\"SELECT mfa_enabled_at FROM users WHERE id = ?\")",
+    "prepare(\"SELECT id, name FROM lists\")"
+  ]
+}

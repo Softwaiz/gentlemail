@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { type AwsCredentials, signRequest } from "@/lib/aws";
 import { open, seal, SecretBoxError, SETTINGS_KEY_MIN } from "@/lib/secret-box";
 import { now } from "@/lib/util";
+import { SettingMutation } from "@/data/settings/mutation";
+import { SettingQuery } from "@/data/settings/query";
 
 /*
  * Amazon SES, the only service campaigns are sent through (PRD 16). This file holds the connection: the keys an
@@ -114,8 +116,7 @@ export async function fetchAccount(creds: AwsCredentials): Promise<SesAccount> {
   };
 }
 
-const put = (key: string, value: string) =>
-  env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value);
+const put = SettingMutation.put;
 
 /** Saves the keys (sealed) and what SES said, with `changes`: all of it or nothing. */
 export async function saveSes(creds: AwsCredentials, account: SesAccount, changes: D1PreparedStatement[]) {
@@ -129,7 +130,7 @@ export async function saveSesAccount(account: SesAccount) {
 
 /** Deletes the keys and what SES said, with `change`: both or neither. */
 export async function forgetSes(change: D1PreparedStatement) {
-  await env.DB.batch([change, env.DB.prepare("DELETE FROM settings WHERE key IN (?, ?)").bind(SEALED, ACCOUNT)]);
+  await env.DB.batch([change, SettingMutation.remove(SEALED, ACCOUNT)]);
 }
 
 /** In a WHERE: these keys are still the ones saved, so what SES said to them is still true here. Binds: sameKeysBinds. */
@@ -138,8 +139,8 @@ export const sameKeysBinds = (creds: AwsCredentials) => [creds.region, creds.acc
 
 /** What SES said last time, or null when SES isn't connected. Never the keys. */
 export async function sesAccount(): Promise<SesAccount | null> {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(ACCOUNT).first<{ value: string }>();
-  return row ? (JSON.parse(row.value) as SesAccount) : null;
+  const saved = await SettingQuery.get(ACCOUNT);
+  return saved === null ? null : (JSON.parse(saved) as SesAccount);
 }
 
 /**
@@ -147,9 +148,9 @@ export async function sesAccount(): Promise<SesAccount | null> {
  * opened (SETTINGS_KEY missing or changed since they were saved): connect SES again.
  */
 export async function sesCredentials(): Promise<AwsCredentials | null> {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(SEALED).first<{ value: string }>();
-  if (!row) return null;
-  return JSON.parse(await open(env.SETTINGS_KEY, "ses", row.value)) as AwsCredentials;
+  const sealed = await SettingQuery.get(SEALED);
+  if (sealed === null) return null;
+  return JSON.parse(await open(env.SETTINGS_KEY, "ses", sealed)) as AwsCredentials;
 }
 
 /** Whether this Worker has a usable SETTINGS_KEY, so SES can be connected at all. */

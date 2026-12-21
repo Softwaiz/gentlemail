@@ -2,10 +2,8 @@ import { env } from "cloudflare:workers";
 import { type ApiKeyRow, type Connection, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
 import type { User } from "@/lib/auth";
 import type { AwsCredentials } from "@/lib/aws";
-import { type CampaignSettings, campaignSettings } from "@/lib/campaigns";
 import { type Domain, type Mailbox, isDomainActive } from "@/lib/db";
 import { type DoNotSendReason, isBlocked } from "@/lib/do-not-send";
-import { isMfaRequired } from "@/lib/mfa";
 import { type MailboxSending, domainSender } from "@/lib/route";
 import type { FallbackReason } from "@/lib/send/errors";
 import { type Sender, type SenderRow, type SesEvents, readySesEvents, senderByEmail, sesEvents, toSender } from "@/lib/senders";
@@ -14,6 +12,7 @@ import { type UpdateNews, isUpdateCheckOn, updateNews } from "@/lib/updates";
 import { domainOf } from "@/lib/util";
 import type { DeliveryRow, WebhookRow } from "@/lib/webhooks";
 import { exists, likeText, rows } from "../rows";
+import { type CampaignSettings, SettingQuery } from "../settings/query";
 
 /*
  * Everything only admins read from the database: the Admin section and Campaign settings. Their pages and actions read
@@ -221,7 +220,7 @@ export class AdminQuery {
 
   /** Whether everyone must use two-step verification. */
   static async isMfaRequired(): Promise<boolean> {
-    return isMfaRequired();
+    return SettingQuery.isMfaRequired();
   }
 
   /* ---------- API keys and assistants ---------- */
@@ -395,6 +394,6 @@ export class AdminQuery {
 
   /** The postal address, language and pace new campaigns start with. */
   static async campaignSettings(): Promise<CampaignSettings> {
-    return campaignSettings();
+    return SettingQuery.campaignSettings();
   }
 }

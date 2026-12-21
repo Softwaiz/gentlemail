@@ -2,6 +2,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { sha256 } from "./auth";
 import { ACCESS_PREFIX } from "./token-prefixes";
 import { domainOf, json, now } from "./util";
+import { MFA_REQUIRED_SQL } from "@/data/settings/query";
 
 /*
  * API keys. A key holds grants; each grant gives read, organize, send, read
@@ -204,7 +205,7 @@ export const apiJson = (body: unknown, status = 200) => json(body, status);
 async function connectionFor(token: string): Promise<{ key: ApiKeyRow; admin: boolean; campaigns: boolean } | Response> {
   const row = await env.DB.prepare(
     `SELECT k.*, u.role AS user_role, u.can_campaign AS user_campaigns,
-       u.mfa_enabled_at IS NULL AND EXISTS (SELECT 1 FROM settings WHERE key = 'require_mfa' AND value = '1') AS needs_mfa
+       u.mfa_enabled_at IS NULL AND ${MFA_REQUIRED_SQL} AS needs_mfa
      FROM oauth_tokens t JOIN api_keys k ON k.id = t.key_id JOIN users u ON u.id = k.user_id
      WHERE t.id = ? AND t.kind = 'access' AND t.expires_at > ? AND k.revoked_at IS NULL`,
   )
@@ -257,7 +258,7 @@ export const CONNECTION_REACHES_SQL = `(CASE WHEN (SELECT role FROM users WHERE 
  */
 export const CONNECTION_USABLE_SQL = `${CONNECTION_REACHES_SQL} AND NOT EXISTS (
   SELECT 1 FROM users u WHERE u.id = k.user_id AND u.mfa_enabled_at IS NULL
-    AND EXISTS (SELECT 1 FROM settings WHERE key = 'require_mfa' AND value = '1'))`;
+    AND ${MFA_REQUIRED_SQL})`;
 
 /**
  * Ends every assistant connection of this person, and sign-ins not yet traded

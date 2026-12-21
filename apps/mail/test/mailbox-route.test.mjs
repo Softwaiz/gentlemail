@@ -437,6 +437,19 @@ describe("when SES can't send", () => {
     assert.equal(sent.length, 0);
   });
 
+  test("keys saved but unreadable (an empty value) are a problem with the keys, not a disconnection", async () => {
+    await setRoute("ses", "ses");
+    const kept = await db.prepare("SELECT value FROM settings WHERE key = 'ses_keys'").first();
+    assert.ok(kept, "SES is connected here");
+    await db.prepare("UPDATE settings SET value = '' WHERE key = 'ses_keys'").run();
+    try {
+      assert.equal((await stored((await send()).body.id)).fallback_reason, "keys");
+      assert.equal(sent.length, 0);
+    } finally {
+      await db.prepare("UPDATE settings SET value = ? WHERE key = 'ses_keys'").bind(kept.value).run();
+    }
+  });
+
   test("a message over 10 MB takes Cloudflare, without alarming anyone", async () => {
     await setRoute("ses", "ses");
     const r = await send({ attachments: [{ filename: "big.bin", content: Buffer.alloc(11 * 1024 * 1024).toString("base64") }] });

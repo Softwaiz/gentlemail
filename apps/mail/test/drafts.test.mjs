@@ -217,12 +217,16 @@ describe("files", () => {
     const held = await upload(null, [["held.txt", "held"]]);
     const hour = 3600e3;
     const at = (ms) => worker.scheduled({ cron: "* * * * *", scheduledTime: new Date(Math.ceil(ms / hour) * hour) });
+    const cursor = async () => (await db.prepare("SELECT value FROM settings WHERE key = 'draft_files_sweep_cursor'").first())?.value;
+    // Where the last run stopped, kept in settings; one storage doesn't take any more is dropped.
+    await db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('draft_files_sweep_cursor', 'not-a-cursor')").run();
     await at(Date.now() + 2 * hour);
     assert.ok((await stored()).includes("drafts/mb1/none/orphan"), "kept: less than a day old");
     await at(Date.now() + 26 * hour);
     const left = await stored();
     assert.ok(!left.includes("drafts/mb1/none/orphan"), "deleted a day later");
     assert.equal(left.filter((k) => k.includes(held.id)).length, 1, "a draft's own file stays");
+    assert.equal(await cursor(), "", "went through everything: the next run starts over");
   });
 });
 

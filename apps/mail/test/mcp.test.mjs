@@ -1248,4 +1248,28 @@ describe("requiring two-step verification", () => {
       await db.prepare("UPDATE users SET mfa_enabled_at = NULL WHERE id = 'uAdmin'").run();
     }
   });
+
+  test("only '1' requires it: turned off again, nobody is held back and Security doesn't say it's required", async () => {
+    const page = async (user) => {
+      const res = await request("/account/security", { headers: { Cookie: cookie(user) }, redirect: "manual" });
+      return { status: res.status, html: await res.text() };
+    };
+    await db.prepare("UPDATE users SET mfa_enabled_at = 1 WHERE id = 'uAdmin'").run();
+    try {
+      await set(true);
+      assert.match((await page("uAdmin")).html, /Required for everyone on this server/);
+      assert.equal((await page("uMember")).status, 303);
+      await set(false);
+      assert.equal(await required(), "0");
+      const admin = await page("uAdmin");
+      assert.equal(admin.status, 200);
+      assert.doesNotMatch(admin.html, /Required for everyone on this server/);
+      const member = await page("uMember");
+      assert.equal(member.status, 200);
+      assert.doesNotMatch(member.html, /Your admin requires two-step verification/);
+    } finally {
+      await db.prepare("DELETE FROM settings WHERE key = 'require_mfa'").run();
+      await db.prepare("UPDATE users SET mfa_enabled_at = NULL WHERE id = 'uAdmin'").run();
+    }
+  });
 });

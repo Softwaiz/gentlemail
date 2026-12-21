@@ -85,6 +85,12 @@ const pathParam = (v: string) => {
   }
 };
 
+/** The person a path names, by id or by address. */
+const subscriberInPath = (listId: string, segment: string) => {
+  const who = pathParam(segment);
+  return who.includes("@") ? ListQuery.subscriberByEmail(listId, who) : ListQuery.subscriber(listId, who);
+};
+
 const fieldKeys = async (listId: string) => (await ListQuery.fields(listId)).map((f) => f.key);
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -260,7 +266,7 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
 export const subscriberHandler = withListKey("read", async ({ params }, auth) => {
   const list = await listFor(auth, params.id, "read");
   if (list instanceof Response) return list;
-  const m = await ListQuery.subscriber(list.id, pathParam(params.subscriber));
+  const m = await subscriberInPath(list.id, params.subscriber);
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   return apiJson(subscriberJson(m, list, await fieldKeys(list.id)));
 });
@@ -268,7 +274,7 @@ export const subscriberHandler = withListKey("read", async ({ params }, auth) =>
 export const patchSubscriberHandler = withListKey("write", async ({ params, request }, auth) => {
   const list = await listFor(auth, params.id, "write");
   if (list instanceof Response) return list;
-  const m = await ListQuery.subscriber(list.id, pathParam(params.subscriber));
+  const m = await subscriberInPath(list.id, params.subscriber);
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   const read = readPerson(await readJson(request), await ListQuery.fields(list.id), true);
   if ("code" in read) return apiError(read.code === "invalid_subscriber" ? 400 : 422, read.code === "invalid_subscriber" ? "invalid_json" : read.code, read.message);
@@ -306,7 +312,7 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
 export const deleteSubscriberHandler = withListKey("write", async ({ params }, auth) => {
   const list = await listFor(auth, params.id, "write");
   if (list instanceof Response) return list;
-  const m = await ListQuery.subscriber(list.id, pathParam(params.subscriber));
+  const m = await subscriberInPath(list.id, params.subscriber);
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   if (await unsubscribe(list.id, m.id, "api"))
     waitUntil(emitMemberEvents("subscriber.unsubscribed", list.id, [m.id]).catch((e) => console.error("list webhook failed", e)));

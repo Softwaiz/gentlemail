@@ -269,6 +269,11 @@ describe("subscribers", () => {
     assert.equal((await call("updateSubscriberAction", [form({ list_id: "l1", subscriber_id: id, email: "elsewhere@example.com", first_name: "Changed" })])).ok, false);
     assert.equal((await call("eraseSubscriberAction", ["l1", id, "elsewhere@example.com"])).ok, false);
     assert.equal((await call("unsubscribeAction", ["l1", id])).ok, false);
+    // Nor by their address in place of their id, even on their own list.
+    const email = "elsewhere@example.com";
+    assert.equal((await call("updateSubscriberAction", [form({ list_id: "l2", subscriber_id: email, email, first_name: "Changed" })])).ok, false);
+    assert.equal((await call("eraseSubscriberAction", ["l2", email, email])).ok, false);
+    assert.equal((await call("unsubscribeAction", ["l2", email])).ok, false);
     const row = await member("elsewhere@example.com", "l2");
     assert.deepEqual([row.first_name, row.status], ["Eli", "subscribed"]);
   });

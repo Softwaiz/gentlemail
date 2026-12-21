@@ -208,7 +208,7 @@ export const eraseSubscriberAction = serverAction([
     const row = await ListQuery.subscriber(listId, subscriberId);
     if (!row) return fail(t({ id: "lists.subscriber_gone", message: "This person is no longer on the list." }));
     if (typed.trim().toLowerCase() !== row.email.toLowerCase()) return fail(t({ id: "lists.type_email", message: "Type their address to erase them." }));
-    await eraseSubscriber(row.id);
+    await eraseSubscriber(subscriberId);
     return ok(t({ id: "lists.subscriber_erased", message: "Erased from every list. Only a fingerprint of the address is kept, so they aren't added again." }));
   },
 ]);

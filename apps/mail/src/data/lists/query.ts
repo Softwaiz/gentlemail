@@ -107,12 +107,14 @@ export class ListQuery {
     return { rows: found, total, page };
   }
 
-  /** One person on a list, by id or by email address; null if they aren't on it. */
-  static async subscriber(listId: string, idOrEmail: string): Promise<MemberRow | null> {
-    const byEmail = idOrEmail.includes("@");
-    return env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND ${byEmail ? "s.email = ?" : "s.id = ?"}`)
-      .bind(listId, byEmail ? normalizeEmail(idOrEmail) : idOrEmail)
-      .first<MemberRow>();
+  /** One person on a list; null if they aren't on it. */
+  static async subscriber(listId: string, id: string): Promise<MemberRow | null> {
+    return env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND s.id = ?`).bind(listId, id).first<MemberRow>();
+  }
+
+  /** One person on a list, by their address; null if they aren't on it. */
+  static async subscriberByEmail(listId: string, email: string): Promise<MemberRow | null> {
+    return env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND s.email = ?`).bind(listId, normalizeEmail(email)).first<MemberRow>();
   }
 
   /** Those of these people (any number of ids) who are on a list, in no particular order. */

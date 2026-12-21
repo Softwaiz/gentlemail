@@ -3,7 +3,7 @@ import { field, redirect } from "@/app/http";
 import { LOCALES, LOCALE_NAMES, type Locale, createI18n, isLocale } from "@/lib/i18n";
 import { readLink } from "@/lib/lists/links";
 import { confirmSubscription, leave, leavePage, pageIpAllowed, sendingProblem, setLanguage, subscribeFromPage } from "@/lib/lists/pages";
-import { getList } from "@/lib/lists";
+import { ListQuery } from "@/data/lists/query";
 import { allowTurnstile, turnstileSiteKey, verifyTurnstile } from "@/lib/turnstile";
 import { publicUrl } from "@/lib/webhooks";
 import { t } from "@lingui/core/macro";
@@ -47,7 +47,7 @@ function subscribeForm(ri: RequestInfo, list: { id: string; name: string; descri
 
 export async function SubscribePage(ri: RequestInfo) {
   publicPage(ri);
-  const list = await getList(ri.params.id);
+  const list = await ListQuery.get(ri.params.id);
   if (!list) {
     ri.response.status = 404;
     return <ListNotFoundView />;
@@ -62,7 +62,7 @@ const blank = (ri: RequestInfo): SubscribeValues => ({ email: "", firstName: "",
 export async function subscribePost(ri: RequestInfo) {
   publicPage(ri);
   const { request, response } = ri;
-  const list = await getList(ri.params.id);
+  const list = await ListQuery.get(ri.params.id);
   if (!list) {
     response.status = 404;
     return <ListNotFoundView />;
@@ -113,7 +113,7 @@ export async function subscribePost(ri: RequestInfo) {
 
 export async function ThanksPage(ri: RequestInfo) {
   publicPage(ri);
-  const list = await getList(ri.params.id);
+  const list = await ListQuery.get(ri.params.id);
   if (!list) {
     ri.response.status = 404;
     return <ListNotFoundView />;

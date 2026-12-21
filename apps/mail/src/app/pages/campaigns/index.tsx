@@ -13,11 +13,11 @@ import { paceOf } from "@/lib/campaigns/engine";
 import { campaignProgress, getCampaign, isEditable, latestReplies, listCampaigns, listIdsOf, sendProblems, verifiedSenders, versionsOf } from "@/lib/campaigns";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import { LOCALES, LOCALE_NAMES, i18n, isLocale } from "@/lib/i18n";
-import { listLists } from "@/lib/lists";
 import { formatDate } from "@/lib/util";
 import type { CampaignProgressProps } from "./views";
 import { t } from "@lingui/core/macro";
 import { CampaignView, CampaignsView } from "./views";
+import { ListQuery } from "@/data/lists/query";
 import { SettingQuery } from "@/data/settings/query";
 
 /** Campaigns: admins, and people an admin gave the Campaigns right (the route checks). */
@@ -51,7 +51,7 @@ export async function CampaignPage(ri: RequestInfo) {
   const [versions, chosen, lists, senders, mailboxes, check] = await Promise.all([
     versionsOf(c.id),
     listIdsOf(c.id),
-    listLists(),
+    ListQuery.list(),
     verifiedSenders(user),
     listMailboxAddressesForUser(user),
     sendProblems(c, settings),
@@ -66,12 +66,12 @@ export async function CampaignPage(ri: RequestInfo) {
   const conditions = await conditionsOf(env.DB, c.id);
   const [people, fieldRows, onLists] = await Promise.all([
     someRecipients(env.DB, chosen, 20, conditions),
-    env.DB.prepare("SELECT list_id, key, label, type FROM list_fields ORDER BY position, key").all<{ list_id: string; key: string; label: string; type: "text" | "number" | "date" }>(),
+    ListQuery.allFields(),
     conditions.length ? countRecipients(env.DB, chosen) : null,
   ]);
   const listFields: Record<string, { key: string; label: string; type: "text" | "number" | "date" }[]> = {};
-  for (const f of fieldRows.results) (listFields[f.list_id] ??= []).push({ key: f.key, label: f.label, type: f.type });
-  const fields = [...new Map(fieldRows.results.map((f) => [f.key, f])).values()];
+  for (const f of fieldRows) (listFields[f.list_id] ??= []).push({ key: f.key, label: f.label, type: f.type });
+  const fields = [...new Map(fieldRows.map((f) => [f.key, f])).values()];
   const pace = await paceOf(env.DB, c);
   let progress: CampaignProgressProps | undefined;
   if (c.status !== "draft") {

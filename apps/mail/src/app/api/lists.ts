@@ -1,19 +1,15 @@
 import { waitUntil } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { type ListAuth, type ListPerm, apiError, apiJson, authenticateLists, canList } from "@/lib/apikeys";
+import { ListQuery } from "@/data/lists/query";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import {
+  type Counts,
+  type ListField,
   type ListRow,
   type SubscriberInput,
-  countsOf,
   emitMemberEvents,
-  fieldsOf,
-  getList,
   isStatus,
-  listLists,
-  listMembers,
-  memberOf,
-  membersById,
   normalizeEmail,
   parseFields,
   readFieldValues,
@@ -57,13 +53,13 @@ const withListKey =
 
 /** The list in the path, if this key may use it as asked. One it can't see at all is "not found", as if it didn't exist. */
 async function listFor(auth: ListAuth, id: string, perm: ListPerm): Promise<ListRow | Response> {
-  const list = canList(auth, id, "read") || canList(auth, id, "write") ? await getList(id) : null;
+  const list = canList(auth, id, "read") || canList(auth, id, "write") ? await ListQuery.get(id) : null;
   if (!list) return apiError(404, "not_found", "No such list.");
   if (!canList(auth, id, perm)) return apiError(403, `${perm}_required`, `This needs the "${perm}" permission on this list.`);
   return list;
 }
 
-const listJson = (l: ListRow, counts: Awaited<ReturnType<typeof countsOf>>) => ({
+const listJson = (l: ListRow, counts: Counts) => ({
   id: l.id,
   name: l.name,
   description: l.description || null,
@@ -89,7 +85,7 @@ const pathParam = (v: string) => {
   }
 };
 
-const fieldKeys = async (listId: string) => (await fieldsOf(listId)).map((f) => f.key);
+const fieldKeys = async (listId: string) => (await ListQuery.fields(listId)).map((f) => f.key);
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
@@ -99,7 +95,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
  */
 function readPerson(
   b: unknown,
-  fields: Awaited<ReturnType<typeof fieldsOf>>,
+  fields: ListField[],
   partial = false,
 ): { input: Partial<SubscriberInput> } | { code: string; message: string } {
   if (!isObject(b)) return { code: "invalid_subscriber", message: "Each subscriber must be a JSON object." };
@@ -156,7 +152,7 @@ const asGiven = (json: SubscriberJson, input: Partial<SubscriberInput>, dates = 
 
 /** The person again after a write, or 404 if they're gone meanwhile (erased, or the list deleted). */
 async function answerAfterWrite(auth: ListAuth, list: ListRow, id: string, input: Partial<SubscriberInput>) {
-  const m = await memberOf(list.id, id);
+  const m = await ListQuery.subscriber(list.id, id);
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   const json = subscriberJson(m, list, await fieldKeys(list.id));
   return apiJson(canList(auth, list.id, "read") ? json : asGiven(json, input, true));
@@ -168,7 +164,7 @@ export const listsHandler = withListKey("read", async (_info, auth) => readLists
 
 /** The lists this key can read, with their counts. The MCP tools call these functions too. */
 export async function readLists(auth: ListAuth) {
-  const lists = (await listLists()).filter((l) => canList(auth, l.id, "read"));
+  const lists = (await ListQuery.list()).filter((l) => canList(auth, l.id, "read"));
   return apiJson({ data: lists.map(({ counts, ...l }) => listJson(l, counts)) });
 }
 
@@ -177,7 +173,7 @@ export async function readLists(auth: ListAuth) {
 export const listHandler = withListKey("read", async ({ params }, auth) => {
   const list = await listFor(auth, params.id, "read");
   if (list instanceof Response) return list;
-  const [counts, fields] = await Promise.all([countsOf(list.id), fieldsOf(list.id)]);
+  const [counts, fields] = await Promise.all([ListQuery.counts(list.id), ListQuery.fields(list.id)]);
   return apiJson({ ...listJson(list, counts), fields: fields.map(({ key, label, type }) => ({ key, label, type })) });
 });
 
@@ -197,8 +193,8 @@ export async function readSubscribers(auth: ListAuth, listId: string, q: URLSear
   // An integer the database can take as an offset: past that, there's nobody anyway.
   if (!Number.isInteger(page) || page < 1 || page > 1_000_000) return apiError(422, "invalid_page", "page must be from 1 to 1000000.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return apiError(422, "invalid_limit", "limit must be from 1 to 100.");
-  const { rows, total } = await listMembers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit, clamp: false });
-  const keys = (await fieldsOf(list.id)).map((f) => f.key);
+  const { rows, total } = await ListQuery.subscribers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit, clamp: false });
+  const keys = (await ListQuery.fields(list.id)).map((f) => f.key);
   return apiJson({ data: rows.map((m) => subscriberJson(m, list, keys)), total, page, limit, has_more: page * limit < total });
 }
 
@@ -216,7 +212,7 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
   if (!people.length) return apiError(422, "no_subscribers", '"subscribers" is empty.');
   if (people.length > BATCH_MAX) return apiError(422, "too_many", `At most ${BATCH_MAX} subscribers per call. Split them into several calls.`);
 
-  const fields = await fieldsOf(list.id);
+  const fields = await ListQuery.fields(list.id);
   const inputs: SubscriberInput[] = [];
   const seen = new Set<string>();
   for (const [i, p] of people.entries()) {
@@ -234,7 +230,7 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
   const saved = await saveSubscribers(list.id, inputs, "api", false, { keepShared: !canList(auth, "", "write") });
   const added = saved.filter((r) => r.outcome === "added").map((r) => r.id!);
   if (added.length) waitUntil(emitMemberEvents("subscriber.subscribed", list.id, added).catch((e) => console.error("list webhook failed", e)));
-  const rows = new Map((await membersById(list.id, saved.flatMap((r) => (r.id ? [r.id] : [])))).map((m) => [m.id, m]));
+  const rows = new Map((await ListQuery.subscribersById(list.id, saved.flatMap((r) => (r.id ? [r.id] : [])))).map((m) => [m.id, m]));
   const keys = fields.map((f) => f.key);
   // What the answer shows about each person:
   // - a key without Read on this list: only what this call gave, whoever they are (it may add people, not look them up);
@@ -264,7 +260,7 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
 export const subscriberHandler = withListKey("read", async ({ params }, auth) => {
   const list = await listFor(auth, params.id, "read");
   if (list instanceof Response) return list;
-  const m = await memberOf(list.id, pathParam(params.subscriber));
+  const m = await ListQuery.subscriber(list.id, pathParam(params.subscriber));
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   return apiJson(subscriberJson(m, list, await fieldKeys(list.id)));
 });
@@ -272,9 +268,9 @@ export const subscriberHandler = withListKey("read", async ({ params }, auth) =>
 export const patchSubscriberHandler = withListKey("write", async ({ params, request }, auth) => {
   const list = await listFor(auth, params.id, "write");
   if (list instanceof Response) return list;
-  const m = await memberOf(list.id, pathParam(params.subscriber));
+  const m = await ListQuery.subscriber(list.id, pathParam(params.subscriber));
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
-  const read = readPerson(await readJson(request), await fieldsOf(list.id), true);
+  const read = readPerson(await readJson(request), await ListQuery.fields(list.id), true);
   if ("code" in read) return apiError(read.code === "invalid_subscriber" ? 400 : 422, read.code === "invalid_subscriber" ? "invalid_json" : read.code, read.message);
   // An address, a name and a language are the person's on every list: only a key for all lists may change them
   // (one that's empty, it may fill in).
@@ -310,7 +306,7 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
 export const deleteSubscriberHandler = withListKey("write", async ({ params }, auth) => {
   const list = await listFor(auth, params.id, "write");
   if (list instanceof Response) return list;
-  const m = await memberOf(list.id, pathParam(params.subscriber));
+  const m = await ListQuery.subscriber(list.id, pathParam(params.subscriber));
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   if (await unsubscribe(list.id, m.id, "api"))
     waitUntil(emitMemberEvents("subscriber.unsubscribed", list.id, [m.id]).catch((e) => console.error("list webhook failed", e)));

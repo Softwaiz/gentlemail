@@ -141,6 +141,28 @@ describe("lists", () => {
     assert.equal(await count("SELECT COUNT(*) AS n FROM list_fields WHERE list_id = 'l2'"), 0);
   });
 
+  test("saving one, and removing its field, leaves the others and its sender alone", async () => {
+    await db.batch([
+      db.prepare(`INSERT INTO senders (id, email, name, domain, status, dns, created_at, updated_at) VALUES ('s1', 'news@alpha.test', 'News', 'alpha.test', 'verified', '[]', 1, 1)`),
+      ...["x1", "x2"].map((id) => db.prepare("INSERT INTO lists (id, name, description, confirm, sender_id, created_at, updated_at) VALUES (?, ?, 'About', 1, 's1', 1, 1)").bind(id, id)),
+      ...["x1", "x2"].map((id) => db.prepare("INSERT INTO list_fields (list_id, key, label, type, position) VALUES (?, 'city', 'City', 'text', 0)").bind(id)),
+    ]);
+    const list = (id) => db.prepare("SELECT * FROM lists WHERE id = ?").bind(id).first();
+    const other = await list("x2");
+    assert.equal((await call("updateListAction", [form({ id: "x1", name: "Renamed", description: "New" })])).ok, true);
+    const { updated_at, ...saved } = await list("x1");
+    assert.deepEqual(saved, { id: "x1", name: "Renamed", description: "New", confirm: 0, sender_id: "s1", created_at: 1 });
+    assert.ok(updated_at > 1);
+    assert.equal((await call("updateListAction", [form({ id: "x1", name: "Renamed", sender_id: "none" })])).ok, false, "the sender is an admin's to choose");
+    assert.equal((await list("x1")).sender_id, "s1");
+    assert.equal((await call("updateListAction", [form({ id: "x1", name: "Renamed", sender_id: "none" })], ADMIN)).ok, true);
+    assert.equal((await list("x1")).sender_id, null);
+    assert.equal((await call("removeFieldAction", ["x1", "city"])).ok, true);
+    assert.deepEqual((await db.prepare("SELECT list_id FROM list_fields WHERE key = 'city'").all()).results, [{ list_id: "x2" }]);
+    assert.deepEqual(await list("x2"), other);
+    await db.batch([db.prepare("DELETE FROM lists WHERE id IN ('x1', 'x2')"), db.prepare("DELETE FROM senders WHERE id = 's1'")]);
+  });
+
   test("deleting needs the name typed, and removes people on no other list", async () => {
     await call("createListAction", [form({ name: "Temporary" })]);
     const { id } = await db.prepare("SELECT id FROM lists WHERE name = 'Temporary'").first();
@@ -239,6 +261,16 @@ describe("subscribers", () => {
     // Nothing readable is kept: the hash isn't the address.
     const { email_hash } = await db.prepare("SELECT email_hash FROM erased_subscribers").first();
     assert.ok(!email_hash.includes("frank"));
+  });
+
+  test("someone is changed or erased only from a list they're on", async () => {
+    await call("addSubscriberAction", [form({ list_id: "l2", consent: "on", email: "elsewhere@example.com", first_name: "Eli" })]);
+    const { id } = await member("elsewhere@example.com", "l2");
+    assert.equal((await call("updateSubscriberAction", [form({ list_id: "l1", subscriber_id: id, email: "elsewhere@example.com", first_name: "Changed" })])).ok, false);
+    assert.equal((await call("eraseSubscriberAction", ["l1", id, "elsewhere@example.com"])).ok, false);
+    assert.equal((await call("unsubscribeAction", ["l1", id])).ok, false);
+    const row = await member("elsewhere@example.com", "l2");
+    assert.deepEqual([row.first_name, row.status], ["Eli", "subscribed"]);
   });
 
   test("the list page searches and filters", async () => {

@@ -1182,6 +1182,15 @@ describe("lists for assistants", () => {
     assert.equal((await token({ grant_type: "refresh_token", refresh_token: live.refresh_token, client_id: live.client.client_id })).status, 400);
   });
 
+  test("Security names the lists an assistant was given, and no other", async () => {
+    await db.batch([["named", "Given list"], ["unnamed", "Hidden list"]].map(([id, name]) => db.prepare("INSERT INTO lists (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)").bind(id, name)));
+    await connect("uCamp", { list_read: ["list:named"] });
+    const page = await (await request("/account/security", { headers: { Cookie: cookie("uCamp") } })).text();
+    assert.match(page, /Given list/);
+    assert.doesNotMatch(page, /Hidden list/);
+    await db.prepare("DELETE FROM lists WHERE id IN ('named', 'unnamed')").run();
+  });
+
   test("Security and Admin show effective list access after the owner's right changes", async () => {
     await connect("uCamp", { list_read: ["all"] });
     const page = async (path, user) => (await request(path, { headers: { Cookie: cookie(user) } })).text();

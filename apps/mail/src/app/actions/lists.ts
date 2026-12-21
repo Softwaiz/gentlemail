@@ -3,16 +3,15 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
+import { ListMutation } from "@/data/lists/mutation";
+import { ListQuery } from "@/data/lists/query";
 import {
   FIELD_TYPES,
   type FieldType,
   cleanName,
-  deleteList,
   emitMemberEvents,
   eraseSubscriber,
   fieldKeyProblem,
-  fieldsOf,
-  getList,
   keyFromLabel,
   parseFields,
   readFieldValues,
@@ -20,7 +19,6 @@ import {
   unsubscribe,
   updateSubscriber,
 } from "@/lib/lists";
-import { newId, now } from "@/lib/util";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -35,7 +33,7 @@ const listGone = () => fail(t({ id: "lists.list_gone", message: "This list no lo
  * already be on other lists with their name, language and fields. Edit shows the current values, so empty clears.
  */
 async function readSubscriber(listId: string, form: FormData, keepBlank = false, current: Record<string, unknown> = {}) {
-  const fields = await fieldsOf(listId);
+  const fields = await ListQuery.fields(listId);
   const input: Record<string, unknown> = {};
   for (const f of fields) {
     const v = form.get(`field_${f.key}`);
@@ -71,12 +69,8 @@ export const createListAction = serverAction([
   async (form: FormData): Promise<ActionResult> => {
     const name = cleanName(text(form, "name"));
     if (!name) return fail(t({ id: "lists.enter_name", message: "Give the list a name, such as Product updates." }));
-    const id = newId();
-    const at = now();
-    const first = !(await env.DB.prepare("SELECT 1 FROM lists LIMIT 1").first());
-    await env.DB.prepare("INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(id, name, text(form, "description").slice(0, 1000), form.get("confirm") ? 1 : 0, at, at)
-      .run();
+    const first = !(await ListQuery.any());
+    const id = await ListMutation.add({ name, description: text(form, "description").slice(0, 1000), confirm: !!form.get("confirm") });
     // The instance's first list: its page congratulates instead of the notice.
     if (first) return ok(undefined, { redirect: `/lists/${id}?first=1` });
     return ok(t({ id: "lists.created", message: "List created." }), { redirect: `/lists/${id}` });
@@ -87,7 +81,7 @@ export const updateListAction = serverAction([
   campaignsOnly,
   async (form: FormData): Promise<ActionResult> => {
     const id = text(form, "id");
-    const list = await getList(id);
+    const list = await ListQuery.get(id);
     if (!list) return listGone();
     const name = cleanName(text(form, "name"));
     if (!name) return fail(t({ id: "lists.enter_name", message: "Give the list a name, such as Product updates." }));
@@ -100,9 +94,7 @@ export const updateListAction = serverAction([
       if (senderId && senderId !== list.sender_id && !(await env.DB.prepare("SELECT 1 FROM senders WHERE id = ? AND status = 'verified'").bind(senderId).first()))
         return fail(t({ id: "lists.sender_unverified", message: "Choose a verified sender." }));
     }
-    await env.DB.prepare("UPDATE lists SET name = ?, description = ?, confirm = ?, sender_id = CASE WHEN ? THEN ? ELSE sender_id END, updated_at = ? WHERE id = ?")
-      .bind(name, text(form, "description").slice(0, 1000), form.get("confirm") ? 1 : 0, senderId === undefined ? 0 : 1, senderId ?? null, now(), id)
-      .run();
+    await ListMutation.save(id, { name, description: text(form, "description").slice(0, 1000), confirm: !!form.get("confirm"), senderId });
     return ok(t({ id: "lists.saved", message: "List saved." }));
   },
 ]);
@@ -110,10 +102,10 @@ export const updateListAction = serverAction([
 export const deleteListAction = serverAction([
   campaignsOnly,
   async (id: string, typed: string): Promise<ActionResult> => {
-    const list = await getList(id);
+    const list = await ListQuery.get(id);
     if (!list) return listGone();
     if (typed.trim().toLowerCase() !== list.name.toLowerCase()) return fail(t({ id: "lists.type_name", message: "Type the list's name to delete it." }));
-    await deleteList(id);
+    await ListMutation.remove(id);
     return ok(t({ id: "lists.deleted", message: `${list.name} deleted.` }), { redirect: "/lists" });
   },
 ]);
@@ -124,7 +116,7 @@ export const addFieldAction = serverAction([
   campaignsOnly,
   async (form: FormData): Promise<ActionResult> => {
     const listId = text(form, "list_id");
-    if (!(await getList(listId))) return listGone();
+    if (!(await ListQuery.get(listId))) return listGone();
     const label = cleanName(text(form, "label")).slice(0, 60);
     if (!label) return fail(t({ id: "lists.field_label", message: "Name the field, such as Company." }));
     const key = text(form, "key") || keyFromLabel(label);
@@ -134,13 +126,7 @@ export const addFieldAction = serverAction([
     if (problem === "reserved") return fail(t({ id: "lists.field_reserved", message: `${key} is already a variable every subscriber has. Choose another name.` }));
     if (problem) return fail(t({ id: "lists.field_key_format", message: "The variable name uses lowercase letters, digits and _, and starts with a letter." }));
     const type = (FIELD_TYPES as string[]).includes(text(form, "type")) ? (text(form, "type") as FieldType) : "text";
-    // After the last one, even when an earlier field was removed (a count could repeat a position still in use).
-    const r = await env.DB.prepare(
-      "INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position) SELECT ?, ?, ?, ?, COALESCE(MAX(position), -1) + 1 FROM list_fields WHERE list_id = ?",
-    )
-      .bind(listId, key, label, type, listId)
-      .run();
-    if (!r.meta.changes) return fail(t({ id: "lists.field_exists", message: `This list already has a field called ${key}.` }));
+    if (!(await ListMutation.addField(listId, { key, label, type }))) return fail(t({ id: "lists.field_exists", message: `This list already has a field called ${key}.` }));
     return ok(t({ id: "lists.field_added", message: "Field added." }));
   },
 ]);
@@ -149,7 +135,7 @@ export const addFieldAction = serverAction([
 export const removeFieldAction = serverAction([
   campaignsOnly,
   async (listId: string, key: string): Promise<ActionResult> => {
-    await env.DB.prepare("DELETE FROM list_fields WHERE list_id = ? AND key = ?").bind(listId, key).run();
+    await ListMutation.removeField(listId, key);
     return ok(t({ id: "lists.field_removed", message: "Field removed." }));
   },
 ]);
@@ -161,7 +147,7 @@ export const addSubscriberAction = serverAction([
   campaignsOnly,
   async (form: FormData): Promise<ActionResult> => {
     const listId = text(form, "list_id");
-    if (!(await getList(listId))) return listGone();
+    if (!(await ListQuery.get(listId))) return listGone();
     if (!form.get("consent")) return fail(t({ id: "lists.consent_needed", message: "Only add people who agreed to receive this list. Tick the box to confirm they did." }));
     const { subscriber, invalid } = await readSubscriber(listId, form, true);
     if (invalid) return fieldInvalid(invalid.label);
@@ -187,7 +173,7 @@ export const updateSubscriberAction = serverAction([
   async (form: FormData): Promise<ActionResult> => {
     const listId = text(form, "list_id");
     const subscriberId = text(form, "subscriber_id");
-    const row = await env.DB.prepare("SELECT fields FROM subscribers WHERE id = ?").bind(subscriberId).first<{ fields: string }>();
+    const row = await ListQuery.subscriber(listId, subscriberId);
     const { subscriber, invalid } = await readSubscriber(listId, form, false, parseFields(row?.fields ?? "{}"));
     if (invalid) return fieldInvalid(invalid.label);
     switch (await updateSubscriber(listId, subscriberId, subscriber)) {
@@ -219,14 +205,10 @@ export const unsubscribeAction = serverAction([
 export const eraseSubscriberAction = serverAction([
   campaignsOnly,
   async (listId: string, subscriberId: string, typed: string): Promise<ActionResult> => {
-    const row = await env.DB.prepare(
-      "SELECT s.email FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id WHERE s.id = ? AND lm.list_id = ?",
-    )
-      .bind(subscriberId, listId)
-      .first<{ email: string }>();
+    const row = await ListQuery.subscriber(listId, subscriberId);
     if (!row) return fail(t({ id: "lists.subscriber_gone", message: "This person is no longer on the list." }));
     if (typed.trim().toLowerCase() !== row.email.toLowerCase()) return fail(t({ id: "lists.type_email", message: "Type their address to erase them." }));
-    await eraseSubscriber(subscriberId);
+    await eraseSubscriber(row.id);
     return ok(t({ id: "lists.subscriber_erased", message: "Erased from every list. Only a fingerprint of the address is kept, so they aren't added again." }));
   },
 ]);

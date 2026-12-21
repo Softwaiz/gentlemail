@@ -8,6 +8,7 @@ import { flashText, json, redirect, requireUser, withFlash } from "@/app/http";
 import { AuthCard } from "@/app/pages/auth";
 import { grantAllows, grantsFromForm, listGrantsFromForm } from "@/lib/apikeys";
 import { DomainQuery } from "@/data/domains/query";
+import { ListQuery } from "@/data/lists/query";
 import type { User } from "@/lib/auth";
 import { listMailboxAddressesForUser } from "@/lib/db";
 import {
@@ -215,9 +216,7 @@ async function targetsFor(user: User) {
     ...mailboxes.map((m) => `mailbox:${m.id}`),
   ]);
   // Lists, to someone who may manage them (an admin, or the Lists and campaigns right).
-  const lists = user.campaigns
-    ? (await env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>()).results
-    : null;
+  const lists = user.campaigns ? await ListQuery.names() : null;
   return { targets, allowed, allowAll: user.role === "admin", lists };
 }
 

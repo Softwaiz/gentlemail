@@ -11,6 +11,7 @@ import { AuthCard } from "@/app/pages/auth/views";
 import type { Grant } from "@/lib/apikeys";
 import { ApiKeyQuery } from "@/data/api-keys/query";
 import { DomainQuery } from "@/data/domains/query";
+import { ListQuery } from "@/data/lists/query";
 import { SettingQuery } from "@/data/settings/query";
 import { UserQuery } from "@/data/users/query";
 import { publicUrl } from "@/lib/webhooks";
@@ -42,7 +43,7 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
     url.searchParams.set("next", "/");
     return redirect(url.pathname + url.search);
   }
-  const [mfaEnabledAt, codesLeft, required, connections, grants, listGrants, { results: lists }] = await Promise.all([
+  const [mfaEnabledAt, codesLeft, required, connections, grants, listGrants, lists] = await Promise.all([
     UserQuery.mfaEnabledAt(user.id),
     UserQuery.recoveryCodesLeft(user.id),
     SettingQuery.isMfaRequired(),
@@ -50,7 +51,7 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
     ApiKeyQuery.grants("connections", user.id),
     ApiKeyQuery.listGrants("connections", user.id),
     // List names only for someone who may hold list access: nobody else's page reads them.
-    user.campaigns ? env.DB.prepare("SELECT id, name FROM lists").all<{ id: string; name: string }>() : Promise.resolve({ results: [] as { id: string; name: string }[] }),
+    user.campaigns ? ListQuery.names() : [],
   ]);
   const names = await namesFor(grants);
   // Sent here to set up required two-step verification from another page: go back there afterwards.

@@ -32,6 +32,7 @@ import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bot
 import type { Grant, ListGrant } from "@/lib/apikeys";
 import { AdminQuery } from "@/data/admin/query";
 import { DomainQuery } from "@/data/domains/query";
+import { ListQuery } from "@/data/lists/query";
 import { WebhookQuery } from "@/data/webhooks/query";
 import { ApiKeyQuery } from "@/data/api-keys/query";
 import { formatDate } from "@/lib/util";
@@ -256,7 +257,7 @@ export async function DevelopersPage(ri: RequestInfo) {
       ApiKeyQuery.list(w),
       ApiKeyQuery.grants("keys"),
       ApiKeyQuery.listGrants("keys"),
-      AdminQuery.listNames(),
+      ListQuery.names(),
     ]);
     const listNames = new Map(lists.map((l) => [l.id, l.name]));
     const grantsByKey = new Map<string, Grant[]>();
@@ -357,7 +358,7 @@ export async function DevelopersPage(ri: RequestInfo) {
       ApiKeyQuery.connections(w),
       ApiKeyQuery.grants("connections"),
       ApiKeyQuery.listGrants("connections"),
-      AdminQuery.listNames(),
+      ListQuery.names(),
     ]);
     body = (
       <ConnectionCards

@@ -23,14 +23,7 @@
     "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")"
   ],
   "actions/lists.ts": [
-    "prepare(\"SELECT 1 FROM lists LIMIT 1\")",
-    "prepare(\"INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)\")",
-    "prepare(\"SELECT 1 FROM senders WHERE id = ? AND status = 'verified'\")",
-    "prepare(\"UPDATE lists SET name = ?, description = ?, confirm = ?, sender_id = CASE WHEN ? THEN ? ELSE sender_id END, updated_at = ? WHERE id = ?\")",
-    "prepare(\"INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position) SELECT ?, ?, ?, ?, COALESCE(MAX(position), -1) + 1 FROM list_fields WHERE list_id = ?\")",
-    "prepare(\"DELETE FROM list_fields WHERE list_id = ? AND key = ?\")",
-    "prepare(\"SELECT fields FROM subscribers WHERE id = ?\")",
-    "prepare(\"SELECT s.email FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id WHERE s.id = ? AND lm.list_id = ?\")"
+    "prepare(\"SELECT 1 FROM senders WHERE id = ? AND status = 'verified'\")"
   ],
   "actions/mail.ts": [
     "col = input.scope === \"message\" ? \"id\" : \"thread_id\"",
@@ -95,7 +88,6 @@
     "prepare(\"SELECT id, address FROM mailboxes WHERE id = ?\")",
     "conditionsOf(env.DB, c.id)",
     "someRecipients(env.DB, chosen, 20, conditions)",
-    "prepare(\"SELECT list_id, key, label, type FROM list_fields ORDER BY position, key\")",
     "countRecipients(env.DB, chosen)",
     "paceOf(env.DB, c)",
     "openedCount(env.DB, c.id)",
@@ -108,9 +100,6 @@
     "prepare(\"SELECT * FROM attachments WHERE id = ?\")",
     "recordOpen(env.DB, claim, Date.now())",
     "campaignImageOf(env.DB, claim.campaignId)"
-  ],
-  "pages/lists/csv.ts": [
-    "prepare(`SELECT s.id, s.email, s.first_name, s.last_name, s.language, s.fields, lm.status, lm.source, lm.joined_at, lm.left_at, lm.left_via, lm.created_at FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE lm.list_id = ? AND lm.subscriber_id > ? ORDER BY lm.subscriber_id LIMIT 100`)"
   ],
   "pages/lists/index.tsx": [
     "prepare(\"SELECT id, email, name FROM senders WHERE status = 'verified' ORDER BY email\")"
@@ -130,11 +119,7 @@
   "pages/notifications/index.tsx": [
     "prepare(\"SELECT mailbox_id FROM mailbox_members WHERE user_id = ?\")"
   ],
-  "pages/oauth/index.tsx": [
-    "prepare(\"SELECT id, name FROM lists ORDER BY name COLLATE NOCASE\")"
-  ],
   "pages/security.tsx": [
-    "prepare(\"SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))\")",
-    "prepare(\"SELECT id, name FROM lists\")"
+    "prepare(\"SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))\")"
   ]
 }

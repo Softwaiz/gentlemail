@@ -1,0 +1,130 @@
+import { env } from "cloudflare:workers";
+import { type Counts, type ListField, type ListRow, type MemberRow, type MemberStatus, PAGE_SIZE, normalizeEmail } from "@/lib/lists";
+import { chunks } from "@/lib/util";
+import { exists, likeText, rows } from "../rows";
+
+/*
+ * Lists, their fields and who is on them. Lists belong to the whole instance. Writes to a list itself are in
+ * mutation.ts. Adding people, subscribing, confirming, leaving and erasing are one piece of work with one rule
+ * (someone who left is never put back by the operator), in lib/lists/.
+ *
+ * Nothing here checks access: callers do, before calling. So never add "use server" to this file: browsers could then
+ * call these directly.
+ */
+
+export type ListWithCounts = ListRow & { counts: Counts };
+type Named = { id: string; name: string };
+type StatusCount = { status: MemberStatus; n: number };
+/** `clamp`: a page past the end shows the last one. */
+type Search = { q?: string; status?: MemberStatus | null; page?: number; limit?: number; clamp?: boolean };
+
+const SUBSCRIBER = `SELECT s.id, s.email, s.first_name, s.last_name, s.language, s.fields,
+    lm.status, lm.source, lm.joined_at, lm.left_at, lm.left_via, lm.created_at
+  FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id`;
+
+const noOne = (): Counts => ({ subscribed: 0, pending: 0, unsubscribed: 0, bounced: 0 });
+
+export class ListQuery {
+  /* ---------- Lists ---------- */
+
+  /** Every list with how many people are in each status, by name. */
+  static async list(): Promise<ListWithCounts[]> {
+    const [lists, counts] = await Promise.all([
+      rows<ListRow>(env.DB.prepare("SELECT * FROM lists ORDER BY name COLLATE NOCASE")),
+      rows<StatusCount & { list_id: string }>(env.DB.prepare("SELECT list_id, status, COUNT(*) AS n FROM list_members GROUP BY list_id, status")),
+    ]);
+    const byList = new Map<string, Counts>();
+    for (const c of counts) {
+      const k = byList.get(c.list_id) ?? noOne();
+      k[c.status] = c.n;
+      byList.set(c.list_id, k);
+    }
+    return lists.map((l) => ({ ...l, counts: byList.get(l.id) ?? noOne() }));
+  }
+
+  /** Every list's name, in order. */
+  static async names(): Promise<Named[]> {
+    return rows<Named>(env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE"));
+  }
+
+  /** Whether there's any list yet. */
+  static async any(): Promise<boolean> {
+    return exists(env.DB.prepare("SELECT 1 FROM lists LIMIT 1"));
+  }
+
+  static async get(id: string): Promise<ListRow | null> {
+    return env.DB.prepare("SELECT * FROM lists WHERE id = ?").bind(id).first<ListRow>();
+  }
+
+  /** How many of a list's people are in each status. */
+  static async counts(id: string): Promise<Counts> {
+    const counts = noOne();
+    for (const r of await rows<StatusCount>(env.DB.prepare("SELECT status, COUNT(*) AS n FROM list_members WHERE list_id = ? GROUP BY status").bind(id)))
+      counts[r.status] = r.n;
+    return counts;
+  }
+
+  /* ---------- Fields ---------- */
+
+  static async fields(id: string): Promise<ListField[]> {
+    return rows<ListField>(env.DB.prepare("SELECT key, label, type, position FROM list_fields WHERE list_id = ? ORDER BY position, key").bind(id));
+  }
+
+  /** The fields of every list. */
+  static async allFields(): Promise<(Omit<ListField, "position"> & { list_id: string })[]> {
+    return rows(env.DB.prepare("SELECT list_id, key, label, type FROM list_fields ORDER BY position, key"));
+  }
+
+  /* ---------- Subscribers ---------- */
+
+  /** A page of a list's subscribers, newest first, optionally searched (email or name) and filtered by status. */
+  static async subscribers(listId: string, opts: Search): Promise<{ rows: MemberRow[]; total: number; page: number }> {
+    const where = ["lm.list_id = ?"];
+    const binds: (string | number)[] = [listId];
+    if (opts.status) {
+      where.push("lm.status = ?");
+      binds.push(opts.status);
+    }
+    const q = opts.q?.trim();
+    if (q) {
+      const like = `%${likeText(q)}%`;
+      where.push("(s.email LIKE ? ESCAPE '\\' OR s.first_name LIKE ? ESCAPE '\\' OR s.last_name LIKE ? ESCAPE '\\' OR (s.first_name || ' ' || s.last_name) LIKE ? ESCAPE '\\')");
+      binds.push(like, like, like, like);
+    }
+    const filter = where.join(" AND ");
+    const size = Math.min(100, Math.max(1, Math.floor(opts.limit ?? PAGE_SIZE)));
+    const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE ${filter}`)
+      .bind(...binds)
+      .first<{ n: number }>();
+    const total = count?.n ?? 0;
+    // On screen, a page past the end (the last people on it just left, or an old link) shows the last page. The API
+    // (clamp: false) answers an empty page, which is how a client paging through knows it's done.
+    const asked = Math.max(1, Math.floor(opts.page ?? 1));
+    const page = opts.clamp === false ? asked : Math.min(asked, Math.max(1, Math.ceil(total / size)));
+    const found = await rows<MemberRow>(
+      env.DB.prepare(`${SUBSCRIBER} WHERE ${filter} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?`).bind(...binds, size, (page - 1) * size),
+    );
+    return { rows: found, total, page };
+  }
+
+  /** One person on a list, by id or by email address; null if they aren't on it. */
+  static async subscriber(listId: string, idOrEmail: string): Promise<MemberRow | null> {
+    const byEmail = idOrEmail.includes("@");
+    return env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND ${byEmail ? "s.email = ?" : "s.id = ?"}`)
+      .bind(listId, byEmail ? normalizeEmail(idOrEmail) : idOrEmail)
+      .first<MemberRow>();
+  }
+
+  /** Those of these people (any number of ids) who are on a list, in no particular order. */
+  static async subscribersById(listId: string, ids: string[]): Promise<MemberRow[]> {
+    const found: MemberRow[] = [];
+    for (const part of chunks([...new Set(ids)]))
+      found.push(...(await rows<MemberRow>(env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND s.id IN (${part.map(() => "?").join(", ")})`).bind(listId, ...part))));
+    return found;
+  }
+
+  /** The next 100 people on a list after this id ("" for the first), by id: to read them all, a part at a time. */
+  static async subscribersAfter(listId: string, id: string): Promise<MemberRow[]> {
+    return rows<MemberRow>(env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND lm.subscriber_id > ? ORDER BY lm.subscriber_id LIMIT 100`).bind(listId, id));
+  }
+}

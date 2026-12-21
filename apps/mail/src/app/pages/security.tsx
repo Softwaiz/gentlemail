@@ -10,6 +10,7 @@ import { redirect, safeNext } from "@/app/http";
 import { AuthCard } from "@/app/pages/auth/views";
 import type { Grant } from "@/lib/apikeys";
 import { ApiKeyQuery } from "@/data/api-keys/query";
+import { DomainQuery } from "@/data/domains/query";
 import { SettingQuery } from "@/data/settings/query";
 import { UserQuery } from "@/data/users/query";
 import { publicUrl } from "@/lib/webhooks";
@@ -21,14 +22,14 @@ import { t } from "@lingui/core/macro";
 
 /** Names of the domains and mailboxes these grants are on, and nothing else. */
 async function namesFor(grants: Grant[]) {
-  const ids = (type: string) => JSON.stringify([...new Set(grants.filter((g) => g.target_type === type).map((g) => g.target_id))]);
+  const ids = (type: string) => [...new Set(grants.filter((g) => g.target_type === type).map((g) => g.target_id))];
   const [domains, mailboxes] = await Promise.all([
-    env.DB.prepare("SELECT id, name FROM domains WHERE id IN (SELECT value FROM json_each(?))").bind(ids("domain")).all<{ id: string; name: string }>(),
+    DomainQuery.namesOf(ids("domain")),
     env.DB.prepare("SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))")
-      .bind(ids("mailbox"))
+      .bind(JSON.stringify(ids("mailbox")))
       .all<{ id: string; address: string }>(),
   ]);
-  return targetNames({ domains: domains.results, mailboxes: mailboxes.results });
+  return targetNames({ domains, mailboxes: mailboxes.results });
 }
 
 const quietLink = "cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-violet";

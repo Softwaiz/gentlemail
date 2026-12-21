@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { User } from "@/lib/auth";
 import type { AwsCredentials } from "@/lib/aws";
-import { type Domain, type Mailbox, isDomainActive } from "@/lib/db";
+import type { Mailbox } from "@/lib/db";
 import { type DoNotSendReason, isBlocked } from "@/lib/do-not-send";
 import { type MailboxSending, domainSender } from "@/lib/route";
 import type { FallbackReason } from "@/lib/send/errors";
@@ -9,7 +9,6 @@ import { type Sender, type SenderRow, type SesEvents, readySesEvents, senderByEm
 import { type SesAccount, sesAccount, sesCredentials } from "@/lib/ses";
 import { type UpdateNews, isUpdateCheckOn, updateNews } from "@/lib/updates";
 import { domainOf } from "@/lib/util";
-import type { DeliveryRow, WebhookRow } from "@/lib/webhooks";
 import { exists, likeText, rows } from "../rows";
 import { type CampaignSettings, SettingQuery } from "../settings/query";
 
@@ -22,10 +21,8 @@ import { type CampaignSettings, SettingQuery } from "../settings/query";
  * So never add "use server" to this file: browsers could then call these directly.
  */
 
-export type DomainWithCount = Domain & { mailboxes: number };
 export type AdminMailbox = Mailbox & { total: number; member_names: string | null; ses_ready: number | null };
 export type MailboxUser = { id: string; name: string; email: string; role: string; member: number };
-export type AdminWebhook = WebhookRow & { last_status: string | null; failed: number };
 export type BlockedRow = { email: string; reason: DoNotSendReason; detail: string; created_at: number };
 export type AdminCounts = Record<"domains" | "users" | "mailboxes" | "keys" | "assistants" | "webhooks", number>;
 
@@ -50,42 +47,6 @@ export class AdminQuery {
               (SELECT COUNT(*) FROM webhooks) AS webhooks`,
     ).first<AdminCounts>();
     return counts!;
-  }
-
-  /* ---------- Domains ---------- */
-
-  /** Every domain, with how many mailboxes it has. */
-  static async domains(): Promise<DomainWithCount[]> {
-    return rows<DomainWithCount>(
-      env.DB.prepare(
-        `SELECT d.*, (SELECT COUNT(*) FROM mailboxes m WHERE m.address LIKE '%@' || d.name) AS mailboxes
-         FROM domains d ORDER BY d.name`,
-      ),
-    );
-  }
-
-  static async domainNames(): Promise<Named[]> {
-    return rows<Named>(env.DB.prepare("SELECT id, name FROM domains ORDER BY name"));
-  }
-
-  static async domain(id: string): Promise<Domain | null> {
-    return env.DB.prepare("SELECT * FROM domains WHERE id = ?").bind(id).first<Domain>();
-  }
-
-  static async domainByName(name: string): Promise<Domain | null> {
-    return env.DB.prepare("SELECT * FROM domains WHERE name = ?").bind(name).first<Domain>();
-  }
-
-  static async mailboxesOnDomain(name: string): Promise<Mailbox[]> {
-    return rows<Mailbox>(env.DB.prepare("SELECT * FROM mailboxes WHERE address LIKE ? ORDER BY address").bind(`%@${name}`));
-  }
-
-  static async domainHasMailboxes(name: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM mailboxes WHERE address LIKE ? LIMIT 1").bind(`%@${name}`));
-  }
-
-  static async isDomainActive(name: string): Promise<boolean> {
-    return isDomainActive(name);
   }
 
   /* ---------- Mailboxes ---------- */
@@ -117,11 +78,6 @@ export class AdminQuery {
 
   static async addressTaken(address: string): Promise<boolean> {
     return exists(env.DB.prepare("SELECT 1 FROM mailboxes WHERE address = ?").bind(address));
-  }
-
-  /** The domain a mailbox is on, if it's still in the app. */
-  static async mailboxDomain(mailbox: Mailbox): Promise<Domain | null> {
-    return AdminQuery.domainByName(domainOf(mailbox.address));
   }
 
   /** Who can open which mailbox. Admins open them all, so their rows don't matter. */
@@ -206,33 +162,6 @@ export class AdminQuery {
   /** The lists a key can be given. */
   static async listNames(): Promise<Named[]> {
     return rows<Named>(env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE"));
-  }
-
-  /* ---------- Webhooks ---------- */
-
-  /** A page of webhooks, newest first, with how their last delivery went and how many failed. */
-  static async webhooks({ size, offset }: Page): Promise<AdminWebhook[]> {
-    return rows<AdminWebhook>(
-      env.DB.prepare(
-        `SELECT w.*,
-           (SELECT status FROM webhook_deliveries d WHERE d.webhook_id = w.id ORDER BY created_at DESC LIMIT 1) AS last_status,
-           (SELECT COUNT(*) FROM webhook_deliveries d WHERE d.webhook_id = w.id AND d.status = 'failed') AS failed
-         FROM webhooks w ORDER BY w.created_at DESC LIMIT ? OFFSET ?`,
-      ).bind(size, offset),
-    );
-  }
-
-  static async webhook(id: string): Promise<WebhookRow | null> {
-    return env.DB.prepare("SELECT * FROM webhooks WHERE id = ?").bind(id).first<WebhookRow>();
-  }
-
-  /** A webhook's last 30 deliveries. */
-  static async deliveries(webhookId: string): Promise<DeliveryRow[]> {
-    return rows<DeliveryRow>(env.DB.prepare("SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC LIMIT 30").bind(webhookId));
-  }
-
-  static async delivery(id: string, webhookId: string): Promise<DeliveryRow | null> {
-    return env.DB.prepare("SELECT * FROM webhook_deliveries WHERE id = ? AND webhook_id = ?").bind(id, webhookId).first<DeliveryRow>();
   }
 
   /* ---------- Updates ---------- */

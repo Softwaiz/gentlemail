@@ -80,6 +80,12 @@ const opens = async (session, mailbox) => {
   return res.status;
 };
 
+const html = async (path, session = ADMIN) => {
+  const res = await request(path, { headers: { Cookie: `kb_session=${session}` } });
+  assert.equal(res.status, 200, path);
+  return res.text();
+};
+
 before(async () => {
   ({ mf, db, request } = await startWorker("", {
     outbound: async (req) => {
@@ -180,6 +186,39 @@ describe("domains", () => {
     assert.deepEqual((await all("SELECT key_id, target_id FROM api_key_grants")).map((g) => `${g.key_id}:${g.target_id}`), ["k2:alpha"]);
     await refused("deleteDomain", ["alpha"]);
   });
+
+  test("turned off, it takes no new mailbox and sends nothing; the others still do", async () => {
+    await db.prepare("UPDATE api_key_grants SET can_send = 1 WHERE key_id = 'k2'").run();
+    const send = async () => {
+      const body = JSON.stringify({ from: "one@alpha.test", to: "someone@elsewhere.test", subject: "Hi", text: "Hi" });
+      const res = await request("/api/v1/send", { method: "POST", headers: { Authorization: "Bearer k2", "Content-Type": "application/json" }, body });
+      return { ok: res.ok, text: await res.text() };
+    };
+    const sent = await send();
+    assert.ok(sent.ok, sent.text);
+    await done("setDomainActive", ["alpha", false]);
+    assert.match((await send()).text, /Sending from alpha\.test is disabled/);
+    await refused("createMailbox", [form({ local: "new", domain: "alpha.test" })]);
+    await refused("createMailbox", [form({ local: "new", domain: "unknown.test" })]);
+    await done("createMailbox", [form({ local: "new", domain: "empty.test" })]);
+    assert.ok(await one("SELECT 1 FROM mailboxes WHERE address = 'new@empty.test'"));
+  });
+
+  test("Admin counts each one's mailboxes, and its page lists its own", async () => {
+    await db.prepare("INSERT INTO mailboxes (id, address, display_name, signature, active, created_at) VALUES ('lone', 'lone@empty.test', 'Lone', '', 1, 0)").run();
+    const list = await html("/admin/domains");
+    assert.match(list, /alpha\.test[^]*?3 mailboxes[^]*?empty\.test[^]*?1 mailbox\b/);
+    const links = (page) => [...new Set([...page.matchAll(/href="\/admin\/mailboxes\/(\w+)"/g)].map((m) => m[1]))].sort();
+    assert.deepEqual(links(await html("/admin/domains/alpha")), ["one", "three", "two"]);
+    assert.deepEqual(links(await html("/admin/domains/empty")), ["lone"]);
+  });
+
+  test("someone's Security page names the domains their assistants were given, and no other", async () => {
+    await db.prepare(grant("assistant", "domain", "alpha")).run();
+    const page = await html("/account/security", MEMBER);
+    assert.match(page, /All of alpha\.test/);
+    assert.ok(!page.includes("empty.test"));
+  });
 });
 
 describe("API keys", () => {
@@ -226,6 +265,19 @@ describe("webhooks", () => {
     received = [];
     await refused("retryDeliveryAction", ["h1", "d-h2"]);
     assert.deepEqual(received, []);
+  });
+
+  test("Admin lists them newest first, with how many deliveries failed; each page shows its own last 30", async () => {
+    await db.batch([
+      db.prepare("UPDATE webhooks SET created_at = created_at + 1 WHERE id = 'h2'"),
+      ...Array.from({ length: 32 }, (_, i) => db.prepare(`INSERT INTO webhook_deliveries (id, webhook_id, event, payload, status, attempts, created_at) VALUES ('n${i}', 'h1', 'event-${i}.', '{}', ?, 1, ${t + 1 + i})`).bind(i ? "success" : "failed")),
+    ]);
+    const list = await html("/admin/api/webhooks");
+    assert.deepEqual([...list.matchAll(/href="\/admin\/webhooks\/(\w+)"/g)].map((m) => m[1]), ["h2", "h1"]);
+    assert.deepEqual([...list.matchAll(/>(\d+)(?:<!-- -->)? failed</g)].map((m) => m[1]), ["1", "2"]);
+    const shown = (page) => [...page.matchAll(/>(event-\d+\.|ping)</g)].map((m) => m[1]);
+    assert.deepEqual(shown(await html("/admin/webhooks/h1")), Array.from({ length: 30 }, (_, i) => `event-${31 - i}.`));
+    assert.deepEqual(shown(await html("/admin/webhooks/h2")), ["ping"]);
   });
 
   test("deleted with its deliveries, and no other", async () => {

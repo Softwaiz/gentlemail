@@ -280,7 +280,8 @@ describe("consent screen", () => {
     const html = await res.text();
     assert.match(html, /calls itself (<!-- -->)?<span[^>]*>“(<!-- -->)?Test assistant(<!-- -->)?”/);
     assert.match(html, /one@alpha\.test/);
-    assert.doesNotMatch(html, /one@beta\.test/);
+    assert.doesNotMatch(html, /beta\.test/);
+    assert.doesNotMatch(html, /domain:d[AB]/, "a whole domain is an admin's to give");
     assert.doesNotMatch(html, /All mailboxes/);
     assert.match(res.headers.get("content-security-policy"), /form-action 'self' http:\/\/127\.0\.0\.1:6666/);
   });
@@ -294,11 +295,13 @@ describe("consent screen", () => {
       assert.doesNotMatch(await consent(other), /role="alert"/, other);
   });
 
-  test("an admin may grant all mailboxes", async () => {
+  test("an admin may grant all mailboxes, or a domain", async () => {
     const { body: client } = await register();
     const res = await request(`/oauth/authorize?${authorizeParams(client, pkce().challenge)}`, { headers: { Cookie: cookie("uAdmin") } });
     const html = await res.text();
     assert.match(html, /All mailboxes/);
+    assert.match(html, /domain:dA/);
+    assert.match(html, /domain:dB/);
     assert.match(html, /one@beta\.test/);
   });
 

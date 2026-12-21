@@ -8,7 +8,6 @@ import type { DnsRecord, SenderStatus } from "@/lib/senders";
 import { type SesAccount, forgetSes, saveSes, saveSesAccount } from "@/lib/ses";
 import { closeUpdateNews, setUpdateCheck } from "@/lib/updates";
 import { newId, now } from "@/lib/util";
-import { newSecret } from "@/lib/webhooks";
 import { SettingMutation } from "../settings/mutation";
 import type { CampaignSettings } from "../settings/query";
 
@@ -22,8 +21,6 @@ import type { CampaignSettings } from "../settings/query";
  * could then call these directly.
  */
 
-type WebhookFields = { name: string; url: string; events: string[]; mailboxId: string | null };
-
 /** Replaces the member list of a mailbox (admins always have access, so they're skipped). */
 function memberStatements(mailboxId: string, userIds: string[]): D1PreparedStatement[] {
   return [
@@ -35,27 +32,6 @@ function memberStatements(mailboxId: string, userIds: string[]): D1PreparedState
 }
 
 export class AdminMutation {
-  /* ---------- Domains ---------- */
-
-  /** Returns the new domain's id. */
-  static async addDomain(name: string): Promise<string> {
-    const id = newId();
-    await env.DB.prepare("INSERT INTO domains (id, name, active, created_at) VALUES (?, ?, 1, ?)").bind(id, name, now()).run();
-    return id;
-  }
-
-  static async setDomainActive(id: string, active: boolean): Promise<void> {
-    await env.DB.prepare("UPDATE domains SET active = ? WHERE id = ?").bind(active ? 1 : 0, id).run();
-  }
-
-  /** With what API keys were given on it. */
-  static async removeDomain(id: string): Promise<void> {
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM domains WHERE id = ?").bind(id),
-      env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'domain' AND target_id = ?").bind(id),
-    ]);
-  }
-
   /* ---------- Mailboxes ---------- */
 
   /** The mailbox and who can use it, or neither. Returns its id; throws (UNIQUE) if the address is taken. */
@@ -114,31 +90,6 @@ export class AdminMutation {
       env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'mailbox' AND target_id = ?").bind(id),
       ...(senderId ? [env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(senderId)] : []),
     ]);
-  }
-
-  /* ---------- Webhooks ---------- */
-
-  /** Returns the new webhook's id. */
-  static async addWebhook(h: WebhookFields): Promise<string> {
-    const id = newId();
-    await env.DB.prepare("INSERT INTO webhooks (id, name, url, secret, mailbox_id, events, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)")
-      .bind(id, h.name, h.url, newSecret(), h.mailboxId, h.events.join(","), now())
-      .run();
-    return id;
-  }
-
-  static async saveWebhook(id: string, h: WebhookFields & { active: boolean }): Promise<void> {
-    await env.DB.prepare("UPDATE webhooks SET name = ?, url = ?, mailbox_id = ?, events = ?, active = ? WHERE id = ?")
-      .bind(h.name, h.url, h.mailboxId, h.events.join(","), h.active ? 1 : 0, id)
-      .run();
-  }
-
-  static async rotateWebhookSecret(id: string): Promise<void> {
-    await env.DB.prepare("UPDATE webhooks SET secret = ? WHERE id = ?").bind(newSecret(), id).run();
-  }
-
-  static async removeWebhook(id: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM webhooks WHERE id = ?").bind(id).run();
   }
 
   /* ---------- Updates ---------- */

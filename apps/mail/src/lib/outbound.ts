@@ -1,6 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { ContactMutation } from "@/data/contacts/mutation";
-import { type Mailbox, type MessageRow, domainOf, getHtmlBody, isDomainActive, parseAddrs } from "./db";
+import { DomainQuery } from "@/data/domains/query";
+import { type Mailbox, type MessageRow, domainOf, getHtmlBody, parseAddrs } from "./db";
 import { blockedAmong } from "./do-not-send";
 import { sendMailboxWithSes } from "./route";
 import type { FallbackReason } from "./send/errors";
@@ -184,7 +185,7 @@ async function sendWithCloudflare(
 export async function sendMail(input: SendInput): Promise<string> {
   const { mailbox, original, mode } = input;
   const recipients = [...input.to, ...input.cc, ...input.bcc];
-  if (!(await isDomainActive(domainOf(mailbox.address)))) {
+  if (!(await DomainQuery.isActive(domainOf(mailbox.address)))) {
     throw new SendError(`Sending from ${domainOf(mailbox.address)} is disabled.`);
   }
   if (!recipients.length) throw new SendError("Add at least one recipient.");

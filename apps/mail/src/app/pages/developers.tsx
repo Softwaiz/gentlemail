@@ -31,6 +31,8 @@ import { EmptyState, NoKeyArt, NoWebhookArt } from "@/app/components/empty-state
 import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";
 import type { Grant, ListGrant } from "@/lib/apikeys";
 import { AdminQuery } from "@/data/admin/query";
+import { DomainQuery } from "@/data/domains/query";
+import { WebhookQuery } from "@/data/webhooks/query";
 import { ApiKeyQuery } from "@/data/api-keys/query";
 import { formatDate } from "@/lib/util";
 import { cn } from "@/lib/utils";
@@ -231,7 +233,7 @@ export async function DevelopersPage(ri: RequestInfo) {
   const asked = new URL(request.url).searchParams.get("page");
 
   const mailboxes = await AdminQuery.mailboxAddresses();
-  const domains = await AdminQuery.domainNames();
+  const domains = await DomainQuery.names();
   const targets: AccessTargets = { domains, mailboxes };
   const names = targetNames(targets);
   const label = (id: string | null) =>
@@ -371,7 +373,7 @@ export async function DevelopersPage(ri: RequestInfo) {
     );
   } else if (tab === "webhooks") {
     const w = pageWindow(counts.webhooks, asked);
-    const hooks = await AdminQuery.webhooks(w);
+    const hooks = await WebhookQuery.list(w);
     // Experiment: no card around the tab. The list sits on the page, each webhook its own card. New webhook is right of
     // the headline from md up, and in a bar pinned to the bottom of the screen on phones.
     const newWebhook = (
@@ -509,10 +511,10 @@ const statusStyle: Record<string, string> = {
 
 export async function WebhookPage(ri: RequestInfo) {
   const { params, ctx } = ri;
-  const hook = await AdminQuery.webhook(params.id);
+  const hook = await WebhookQuery.get(params.id);
   if (!hook) return missing(ri, "webhook");
   const mailboxes = await AdminQuery.mailboxAddresses();
-  const deliveries = await AdminQuery.deliveries(hook.id);
+  const deliveries = await WebhookQuery.deliveries(hook.id);
 
   return (
     <Shell user={ctx.user!} folder="admin">

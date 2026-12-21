@@ -79,8 +79,8 @@ export const checkDevice = serverQuery(
 export const setDeviceActive = serverAction([
   signedIn,
   async (id: string, active: boolean): Promise<ActionResult> => {
-    if (!(await NotificationQuery.device(me().id, String(id)))) return fail(t({ id: "notify.device_missing", message: "That device isn't set up any more." }));
-    await NotificationMutation.setDeviceActive(String(id), active);
+    if (!(await NotificationMutation.setDeviceActive(me().id, String(id), active)))
+      return fail(t({ id: "notify.device_missing", message: "That device isn't set up any more." }));
     return ok(
       active
         ? t({ id: "notify.device_resumed", message: "Notifications are back on for this device." })

@@ -341,6 +341,22 @@ describe("new mail", () => {
     assert.equal((await pushesTo(B1.endpoint)).length, 1);
   });
 
+  test("a device that moved to another account is paused and resumed only by its new owner", async () => {
+    const shared = browser("device-shared");
+    const { id } = await call("registerDevice", [shared.json], S1);
+    assert.equal((await call("registerDevice", [shared.json], S2)).id, id, "the same device, now the other person's");
+    const active = () => db.prepare("SELECT active FROM push_subscriptions WHERE id = ?").bind(id).first("active");
+    const missing = await call("setDeviceActive", [id, false], S1);
+    assert.deepEqual([missing.ok, missing.error, await active()], [false, "That device isn't set up any more.", 1]);
+    assert.equal((await call("setDeviceActive", [id, false], S2)).ok, true);
+    assert.equal(await active(), 0);
+    assert.equal((await call("setDeviceActive", [id, true], S1)).ok, false);
+    assert.equal(await active(), 0);
+    // Pausing twice is still a yes: the device is there.
+    assert.equal((await call("setDeviceActive", [id, false], S2)).ok, true);
+    assert.equal((await call("removeDevice", [id], S2)).ok, true);
+  });
+
   test("a test to all devices reaches one's own that aren't paused", async () => {
     const second = browser("device-u1-second");
     const { id } = await call("registerDevice", [second.json]);

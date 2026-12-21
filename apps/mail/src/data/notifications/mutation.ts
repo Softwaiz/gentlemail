@@ -61,9 +61,13 @@ export class NotificationMutation {
     return (await env.DB.prepare("SELECT id FROM push_subscriptions WHERE endpoint = ?").bind(sub.endpoint).first<{ id: string }>())!.id;
   }
 
-  /** Pauses a device, or turns it back on. The caller has checked whose it is (NotificationQuery.device). */
-  static async setDeviceActive(id: string, active: boolean): Promise<void> {
-    await env.DB.prepare("UPDATE push_subscriptions SET active = ? WHERE id = ?").bind(active ? 1 : 0, id).run();
+  /**
+   * Pauses a device, or turns it back on. False if it isn't this person's: checked in the same statement, since a
+   * browser's subscription moves to whoever turns notifications on there next (addDevice).
+   */
+  static async setDeviceActive(userId: string, id: string, active: boolean): Promise<boolean> {
+    const { meta } = await env.DB.prepare("UPDATE push_subscriptions SET active = ? WHERE id = ? AND user_id = ?").bind(active ? 1 : 0, id, userId).run();
+    return meta.changes > 0;
   }
 
   /** Only this person's own. */

@@ -112,11 +112,12 @@ export const createMailbox = serverAction([
     // SES first: if it refuses, there's no mailbox yet, and the steps are still open to try again.
     const sender: Awaited<ReturnType<typeof senderFor>> = via === "ses" ? await senderFor(address, name) : { added: false };
     if ("error" in sender) return fail(sender.error);
-    // The sender just added to SES goes again when there's no mailbox for it. A mailbox made with it meanwhile (the same
-    // address tried again) keeps it: the row is deleted only if no mailbox has its address, and put back if SES refuses.
+    // The sender just added to SES goes again when nothing uses it: deleted in one statement, without asking SES, so a
+    // mailbox made with it meanwhile (the same address tried again) or a list or campaign that chose it keeps it. The last
+    // sender of a domain GentleMail added to SES stays, for an admin to remove: true when it did.
     const undoSender = async () => {
       const row = sender.added ? await SenderQuery.byEmail(address) : null;
-      if (row && (await SenderMutation.removeUnused(row.id)) && (await releaseSender(row))) await SenderMutation.restore(row);
+      return !!row && !(await SenderMutation.removeUnused(row.id));
     };
     let id: string | null;
     try {
@@ -129,9 +130,11 @@ export const createMailbox = serverAction([
     }
     // Its domain was deleted or turned off meanwhile, or the sender it found was being taken away.
     if (!id) {
-      await undoSender();
+      const kept = await undoSender();
       if (via === "ses" && (await DomainQuery.isActive(domain)) && !(await SenderQuery.byEmail(address)))
         return fail(t({ id: "admin.sender_removed_meanwhile", message: "Its sender was being removed at the same moment. Try again." }));
+      if (kept)
+        return fail(t({ id: "admin.domain_off_sender_kept", message: `That domain is unknown or turned off. Its sender, ${address}, stays in Campaigns → Settings → Senders: remove it there if you don't need it.` }));
       return fail(t({ id: "admin.domain_unknown_turned_off", message: "That domain is unknown or turned off." }));
     }
     // Otherwise no message: the page congratulates.

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { normalizeEmail } from "@/lib/lists";
-import type { DnsRecord, SenderRow, SenderStatus } from "@/lib/senders";
+import type { DnsRecord, SenderStatus } from "@/lib/senders";
 import { newId, now } from "@/lib/util";
 
 /*
@@ -50,28 +50,23 @@ export class SenderMutation {
   }
 
   /**
-   * Deletes a sender nothing uses: false when a mailbox has its address (made meanwhile with it) or a list or campaign
-   * chose it, which keeps it. The mailbox that sends through SES is only created while its sender is here
-   * (MailboxMutation.add), so one of the two always wins.
+   * Deletes a sender nothing uses and that SES doesn't need to hear about: false, keeping it, when a mailbox has its
+   * address (made meanwhile with it), a list or campaign chose it, or it's the last sender of a domain GentleMail added to
+   * SES. That one needs releaseSender (app/actions/add-sender.ts) first, which asks SES and so leaves time for a mailbox
+   * to be made on the domain meanwhile: an admin removes it, in Campaigns → Settings → Senders. The mailbox that sends
+   * through SES is only created while its sender is here (MailboxMutation.add), so one of the two always wins.
    */
   static async removeUnused(id: string): Promise<boolean> {
     const r = await env.DB.prepare(
       `DELETE FROM senders WHERE id = ?
          AND NOT EXISTS (SELECT 1 FROM mailboxes WHERE address = senders.email)
          AND NOT EXISTS (SELECT 1 FROM lists WHERE sender_id = senders.id)
-         AND NOT EXISTS (SELECT 1 FROM campaigns WHERE sender_id = senders.id)`,
+         AND NOT EXISTS (SELECT 1 FROM campaigns WHERE sender_id = senders.id)
+         AND (identity_created = 0 OR EXISTS (SELECT 1 FROM senders o WHERE o.domain = senders.domain AND o.id != senders.id))`,
     )
       .bind(id)
       .run();
     return r.meta.changes > 0;
   }
 
-  /** Puts back a sender deleted by removeUnused, as it was, when SES then refused to let it go. */
-  static async restore(row: SenderRow): Promise<void> {
-    await env.DB.prepare(
-      "INSERT OR IGNORE INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, for_mailbox, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-      .bind(row.id, row.email, row.name, row.domain, row.status, row.dns, row.checked_at, row.identity_created, row.for_mailbox ?? 0, row.created_at, row.updated_at)
-      .run();
-  }
 }

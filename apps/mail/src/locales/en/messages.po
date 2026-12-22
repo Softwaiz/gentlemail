@@ -213,7 +213,7 @@ msgstr "{0} a day · {1} a second"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: text(form, "name")
-#: src/app/actions/admin.ts:277
+#: src/app/actions/admin.ts:280
 msgid "admin.user_added"
 msgstr "{0} added."
 
@@ -225,7 +225,7 @@ msgstr "{0} already has {CONTACT_EMAILS_MAX} addresses, the most a contact holds
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/actions/admin.ts:251
+#: src/app/actions/admin.ts:254
 msgid "admin.mailbox_sender_deleted"
 msgstr "{0} and its sender deleted."
 
@@ -237,7 +237,7 @@ msgstr "{0} checks the signature and refuses events older than five minutes. Ans
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/actions/admin.ts:252
+#: src/app/actions/admin.ts:255
 msgid "admin.mailbox_deleted"
 msgstr "{0} deleted."
 
@@ -308,13 +308,13 @@ msgstr "{0} MB"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/actions/admin.ts:186
+#: src/app/actions/admin.ts:189
 msgid "route.saved_ses"
 msgstr "{0} now sends through Amazon SES."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/actions/admin.ts:184
+#: src/app/actions/admin.ts:187
 msgid "route.saved_cloudflare"
 msgstr "{0} now sends through Cloudflare."
 
@@ -390,7 +390,7 @@ msgstr "{address} added to {0}."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:108
-#: src/app/actions/admin.ts:127
+#: src/app/actions/admin.ts:128
 #: src/app/components/mailboxes/new.tsx:21
 msgid "admin.mailbox_exists"
 msgstr "{address} already exists."
@@ -711,7 +711,7 @@ msgid "keys.access"
 msgstr "Access to"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:222
+#: src/app/actions/admin.ts:225
 msgid "admin.access_updated"
 msgstr "Access updated."
 
@@ -1819,7 +1819,7 @@ msgstr "Choose at least one person."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:110
-#: src/app/actions/admin.ts:170
+#: src/app/actions/admin.ts:173
 msgid "route.pick"
 msgstr "Choose Cloudflare or Amazon SES."
 
@@ -1856,7 +1856,7 @@ msgid "campaigns.problem_sender"
 msgstr "Choose who it's from: a sender verified in Amazon SES."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:233
+#: src/app/actions/admin.ts:236
 msgid "admin.contacts_choose"
 msgstr "Choose who sees this mailbox's contacts."
 
@@ -2424,7 +2424,7 @@ msgid "domains.deliver_every_address_app"
 msgstr "Deliver every address to this app"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:415
+#: src/app/actions/admin.ts:418
 msgid "admin.delivered"
 msgstr "Delivered."
 
@@ -2773,8 +2773,8 @@ msgid "contacts.name_or_address"
 msgstr "Enter a name or an address."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:265
-#: src/app/actions/admin.ts:290
+#: src/app/actions/admin.ts:268
+#: src/app/actions/admin.ts:293
 msgid "admin.enter_name"
 msgstr "Enter a name."
 
@@ -2790,8 +2790,8 @@ msgid "lists.enter_email"
 msgstr "Enter a valid email address."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:266
-#: src/app/actions/admin.ts:291
+#: src/app/actions/admin.ts:269
+#: src/app/actions/admin.ts:294
 msgid "admin.enter_valid_login_email"
 msgstr "Enter a valid login email."
 
@@ -3236,7 +3236,7 @@ msgid "campaigns.enter_name"
 msgstr "Give the campaign a name, such as December newsletter."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:331
+#: src/app/actions/admin.ts:334
 msgid "admin.give_key_name_such"
 msgstr "Give the key a name, such as the program that uses it."
 
@@ -3247,7 +3247,7 @@ msgid "lists.enter_name"
 msgstr "Give the list a name, such as Product updates."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:370
+#: src/app/actions/admin.ts:373
 msgid "admin.give_webhook_name"
 msgstr "Give the webhook a name."
 
@@ -3624,7 +3624,7 @@ msgid "campaigns.stopped_sender"
 msgstr "Its sender is no longer verified. Resume once it is."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:134
+#: src/app/actions/admin.ts:135
 msgid "admin.sender_removed_meanwhile"
 msgstr "Its sender was being removed at the same moment. Try again."
 
@@ -3650,17 +3650,17 @@ msgid "dock.kept"
 msgstr "Kept in Drafts"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:349
+#: src/app/actions/admin.ts:352
 msgid "admin.key_access_updated_applies"
 msgstr "Key access updated. It applies from the next request."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:336
+#: src/app/actions/admin.ts:339
 msgid "admin.key_created"
 msgstr "Key created."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:357
+#: src/app/actions/admin.ts:360
 msgid "admin.key_revoked_programs_using"
 msgstr "Key revoked. Programs using it are refused from now on."
 
@@ -3957,7 +3957,7 @@ msgid "errors.mailbox_title"
 msgstr "Mailbox not found"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:158
+#: src/app/actions/admin.ts:161
 msgid "admin.mailbox_saved"
 msgstr "Mailbox saved."
 
@@ -4378,7 +4378,7 @@ msgid "mfa.new_codes"
 msgstr "New recovery codes"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:423
+#: src/app/actions/admin.ts:426
 msgid "admin.new_secret_generated_update"
 msgstr "New secret generated. Update your receiver."
 
@@ -4800,7 +4800,7 @@ msgid "campaigns.unknown_hint"
 msgstr "Not sure it went: sending was interrupted between handing the email to Amazon SES and recording it. They are never sent it again, so nobody gets it twice."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:210
+#: src/app/actions/admin.ts:213
 #: src/app/actions/senders.ts:62
 msgid "senders.checked_pending"
 msgstr "Not verified yet. DNS changes can take a while; check again later."
@@ -5404,13 +5404,13 @@ msgid "admin.pick_domain"
 msgstr "Pick a domain."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:382
-#: src/app/actions/admin.ts:394
+#: src/app/actions/admin.ts:385
+#: src/app/actions/admin.ts:397
 msgid "admin.pick_mailbox"
 msgstr "Pick a mailbox."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:372
+#: src/app/actions/admin.ts:375
 msgid "admin.pick_least_one_event"
 msgstr "Pick at least one event."
 
@@ -6156,7 +6156,7 @@ msgid "list_page.language_saved"
 msgstr "Saved. Emails you still get come in this language."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:235
+#: src/app/actions/admin.ts:238
 msgid "admin.contacts_saved"
 msgstr "Saved. It applies right away."
 
@@ -6421,7 +6421,7 @@ msgid "senders.created_verified"
 msgstr "Sender added. Its domain is already verified in SES."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:187
+#: src/app/actions/admin.ts:190
 msgid "route.saved_pending"
 msgstr "Sender added. Now add its DNS records."
 
@@ -6863,12 +6863,12 @@ msgid "campaigns.stat_skipped"
 msgstr "Skipped"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:268
+#: src/app/actions/admin.ts:271
 msgid "admin.someone_already_signs_email"
 msgstr "Someone already signs in with that email."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:308
+#: src/app/actions/admin.ts:311
 msgid "admin.someone_else_already_signs"
 msgstr "Someone else already signs in with that email."
 
@@ -7010,7 +7010,7 @@ msgid "csv.steps"
 msgstr "Steps"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:415
+#: src/app/actions/admin.ts:418
 msgid "admin.still_failing_retried_automatically"
 msgstr "Still failing. It's retried automatically."
 
@@ -7138,12 +7138,12 @@ msgid "senders.test_sent"
 msgstr "Test email sent to {to}."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:405
+#: src/app/actions/admin.ts:408
 msgid "admin.test_event_delivered"
 msgstr "Test event delivered."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:405
+#: src/app/actions/admin.ts:408
 msgid "admin.test_event_failed_see"
 msgstr "Test event failed. See the delivery log."
 
@@ -7207,9 +7207,14 @@ msgstr "That doesn't look like a domain name, for example acme.com."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:105
-#: src/app/actions/admin.ts:135
+#: src/app/actions/admin.ts:138
 msgid "admin.domain_unknown_turned_off"
 msgstr "That domain is unknown or turned off."
+
+#. js-lingui-explicit-id
+#: src/app/actions/admin.ts:137
+msgid "admin.domain_off_sender_kept"
+msgstr "That domain is unknown or turned off. Its sender, {address}, stays in Campaigns → Settings → Senders: remove it there if you don't need it."
 
 #. js-lingui-explicit-id
 #: src/app/http.ts:20
@@ -7426,7 +7431,7 @@ msgid "ses.change_keys_hint"
 msgstr "The new keys are checked with SES before they replace the saved ones."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:292
+#: src/app/actions/admin.ts:295
 msgid "admin.new_password_needs_least"
 msgstr "The new password needs at least 10 characters."
 
@@ -7461,7 +7466,7 @@ msgid "drafts.keep_theirs"
 msgstr "The other one"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:267
+#: src/app/actions/admin.ts:270
 msgid "admin.password_needs_least_10"
 msgstr "The password needs at least 10 characters."
 
@@ -7511,7 +7516,7 @@ msgid "first.step_write_hint"
 msgstr "The subject, the message, and a button if you want one."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:371
+#: src/app/actions/admin.ts:374
 msgid "admin.url_must_start_https"
 msgstr "The URL must start with https://."
 
@@ -7709,7 +7714,7 @@ msgid "csv.too_big"
 msgstr "This CSV is too big: at most 10,000 rows and 5 MiB. Split it into several files."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:414
+#: src/app/actions/admin.ts:417
 msgid "admin.delivery_no_longer_exists"
 msgstr "This delivery no longer exists."
 
@@ -7792,7 +7797,7 @@ msgid "senders.whole_domain"
 msgstr "This is a whole domain. A subdomain such as news.example.com keeps complaints about campaigns away from your mailboxes' domain."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:344
+#: src/app/actions/admin.ts:347
 msgid "admin.key_no_longer_exists"
 msgstr "This key no longer exists or was revoked."
 
@@ -7858,12 +7863,12 @@ msgid "errors.mailbox_off"
 msgstr "This mailbox is turned off, so it can't send."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:147
-#: src/app/actions/admin.ts:172
-#: src/app/actions/admin.ts:198
-#: src/app/actions/admin.ts:220
-#: src/app/actions/admin.ts:232
-#: src/app/actions/admin.ts:243
+#: src/app/actions/admin.ts:150
+#: src/app/actions/admin.ts:175
+#: src/app/actions/admin.ts:201
+#: src/app/actions/admin.ts:223
+#: src/app/actions/admin.ts:235
+#: src/app/actions/admin.ts:246
 msgid "admin.mailbox_no_longer_exists"
 msgstr "This mailbox no longer exists."
 
@@ -7943,7 +7948,7 @@ msgid "errors.signature_long"
 msgstr "This signature is too long."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:286
+#: src/app/actions/admin.ts:289
 msgid "admin.user_no_longer_exists"
 msgstr "This user no longer exists."
 
@@ -7958,17 +7963,17 @@ msgid "errors.webhook_body"
 msgstr "This webhook doesn't exist. It may have been deleted, or the link is wrong."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:404
+#: src/app/actions/admin.ts:407
 msgid "admin.webhook_no_longer_exists"
 msgstr "This webhook no longer exists."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:347
+#: src/app/actions/admin.ts:350
 msgid "admin.tick_read_organize_send_2"
 msgstr "Tick at least one box, on a mailbox or on a list, or revoke the key instead."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:333
+#: src/app/actions/admin.ts:336
 msgid "admin.tick_read_organize_send"
 msgstr "Tick at least one box, on a mailbox or on a list."
 
@@ -8017,7 +8022,7 @@ msgstr "To {people}, a few at a time."
 
 #. js-lingui-explicit-id
 #: src/app/actions/admin.ts:86
-#: src/app/actions/admin.ts:201
+#: src/app/actions/admin.ts:204
 msgid "route.needs_ses"
 msgstr "To send through Amazon SES, connect your SES account first."
 
@@ -8190,7 +8195,7 @@ msgid "lists.field_key_needed"
 msgstr "Type a variable for this field, such as company: its name has no letters a variable can use."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:244
+#: src/app/actions/admin.ts:247
 msgid "admin.type_exact_address_confirm"
 msgstr "Type the exact address to confirm."
 
@@ -8355,12 +8360,12 @@ msgid "mfa.reset_self"
 msgstr "Use your own Security page to change your two-step verification."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:321
+#: src/app/actions/admin.ts:324
 msgid "admin.user_removed_their_mailboxes"
 msgstr "User removed. Their mailboxes and mail are kept."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:312
+#: src/app/actions/admin.ts:315
 msgid "admin.user_saved"
 msgstr "User saved."
 
@@ -8411,7 +8416,7 @@ msgid "senders.status_verified"
 msgstr "Verified"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:209
+#: src/app/actions/admin.ts:212
 msgid "route.checked_verified"
 msgstr "Verified: Amazon SES can send for this domain."
 
@@ -8473,12 +8478,12 @@ msgid "list_page.check_inbox_body"
 msgstr "We sent you a link to confirm your subscription to {0}. It works for 7 days. Nothing there? Look in your spam folder."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:384
+#: src/app/actions/admin.ts:387
 msgid "admin.webhook_added_copy_signing"
 msgstr "Webhook added. Copy the signing secret into your receiver."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:431
+#: src/app/actions/admin.ts:434
 msgid "admin.webhook_deleted"
 msgstr "Webhook deleted."
 
@@ -8488,7 +8493,7 @@ msgid "errors.webhook_title"
 msgstr "Webhook not found"
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:396
+#: src/app/actions/admin.ts:399
 msgid "admin.webhook_saved"
 msgstr "Webhook saved."
 
@@ -8717,7 +8722,7 @@ msgid "oauth.nothing"
 msgstr "You can't open any mailbox yet, so there is nothing to share. Ask an admin."
 
 #. js-lingui-explicit-id
-#: src/app/actions/admin.ts:319
+#: src/app/actions/admin.ts:322
 msgid "admin.cant_remove_yourself"
 msgstr "You can't remove yourself."
 

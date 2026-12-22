@@ -428,14 +428,22 @@ describe("creating and deleting a mailbox", () => {
     assert.equal((await call("admin", "createMailbox", [form({ local: "late", domain: "alpha.test", send_via: "ses" })])).ok, true);
   });
 
-  test("a refused creation puts its sender back when SES won't let the domain go", async () => {
+  test("a refused creation leaves its domain in SES, and keeps the sender, when that's the domain's last", async () => {
+    // Taking the domain out of SES takes a while, and the same mailbox tried again meanwhile would rely on it: left to an admin.
     await db.prepare("DELETE FROM senders").run();
-    refuseDelete = true;
     const r = await offDuring("kept");
     assert.equal(r.ok, false);
-    assert.ok(asked.includes("DELETE /v2/email/identities/alpha.test"));
+    assert.match(r.error ?? "", /kept@alpha\.test, stays in Campaigns → Settings → Senders/);
+    assert.ok(!asked.some((a) => a.startsWith("DELETE")), "SES is asked to delete nothing");
     const row = await db.prepare("SELECT identity_created FROM senders WHERE email = 'kept@alpha.test'").first();
-    assert.equal(row?.identity_created, 1, "still known, so it can be removed from SES later");
+    assert.equal(row?.identity_created, 1, "still known, so it's removed from SES with it later");
+    // Another sender on the domain: this one can go at once, without SES.
+    await db.prepare("INSERT INTO senders (id, email, name, domain, status, dns, identity_created, created_at, updated_at) VALUES ('s1', 'ses@alpha.test', '', 'alpha.test', 'verified', '[]', 1, 1, 1)").run();
+    asked = [];
+    const again = await offDuring("gone");
+    assert.match(again.error ?? "", /^That domain is unknown or turned off\.$/);
+    assert.equal(await senderOf("gone@alpha.test"), null);
+    assert.ok(!asked.some((a) => a.startsWith("DELETE")));
   });
 
   test("the last sender goes with its domain in SES; without the tick, it stays", async () => {

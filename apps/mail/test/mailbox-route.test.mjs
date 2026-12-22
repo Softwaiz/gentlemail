@@ -394,6 +394,25 @@ describe("creating and deleting a mailbox", () => {
     await db.prepare("DELETE FROM mailboxes WHERE id = 'retry'").run();
   });
 
+  test("a refused creation keeps a sender that a list or a campaign chose meanwhile", async () => {
+    await db.batch([
+      db.prepare("INSERT INTO lists (id, name, created_at, updated_at) VALUES ('pick', 'Pick', 1, 1)"),
+      db.prepare("INSERT INTO campaigns (id, number, name, created_at, updated_at) VALUES ('pick', 9001, 'Pick', 1, 1)"),
+      // Chosen in Campaigns as soon as it's saved: nothing asks SES after that, so a trigger stands in for the admin.
+      db.prepare("CREATE TRIGGER sender_picked AFTER INSERT ON senders BEGIN UPDATE lists SET sender_id = NEW.id WHERE id = 'pick' AND NEW.email = 'listed@alpha.test'; UPDATE campaigns SET sender_id = NEW.id WHERE id = 'pick' AND NEW.email = 'chosen@alpha.test'; END"),
+    ]);
+    try {
+      for (const [local, table] of [["listed", "lists"], ["chosen", "campaigns"]]) {
+        assert.equal((await offDuring(local)).ok, false);
+        const sender = await senderOf(`${local}@alpha.test`);
+        assert.ok(sender, `the sender ${table} chose is kept`);
+        assert.equal((await db.prepare(`SELECT sender_id FROM ${table} WHERE id = 'pick'`).first()).sender_id, sender.id);
+      }
+    } finally {
+      await db.batch(["DROP TRIGGER sender_picked", "DELETE FROM lists WHERE id = 'pick'", "DELETE FROM campaigns WHERE id = 'pick'"].map((q) => db.prepare(q)));
+    }
+  });
+
   test("a mailbox that sends through SES isn't made once its sender is gone", async () => {
     // Its sender is deleted between being saved and the mailbox being saved (another admin removing it in Campaigns →
     // Senders): nothing is asked of SES in between, so a trigger stands in for them.

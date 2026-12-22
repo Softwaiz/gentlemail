@@ -50,11 +50,19 @@ export class SenderMutation {
   }
 
   /**
-   * Deletes a sender no mailbox has its address: false when one does, made meanwhile with it, which keeps it. The mailbox
-   * that sends through SES is only created while its sender is here (MailboxMutation.add), so one of the two always wins.
+   * Deletes a sender nothing uses: false when a mailbox has its address (made meanwhile with it) or a list or campaign
+   * chose it, which keeps it. The mailbox that sends through SES is only created while its sender is here
+   * (MailboxMutation.add), so one of the two always wins.
    */
   static async removeUnused(id: string): Promise<boolean> {
-    const r = await env.DB.prepare("DELETE FROM senders WHERE id = ? AND NOT EXISTS (SELECT 1 FROM mailboxes WHERE address = senders.email)").bind(id).run();
+    const r = await env.DB.prepare(
+      `DELETE FROM senders WHERE id = ?
+         AND NOT EXISTS (SELECT 1 FROM mailboxes WHERE address = senders.email)
+         AND NOT EXISTS (SELECT 1 FROM lists WHERE sender_id = senders.id)
+         AND NOT EXISTS (SELECT 1 FROM campaigns WHERE sender_id = senders.id)`,
+    )
+      .bind(id)
+      .run();
     return r.meta.changes > 0;
   }
 

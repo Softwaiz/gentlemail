@@ -150,6 +150,14 @@ describe("who sees a mailbox's contacts", () => {
     assert.deepEqual(await all("SELECT * FROM contact_viewers"), []);
   });
 
+  test("choosing who sees one mailbox's contacts leaves another mailbox's choice alone", async () => {
+    await done("ada", "setMailboxContacts", [form({ id: "sales", contacts_for: "people", viewers: ["omar"] })], "admin");
+    await done("ada", "setMailboxContacts", [form({ id: "noreply", contacts_for: "people", viewers: ["omar"] })], "admin");
+    await done("ada", "setMailboxContacts", [form({ id: "noreply", contacts_for: "members" })], "admin");
+    assert.deepEqual(await all("SELECT mailbox_id, user_id FROM contact_viewers"), [{ mailbox_id: "sales", user_id: "omar" }]);
+    assert.deepEqual(await all("SELECT id, contacts_for FROM mailboxes WHERE id IN ('noreply', 'sales') ORDER BY id"), [{ id: "noreply", contacts_for: "members" }, { id: "sales", contacts_for: "people" }]);
+  });
+
   test("seeing a contact doesn't let someone change it, or open the mailbox", async () => {
     await done("ada", "setMailboxContacts", [form({ id: "noreply", contacts_for: "everyone" })], "admin");
     await refused("omar", "addContactAddress", [await idOf("Claire Élan"), "omar@evil.test"]);

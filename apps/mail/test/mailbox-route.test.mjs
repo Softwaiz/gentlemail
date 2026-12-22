@@ -707,6 +707,21 @@ describe("each mailbox on its own", () => {
     assert.equal((await rules()).length, 1);
   });
 
+  test("arriving mail follows its mailbox's rules: an address's own before its domain's, and never another mailbox's", async () => {
+    await db.prepare("DELETE FROM sender_rules").run();
+    for (const [id, mailbox, sender, kind] of [["d1", "ses", "@bad.test", "block"], ["d2", "ses", "friend@bad.test", "allow"], ["d3", "cf", "@good.test", "block"]])
+      await db.prepare("INSERT INTO sender_rules (id, mailbox_id, sender, kind, created_at) VALUES (?, ?, ?, ?, 1)").bind(id, mailbox, sender, kind).run();
+    const deliver = async (from) => {
+      const raw = [`From: <${from}>`, "To: ses@alpha.test", `Subject: From ${from}`, `Message-ID: <${from.replace("@", ".")}@example.com>`, `Date: ${new Date().toUTCString()}`, "Content-Type: text/plain", "", "Hi"].join("\r\n");
+      const res = await request(`/cdn-cgi/local/email?from=${encodeURIComponent(from)}&to=ses@alpha.test`, { method: "POST", body: raw });
+      assert.ok(res.status < 300, String(res.status));
+      return (await db.prepare("SELECT folder FROM messages WHERE mailbox_id = 'ses' AND subject = ?").bind(`From ${from}`).first())?.folder;
+    };
+    assert.equal(await deliver("friend@bad.test"), "inbox", "trusted by address, though its domain is blocked");
+    assert.equal(await deliver("other@bad.test"), "spam");
+    assert.equal(await deliver("someone@good.test"), "inbox", "blocked in another mailbox only");
+  });
+
   test("renaming a mailbox from its settings changes that one only, and only for someone who can open it", async () => {
     const before = await names();
     const save = (mailbox_id, display_name, session = MEMBER) => settings("saveMailboxSettings", [form({ mailbox_id, display_name })], session);
@@ -727,6 +742,18 @@ describe("each mailbox on its own", () => {
     await db.prepare("UPDATE api_key_grants SET can_send = 0 WHERE key_id = 'k1' AND target_id = 'cf'").run();
     assert.equal((await send({ from: "cf@alpha.test" })).status, 403);
     await db.prepare("UPDATE api_key_grants SET can_send = 1 WHERE key_id = 'k1' AND target_id = 'cf'").run();
+  });
+
+  test("a member is offered only the mailboxes they can open: in the switcher, on Notifications, and from the home page", async () => {
+    // cf has members too, just not this one.
+    await db.prepare("INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) VALUES ('cf', 'u1')").run();
+    const inbox = await text("/mb/ses/inbox");
+    assert.ok(inbox.includes("ses@alpha.test") && !inbox.includes("cf@alpha.test"), "the switcher");
+    const notifications = await text("/account/notifications");
+    assert.ok(notifications.includes("ses@alpha.test") && !notifications.includes("cf@alpha.test"), "Notifications");
+    const home = await request("/", { headers: { Cookie: `kb_session=${MEMBER}` }, redirect: "manual" });
+    assert.equal(home.headers.get("location"), "/mb/ses/inbox");
+    await db.prepare("DELETE FROM mailbox_members WHERE mailbox_id = 'cf' AND user_id = 'u1'").run();
   });
 
   test("Notifications offers an admin every mailbox, telling them only about their own until they choose", async () => {

@@ -15,8 +15,8 @@ import { SenderQuery } from "../senders/query";
  * each sends. Writes are in mutation.ts. Its messages are another area. Receiving and sending mail are pieces of work of
  * their own (lib/inbound.ts, lib/route.ts); deciding what's spam is in lib/spam.ts.
  *
- * Who may open a mailbox is written once, here (openableBy): an admin opens every one, anyone else those they're a
- * member of. The methods that end in For take the person and apply it in their SQL, and so do other areas' reads.
+ * Who may open a mailbox is written once, here (canOpen and openableBy, below). The methods that end in For take the
+ * person and apply it in their SQL, and so do other areas' reads.
  *
  * Nothing else here checks access: callers do, before calling. So never add "use server" to this file: browsers could
  * then call these directly.
@@ -25,14 +25,25 @@ import { SenderQuery } from "../senders/query";
 export type MailboxListItem = Mailbox & { total: number; member_names: string | null; ses_ready: number | null };
 export type MailboxUser = { id: string; name: string; email: string; role: string; member: number };
 
-/**
- * The mailboxes a person can open, for `column IN (…)`: every one for an admin, otherwise those they're a member of.
- * The only place this rule is written: every read of what one person may open, here and in other areas (contacts),
- * goes through it.
+/*
+ * Who may open a mailbox: an admin opens every one, anyone else those they're a member of. The only place this rule is
+ * written, in two shapes that read only what they need: canOpen for one mailbox (a single membership looked up) and
+ * openableBy for lists (the person's memberships). Every read of what one person may open, here and in other areas
+ * (contacts), goes through one of them.
  */
+const opensEvery = (user: Pick<User, "role">) => user.role === "admin";
+const MEMBERSHIPS = "SELECT mailbox_id FROM mailbox_members WHERE user_id = ?";
+
+/** SQL condition: this person can open mailbox `column` (a column or a bind). */
+export function canOpen(user: Pick<User, "id" | "role">, column: string): { sql: string; binds: string[] } {
+  if (opensEvery(user)) return { sql: "1 = 1", binds: [] };
+  return { sql: `EXISTS (${MEMBERSHIPS} AND mailbox_id = ${column})`, binds: [user.id] };
+}
+
+/** The mailboxes a person can open, for `column IN (…)`. */
 export function openableBy(user: Pick<User, "id" | "role">): Mailboxes {
-  if (user.role === "admin") return { sql: "SELECT id FROM mailboxes", binds: [] };
-  return { sql: "SELECT mailbox_id FROM mailbox_members WHERE user_id = ?", binds: [user.id] };
+  if (opensEvery(user)) return { sql: "SELECT id FROM mailboxes", binds: [] };
+  return { sql: MEMBERSHIPS, binds: [user.id] };
 }
 
 /** The mailboxes a person can open, `columns` of `m`, by address. */
@@ -55,8 +66,8 @@ export class MailboxQuery {
 
   /** The mailbox, if this person may open it. */
   static async getFor(user: User, mailboxId: string): Promise<Mailbox | null> {
-    const open = openableBy(user);
-    return env.DB.prepare(`SELECT m.* FROM mailboxes m WHERE m.id = ? AND m.id IN (${open.sql})`)
+    const open = canOpen(user, "m.id");
+    return env.DB.prepare(`SELECT m.* FROM mailboxes m WHERE m.id = ? AND ${open.sql}`)
       .bind(mailboxId, ...open.binds)
       .first<Mailbox>();
   }

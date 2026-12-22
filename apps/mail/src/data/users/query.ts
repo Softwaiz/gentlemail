@@ -21,6 +21,18 @@ export class UserQuery {
     return env.DB.prepare("SELECT id, name, role FROM users WHERE id = ?").bind(id).first<Pick<UserRow, "id" | "name" | "role">>();
   }
 
+  /** How many people there are: none yet means the first admin is still to be made (/setup). */
+  static async count(): Promise<number> {
+    return (await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())?.n ?? 0;
+  }
+
+  /** What signing in checks: the password's hash, and whether a second step follows. */
+  static async credentials(email: string): Promise<{ id: string; password_hash: string; mfa_enabled_at: number | null } | null> {
+    return env.DB.prepare("SELECT id, password_hash, mfa_enabled_at FROM users WHERE email = ?")
+      .bind(email)
+      .first<{ id: string; password_hash: string; mfa_enabled_at: number | null }>();
+  }
+
   static async emailTaken(email: string): Promise<boolean> {
     return exists(env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email));
   }

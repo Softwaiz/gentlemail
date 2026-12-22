@@ -51,12 +51,11 @@ export async function requireContact(ri: RequestInfo) {
   if (contact?.mailbox_id !== ri.params.mailboxId) return showError(ri, "contact", ri.params.mailboxId);
 }
 
-/** Admin pages for one record (/admin/domains/:id, …). */
+/** Pages for one record (/admin/domains/:id, …): `exists` is its area's (DomainQuery.exists, …). */
 export const requireRecord =
-  (table: "domains" | "mailboxes" | "webhooks" | "lists" | "campaigns", kind: "domain" | "mailbox" | "webhook" | "list" | "campaign") => async (ri: RequestInfo) => {
+  (exists: (id: string) => Promise<boolean>, kind: "domain" | "mailbox" | "webhook" | "list" | "campaign") => async (ri: RequestInfo) => {
     if (ri.isAction) return; // the page handles a record that the action just deleted
-    const found = await env.DB.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).bind(ri.params.id).first();
-    if (!found) return showError(ri, kind);
+    if (!(await exists(ri.params.id))) return showError(ri, kind);
   };
 
 /** Last route: anything that matched nothing else. */

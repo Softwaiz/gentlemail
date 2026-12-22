@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { DeliveryRow, WebhookRow } from "@/lib/webhooks";
-import { rows } from "../rows";
+import { exists, rows } from "../rows";
 
 /*
  * Webhooks, and the log of what was sent to each. Writes are in mutation.ts. Choosing who hears about an event,
@@ -24,6 +24,10 @@ export class WebhookQuery {
          FROM webhooks w ORDER BY w.created_at DESC LIMIT ? OFFSET ?`,
       ).bind(size, offset),
     );
+  }
+
+  static async exists(id: string): Promise<boolean> {
+    return exists(env.DB.prepare("SELECT 1 FROM webhooks WHERE id = ?").bind(id));
   }
 
   static async get(id: string): Promise<WebhookRow | null> {

@@ -9,6 +9,8 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
 
+/** Never a code: neither six digits nor a recovery code's ten letters and digits, so it can't match by chance. */
+const WRONG_CODE = "not-a-code";
 const ADA = "session-users-ada", ADA_PHONE = "session-users-ada-phone", MIA = "session-users-mia", NOE = "session-users-noe";
 const t = Date.now();
 let mf, db, request;
@@ -232,6 +234,87 @@ describe("API keys and assistants", () => {
     await refused(disconnect, ["mia-app"], MIA);
     await done(disconnect, ["noe-app"], ADA);
     assert.deepEqual(await alive(), { ...EVERYONE, assistants: "ada", codes: "ada" });
+  });
+});
+
+describe("signing in", () => {
+  const withPassword = (id, password) => done("admin#updateUserAction", [form({ id, name: id, email: `${id}@alpha.test`, role: "member", password })], ADA);
+  const sessions = async (id) => (await one("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", id)).n;
+  const open = async (path, cookie) => {
+    const res = await request(path, { headers: cookie ? { Cookie: cookie } : {} });
+    return { status: res.status, location: res.headers.get("location"), html: await res.text() };
+  };
+
+  test("with nobody yet, the sign-in page sends to /setup; once someone exists, it's the sign-in page", async () => {
+    await db.prepare("DELETE FROM users").run();
+    assert.deepEqual(await open("/login").then((r) => [r.status, r.location]), [303, "/setup"]);
+    await db.prepare(user("ada", "admin")).run();
+    assert.equal((await open("/login")).status, 200);
+  });
+
+  test("by email, in any case, with the right password; an unknown email or a wrong password signs nobody in", async () => {
+    await withPassword("mia", "mia-password-1");
+    const before = await sessions("mia");
+    for (const [email, password] of [["nobody@alpha.test", "mia-password-1"], ["mia@alpha.test", "wrong-password"], ["mia@alpha.test", ""]]) {
+      const res = await post("/login", { email, password, next: "/" });
+      assert.equal(res.status, 401, `${email} / ${password}`);
+      assert.equal(res.headers.get("set-cookie"), null);
+    }
+    assert.equal(await sessions("mia"), before);
+    assert.equal(await signsIn("MIA@Alpha.test", "mia-password-1"), true);
+    assert.equal(await sessions("mia"), before + 1);
+  });
+
+  test("with two-step on: no session until the code is right; each wrong code counts, and the fifth ends the sign-in", async () => {
+    // A new password signs Mia out, so two-step is set up first, from her session.
+    const { secret } = await setUpMfa(MIA);
+    await withPassword("mia", "mia-password-1");
+    await forgetLastCode("mia");
+    await db.prepare("DELETE FROM login_challenges").run();
+    const begin = async () => {
+      const res = await post("/login", { email: "mia@alpha.test", password: "mia-password-1", next: "/" });
+      assert.deepEqual([res.status, res.headers.get("location")], [303, "/login/verify"]);
+      return res.headers.get("set-cookie").split(";")[0];
+    };
+    const verify = (cookie, code) =>
+      request("/login/verify", { method: "POST", headers: { Origin: BASE, Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code }).toString() });
+    const attempts = async () => (await one("SELECT attempts FROM login_challenges WHERE user_id = 'mia'"))?.attempts;
+    const before = await sessions("mia");
+
+    let cookie = await begin();
+    assert.equal((await open("/login/verify", cookie)).status, 200);
+    for (let n = 1; n <= 4; n++) {
+      const res = await verify(cookie, WRONG_CODE);
+      assert.equal(res.status, 401);
+      assert.match(await res.text(), new RegExp(`${5 - n} tr(y|ies) left`));
+      assert.equal(await attempts(), n);
+    }
+    const last = await verify(cookie, WRONG_CODE);
+    await last.text();
+    assert.deepEqual([last.status, last.headers.get("location")], [303, "/login?err=too_many_codes"]);
+    assert.equal(await attempts(), undefined, "the sign-in is over");
+    assert.equal(await sessions("mia"), before);
+
+    // A new sign-in starts again from five, and the right code signs in.
+    cookie = await begin();
+    assert.equal(await attempts(), 0);
+    const ok = await verify(cookie, totp(secret));
+    await ok.text();
+    assert.equal(ok.status, 303);
+    assert.equal(await sessions("mia"), before + 1);
+    assert.equal(await attempts(), undefined);
+  });
+
+  test("another person's challenge isn't counted against: a wrong code moves only its own", async () => {
+    for (const as of [MIA, NOE]) await setUpMfa(as);
+    for (const id of ["mia", "noe"]) await withPassword(id, `${id}-password-1`);
+    await db.prepare("DELETE FROM login_challenges").run();
+    const begin = async (id) => (await post("/login", { email: `${id}@alpha.test`, password: `${id}-password-1`, next: "/" })).headers.get("set-cookie").split(";")[0];
+    const mia = await begin("mia");
+    await begin("noe");
+    const res = await request("/login/verify", { method: "POST", headers: { Origin: BASE, Cookie: mia, "Content-Type": "application/x-www-form-urlencoded" }, body: `code=${WRONG_CODE}` });
+    await res.text();
+    assert.deepEqual(await all("SELECT user_id, attempts FROM login_challenges ORDER BY user_id"), [{ user_id: "mia", attempts: 1 }, { user_id: "noe", attempts: 0 }]);
   });
 });
 

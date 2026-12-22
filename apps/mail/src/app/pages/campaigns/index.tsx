@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { FirstTime } from "@/app/components/first-time";
 import { Shell } from "@/app/components/shell";
@@ -8,7 +7,6 @@ import { headerImageUrl } from "@/lib/campaigns/render";
 import { READY_TEMPLATES } from "@/lib/campaigns/templates";
 import { expectedEnd } from "@/lib/campaigns/pace";
 import { isEditable, sendProblems } from "@/lib/campaigns";
-import { listMailboxAddressesForUser } from "@/lib/db";
 import { LOCALES, LOCALE_NAMES, i18n, isLocale } from "@/lib/i18n";
 import { formatDate } from "@/lib/util";
 import type { CampaignProgressProps } from "./views";
@@ -18,6 +16,7 @@ import { CampaignQuery } from "@/data/campaigns/query";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
 import { SettingQuery } from "@/data/settings/query";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /** Campaigns: admins, and people an admin gave the Campaigns right (the route checks). */
 export async function CampaignsPage({ ctx, request }: RequestInfo) {
@@ -52,15 +51,15 @@ export async function CampaignPage(ri: RequestInfo) {
     CampaignQuery.listIds(c.id),
     ListQuery.list(),
     SenderQuery.verifiedFor(user),
-    listMailboxAddressesForUser(user),
+    MailboxQuery.addressesFor(user),
     sendProblems(c, settings),
   ]);
   // Replies are shown only from mailboxes this person can open.
   const openable = mailboxes.map((m) => m.id);
   // The mailbox already chosen stays offered, even to someone who can't open it (they may keep it, not pick it).
   if (c.reply_mailbox_id && !mailboxes.some((m) => m.id === c.reply_mailbox_id)) {
-    const chosenBox = await env.DB.prepare("SELECT id, address FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first<{ id: string; address: string }>();
-    if (chosenBox) mailboxes.push(chosenBox);
+    const chosenBox = await MailboxQuery.get(c.reply_mailbox_id);
+    if (chosenBox) mailboxes.push({ id: chosenBox.id, address: chosenBox.address });
   }
   const conditions = await CampaignQuery.conditions(c.id);
   const [people, fieldRows, onLists] = await Promise.all([

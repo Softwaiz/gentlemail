@@ -3,7 +3,6 @@
 import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
-import { getMailboxForUser } from "@/lib/db";
 import {
   type NotifyMode,
   NOTIFY_MODES,
@@ -17,6 +16,7 @@ import { isPushEndpoint, vapidKeys } from "@/lib/webpush";
 import { NotificationMutation } from "@/data/notifications/mutation";
 import { type DeviceState, NotificationQuery } from "@/data/notifications/query";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 const me = () => requestInfo.ctx.user!;
 
@@ -152,7 +152,7 @@ export const saveNotificationRule = serverAction([
   signedIn,
   async (form: FormData): Promise<ActionResult> => {
     const user = me();
-    const mailbox = await getMailboxForUser(user, text(form, "mailbox_id"));
+    const mailbox = await MailboxQuery.getFor(user, text(form, "mailbox_id"));
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
     const mode = text(form, "mode") as NotifyMode;
     if (!NOTIFY_MODES.includes(mode)) return fail(t({ id: "notify.mode_invalid", message: "Pick what to be notified about." }));
@@ -172,7 +172,7 @@ export const muteThread = serverAction([
   signedIn,
   async (input: { mailboxId: string; threadId: string; muted: boolean }): Promise<ActionResult> => {
     const user = me();
-    const mailbox = await getMailboxForUser(user, String(input?.mailboxId));
+    const mailbox = await MailboxQuery.getFor(user, String(input?.mailboxId));
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
     const threadId = String(input.threadId);
     const exists = await env.DB.prepare("SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1").bind(mailbox.id, threadId).first();

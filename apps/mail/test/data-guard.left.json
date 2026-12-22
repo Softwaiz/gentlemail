@@ -1,6 +1,5 @@
 {
   "access.tsx": [
-    "prepare(\"SELECT 1 FROM mailboxes WHERE id = ?\")",
     "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")",
     "prepare(`SELECT 1 FROM ${table} WHERE id = ?`)"
   ],
@@ -21,16 +20,12 @@
     "update(\"folder = 'spam', is_read = 1, spam_reason = ?\", \"You marked it as spam, so this sender is blocked.\")",
     "update(\"folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END, spam_reason = NULL\")",
     "prepare(`UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0 ${input.folder === \"trash\" ? \"\" : \"AND folder != 'trash'\"}`)",
-    "prepare(\"SELECT * FROM messages WHERE id = ? AND mailbox_id = ?\")",
-    "env.DB.batch(…)",
-    "prepare(\"UPDATE mailboxes SET display_name = ? WHERE id = ?\")",
-    "prepare(\"DELETE FROM sender_rules WHERE id = ? AND mailbox_id = ?\")"
+    "prepare(\"SELECT * FROM messages WHERE id = ? AND mailbox_id = ?\")"
   ],
   "actions/notifications.ts": [
     "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")"
   ],
   "api/index.ts": [
-    "prepare(\"SELECT * FROM mailboxes WHERE address = ? COLLATE NOCASE\")",
     "prepare(\"SELECT m.*, b.address AS mailbox_address FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE m.id = ?\")",
     "covered = coveredMailboxes(auth)",
     "prepare(`SELECT b.id, b.address, b.display_name, b.active, ${MAILBOX_PERMS_SQL} FROM ${covered.sql} GROUP BY b.id HAVING ${SCOPES.map((s) => `MAX(g.can_${s}) = 1`).join(\" OR \")} ORDER BY b.address`)",
@@ -65,12 +60,6 @@
     "prepare(\"SELECT id, password_hash, mfa_enabled_at FROM users WHERE email = ?\")",
     "prepare(\"UPDATE login_challenges SET attempts = ? WHERE id = ?\")"
   ],
-  "pages/campaigns/index.tsx": [
-    "prepare(\"SELECT id, address FROM mailboxes WHERE id = ?\")"
-  ],
-  "pages/compose.tsx": [
-    "prepare(\"SELECT * FROM sender_rules WHERE mailbox_id = ? ORDER BY created_at DESC\")"
-  ],
   "pages/files.ts": [
     "prepare(\"SELECT * FROM attachments WHERE id = ?\")"
   ],
@@ -85,11 +74,5 @@
     "search = searchSql(q)",
     "prepare(`SELECT m.*, 1 AS thread_count, (1 - m.is_read) AS thread_unread, m.is_starred AS thread_starred, ${CAMPAIGN_NAME} FROM messages m WHERE m.mailbox_id = ? AND m.folder != 'trash' AND ${search.sql} ORDER BY m.date DESC LIMIT ? OFFSET ?`)",
     "prepare(`SELECT m.*, s.thread_count, s.thread_unread, s.thread_starred, ${CAMPAIGN_NAME} FROM messages m JOIN ( SELECT thread_id, MAX(date) AS last, COUNT(*) AS thread_count, SUM(1 - is_read) AS thread_unread, MAX(is_starred) AS thread_starred FROM messages WHERE mailbox_id = ?1 AND folder = ?2 GROUP BY thread_id ) s ON s.thread_id = m.thread_id AND s.last = m.date WHERE m.mailbox_id = ?1 AND m.folder = ?2 GROUP BY m.thread_id ORDER BY m.date DESC LIMIT ?3 OFFSET ?4`)"
-  ],
-  "pages/notifications/index.tsx": [
-    "prepare(\"SELECT mailbox_id FROM mailbox_members WHERE user_id = ?\")"
-  ],
-  "pages/security.tsx": [
-    "prepare(\"SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))\")"
   ]
 }

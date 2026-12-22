@@ -297,4 +297,18 @@ export class ContactQuery {
   static async addressSaved(mailboxId: string, email: string): Promise<boolean> {
     return exists(env.DB.prepare("SELECT 1 FROM contact_addresses WHERE mailbox_id = ? AND email = ?").bind(mailboxId, email));
   }
+
+  /* ---------- Who else sees a mailbox's contacts ---------- */
+
+  /** Every user who can't open this mailbox, and whether each was ticked to see its contacts. */
+  static async viewers(id: string): Promise<{ id: string; name: string; email: string; sees: number }[]> {
+    return rows<{ id: string; name: string; email: string; sees: number }>(
+      env.DB.prepare(
+        `SELECT u.id, u.name, u.email, EXISTS(SELECT 1 FROM contact_viewers v WHERE v.user_id = u.id AND v.mailbox_id = ?1) AS sees
+         FROM users u WHERE u.role != 'admin' AND NOT EXISTS (SELECT 1 FROM mailbox_members mm WHERE mm.user_id = u.id AND mm.mailbox_id = ?1)
+         ORDER BY u.name`,
+      ).bind(id),
+    );
+  }
+
 }

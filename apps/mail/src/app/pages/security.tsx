@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { MailboxQuery } from "@/data/mailboxes/query";
 import { SignOutForm } from "@/app/components/push";
 import type { RequestInfo } from "rwsdk/worker";
 import { targetNames } from "@/app/components/connections/access-summary";
@@ -26,11 +26,9 @@ async function namesFor(grants: Grant[]) {
   const ids = (type: string) => [...new Set(grants.filter((g) => g.target_type === type).map((g) => g.target_id))];
   const [domains, mailboxes] = await Promise.all([
     DomainQuery.namesOf(ids("domain")),
-    env.DB.prepare("SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))")
-      .bind(JSON.stringify(ids("mailbox")))
-      .all<{ id: string; address: string }>(),
+    MailboxQuery.addressesOf(ids("mailbox")),
   ]);
-  return targetNames({ domains, mailboxes: mailboxes.results });
+  return targetNames({ domains, mailboxes });
 }
 
 const quietLink = "cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-violet";

@@ -1,21 +1,18 @@
-import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { Shell } from "@/app/components/shell";
-import { listMailboxAddressesForUser } from "@/lib/db";
 import { defaultRule } from "@/lib/notifications";
 import { formatDate } from "@/lib/util";
 import { NotificationQuery } from "@/data/notifications/query";
 import { NotificationsView } from "./views";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /* ---------- /account/notifications: the signed-in person's devices and what they're told about ---------- */
 
 export async function NotificationsPage({ ctx, request }: RequestInfo) {
   const user = ctx.user!;
-  const [devices, prefs, rules, mailboxes] = await Promise.all([NotificationQuery.devices(user.id), NotificationQuery.prefs(user.id), NotificationQuery.rules(user.id), listMailboxAddressesForUser(user)]);
+  const [devices, prefs, rules, mailboxes] = await Promise.all([NotificationQuery.devices(user.id), NotificationQuery.prefs(user.id), NotificationQuery.rules(user.id), MailboxQuery.addressesFor(user)]);
   // An admin sees every mailbox, but is only told about those they're a member of until they choose.
-  const memberOf = new Set(
-    (await env.DB.prepare("SELECT mailbox_id FROM mailbox_members WHERE user_id = ?").bind(user.id).all<{ mailbox_id: string }>()).results.map((r) => r.mailbox_id),
-  );
+  const memberOf = new Set(await MailboxQuery.memberOf(user.id));
   // Opened from a mailbox's settings: that mailbox's card comes first.
   const first = new URL(request.url).searchParams.get("mailbox");
   const ordered = [...mailboxes].sort((a, b) => Number(b.id === first) - Number(a.id === first));

@@ -12,6 +12,7 @@ import { SenderQuery } from "@/data/senders/query";
 import { isSubdomain, readySesEvents } from "@/lib/senders";
 import { hasSettingsKey, SES_REGIONS, sesAccount } from "@/lib/ses";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /** Campaigns → Settings' tabs, each its own address: Amazon SES (/campaigns/settings), Senders, Do not send, Sending. */
 export type CampaignSettingsTab = "ses" | "senders" | "do-not-send" | "sending";
@@ -47,7 +48,7 @@ export async function CampaignSettingsPage({ ctx, request }: RequestInfo, tab: C
     const blocked = await DoNotSendQuery.list(q, w);
     body = <DoNotSendView rows={blocked} total={total} q={q} page={w.page} pages={w.pages} />;
   } else {
-    const [fallbacks, mailboxSends] = await Promise.all([AdminQuery.sesFallbacks(), AdminQuery.sesMailboxSends()]);
+    const [fallbacks, mailboxSends] = await Promise.all([MailboxQuery.sesFallbacks(), MailboxQuery.sesSends()]);
     body = (
       <div className="flex flex-col gap-6">
         <FallbackNotice fallbacks={fallbacks} />

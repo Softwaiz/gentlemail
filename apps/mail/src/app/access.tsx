@@ -3,7 +3,8 @@ import type { RequestInfo } from "rwsdk/worker";
 import { redirect, requireUser } from "@/app/http";
 import { showError } from "@/app/pages/errors";
 import { ContactQuery } from "@/data/contacts/query";
-import { getMailboxForUser, isFolder } from "@/lib/db";
+import { isFolder } from "@/lib/db";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /*
  * Route middleware for pages. It runs before the page renders, so it can set
@@ -27,8 +28,8 @@ export function requireCampaigns(ri: RequestInfo) {
 /** /mb/:mailboxId/…: "Mailbox not found" if it doesn't exist, "Access restricted" if it isn't yours. */
 export async function requireMailbox(ri: RequestInfo) {
   const id = ri.params.mailboxId;
-  if (await getMailboxForUser(ri.ctx.user!, id)) return;
-  const exists = await env.DB.prepare("SELECT 1 FROM mailboxes WHERE id = ?").bind(id).first();
+  if (await MailboxQuery.getFor(ri.ctx.user!, id)) return;
+  const exists = await MailboxQuery.exists(id);
   return showError(ri, exists ? "mailbox-restricted" : "mailbox");
 }
 

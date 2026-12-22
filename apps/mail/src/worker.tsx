@@ -42,7 +42,6 @@ import { attachmentHandler, bodyHandler, campaignImageHandler, openHandler, rawH
 import { FolderPage, MailLayout } from "@/app/pages/mailbox/layout";
 import { ThreadPage } from "@/app/pages/mailbox";
 import { type User, getUserFromRequest } from "@/lib/auth";
-import { listMailboxesForUser } from "@/lib/db";
 import { handleInbound } from "@/lib/inbound";
 import { retryDueDeliveries } from "@/lib/webhooks";
 import { rearmCampaigns } from "@/lib/campaigns/sender";
@@ -74,6 +73,7 @@ import {
 import { purgeExpiredOAuth } from "@/lib/oauth";
 import { checkForUpdates } from "@/lib/updates";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 // The campaign sender (one Durable Object per campaign) is exported from the Worker's entry module.
 export { CampaignSender } from "@/lib/campaigns/sender";
@@ -91,7 +91,7 @@ followRequestI18n(() => requestInfo.ctx.i18n ?? createI18n("en"));
 followRequestZone(() => zoneFrom(requestInfo.request.headers.get("Cookie")));
 
 async function home({ ctx }: RequestInfo) {
-  const boxes = await listMailboxesForUser(ctx.user!);
+  const boxes = await MailboxQuery.listFor(ctx.user!);
   if (boxes.length) return redirect(`/mb/${boxes[0].id}/inbox`);
   return redirect(ctx.user!.role === "admin" ? "/admin" : "/no-mailbox");
 }

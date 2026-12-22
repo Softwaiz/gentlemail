@@ -10,7 +10,6 @@ import { grantAllows, grantsFromForm, listGrantsFromForm } from "@/lib/apikeys";
 import { DomainQuery } from "@/data/domains/query";
 import { ListQuery } from "@/data/lists/query";
 import type { User } from "@/lib/auth";
-import { listMailboxAddressesForUser } from "@/lib/db";
 import {
   AUTH_METHODS,
   type OAuthClient,
@@ -28,6 +27,7 @@ import {
   revokeToken,
 } from "@/lib/oauth";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /*
  * OAuth for the MCP endpoint: discovery documents, client registration, the
@@ -206,7 +206,7 @@ function redirectWith(uri: string, origin: string, state: string | null, values:
 async function targetsFor(user: User) {
   const admin = user.role === "admin";
   const [mailboxes, domains] = await Promise.all([
-    listMailboxAddressesForUser(user),
+    MailboxQuery.addressesFor(user),
     admin ? DomainQuery.names() : [],
   ]);
   const targets: AccessTargets = { domains, mailboxes };

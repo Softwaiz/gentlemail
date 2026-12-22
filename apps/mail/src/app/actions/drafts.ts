@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { signedIn } from "@/app/actions/guards";
 import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
-import { type MessageRow, getMailboxForUser } from "@/lib/db";
+import { type MessageRow } from "@/lib/db";
 import {
   DRAFT_FILES_LIMIT,
   DRAFT_FILES_MAX,
@@ -20,6 +20,7 @@ import { DraftMutation } from "@/data/drafts/mutation";
 import { DraftQuery } from "@/data/drafts/query";
 import type { User } from "@/lib/auth";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /*
  * Saving a draft and adding or removing its files happen while the person writes, so those are POST
@@ -57,7 +58,7 @@ const fieldsOf = (d: DraftRow): DraftFields => ({
 /** The mailbox and, if it has one, the draft: only the writer's own, in a mailbox they can still open. */
 async function load(w: Pick<Where, "mailboxId" | "id">) {
   const user = requestInfo.ctx.user!;
-  const mailbox = await getMailboxForUser(user, w.mailboxId);
+  const mailbox = await MailboxQuery.getFor(user, w.mailboxId);
   if (!mailbox) return null;
   const draft = w.id ? await DraftQuery.get(user, mailbox.id, w.id) : null;
   return { user, mailbox, draft };
@@ -212,7 +213,7 @@ export type DeleteResult = { ok: true; ids: string[] } | { ok: false; error: str
 /** Deletes the writer's own drafts in a mailbox, among `ids`, or brings them back. */
 async function setDeleted(input: { mailboxId: string; ids: string[] }, deleted: boolean): Promise<DeleteResult> {
   const user = requestInfo.ctx.user!;
-  const mailbox = await getMailboxForUser(user, input.mailboxId);
+  const mailbox = await MailboxQuery.getFor(user, input.mailboxId);
   if (!mailbox) return { ok: false, error: noAccessText() };
   return { ok: true, ids: await DraftMutation.setDeleted(user, mailbox.id, [...new Set(input.ids.map(String))].slice(0, 500), deleted) };
 }

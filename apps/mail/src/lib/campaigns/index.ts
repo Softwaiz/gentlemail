@@ -7,6 +7,7 @@ import { sesAccount } from "../ses";
 import { newId } from "../util";
 import { CampaignMutation } from "@/data/campaigns/mutation";
 import { CampaignQuery } from "@/data/campaigns/query";
+import { MailboxQuery } from "@/data/mailboxes/query";
 import { SenderQuery } from "@/data/senders/query";
 import { type CampaignSettings, SettingQuery } from "@/data/settings/query";
 
@@ -138,7 +139,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
     CampaignQuery.versions(c.id),
     settings ?? SettingQuery.campaignSettings(),
     c.sender_id ? SenderQuery.isVerified(c.sender_id) : null,
-    c.reply_mailbox_id ? env.DB.prepare("SELECT 1 AS ok FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first() : null,
+    c.reply_mailbox_id ? MailboxQuery.exists(c.reply_mailbox_id) : null,
   ]);
   const recipients = await CampaignQuery.countRecipients(listIds, conditions);
   const fields = conditions.length ? await fieldsOf(env.DB, listIds) : [];

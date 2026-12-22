@@ -130,6 +130,10 @@ function seed() {
     for (let r = 0; r < 12; r++)
       rows.push(`INSERT INTO messages (id, mailbox_id, thread_id, folder, direction, from_addr, from_name, to_json, cc_json, bcc_json, subject, snippet, date, created_at, campaign_id, campaign_subscriber_id) VALUES ('reply-${i}-${r}', 'mB1', 'reply-${i}-${r}', ${q(r % 5 ? "archive" : "trash")}, 'in', 'person${r}@people.test', ${q(r % 2 ? "Someone" : "")}, '[]', '[]', '[]', 'Re: ${i} ${r}', '', ${at + r}, ${at + r}, ${q(id)}, ${q(r % 4 ? `p${r}` : null)});`);
   }
+  // Blocked and trusted senders for two mailboxes, a mailbox shared with contacts viewers, and an assistant on a mailbox.
+  for (const [id, mailbox, sender, kind] of [["r1", "mA1", "spam@bad.test", "block"], ["r2", "mA1", "@friends.test", "allow"], ["r3", "mB1", "other@bad.test", "block"], ["r4", "mA1", "late@bad.test", "block"]])
+    rows.push(`INSERT INTO sender_rules (id, mailbox_id, sender, kind, created_at) VALUES (${q(id)}, ${q(mailbox)}, ${q(sender)}, ${q(kind)}, ${t + Number(id[1])});`);
+  rows.push(`UPDATE mailboxes SET contacts_for = 'people' WHERE id = 'mB1';`, `INSERT INTO contact_viewers (mailbox_id, user_id) VALUES ('mB1', 'uMember');`);
   for (const [id, name] of [["tpl1", "zebra template"], ["tpl2", "Another template"]]) rows.push(`INSERT INTO campaign_templates (id, name, created_at, updated_at) VALUES (${q(id)}, ${q(name)}, ${t}, ${t});`);
   for (const [id, owner, revoked] of [["k1", null, null], ["k2", null, t], ["a1", "uAdmin", null], ["a2", "uMember", null]]) {
     rows.push(`INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at, revoked_at, user_id, client_id) VALUES (${q(id)}, ${q(`Key ${id}`)}, 'gm_test', ${q(id)}, '', ${t}, ${q(revoked)}, ${q(owner)}, ${q(owner && "client1")});`);
@@ -196,6 +200,8 @@ const SCENARIOS = {
       "/lists/l1/export.csv", "/lists/l2/export.csv", "404 /lists/nope/export.csv", "/campaigns", "/campaigns?page=2", "/campaigns?page=9", "/campaigns/c1", "404 /campaigns/nope", ...Array.from({ length: 12 }, (_, i) => `/campaigns/c${i + 2}`),
       "/campaigns/settings", "/campaigns/settings/senders", "/campaigns/settings/do-not-send", "/campaigns/settings/do-not-send?page=2", "/campaigns/settings/do-not-send?q=stop_5", "/campaigns/settings/do-not-send?q=nobody", "/campaigns/settings/sending",
       "/admin/mailboxes", "/admin/mailboxes/mA1/sending", "/admin/mailboxes/mB1", "/admin/mailboxes/mB1/sending",
+      "/admin/mailboxes/mA1/access", "/admin/mailboxes/mB1/access", "/admin/mailboxes/mA1/signature", "/admin/mailboxes/mA2", "404 /admin/mailboxes/nope",
+      "/mb/mA1/settings/blocked", "/mb/mA1/settings/trusted", "/mb/mB1/settings/blocked", "/account/notifications", "/admin/domains/dB",
     ],
   },
   adminFrench: {
@@ -204,7 +210,7 @@ const SCENARIOS = {
   },
   member: {
     headers: session("uMember"),
-    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox", "403 /lists", "403 /lists/l2", "403 /campaigns", "403 /campaigns/c2", "403 /campaigns/settings/senders", "403 /campaigns/settings/do-not-send"],
+    pages: ["/mb/mA1/inbox", "/mb/mA1/drafts", "/mb/mA1/thread/t0?f=inbox", "/mb/mA1/compose?draft=dr1", "/mb/mA1/settings", "/mb/mA1/settings/blocked", "/mb/mA1/settings/trusted", "403 /mb/mB1/settings/blocked", "404 /mb/nope/settings", "/account/security", "/account/notifications", "403 /admin", "403 /mb/mB1/inbox", "403 /lists", "403 /lists/l2", "403 /campaigns", "403 /campaigns/c2", "403 /campaigns/settings/senders", "403 /campaigns/settings/do-not-send"],
   },
   /** Signed in, with no mailbox to open. */
   noMailbox: { headers: session("uNobody"), pages: ["303 /", "/no-mailbox"] },

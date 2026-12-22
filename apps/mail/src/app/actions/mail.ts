@@ -1,11 +1,12 @@
 "use server";
 
 import { env, waitUntil } from "cloudflare:workers";
+import { MailboxMutation } from "@/data/mailboxes/mutation";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
 import { ContactQuery } from "@/data/contacts/query";
 import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
-import { type MessageRow, deleteMessageForever, getMailboxForUser, isFolder } from "@/lib/db";
+import { type MessageRow, deleteMessageForever, isFolder } from "@/lib/db";
 import { SendError, sendMail } from "@/lib/outbound";
 import { DraftMutation } from "@/data/drafts/mutation";
 import { DraftQuery } from "@/data/drafts/query";
@@ -17,10 +18,11 @@ import { type Addr, byteLength, chunks, isEmail, parseAddressList } from "@/lib/
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
 import { i18n } from "@/lib/i18n";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /* Mailbox mutations. signedIn runs first; each action then checks access to the mailbox. */
 
-const mailboxFor = (id: string) => getMailboxForUser(requestInfo.ctx.user!, id);
+const mailboxFor = (id: string) => MailboxQuery.getFor(requestInfo.ctx.user!, id);
 
 export type MailAction = "read" | "unread" | "star" | "unstar" | "archive" | "trash" | "spam" | "inbox" | "delete";
 
@@ -240,10 +242,7 @@ export const saveMailboxSettings = serverAction([
     const signature = await readSignature(form, mailbox);
     if (signature.problem) return fail(signatureProblemText(signature.problem));
     const { statement, done } = await signature.save();
-    await env.DB.batch([
-      statement,
-      env.DB.prepare("UPDATE mailboxes SET display_name = ? WHERE id = ?").bind(text(form, "display_name") || mailbox.display_name, mailbox.id),
-    ]);
+    await MailboxMutation.saveSettings(mailbox.id, { name: text(form, "display_name") || mailbox.display_name, signature: statement });
     await done();
     return ok(t({ id: "done.settings_saved", message: "Settings saved." }));
   },
@@ -254,7 +253,7 @@ export const removeSenderRule = serverAction([
   async (mailboxId: string, ruleId: string): Promise<ActionResult> => {
     const mailbox = await mailboxFor(mailboxId);
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
-    await env.DB.prepare("DELETE FROM sender_rules WHERE id = ? AND mailbox_id = ?").bind(ruleId, mailbox.id).run();
+    await MailboxMutation.removeSenderRule(mailbox.id, String(ruleId));
     return ok(t({ id: "done.sender_removed", message: "Sender removed from the list." }));
   },
 ]);

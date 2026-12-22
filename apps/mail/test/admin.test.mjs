@@ -219,6 +219,14 @@ describe("domains", () => {
     assert.match(page, /All of alpha\.test/);
     assert.ok(!page.includes("empty.test"));
   });
+
+  test("someone's Security page names the mailboxes their assistants were given, and no other", async () => {
+    await db.prepare("INSERT OR IGNORE INTO mailboxes (id, address, display_name, signature, active, created_at) VALUES ('lone', 'lone@empty.test', 'Lone', '', 1, 0)").run();
+    await db.prepare(grant("assistant", "mailbox", "three")).run();
+    const page = await html("/account/security", MEMBER);
+    assert.match(page, /three@alpha\.test/);
+    assert.ok(!page.includes("lone@empty.test"), "nor one no grant is on");
+  });
 });
 
 describe("API keys", () => {

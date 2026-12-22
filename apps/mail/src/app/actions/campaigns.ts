@@ -15,11 +15,11 @@ import { campaignFooter } from "@/lib/campaigns/footer";
 import { createCampaign, duplicateCampaign, isEditable } from "@/lib/campaigns";
 import { COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
 import { senderNotYours } from "@/app/actions/campaign-sending-errors";
-import { getMailboxForUser } from "@/lib/db";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import { cleanName, parseFields } from "@/lib/lists";
 import { t } from "@lingui/core/macro";
 import { SettingQuery } from "@/data/settings/query";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /*
  * Campaigns: writing them, and their settings. Every function checks the Campaigns right (campaignsOnly), and admin
@@ -103,7 +103,7 @@ export const saveCampaignAction = serverAction([
     const reply = text(form, "reply_mailbox_id");
     let replyMailboxId: string | null = null;
     if (reply && reply !== "none") {
-      if (reply !== c.reply_mailbox_id && !(await getMailboxForUser(user(), reply)))
+      if (reply !== c.reply_mailbox_id && !(await MailboxQuery.getFor(user(), reply)))
         return fail(t({ id: "campaigns.reply_not_yours", message: "Choose a mailbox you can open for replies." }));
       replyMailboxId = reply;
     }

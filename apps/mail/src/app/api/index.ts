@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { MailboxQuery } from "@/data/mailboxes/query";
 import type { RequestInfo } from "rwsdk/worker";
 import { type ApiAuth, MAILBOX_PERMS_SQL, SCOPES, type Scope, apiError, apiJson, authenticate, can, coveredMailboxes, mailboxesWith } from "@/lib/apikeys";
 import { type Mailbox, type MessageRow, getHtmlBody, isFolder, listAttachments, replyRecipients, searchSql } from "@/lib/db";
@@ -64,7 +65,7 @@ function toAddrs(v: unknown): Addr[] | null {
 }
 
 export async function mailboxFor(auth: ApiAuth, address: string, scope: Scope) {
-  const mb = await env.DB.prepare("SELECT * FROM mailboxes WHERE address = ? COLLATE NOCASE").bind(address.trim()).first<Mailbox>();
+  const mb = await MailboxQuery.byAddress(address);
   if (!mb || !can(auth, mb, scope)) return null;
   return mb;
 }

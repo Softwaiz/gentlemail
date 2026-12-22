@@ -9,10 +9,11 @@ import { MessageList } from "@/app/components/mail/message-list";
 import { Shell } from "@/app/components/shell";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
-import { type Folder, type MessageRow, folderName, getMailboxForUser, isFolder, parseAddrs, searchSql } from "@/lib/db";
+import { type Folder, type MessageRow, folderName, isFolder, parseAddrs, searchSql } from "@/lib/db";
 import { SPAM_RETENTION_DAYS } from "@/lib/spam";
 import { formatDate, initials } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 const PAGE_SIZE = 50;
 
@@ -83,7 +84,7 @@ function emptyHint(folder: Folder, address: string) {
 export async function MailLayout({ children, requestInfo }: LayoutProps) {
   const { params, ctx, request } = requestInfo!;
   const user = ctx.user!;
-  const mailbox = await getMailboxForUser(user, params.mailboxId);
+  const mailbox = await MailboxQuery.getFor(user, params.mailboxId);
   if (!mailbox) return null;
 
   const url = new URL(request.url);

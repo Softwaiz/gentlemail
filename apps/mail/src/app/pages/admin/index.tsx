@@ -36,6 +36,8 @@ import { SettingQuery } from "@/data/settings/query";
 import { UserQuery, type UserRow } from "@/data/users/query";
 import { domainOf } from "@/lib/db";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
+import { ContactQuery } from "@/data/contacts/query";
 
 /** Called while rendering, so the names are in the reader's language. */
 const roles = () => [
@@ -51,14 +53,14 @@ export type AdminSection = "domains" | "users" | "mailboxes" | "updates";
 export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "domains") {
   const user = ctx.user!;
   const [mailboxes, users, members, domains, mfaRequired, updateCheck, { tabs }, ses] = await Promise.all([
-    AdminQuery.mailboxes(),
+    MailboxQuery.list(),
     UserQuery.list(),
-    AdminQuery.memberships(),
+    MailboxQuery.memberships(),
     DomainQuery.list(),
     SettingQuery.isMfaRequired(),
     AdminQuery.isUpdateCheckOn(),
     adminTabs(section),
-    AdminQuery.sesReadiness(),
+    MailboxQuery.sesReadiness(),
   ]);
   const usable = domains.filter((d) => d.active);
   const memberUsers = users.filter((u) => u.role !== "admin");
@@ -373,18 +375,18 @@ export async function AdminPage({ ctx }: RequestInfo, section: AdminSection = "d
 /** A mailbox's page in Admin, a tab at a time, each its own address. The open tab loads only what it shows. */
 export async function AdminMailboxPage(ri: RequestInfo, tab: AdminMailboxTab) {
   const { params, ctx } = ri;
-  const mailbox = await AdminQuery.mailbox(params.id);
+  const mailbox = await MailboxQuery.get(params.id);
   if (!mailbox) return missing(ri, "mailbox");
   const [domain, members] = await Promise.all([
     DomainQuery.byName(domainOf(mailbox.address)),
-    AdminQuery.mailboxMemberCount(mailbox.id),
+    MailboxQuery.memberCount(mailbox.id),
   ]);
 
   let body: React.ReactNode;
   if (tab === "signature") {
     body = <MailboxSignatureView id={mailbox.id} look={signatureLook(mailbox, logoUrl(mailbox))} />;
   } else if (tab === "access") {
-    const [users, others] = await Promise.all([AdminQuery.mailboxUsers(mailbox.id), AdminQuery.contactViewers(mailbox.id)]);
+    const [users, others] = await Promise.all([MailboxQuery.users(mailbox.id), ContactQuery.viewers(mailbox.id)]);
     body = (
       <div className="grid gap-6">
         <MailboxAccessView id={mailbox.id} users={users} />
@@ -393,7 +395,7 @@ export async function AdminMailboxPage(ri: RequestInfo, tab: AdminMailboxTab) {
       </div>
     );
   } else if (tab === "sending") {
-    const [sending, fallbacks] = await Promise.all([AdminQuery.mailboxSending(mailbox), AdminQuery.sesFallbacks(mailbox.id)]);
+    const [sending, fallbacks] = await Promise.all([MailboxQuery.sending(mailbox), MailboxQuery.sesFallbacks(mailbox.id)]);
     body = <MailboxRouteSection sending={sending} fallbacks={fallbacks} />;
   } else {
     const sender = await SenderQuery.usage(mailbox.address);

@@ -7,6 +7,7 @@ import { createIdentity, deleteIdentity, fetchIdentity, NoPublicHttps, readIdent
 import { SesError, sesCredentials } from "@/lib/ses";
 import { publicUrl } from "@/lib/webhooks";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /*
  * Adding a sender to Amazon SES and taking it away, for Campaigns → Settings → Senders and for a mailbox set to send through SES. Not a
@@ -89,7 +90,7 @@ export async function addSender(email: string, name: string, forMailbox = false)
 export async function releaseSender(sender: SenderRow, leaving = ""): Promise<string | null> {
   if (await SenderQuery.domainHasOthers(sender.domain, sender.id)) return null;
   // Mailboxes that send through SES need the domain there: without it, their mail would quietly take Cloudflare.
-  const user = await AdminQuery.sesMailboxOnDomain(sender.domain, leaving);
+  const user = await MailboxQuery.sesOnDomain(sender.domain, leaving);
   if (user) return t({ id: "senders.in_use", message: `${user.address} sends through Amazon SES with this domain. Set it to Cloudflare first, in Admin → Mailboxes.` });
   if (!sender.identity_created) return null;
   try {

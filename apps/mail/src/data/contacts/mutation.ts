@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { FilePerson } from "@/lib/contacts/files";
-import { CONTACT_EMAILS_MAX, searchName } from "@/lib/contacts";
+import { CONTACT_EMAILS_MAX, type ContactsFor, searchName } from "@/lib/contacts";
 import { type Addr, newId, now } from "@/lib/util";
 
 /*
@@ -187,4 +187,16 @@ export class ContactMutation {
        ON CONFLICT (mailbox_id, email) DO UPDATE SET last_at = excluded.last_at, name = CASE excluded.name WHEN '' THEN name ELSE excluded.name END`,
     ).bind(mailboxId, now(), JSON.stringify(people));
   }
+
+  /** Who sees a mailbox's contacts besides those who can open it. `userIds` only counts for "people"; otherwise none is kept. */
+  static async setViewers(id: string, who: ContactsFor, userIds: string[]): Promise<void> {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE mailboxes SET contacts_for = ? WHERE id = ?").bind(who, id),
+      env.DB.prepare("DELETE FROM contact_viewers WHERE mailbox_id = ?").bind(id),
+      ...(who === "people" ? userIds : []).map((uid) =>
+        env.DB.prepare("INSERT OR IGNORE INTO contact_viewers (mailbox_id, user_id) SELECT ?, id FROM users WHERE id = ?").bind(id, uid),
+      ),
+    ]);
+  }
+
 }

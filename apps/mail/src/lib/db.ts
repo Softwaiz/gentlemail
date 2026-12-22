@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { MailboxQuery } from "@/data/mailboxes/query";
 import type { ContactsFor } from "./contacts";
 import { chunks } from "./util";
 import type { User } from "./auth";
@@ -121,43 +122,12 @@ export function replyRecipients(
   return { to, cc };
 }
 
-/** The mailboxes a person sees: every one for an admin, otherwise those they're a member of. `columns` of `m`. */
-const mailboxesForUser = (user: User, columns: string) =>
-  user.role === "admin"
-    ? env.DB.prepare(`SELECT ${columns} FROM mailboxes m ORDER BY m.address`)
-    : env.DB.prepare(`SELECT ${columns} FROM mailboxes m JOIN mailbox_members mm ON mm.mailbox_id = m.id WHERE mm.user_id = ? ORDER BY m.address`).bind(
-        user.id,
-      );
-
-export async function listMailboxesForUser(user: User): Promise<(Mailbox & { unread: number })[]> {
-  const unread = "(SELECT COUNT(*) FROM messages x WHERE x.mailbox_id = m.id AND x.folder = 'inbox' AND x.is_read = 0) AS unread";
-  return (await mailboxesForUser(user, `m.*, ${unread}`).all<Mailbox & { unread: number }>()).results;
-}
-
-/** The same mailboxes, ids and addresses only (no unread counts). */
-export async function listMailboxAddressesForUser(user: User): Promise<{ id: string; address: string }[]> {
-  return (await mailboxesForUser(user, "m.id, m.address").all<{ id: string; address: string }>()).results;
-}
-
-/** Returns the mailbox if the user may access it, otherwise null. */
-export async function getMailboxForUser(user: User, mailboxId: string): Promise<Mailbox | null> {
-  if (user.role === "admin") {
-    return env.DB.prepare("SELECT * FROM mailboxes WHERE id = ?").bind(mailboxId).first<Mailbox>();
-  }
-  return env.DB.prepare(
-    `SELECT m.* FROM mailboxes m JOIN mailbox_members mm ON mm.mailbox_id = m.id
-     WHERE m.id = ? AND mm.user_id = ?`,
-  )
-    .bind(mailboxId, user.id)
-    .first<Mailbox>();
-}
-
 export async function getMessageForUser(user: User, messageId: string) {
   const msg = await env.DB.prepare("SELECT * FROM messages WHERE id = ?")
     .bind(messageId)
     .first<MessageRow>();
   if (!msg) return null;
-  const mailbox = await getMailboxForUser(user, msg.mailbox_id);
+  const mailbox = await MailboxQuery.getFor(user, msg.mailbox_id);
   if (!mailbox) return null;
   return { msg, mailbox };
 }
@@ -202,7 +172,7 @@ export type SwitcherGroup = {
 /** Mailboxes a user can open, grouped by domain, with inbox unread counts. */
 export async function switcherGroups(user: User): Promise<SwitcherGroup[]> {
   const groups = new Map<string, SwitcherGroup>();
-  for (const m of await listMailboxesForUser(user)) {
+  for (const m of await MailboxQuery.listFor(user)) {
     const d = domainOf(m.address);
     if (!groups.has(d)) groups.set(d, { domain: d, mailboxes: [] });
     groups.get(d)!.mailboxes.push({ id: m.id, address: m.address, name: m.display_name, unread: m.unread, active: !!m.active });

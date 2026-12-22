@@ -1,7 +1,7 @@
 import type { RequestInfo } from "rwsdk/worker";
 import { ContactQuery } from "@/data/contacts/query";
 import { csvContact, csvTitles, vcard } from "@/lib/contacts/files";
-import { getMailboxForUser } from "@/lib/db";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 const SIZE = 200;
 const TYPES = { csv: "text/csv; charset=utf-8", vcf: "text/vcard; charset=utf-8" };
@@ -12,7 +12,7 @@ export const exportContacts =
   async ({ ctx, params, request }: RequestInfo) => {
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
     const user = ctx.user!;
-    const mailbox = await getMailboxForUser(user, params.mailboxId);
+    const mailbox = await MailboxQuery.getFor(user, params.mailboxId);
     if (!mailbox) return new Response("Not found", { status: 404 });
     const most = format === "csv" ? await ContactQuery.mostAddresses(mailbox.id) : 0;
     const encoder = new TextEncoder();

@@ -3,11 +3,12 @@ import type { RequestInfo } from "rwsdk/worker";
 import { notFound } from "@/app/http";
 import { CampaignMutation } from "@/data/campaigns/mutation";
 import { CampaignQuery } from "@/data/campaigns/query";
-import { type AttachmentRow, getHtmlBody, getMailboxForUser, getMessageForUser, listAttachments } from "@/lib/db";
+import { type AttachmentRow, getHtmlBody, getMessageForUser, listAttachments } from "@/lib/db";
 import { isUploadedImage, readHeaderImage } from "@/lib/campaigns/image";
 import { PIXEL } from "@/lib/campaigns/opens";
 import { readOpen } from "@/lib/lists/links";
 import { escapeHtml, htmlHasOwnColors } from "@/lib/util";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 const disposition = (type: "inline" | "attachment", filename: string) => {
   const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
@@ -44,7 +45,7 @@ export async function attachmentHandler({ params, ctx, request }: RequestInfo) {
 
 /** GET /signature-logo/:mailboxId: the logo of a mailbox's signature, for people who can open the mailbox. */
 export async function signatureLogoHandler({ params, ctx }: RequestInfo) {
-  const mailbox = await getMailboxForUser(ctx.user!, params.mailboxId);
+  const mailbox = await MailboxQuery.getFor(ctx.user!, params.mailboxId);
   const obj = mailbox?.logo_key ? await env.MAIL_BUCKET.get(mailbox.logo_key) : null;
   if (!mailbox || !obj) return notFound();
   return new Response(obj.body, {

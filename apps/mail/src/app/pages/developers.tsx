@@ -41,6 +41,7 @@ import { EVENTS, type WebhookRow, publicUrl } from "@/lib/webhooks";
 import { i18n } from "@/lib/i18n";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 const mailboxOptions = (list: { id: string; address: string }[]): Option[] => [
   { value: "all", label: t({ id: "developers.all_mailboxes", message: "All mailboxes" }) },
@@ -233,7 +234,7 @@ export async function DevelopersPage(ri: RequestInfo) {
   if (!isApiTab(tab)) return showError(ri, "page");
   const asked = new URL(request.url).searchParams.get("page");
 
-  const mailboxes = await AdminQuery.mailboxAddresses();
+  const mailboxes = await MailboxQuery.addresses();
   const domains = await DomainQuery.names();
   const targets: AccessTargets = { domains, mailboxes };
   const names = targetNames(targets);
@@ -514,7 +515,7 @@ export async function WebhookPage(ri: RequestInfo) {
   const { params, ctx } = ri;
   const hook = await WebhookQuery.get(params.id);
   if (!hook) return missing(ri, "webhook");
-  const mailboxes = await AdminQuery.mailboxAddresses();
+  const mailboxes = await MailboxQuery.addresses();
   const deliveries = await WebhookQuery.deliveries(hook.id);
 
   return (

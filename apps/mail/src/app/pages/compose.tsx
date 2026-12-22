@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { Composer } from "@/app/components/compose";
 import { ToPanelButton } from "@/app/components/compose/dock";
@@ -8,16 +7,15 @@ import { Bell, Shield } from "lucide-react";
 import { MailboxSettingsTabs, type MailboxSettingsTab, NameSignatureView, SenderRulesView } from "@/app/pages/mailbox/settings-views";
 import { missing } from "@/app/pages/errors";
 import { redirect } from "@/app/http";
-import type { SenderRule } from "@/lib/spam";
-import { getMailboxForUser } from "@/lib/db";
 import { loadComposer } from "@/lib/compose";
 import { logoUrl, signatureLook } from "@/lib/signature";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 export async function ComposePage(ri: RequestInfo) {
   const { params, ctx, request } = ri;
   const user = ctx.user!;
-  const mailbox = await getMailboxForUser(user, params.mailboxId);
+  const mailbox = await MailboxQuery.getFor(user, params.mailboxId);
   if (!mailbox) return missing(ri, "mailbox");
   const url = new URL(request.url);
   const q = (k: string) => url.searchParams.get(k);
@@ -56,11 +54,9 @@ export async function ComposePage(ri: RequestInfo) {
 export async function SettingsPage(ri: RequestInfo, tab: MailboxSettingsTab) {
   const { params, ctx } = ri;
   const user = ctx.user!;
-  const mailbox = await getMailboxForUser(user, params.mailboxId);
+  const mailbox = await MailboxQuery.getFor(user, params.mailboxId);
   if (!mailbox) return missing(ri, "mailbox");
-  const { results: rules } = await env.DB.prepare("SELECT * FROM sender_rules WHERE mailbox_id = ? ORDER BY created_at DESC")
-    .bind(mailbox.id)
-    .all<SenderRule>();
+  const rules = await MailboxQuery.senderRules(mailbox.id);
   const blocked = rules.filter((r) => r.kind === "block");
   const trusted = rules.filter((r) => r.kind === "allow");
 

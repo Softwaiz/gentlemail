@@ -16,16 +16,10 @@ import { ThreadReply } from "@/app/components/mail/thread-reply";
 import { missing } from "@/app/pages/errors";
 import { redirect } from "@/app/http";
 import { spamReasonText as spamReason } from "@/lib/spam";
-import {
-  type AttachmentRow,
-  type MessageRow,
-  getMailboxForUser,
-  isFolder,
-  listAttachments,
-  parseAddrs,
-} from "@/lib/db";
+import { type AttachmentRow, type MessageRow, isFolder, listAttachments, parseAddrs } from "@/lib/db";
 import { type Addr, formatAddr, formatBytes, formatDate, htmlHasOwnColors, initials, isEmail } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /* ---------- Conversation view ---------- */
 
@@ -33,7 +27,7 @@ import { plural, t } from "@lingui/core/macro";
 export async function ThreadPage(ri: RequestInfo) {
   const { params, ctx, request } = ri;
   const user = ctx.user!;
-  const mailbox = await getMailboxForUser(user, params.mailboxId);
+  const mailbox = await MailboxQuery.getFor(user, params.mailboxId);
   if (!mailbox) return missing(ri, "mailbox");
   const url = new URL(request.url);
   const folder = isFolder(url.searchParams.get("f") ?? "") ? url.searchParams.get("f")! : "inbox";

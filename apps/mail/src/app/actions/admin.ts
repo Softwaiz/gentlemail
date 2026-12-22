@@ -30,6 +30,9 @@ import { recheckDomain } from "@/lib/senders";
 import { isEmail } from "@/lib/util";
 import { EVENTS, attemptDelivery, sendTestEvent } from "@/lib/webhooks";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
+import { MailboxMutation } from "@/data/mailboxes/mutation";
+import { ContactMutation } from "@/data/contacts/mutation";
 
 /*
  * Admin mutations. Each one checks the caller is an admin (adminOnly), then
@@ -100,7 +103,7 @@ export const createMailbox = serverAction([
     if (!(await DomainQuery.isActive(domain))) return fail(t({ id: "admin.domain_unknown_turned_off", message: "That domain is unknown or turned off." }));
     const address = `${local}@${domain}`;
     if (!LOCAL_RE.test(local) || !isEmail(address)) return fail(t({ id: "admin.use_letters_numbers_dots", message: "Use letters, numbers, dots, dashes or + before the @." }));
-    if (await AdminQuery.addressTaken(address)) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
+    if (await MailboxQuery.addressTaken(address)) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
     const via = text(form, "send_via") || "cloudflare";
     if (via !== "cloudflare" && via !== "ses") return fail(t({ id: "route.pick", message: "Choose Cloudflare or Amazon SES." }));
     const name = text(form, "display_name") || local;
@@ -109,7 +112,7 @@ export const createMailbox = serverAction([
     if ("error" in sender) return fail(sender.error);
     let id: string;
     try {
-      id = await AdminMutation.addMailbox({ address, name, sendVia: via, memberIds: form.getAll("members").map(String) });
+      id = await MailboxMutation.add({ address, name, sendVia: via, memberIds: form.getAll("members").map(String) });
     } catch (e) {
       const row = sender.added ? await SenderQuery.byEmail(address) : null;
       if (row && !(await releaseSender(row))) await SenderMutation.remove(row.id);
@@ -118,7 +121,7 @@ export const createMailbox = serverAction([
       throw e;
     }
     // Otherwise no message: the page congratulates.
-    return ok(sender.problem ? noEvents(sender.problem) : undefined, { data: await AdminQuery.mailboxSending({ id, address, send_via: via }) });
+    return ok(sender.problem ? noEvents(sender.problem) : undefined, { data: await MailboxQuery.sending({ id, address, send_via: via }) });
   },
 ]);
 
@@ -126,12 +129,12 @@ export const updateMailbox = serverAction([
   adminOnly,
   async (form: FormData): Promise<ActionResult> => {
     const id = text(form, "id");
-    const mailbox = await AdminQuery.mailbox(id);
+    const mailbox = await MailboxQuery.get(id);
     if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     const signature = await readSignature(form, mailbox);
     if (signature.problem) return fail(signatureProblemText(signature.problem));
     const { statement, done } = await signature.save();
-    await AdminMutation.saveMailbox(id, {
+    await MailboxMutation.save(id, {
       name: text(form, "display_name") || mailbox.display_name,
       // The Signature tab doesn't show the switch; without this, saving it would turn the mailbox off.
       active: form.get("part") === "signature" ? !!mailbox.active : form.get("active") === "on" || form.get("active") === "1",
@@ -151,7 +154,7 @@ export const setMailboxRoute = serverAction([
   async (form: FormData): Promise<ActionResult<MailboxSending>> => {
     const via = text(form, "send_via");
     if (via !== "cloudflare" && via !== "ses") return fail(t({ id: "route.pick", message: "Choose Cloudflare or Amazon SES." }));
-    const mailbox = await AdminQuery.mailbox(text(form, "id"));
+    const mailbox = await MailboxQuery.get(text(form, "id"));
     if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     let problem: string | null | undefined;
     if (via === "ses") {
@@ -159,8 +162,8 @@ export const setMailboxRoute = serverAction([
       if ("error" in sender) return fail(sender.error);
       problem = sender.problem;
     }
-    await AdminMutation.setMailboxRoute(mailbox.id, via);
-    const data = await AdminQuery.mailboxSending({ ...mailbox, send_via: via });
+    await MailboxMutation.setRoute(mailbox.id, via);
+    const data = await MailboxQuery.sending({ ...mailbox, send_via: via });
     if (problem) return ok(noEvents(problem), { data });
     return ok(
       via === "cloudflare"
@@ -177,7 +180,7 @@ export const setMailboxRoute = serverAction([
 export const checkMailboxSending = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult<MailboxSending>> => {
-    const mailbox = await AdminQuery.mailbox(String(id));
+    const mailbox = await MailboxQuery.get(String(id));
     if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     try {
       const creds = await sesCredentials();
@@ -186,7 +189,7 @@ export const checkMailboxSending = serverAction([
     } catch (e) {
       return fail(sesMessage(e));
     }
-    const data = await AdminQuery.mailboxSending(mailbox);
+    const data = await MailboxQuery.sending(mailbox);
     return ok(
       data.status === "verified"
         ? t({ id: "route.checked_verified", message: "Verified: Amazon SES can send for this domain." })
@@ -200,8 +203,8 @@ export const setMailboxMembers = serverAction([
   adminOnly,
   async (form: FormData): Promise<ActionResult> => {
     const id = text(form, "id");
-    if (!(await AdminQuery.mailboxExists(id))) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
-    await AdminMutation.setMailboxMembers(id, form.getAll("members").map(String));
+    if (!(await MailboxQuery.exists(id))) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
+    await MailboxMutation.setMembers(id, form.getAll("members").map(String));
     return ok(t({ id: "admin.access_updated", message: "Access updated." }));
   },
 ]);
@@ -212,9 +215,9 @@ export const setMailboxContacts = serverAction([
   async (form: FormData): Promise<ActionResult> => {
     const id = text(form, "id");
     const who = text(form, "contacts_for");
-    if (!(await AdminQuery.mailboxExists(id))) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
+    if (!(await MailboxQuery.exists(id))) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     if (!isContactsFor(who)) return fail(t({ id: "admin.contacts_choose", message: "Choose who sees this mailbox's contacts." }));
-    await AdminMutation.setContactsFor(id, who, form.getAll("viewers").map(String));
+    await ContactMutation.setViewers(id, who, form.getAll("viewers").map(String));
     return ok(t({ id: "admin.contacts_saved", message: "Saved. It applies right away." }));
   },
 ]);
@@ -222,14 +225,14 @@ export const setMailboxContacts = serverAction([
 export const deleteMailbox = serverAction([
   adminOnly,
   async (id: string, confirm: string, withSender = false): Promise<ActionResult> => {
-    const mailbox = await AdminQuery.mailbox(id);
+    const mailbox = await MailboxQuery.get(id);
     if (!mailbox) return fail(t({ id: "admin.mailbox_no_longer_exists", message: "This mailbox no longer exists." }));
     if (confirm.trim().toLowerCase() !== mailbox.address.toLowerCase()) return fail(t({ id: "admin.type_exact_address_confirm", message: "Type the exact address to confirm." }));
     // SES first: if it refuses, nothing is deleted, and it can be tried again (or without the sender).
     const sender = withSender === true ? await SenderQuery.byEmail(mailbox.address) : null;
     const problem = sender && (await releaseSender(sender, mailbox.id));
     if (problem) return fail(problem);
-    await AdminMutation.removeMailbox(id, sender?.id);
+    await MailboxMutation.remove(id, sender?.id);
     const done = sender
       ? t({ id: "admin.mailbox_sender_deleted", message: `${mailbox.address} and its sender deleted.` })
       : t({ id: "admin.mailbox_deleted", message: `${mailbox.address} deleted.` });
@@ -362,7 +365,7 @@ export const createWebhookAction = serverAction([
   async (form: FormData): Promise<ActionResult> => {
     const h = readHook(form);
     if ("error" in h) return fail(h.error);
-    if (h.mailboxId && !(await AdminQuery.mailboxExists(h.mailboxId))) return fail(t({ id: "admin.pick_mailbox", message: "Pick a mailbox." }));
+    if (h.mailboxId && !(await MailboxQuery.exists(h.mailboxId))) return fail(t({ id: "admin.pick_mailbox", message: "Pick a mailbox." }));
     const id = await WebhookMutation.add(h);
     return ok(t({ id: "admin.webhook_added_copy_signing", message: "Webhook added. Copy the signing secret into your receiver." }), { redirect: `/admin/webhooks/${id}` });
   },
@@ -374,7 +377,7 @@ export const updateWebhookAction = serverAction([
     const id = text(form, "id");
     const h = readHook(form);
     if ("error" in h) return fail(h.error);
-    if (h.mailboxId && !(await AdminQuery.mailboxExists(h.mailboxId))) return fail(t({ id: "admin.pick_mailbox", message: "Pick a mailbox." }));
+    if (h.mailboxId && !(await MailboxQuery.exists(h.mailboxId))) return fail(t({ id: "admin.pick_mailbox", message: "Pick a mailbox." }));
     await WebhookMutation.save(id, { ...h, active: form.get("active") === "on" });
     return ok(t({ id: "admin.webhook_saved", message: "Webhook saved." }));
   },

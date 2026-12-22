@@ -7,8 +7,8 @@ import { ContactView } from "@/app/pages/contacts/views";
 import { missing } from "@/app/pages/errors";
 import { ContactQuery } from "@/data/contacts/query";
 import { CONTACTS_STEP, EXCHANGES_STEP } from "@/lib/contacts";
-import { getMailboxForUser } from "@/lib/db";
 import { formatDate } from "@/lib/util";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /**
  * Around a mailbox's contacts and the open one: the app's frame and the list, which stays while contacts open beside it.
@@ -17,7 +17,7 @@ import { formatDate } from "@/lib/util";
 export async function ContactsLayout({ children, requestInfo }: LayoutProps) {
   const { params, ctx } = requestInfo!;
   const user = ctx.user!;
-  const mailbox = await getMailboxForUser(user, params.mailboxId);
+  const mailbox = await MailboxQuery.getFor(user, params.mailboxId);
   if (!mailbox) return null;
   const saved = await ContactQuery.list(user, mailbox.id, "", CONTACTS_STEP);
   return (

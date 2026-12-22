@@ -58,9 +58,9 @@ const seed = [
   ...["ses", "cf"].map((n) => `INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize, can_send) VALUES ('k1', 'mailbox', '${n}', 1, 0, 1);`),
 ].join("\n");
 
-async function call(file, name, args, session = ADMIN) {
+async function call(file, name, args, session = ADMIN, path = "/admin/mailboxes") {
   const multipart = new Response(await encodeReply(args));
-  const res = await request(`/admin/mailboxes?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/${file}.ts#${name}`)}`, {
+  const res = await request(`${path}?__rsc&__rsc_action_id=${encodeURIComponent(`/src/app/actions/${file}.ts#${name}`)}`, {
     method: "POST",
     headers: { ...(session && { Cookie: `kb_session=${session}` }), Origin: BASE, "Content-Type": multipart.headers.get("content-type"), "x-rsc-data-only": "true" },
     body: await multipart.arrayBuffer(),
@@ -666,4 +666,102 @@ test("only rate limits are retried, only the message's own faults stop it", () =
   assert.deepEqual(f("TooManyRequestsException", "Maximum sending rate exceeded.", 429), { retry: true, fallback: "rate" });
   assert.deepEqual(f("MessageRejected", "Message contains a virus."), { retry: false, fallback: null });
   assert.deepEqual(f("BadRequestException", "Illegal attachment"), { retry: false, fallback: null });
+});
+
+describe("each mailbox on its own", () => {
+  const settings = (name, args, session = MEMBER) => call("mail", name, args, session, "/mb/ses/settings");
+  const rules = async () => (await db.prepare("SELECT id, mailbox_id, sender, kind FROM sender_rules ORDER BY id").all()).results;
+  const names = async () => (await db.prepare("SELECT id, display_name, signature FROM mailboxes WHERE id IN ('cf', 'ses') ORDER BY id").all()).results;
+  const text = async (path, session = MEMBER) => (await page(path, session)).replace(/<script[\s\S]*?<\/script>/g, "");
+
+  test("a mailbox's blocked and trusted senders are its own: listed, and removed, there only", async () => {
+    await db.prepare("DELETE FROM sender_rules").run();
+    for (const [id, mailbox, sender, kind, at] of [["r1", "ses", "spammer@bad.test", "block", 1], ["r2", "ses", "@friends.test", "allow", 2], ["r3", "cf", "other-spammer@bad.test", "block", 3], ["r4", "ses", "late@bad.test", "block", 4]])
+      await db.prepare("INSERT INTO sender_rules (id, mailbox_id, sender, kind, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, mailbox, sender, kind, at).run();
+    const blocked = await text("/mb/ses/settings/blocked");
+    assert.ok(blocked.indexOf("late@bad.test") > 0 && blocked.indexOf("late@bad.test") < blocked.indexOf("spammer@bad.test"), "the latest first");
+    assert.ok(!blocked.includes("other-spammer@bad.test") && !blocked.includes("@friends.test"));
+    assert.ok((await text("/mb/ses/settings/trusted")).includes("@friends.test"));
+    const before = await rules();
+    // Another mailbox's rule, named through one's own; one's own, by someone without the mailbox or signed out.
+    assert.equal((await settings("removeSenderRule", ["ses", "r3"])).ok, true);
+    assert.equal((await settings("removeSenderRule", ["cf", "r3"])).ok, false);
+    assert.ok([303, 401].includes((await settings("removeSenderRule", ["ses", "r1"], null)).status));
+    assert.deepEqual(await rules(), before);
+    assert.equal((await settings("removeSenderRule", ["ses", "r1"])).ok, true);
+    assert.deepEqual((await rules()).map((r) => r.id), ["r2", "r3", "r4"]);
+  });
+
+  test("blocking a sender is remembered for that mailbox, and its latest choice wins", async () => {
+    await db.prepare("DELETE FROM sender_rules").run();
+    const mail = async (id, mailbox, from) =>
+      db.prepare("INSERT INTO messages (id, mailbox_id, thread_id, folder, direction, from_addr, to_json, cc_json, bcc_json, subject, snippet, date, created_at) VALUES (?, ?, ?, 'inbox', 'in', ?, '[]', '[]', '[]', 'Hi', '', 1, 1)").bind(id, mailbox, id, from).run();
+    await mail("m1", "ses", "Pushy@Seller.test");
+    await mail("m2", "cf", "pushy@seller.test");
+    const act = (action, id, mailbox = "ses", session = MEMBER) => call("mail", "updateMessages", [{ mailboxId: mailbox, scope: "message", ids: [id], action }], session, "/mb/ses/inbox");
+    assert.equal((await act("spam", "m1")).ok, true, "marked as spam");
+    assert.deepEqual((await rules()).map((r) => [r.mailbox_id, r.sender, r.kind]), [["ses", "pushy@seller.test", "block"]]);
+    assert.equal((await act("inbox", "m1")).ok, true, "back to the inbox");
+    assert.deepEqual((await rules()).map((r) => [r.mailbox_id, r.sender, r.kind]), [["ses", "pushy@seller.test", "allow"]]);
+    assert.equal((await act("spam", "m2", "cf")).ok, false, "not in a mailbox they can't open");
+    assert.equal((await rules()).length, 1);
+  });
+
+  test("arriving mail follows its mailbox's rules: an address's own before its domain's, and never another mailbox's", async () => {
+    await db.prepare("DELETE FROM sender_rules").run();
+    for (const [id, mailbox, sender, kind] of [["d1", "ses", "@bad.test", "block"], ["d2", "ses", "friend@bad.test", "allow"], ["d3", "cf", "@good.test", "block"]])
+      await db.prepare("INSERT INTO sender_rules (id, mailbox_id, sender, kind, created_at) VALUES (?, ?, ?, ?, 1)").bind(id, mailbox, sender, kind).run();
+    const deliver = async (from) => {
+      const raw = [`From: <${from}>`, "To: ses@alpha.test", `Subject: From ${from}`, `Message-ID: <${from.replace("@", ".")}@example.com>`, `Date: ${new Date().toUTCString()}`, "Content-Type: text/plain", "", "Hi"].join("\r\n");
+      const res = await request(`/cdn-cgi/local/email?from=${encodeURIComponent(from)}&to=ses@alpha.test`, { method: "POST", body: raw });
+      assert.ok(res.status < 300, String(res.status));
+      return (await db.prepare("SELECT folder FROM messages WHERE mailbox_id = 'ses' AND subject = ?").bind(`From ${from}`).first())?.folder;
+    };
+    assert.equal(await deliver("friend@bad.test"), "inbox", "trusted by address, though its domain is blocked");
+    assert.equal(await deliver("other@bad.test"), "spam");
+    assert.equal(await deliver("someone@good.test"), "inbox", "blocked in another mailbox only");
+  });
+
+  test("renaming a mailbox from its settings changes that one only, and only for someone who can open it", async () => {
+    const before = await names();
+    const save = (mailbox_id, display_name, session = MEMBER) => settings("saveMailboxSettings", [form({ mailbox_id, display_name })], session);
+    assert.equal((await save("cf", "Taken over")).ok, false);
+    assert.ok([303, 401].includes((await save("ses", "Signed out", null)).status));
+    assert.deepEqual(await names(), before);
+    assert.equal((await save("ses", "Renamed by its member")).ok, true);
+    assert.deepEqual((await names()).map((m) => m.display_name), ["Box cf", "Renamed by its member"]);
+    assert.equal((await save("ses", "")).ok, true, "left empty: the name stays");
+    assert.equal((await names())[1].display_name, "Renamed by its member");
+    await db.prepare("UPDATE mailboxes SET display_name = 'Box ses' WHERE id = 'ses'").run();
+  });
+
+  test("the API finds a mailbox by its address, whatever its capitals, and only one its key can send from", async () => {
+    assert.equal((await send({ from: "SES@Alpha.TEST" })).status, 201);
+    assert.equal((await send({ from: "  ses@alpha.test " })).status, 201);
+    assert.equal((await send({ from: "nobody@alpha.test" })).status, 403, "an address that is no mailbox");
+    await db.prepare("UPDATE api_key_grants SET can_send = 0 WHERE key_id = 'k1' AND target_id = 'cf'").run();
+    assert.equal((await send({ from: "cf@alpha.test" })).status, 403);
+    await db.prepare("UPDATE api_key_grants SET can_send = 1 WHERE key_id = 'k1' AND target_id = 'cf'").run();
+  });
+
+  test("a member is offered only the mailboxes they can open: in the switcher, on Notifications, and from the home page", async () => {
+    // cf has members too, just not this one.
+    await db.prepare("INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) VALUES ('cf', 'u1')").run();
+    const inbox = await text("/mb/ses/inbox");
+    assert.ok(inbox.includes("ses@alpha.test") && !inbox.includes("cf@alpha.test"), "the switcher");
+    const notifications = await text("/account/notifications");
+    assert.ok(notifications.includes("ses@alpha.test") && !notifications.includes("cf@alpha.test"), "Notifications");
+    const home = await request("/", { headers: { Cookie: `kb_session=${MEMBER}` }, redirect: "manual" });
+    assert.equal(home.headers.get("location"), "/mb/ses/inbox");
+    await db.prepare("DELETE FROM mailbox_members WHERE mailbox_id = 'cf' AND user_id = 'u1'").run();
+  });
+
+  test("Notifications offers an admin every mailbox, telling them only about their own until they choose", async () => {
+    await db.prepare("INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) VALUES ('cf', 'u1')").run();
+    const html = await page("/account/notifications");
+    // Each mailbox's card, in order, with the mode chosen for it.
+    const cards = [...html.matchAll(/(cf|ses)@alpha\.test[^]*?defaultValue\\?":\\?"(all|important|none)/g)].map((m) => `${m[1]}:${m[2]}`);
+    assert.deepEqual([...new Set(cards)], ["cf:all", "ses:none"]);
+    await db.prepare("DELETE FROM mailbox_members WHERE mailbox_id = 'cf' AND user_id = 'u1'").run();
+  });
 });

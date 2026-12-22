@@ -6,9 +6,9 @@ import { type Completed, ContactMutation, ContactsChanged } from "@/data/contact
 import { type ContactRow, ContactQuery, type Suggestion } from "@/data/contacts/query";
 import { CONTACT_FILE_BATCH, type FilePerson, digits } from "@/lib/contacts/files";
 import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE_MAX, CONTACT_PHONE_MAX, foldName, searchName } from "@/lib/contacts";
-import { getMailboxForUser } from "@/lib/db";
 import { type Addr, isEmail } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /* Contacts. signedIn runs first; each action then checks the person can open the mailbox. SQL is in src/data/contact-*.ts. */
 
@@ -26,7 +26,7 @@ const isTaken = (e: unknown) => /UNIQUE constraint/i.test(String((e as Error)?.m
 export const addContacts = serverAction([
   signedIn,
   async (input: { mailboxId: string; people: Addr[] }): Promise<ActionResult> => {
-    const mailbox = await getMailboxForUser(me(), String(input.mailboxId));
+    const mailbox = await MailboxQuery.getFor(me(), String(input.mailboxId));
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
     const people = new Map<string, Addr>();
     for (const p of Array.isArray(input.people) ? input.people.slice(0, PEOPLE_MAX) : []) {
@@ -79,7 +79,7 @@ export const addContactAddress = serverAction([
 export const saveContact = serverAction([
   signedIn,
   async (input: { id?: string; mailboxId: string; name: string; emails: string[]; phone: string; company: string; note: string }): Promise<ActionResult> => {
-    const mailbox = await getMailboxForUser(me(), String(input.mailboxId));
+    const mailbox = await MailboxQuery.getFor(me(), String(input.mailboxId));
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
     const contact = input.id ? await ContactQuery.editableContact(me(), String(input.id)) : null;
     if (input.id && contact?.mailbox_id !== mailbox.id) return gone();
@@ -150,7 +150,7 @@ export type ImportOutcome = "new" | "completed" | "same" | "partly" | "full";
  * address, so importing a file twice adds nobody twice. What's written on an existing contact is never replaced.
  */
 async function takeIn(mailboxId: string, sent: FilePerson[], save: boolean): Promise<ActionResult<ImportOutcome[]>> {
-  const mailbox = await getMailboxForUser(me(), String(mailboxId));
+  const mailbox = await MailboxQuery.getFor(me(), String(mailboxId));
   if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
   if (!Array.isArray(sent) || sent.length > CONTACT_FILE_BATCH) return fail(t({ id: "contacts.import_invalid", message: "This file couldn't be read. Choose it again." }));
   const line = (v: unknown, max: number) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max);

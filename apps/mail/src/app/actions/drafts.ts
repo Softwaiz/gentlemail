@@ -4,7 +4,6 @@ import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { signedIn } from "@/app/actions/guards";
 import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
-import { type MessageRow } from "@/lib/db";
 import {
   DRAFT_FILES_LIMIT,
   DRAFT_FILES_MAX,
@@ -21,6 +20,7 @@ import { DraftQuery } from "@/data/drafts/query";
 import type { User } from "@/lib/auth";
 import { t } from "@lingui/core/macro";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
 
 /*
  * Saving a draft and adding or removing its files happen while the person writes, so those are POST
@@ -74,9 +74,7 @@ async function createDraft(user: User, mailboxId: string, w: Where): Promise<Dra
   const mode = w.mode === "reply" || w.mode === "forward" ? w.mode : null;
   const original =
     w.originalId && mode
-      ? await env.DB.prepare("SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?")
-          .bind(w.originalId, mailboxId)
-          .first<Pick<MessageRow, "id" | "thread_id">>()
+      ? await MessageQuery.threadOf(mailboxId, w.originalId)
       : null;
   return DraftMutation.add(user, mailboxId, original && mode ? { mode, id: original.id, threadId: original.thread_id } : null);
 }

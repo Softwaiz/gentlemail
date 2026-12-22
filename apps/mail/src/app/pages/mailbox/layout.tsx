@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import type { LayoutProps } from "rwsdk/router";
 import { Search } from "lucide-react";
 import { EmptyState } from "@/app/components/empty-state";
@@ -9,7 +8,8 @@ import { MessageList } from "@/app/components/mail/message-list";
 import { Shell } from "@/app/components/shell";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
-import { type Folder, type MessageRow, folderName, isFolder, parseAddrs, searchSql } from "@/lib/db";
+import { type Folder, folderName, isFolder, parseAddrs } from "@/lib/db";
+import { type ListRow, MessageQuery } from "@/data/messages/query";
 import { SPAM_RETENTION_DAYS } from "@/lib/spam";
 import { formatDate, initials } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
@@ -17,46 +17,10 @@ import { MailboxQuery } from "@/data/mailboxes/query";
 
 const PAGE_SIZE = 50;
 
-type ListRow = MessageRow & { thread_count: number; thread_unread: number; thread_starred: number; campaign_name: string | null };
-
-/** The campaign a message answers, by name: a column of the list's queries. */
-const CAMPAIGN_NAME = "(SELECT c.name FROM campaigns c WHERE c.id = m.campaign_id) AS campaign_name";
-
 /** A folder's page of conversations or, with `q`, of messages found. One more than a page, to know if there's another. */
-async function listRows(mailbox: { id: string }, folder: Folder, q: string, page: number): Promise<ListRow[]> {
+function listRows(mailbox: { id: string }, folder: Folder, q: string, page: number): Promise<ListRow[]> {
   const offset = (page - 1) * PAGE_SIZE;
-  let rows: ListRow[];
-  if (q) {
-    const search = searchSql(q);
-    rows = (
-      await env.DB.prepare(
-        `SELECT m.*, 1 AS thread_count, (1 - m.is_read) AS thread_unread, m.is_starred AS thread_starred, ${CAMPAIGN_NAME} FROM messages m
-         WHERE m.mailbox_id = ? AND m.folder != 'trash'
-           AND ${search.sql}
-         ORDER BY m.date DESC LIMIT ? OFFSET ?`,
-      )
-        .bind(mailbox.id, ...search.binds, PAGE_SIZE + 1, offset)
-        .all<ListRow>()
-    ).results;
-  } else {
-    // One row per conversation: the latest message of each thread in this folder.
-    rows = (
-      await env.DB.prepare(
-        `SELECT m.*, s.thread_count, s.thread_unread, s.thread_starred, ${CAMPAIGN_NAME} FROM messages m
-         JOIN (
-           SELECT thread_id, MAX(date) AS last, COUNT(*) AS thread_count, SUM(1 - is_read) AS thread_unread,
-             MAX(is_starred) AS thread_starred
-           FROM messages WHERE mailbox_id = ?1 AND folder = ?2 GROUP BY thread_id
-         ) s ON s.thread_id = m.thread_id AND s.last = m.date
-         WHERE m.mailbox_id = ?1 AND m.folder = ?2
-         GROUP BY m.thread_id
-         ORDER BY m.date DESC LIMIT ?3 OFFSET ?4`,
-      )
-        .bind(mailbox.id, folder, PAGE_SIZE + 1, offset)
-        .all<ListRow>()
-    ).results;
-  }
-  return rows;
+  return q ? MessageQuery.found(mailbox.id, q, PAGE_SIZE + 1, offset) : MessageQuery.conversations(mailbox.id, folder, PAGE_SIZE + 1, offset);
 }
 
 /** What an empty folder is for. */

@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
 import { MailboxQuery } from "@/data/mailboxes/query";
 import type { RequestInfo } from "rwsdk/worker";
-import { type ApiAuth, MAILBOX_PERMS_SQL, SCOPES, type Scope, apiError, apiJson, authenticate, can, coveredMailboxes, mailboxesWith } from "@/lib/apikeys";
-import { type Mailbox, type MessageRow, getHtmlBody, isFolder, listAttachments, replyRecipients, searchSql } from "@/lib/db";
+import { type ApiAuth, SCOPES, type Scope, apiError, apiJson, authenticate, can, coveredMailboxes, mailboxesWith } from "@/lib/apikeys";
+import { type AttachmentRow, type Mailbox, type MessageRow, getHtmlBody, isFolder, replyRecipients } from "@/lib/db";
+import { type MessageFilter, MessageQuery } from "@/data/messages/query";
+import { ApiKeyQuery } from "@/data/api-keys/query";
 import { SendError, type OutgoingFile, sendMail } from "@/lib/outbound";
 import { type Addr, htmlToText, isEmail, parseAddressList } from "@/lib/util";
 import { messageJson } from "@/lib/webhooks";
@@ -70,33 +72,17 @@ export async function mailboxFor(auth: ApiAuth, address: string, scope: Scope) {
   return mb;
 }
 
-/** A message with its mailbox's address, whoever may see it (check with can()). */
-const loadMessage = (id: string) =>
-  env.DB.prepare("SELECT m.*, b.address AS mailbox_address FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE m.id = ?")
-    .bind(id)
-    .first<MessageRow & { mailbox_address: string }>();
-
 const mailboxOf = (msg: MessageRow & { mailbox_address: string }) => ({ id: msg.mailbox_id, address: msg.mailbox_address });
 
 export async function messageFor(auth: ApiAuth, id: string, scope: Scope) {
-  const msg = await loadMessage(id);
+  const msg = await MessageQuery.withMailbox(id);
   if (!msg || !can(auth, mailboxOf(msg), scope)) return null;
   return msg;
 }
 
 /** The mailboxes this key can do something on, with what it can do there. */
 async function usableMailboxes(auth: ApiAuth) {
-  const covered = coveredMailboxes(auth);
-  const { results } = await env.DB.prepare(
-    `SELECT b.id, b.address, b.display_name, b.active,
-       ${MAILBOX_PERMS_SQL}
-     FROM ${covered.sql}
-     GROUP BY b.id HAVING ${SCOPES.map((s) => `MAX(g.can_${s}) = 1`).join(" OR ")}
-     ORDER BY b.address`,
-  )
-    .bind(...covered.binds)
-    .all<{ id: string; address: string; display_name: string; active: number } & Record<`can_${Scope}`, number>>();
-  return results;
+  return ApiKeyQuery.mailboxes(coveredMailboxes(auth));
 }
 
 /* ---------- POST /api/v1/send ---------- */
@@ -169,7 +155,7 @@ export async function sendMessage(auth: ApiAuth, b: Record<string, unknown> | nu
       mode: original ? "reply" : null,
       quote: b.quote === true,
     });
-    const row = await env.DB.prepare("SELECT thread_id, sent_via FROM messages WHERE id = ?").bind(id).first<{ thread_id: string; sent_via: string }>();
+    const row = await MessageQuery.sent(id);
     return apiJson({ id, thread_id: row?.thread_id, from: mailbox.address, status: "sent", sent_via: row?.sent_via }, 201);
   } catch (e) {
     if (e instanceof SendError) return apiError(422, e.code || "send_failed", e.message);
@@ -198,64 +184,37 @@ export async function listMailboxes(auth: ApiAuth) {
 
 export const listHandler = withKey("read", async ({ request }, auth) => listMessages(auth, new URL(request.url).searchParams));
 
-/** SQL condition: message `m` is in a mailbox this key may read (no limit on how many). */
-export function readableSql(auth: ApiAuth): { sql: string; binds: unknown[] } {
-  const readable = mailboxesWith(auth, "read");
-  return { sql: `m.mailbox_id IN (${readable.sql})`, binds: readable.binds };
-}
-
 /** `skipJunk`: with folder=all, leave out spam and trash (the MCP search's default). */
 export async function listMessages(auth: ApiAuth, q: URLSearchParams, opts: { skipJunk?: boolean } = {}) {
-  const where: string[] = [];
-  const binds: unknown[] = [];
-
+  let mailboxes: MessageFilter["mailboxes"];
   const mailboxParam = q.get("mailbox");
   if (mailboxParam) {
     const mb = await mailboxFor(auth, mailboxParam, "read");
     if (!mb) return apiError(403, "mailbox_not_allowed", `This key can't read ${mailboxParam}.`);
-    where.push("m.mailbox_id = ?");
-    binds.push(mb.id);
+    mailboxes = mb.id;
   } else {
     // Only the mailboxes this key may read, worked out in SQL (no limit on how many).
-    const readable = readableSql(auth);
-    where.push(readable.sql);
-    binds.push(...readable.binds);
+    mailboxes = mailboxesWith(auth, "read");
   }
   const folder = q.get("folder") ?? "inbox";
-  if (folder !== "all") {
-    if (!isFolder(folder)) return apiError(422, "invalid_folder", "folder must be inbox, sent, archive, spam, trash or all.");
-    where.push("m.folder = ?");
-    binds.push(folder);
-  } else if (opts.skipJunk) where.push("m.folder NOT IN ('spam', 'trash')");
-  if (q.get("unread") === "true") where.push("m.is_read = 0");
+  if (folder !== "all" && !isFolder(folder)) return apiError(422, "invalid_folder", "folder must be inbox, sent, archive, spam, trash or all.");
   // The webmail's search.
   const search = (q.get("q") ?? "").trim().slice(0, 200);
-  if (search) {
-    const s = searchSql(search);
-    where.push(s.sql);
-    binds.push(...s.binds);
-  }
-  const since = q.get("since");
-  if (since) {
-    const t = /^\d+$/.test(since) ? Number(since) : Date.parse(since);
-    if (Number.isNaN(t)) return apiError(422, "invalid_since", "since must be an ISO date or epoch milliseconds.");
-    where.push("m.date > ?");
-    binds.push(t);
+  const sinceRaw = q.get("since");
+  let since: number | undefined;
+  if (sinceRaw) {
+    since = /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : Date.parse(sinceRaw);
+    if (Number.isNaN(since)) return apiError(422, "invalid_since", "since must be an ISO date or epoch milliseconds.");
   }
   // Out-of-range values are brought within 1–100 (0 gives 1); a missing or unreadable one gives 25.
   const raw = q.get("limit")?.trim();
   const asked = raw ? Number(raw) : Number.NaN;
   const limit = Number.isNaN(asked) ? 25 : Math.min(100, Math.max(1, Math.trunc(asked)));
 
-  const { results } = await env.DB.prepare(
-    `SELECT m.*, b.address AS mailbox_address FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id
-     ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY m.date DESC LIMIT ?`,
-  )
-    .bind(...binds, limit)
-    .all<MessageRow & { mailbox_address: string }>();
+  const results = await MessageQuery.find({ mailboxes, folder, skipJunk: opts.skipJunk, unread: q.get("unread") === "true", search, since, limit });
   // Group the page's attachments by message once, instead of filtering them all for each message.
-  const attsByMessage = new Map<string, Awaited<ReturnType<typeof listAttachments>>>();
-  for (const a of await listAttachments(results.map((m) => m.id))) {
+  const attsByMessage = new Map<string, AttachmentRow[]>();
+  for (const a of await MessageQuery.attachments(results.map((m) => m.id))) {
     const list = attsByMessage.get(a.message_id);
     if (list) list.push(a);
     else attsByMessage.set(a.message_id, [a]);
@@ -277,7 +236,7 @@ export async function getMessage(auth: ApiAuth, id: string) {
   if (!msg) return apiError(404, "not_found", "No such message.");
   return apiJson({
     data: {
-      ...messageJson(msg, msg.mailbox_address, await listAttachments([msg.id])),
+      ...messageJson(msg, msg.mailbox_address, await MessageQuery.attachments([msg.id])),
       // Raw HTML exactly as received. Never render it in a browser without sanitising it.
       html: await getHtmlBody(msg),
     },
@@ -304,7 +263,7 @@ export const messageActionHandler = withKey(null, async ({ params, request }, au
 });
 
 export async function actOnMessage(auth: ApiAuth, id: string, action: string) {
-  const msg = await loadMessage(id);
+  const msg = await MessageQuery.withMailbox(id);
   if (!msg || !can(auth, mailboxOf(msg), "organize")) {
     // One it can see but not file: say what's missing, as a reply does for read. This is
     // what a key from before Organize existed gets, so it's checked before "no organize at all".
@@ -321,12 +280,7 @@ export async function actOnMessage(auth: ApiAuth, id: string, action: string) {
 /* ---------- GET /api/v1/attachments/:id ---------- */
 
 export const attachmentApiHandler = withKey("read", async ({ params }, auth) => {
-  const att = await env.DB.prepare(
-    `SELECT a.*, m.mailbox_id, b.address AS mailbox_address FROM attachments a
-     JOIN messages m ON m.id = a.message_id JOIN mailboxes b ON b.id = m.mailbox_id WHERE a.id = ?`,
-  )
-    .bind(params.id)
-    .first<{ r2_key: string; filename: string; content_type: string; mailbox_id: string; mailbox_address: string }>();
+  const att = await MessageQuery.attachmentWithMailbox(params.id);
   if (!att || !can(auth, { id: att.mailbox_id, address: att.mailbox_address }, "read")) return apiError(404, "not_found", "No such attachment.");
   const obj = await env.MAIL_BUCKET.get(att.r2_key);
   if (!obj) return apiError(404, "not_found", "Attachment content is missing.");

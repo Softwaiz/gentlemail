@@ -4,7 +4,8 @@ import { env } from "cloudflare:workers";
 import { requestInfo, serverQuery } from "rwsdk/worker";
 import { signedIn } from "@/app/actions/guards";
 import type { MessageDetails } from "@/app/components/mail/message-details";
-import { getMessageForUser, parseAddrs, switcherGroups } from "@/lib/db";
+import { parseAddrs, switcherGroups } from "@/lib/db";
+import { MessageQuery } from "@/data/messages/query";
 import { authChecks, headerBlock, parseHeaders } from "@/lib/headers";
 import { formatAddr, formatBytes, formatDate } from "@/lib/util";
 
@@ -18,7 +19,7 @@ const HEADERS_MAX = 128 * 1024;
 export const getMessageDetails = serverQuery([
   signedIn,
   async (id: string): Promise<MessageDetails | null> => {
-    const m = (await getMessageForUser(requestInfo.ctx.user!, String(id)))?.msg;
+    const m = (await MessageQuery.getFor(requestInfo.ctx.user!, String(id)))?.msg;
     if (!m) return null;
     const original = m.raw_key ? await env.MAIL_BUCKET.get(m.raw_key, { range: { offset: 0, length: HEADERS_MAX } }) : null;
     const block = original ? headerBlock(await original.text()) : null;

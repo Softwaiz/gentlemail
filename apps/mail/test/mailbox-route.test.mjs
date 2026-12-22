@@ -85,6 +85,8 @@ const stored = (id) => db.prepare("SELECT * FROM messages WHERE id = ?").bind(id
 const senders = async () => (await db.prepare("SELECT email FROM senders ORDER BY email").all()).results.map((r) => r.email);
 const count = async () => (await db.prepare("SELECT COUNT(*) AS n FROM messages").first()).n;
 const page = async (path, session = ADMIN) => (await request(path, { headers: { Cookie: `kb_session=${session}` } })).text();
+/** The props a page sent to the browser, in one piece: the page cuts them into chunks anywhere, even inside a word. */
+const payload = (html) => [...html.matchAll(/__FLIGHT_DATA\|\|=\[\]\)\.push\(("(?:[^"\\]|\\.)*")\)/g)].map((m) => JSON.parse(m[1])).join("");
 
 before(async () => {
   ({ mf, db, request } = await startWorker(seed, { bindings: { SETTINGS_KEY }, outbound: aws }));
@@ -830,7 +832,7 @@ describe("each mailbox on its own", () => {
     await db.prepare("INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) VALUES ('cf', 'u1')").run();
     const html = await page("/account/notifications");
     // Each mailbox's card, in order, with the mode chosen for it.
-    const cards = [...html.matchAll(/(cf|ses)@alpha\.test[^]*?defaultValue\\?":\\?"(all|important|none)/g)].map((m) => `${m[1]}:${m[2]}`);
+    const cards = [...payload(html).matchAll(/"children":"(cf|ses)@alpha\.test"[^]*?"defaultValue":"(all|important|none)"/g)].map((m) => `${m[1]}:${m[2]}`);
     assert.deepEqual([...new Set(cards)], ["cf:all", "ses:none"]);
     await db.prepare("DELETE FROM mailbox_members WHERE mailbox_id = 'cf' AND user_id = 'u1'").run();
   });

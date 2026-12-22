@@ -100,9 +100,14 @@ export async function duplicateCampaign(id: string, userId: string, name: string
   // Its image is copied first, so the new draft points at its own copy from the start.
   const copy = newId();
   const image = await copyHeaderImage(id, copy, original.header_image);
-  if (await CampaignMutation.duplicate(id, copy, { userId, name, headerImage: image })) return copy;
-  await deleteHeaderImage(copy, image);
-  return null;
+  let made = false;
+  try {
+    made = await CampaignMutation.duplicate(id, copy, { userId, name, headerImage: image });
+  } finally {
+    // Not added (the original was deleted meanwhile, or the database failed): no draft holds the copy.
+    if (!made) await deleteHeaderImage(copy, image);
+  }
+  return made ? copy : null;
 }
 
 /* ---------- Before sending ---------- */

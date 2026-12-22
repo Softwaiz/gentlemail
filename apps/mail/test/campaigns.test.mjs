@@ -870,6 +870,14 @@ describe("each campaign on its own", () => {
     assert.equal(await files(), before);
     assert.equal((await request(`/campaign-image/${id}/${image}`)).status, 200, "the original keeps its own");
     await db.prepare("DROP TRIGGER gone_meanwhile").run();
+    // The database fails while adding it: no draft, no file, and the error isn't hidden.
+    await db.prepare("CREATE TRIGGER failing BEFORE INSERT ON campaigns WHEN NEW.name = 'Shared? (copy)' BEGIN SELECT RAISE(ABORT, 'made-up failure'); END").run();
+    const campaigns = await count("SELECT COUNT(*) AS n FROM campaigns");
+    const failed = await call("duplicateCampaignAction", [id]);
+    assert.notEqual(failed.ok, true, JSON.stringify(failed));
+    assert.equal(await count("SELECT COUNT(*) AS n FROM campaigns"), campaigns);
+    assert.equal(await files(), before);
+    await db.prepare("DROP TRIGGER failing").run();
   });
 
   test("only the instance's first campaign says it's the first", async () => {

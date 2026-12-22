@@ -152,6 +152,11 @@ export async function getLoginChallenge(request: Request): Promise<LoginChalleng
     .first<LoginChallenge>();
 }
 
+/** A wrong code: how many there have been so far on this pending sign-in. */
+export async function setLoginChallengeAttempts(id: string, attempts: number): Promise<void> {
+  await env.DB.prepare("UPDATE login_challenges SET attempts = ? WHERE id = ?").bind(attempts, id).run();
+}
+
 /** Ends the pending sign-in (done, or too many wrong codes). Returns Set-Cookie. */
 export async function endLoginChallenge(id: string, request: Request): Promise<string> {
   await env.DB.prepare("DELETE FROM login_challenges WHERE id = ?").bind(id).run();

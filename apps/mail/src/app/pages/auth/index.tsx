@@ -7,6 +7,7 @@ import {
   destroySession,
   endLoginChallenge,
   getLoginChallenge,
+  setLoginChallengeAttempts,
   verifyPassword,
 } from "@/lib/auth";
 import { verifySecondFactor } from "@/lib/mfa";
@@ -19,14 +20,11 @@ import { plural, t } from "@lingui/core/macro";
 
 export { AuthCard } from "@/app/pages/auth/views";
 
-const userCount = async () =>
-  (await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())?.n ?? 0;
-
 /* ---------- Login ---------- */
 
 export async function LoginPage({ request, ctx }: RequestInfo) {
   if (ctx.user) return redirect("/");
-  if ((await userCount()) === 0) return redirect("/setup");
+  if ((await UserQuery.count()) === 0) return redirect("/setup");
   const u = new URL(request.url);
   return <LoginView next={u.searchParams.get("next") ?? "/"} err={flashText(u.searchParams.get("err"), ["signin_timeout", "too_many_codes"])} />;
 }
@@ -36,9 +34,7 @@ export async function loginAction({ request, response }: RequestInfo) {
   const email = field(form, "email").toLowerCase();
   const password = String(form.get("password") ?? "");
   const next = safeNext(field(form, "next"));
-  const row = await env.DB.prepare("SELECT id, password_hash, mfa_enabled_at FROM users WHERE email = ?")
-    .bind(email)
-    .first<{ id: string; password_hash: string; mfa_enabled_at: number | null }>();
+  const row = await UserQuery.credentials(email);
   if (!row || !(await verifyPassword(password, row.password_hash))) {
     response.status = 401;
     return <LoginView next={next} email={email} err={t({ id: "signin.wrong_credentials", message: "Wrong email or password." })} wrong />;
@@ -72,7 +68,7 @@ export async function loginVerifyAction({ request, response }: RequestInfo) {
       const cookie = await endLoginChallenge(challenge.id, request);
       return redirect(withFlash("/login", "err", "too_many_codes"), { "Set-Cookie": cookie });
     }
-    await env.DB.prepare("UPDATE login_challenges SET attempts = ? WHERE id = ?").bind(attempts, challenge.id).run();
+    await setLoginChallengeAttempts(challenge.id, attempts);
     const left = CHALLENGE_MAX_ATTEMPTS - attempts;
     response.status = 401;
     return <VerifyView email={challenge.email} err={t({ id: "verify.code_wrong", message: plural(left, { one: "That code didn't work. # try left.", other: "That code didn't work. # tries left." }) })} />;
@@ -105,12 +101,12 @@ export async function logoutAction({ request, ctx }: RequestInfo) {
 /* ---------- First-run setup ---------- */
 
 export async function SetupPage() {
-  if ((await userCount()) > 0) return redirect("/login");
+  if ((await UserQuery.count()) > 0) return redirect("/login");
   return <SetupView hasToken={!!env.SETUP_TOKEN} />;
 }
 
 export async function setupAction({ request, response }: RequestInfo) {
-  if ((await userCount()) > 0) return redirect("/login");
+  if ((await UserQuery.count()) > 0) return redirect("/login");
   const form = await request.formData();
   const token = String(form.get("token") ?? "");
   const kept = { name: field(form, "name"), email: field(form, "email") };

@@ -295,6 +295,28 @@ describe("webhooks", () => {
   });
 });
 
+describe("a page for one record", () => {
+  const status = async (path, session = ADMIN) => {
+    const res = await request(path, { headers: { Cookie: `kb_session=${session}` } });
+    await res.text();
+    return res.status;
+  };
+
+  test("one that exists opens; one that doesn't is a 404, for each kind", async () => {
+    for (const [kind, id] of [["domains", "alpha"], ["mailboxes", "one"], ["webhooks", "h1"]]) {
+      assert.equal(await status(`/admin/${kind}/${id}`), 200, kind);
+      assert.equal(await status(`/admin/${kind}/nope`), 404, kind);
+    }
+    // Ids are the record's own: a domain's id doesn't open a mailbox's page, and the other way round.
+    assert.equal(await status("/admin/mailboxes/alpha"), 404);
+    assert.equal(await status("/admin/domains/one"), 404);
+  });
+
+  test("a member gets neither, whether it exists or not", async () => {
+    for (const path of ["/admin/domains/alpha", "/admin/domains/nope", "/admin/webhooks/h1", "/admin/mailboxes/one"]) assert.equal(await status(path, MEMBER), 403, path);
+  });
+});
+
 describe("without being an admin", () => {
   const hook = { name: "x", url: "https://hooks.test/x", events: "message.received" };
   for (const [name, ...args] of [

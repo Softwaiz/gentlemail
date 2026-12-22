@@ -35,6 +35,10 @@ export class DomainQuery {
     return rows<DomainName>(env.DB.prepare("SELECT id, name FROM domains WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)));
   }
 
+  static async exists(id: string): Promise<boolean> {
+    return exists(env.DB.prepare("SELECT 1 FROM domains WHERE id = ?").bind(id));
+  }
+
   static async get(id: string): Promise<Domain | null> {
     return env.DB.prepare("SELECT * FROM domains WHERE id = ?").bind(id).first<Domain>();
   }

@@ -1,7 +1,6 @@
 {
   "access.tsx": [
-    "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")",
-    "prepare(`SELECT 1 FROM ${table} WHERE id = ?`)"
+    "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")"
   ],
   "actions/drafts.ts": [
     "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")"
@@ -54,11 +53,6 @@
     "select(\"ASC\", 1)",
     "select(\"DESC\", THREAD_LIMIT - 1)",
     "prepare(`SELECT COUNT(*) AS n ${from}`)"
-  ],
-  "pages/auth/index.tsx": [
-    "prepare(\"SELECT COUNT(*) AS n FROM users\")",
-    "prepare(\"SELECT id, password_hash, mfa_enabled_at FROM users WHERE email = ?\")",
-    "prepare(\"UPDATE login_challenges SET attempts = ? WHERE id = ?\")"
   ],
   "pages/files.ts": [
     "prepare(\"SELECT * FROM attachments WHERE id = ?\")"

@@ -79,6 +79,15 @@ async function call(file, name, args, session = MEMBER, path = "/mb/mine/inbox")
   if (res.status !== 200) return { status: res.status };
   return (await createFromReadableStream(res.body, { serverConsumerManifest: { moduleMap: {}, serverModuleMap: {}, moduleLoading: null } })).actionResult;
 }
+/** Calls a server query read with GET, as the webmail does: the arguments go in the address. */
+async function query(file, name, args, session = MEMBER) {
+  const id = encodeURIComponent(`/src/app/actions/${file}.ts#${name}`);
+  const res = await request(`/mb/mine/inbox?__rsc&__rsc_action_id=${id}&args=${encodeURIComponent(JSON.stringify(args))}`, {
+    headers: { Cookie: `kb_session=${session}`, "x-rsc-data-only": "true" },
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  return (await createFromReadableStream(res.body, { serverConsumerManifest: { moduleMap: {}, serverModuleMap: {}, moduleLoading: null } })).actionResult;
+}
 const form = (fields) => Object.entries(fields).reduce((f, [k, v]) => (f.append(k, v), f), new FormData());
 const folderOf = async (id) => (await db.prepare("SELECT folder FROM messages WHERE id = ?").bind(id).first()).folder;
 
@@ -143,6 +152,11 @@ describe("a folder", () => {
 
 describe("acting on messages", () => {
   test("a reply or forward only ever starts from a message of the mailbox it's written in", async () => {
+    // Opening one: another mailbox's message isn't found, this mailbox's is quoted.
+    assert.deepEqual(await query("composer", "openComposer", [{ mailboxId: "mine", reply: "mO1" }]), { ok: false, reason: "missing" });
+    const mine = await query("composer", "openComposer", [{ mailboxId: "mine", reply: "mA1" }]);
+    assert.equal(mine.ok, true);
+    assert.match(mine.data.quote.text, /Meet at the zebra crossing/);
     // A forward with nothing written is allowed only when the original was found.
     const theirs = await call("mail", "sendMessage", [form({ mailbox_id: "mine", to: "bob@example.com", subject: "Fwd", body: "", mode: "forward", original: "mO1" })]);
     assert.equal(theirs.ok, false);

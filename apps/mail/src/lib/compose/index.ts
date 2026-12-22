@@ -1,6 +1,5 @@
-import { env } from "cloudflare:workers";
 import type { User } from "../auth";
-import { type Mailbox, type MessageRow, getHtmlBody, replyRecipients } from "../db";
+import { type Mailbox, getHtmlBody, replyRecipients } from "../db";
 import { MessageQuery } from "@/data/messages/query";
 import { DraftQuery } from "@/data/drafts/query";
 import { type DraftFile, publicFile } from "../drafts";
@@ -49,9 +48,10 @@ export type ComposerLoad = { ok: true; data: ComposerData } | { ok: false; reaso
 
 const prefix = (p: string, s: string) => (s.toLowerCase().startsWith(p.toLowerCase()) ? s : `${p} ${s}`);
 
+/** The message answered or forwarded, found as sending finds it: in this mailbox only. */
 async function loadOriginal(mailbox: Mailbox, id: string | null | undefined) {
   if (!id) return null;
-  return env.DB.prepare("SELECT * FROM messages WHERE id = ? AND mailbox_id = ?").bind(id, mailbox.id).first<MessageRow>();
+  return MessageQuery.in(mailbox.id, id);
 }
 
 export async function loadComposer(user: User, mailbox: Mailbox, open: ComposerOpen): Promise<ComposerLoad> {

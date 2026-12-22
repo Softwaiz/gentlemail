@@ -12,9 +12,10 @@ let mf, db, request;
 const MEMBER = "session-messages-member"; // can open "mine", not "other"
 const OUTSIDER = "session-messages-outsider"; // can open neither
 const KEY = "gm_messages_test_key";
+const KEY2 = "gm_messages_test_key_two";
 const t = Date.now();
 
-/** A message: [id, mailbox, thread, folder, subject, text, is_read, minutes ago, raw_key]. */
+/** A message: [id, mailbox, thread, folder, subject, text, is_read, minutes ago, raw_key, direction (in by default)]. */
 const MESSAGES = [
   ["mA1", "mine", "tA", "inbox", "Lunch plans", "Meet at the zebra crossing", 1, 50, "raw/mA1.eml"],
   ["mA2", "mine", "tA", "inbox", "Lunch plans", "Friday works", 0, 40, null],
@@ -28,6 +29,14 @@ const MESSAGES = [
   ["mO1", "other", "tA", "inbox", "Other secret", "A zebra of theirs", 0, 35, "raw/mO1.eml"],
   ["mOX", "other", "tX", "inbox", "Other to file", "Not yours", 1, 8, null],
   ["mO2", "other", "tO", "inbox", "Only theirs", "Not yours either", 1, 5, null],
+  // For marking and moving: unread ones, one sent, one in Trash to delete, and a conversation with unread mail in Trash and in another mailbox.
+  ["mR1", "mine", "tR", "inbox", "Unread one", "Read me", 0, 4, null],
+  ["mS1", "mine", "tS", "inbox", "Junk", "Buy now", 0, 3, null],
+  ["mS2", "mine", "tS2", "sent", "Sent one", "Sent by us", 1, 3, null, "out"],
+  ["mD1", "mine", "tD", "trash", "Delete me", "Gone soon", 1, 2, "raw/mD1.eml"],
+  ["mU1", "mine", "tU", "inbox", "Unread thread", "First", 0, 2, null],
+  ["mU2", "mine", "tU", "trash", "Unread thread", "Binned", 0, 1, null],
+  ["mOU", "other", "tU", "inbox", "Their unread", "Theirs", 0, 1, null],
 ];
 
 before(async () => {
@@ -44,9 +53,9 @@ before(async () => {
       ]),
       `INSERT INTO mailbox_members (mailbox_id, user_id) VALUES ('mine', 'u1');`,
       ...MESSAGES.map(
-        ([id, mb, thread, folder, subject, text, read, ago, raw]) =>
+        ([id, mb, thread, folder, subject, text, read, ago, raw, direction = "in"]) =>
           `INSERT INTO messages (id, mailbox_id, thread_id, folder, direction, message_id, from_addr, from_name, to_json, cc_json, bcc_json, subject, snippet, text_body, size, has_attachments, is_read, raw_key, date, created_at)
-           VALUES ('${id}', '${mb}', '${thread}', '${folder}', 'in', '${id}@example.com', 'anna@example.com', 'Anna', '[{"address":"${mb}@alpha.test"}]', '[]', '[]', ${q(subject)}, ${q(text)}, ${q(text)}, 10, 0, ${read}, ${q(raw)}, ${t - ago * 60e3}, ${t});`,
+           VALUES ('${id}', '${mb}', '${thread}', '${folder}', '${direction}', '${id}@example.com', 'anna@example.com', 'Anna', '[{"address":"${mb}@alpha.test"}]', '[]', '[]', ${q(subject)}, ${q(text)}, ${q(text)}, 10, 0, ${read}, ${q(raw)}, ${t - ago * 60e3}, ${t});`,
       ),
       ...[
         ["aA", "mA1", "mine.txt"],
@@ -56,10 +65,13 @@ before(async () => {
       `INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at) VALUES ('k1', 'k1', 'gm_msgs', ${q(sha256(KEY))}, '', ${t});`,
       `INSERT INTO api_key_grants (key_id, target_type, target_id, can_read) VALUES ('k1', 'mailbox', 'mine', 1);`,
       `INSERT INTO api_key_grants (key_id, target_type, target_id) VALUES ('k1', 'mailbox', 'other');`,
+      // A key that reads and files "mine".
+      `INSERT INTO api_keys (id, name, prefix, key_hash, scopes, created_at) VALUES ('k2', 'k2', 'gm_msgs2', ${q(sha256(KEY2))}, '', ${t});`,
+      `INSERT INTO api_key_grants (key_id, target_type, target_id, can_read, can_organize) VALUES ('k2', 'mailbox', 'mine', 1, 1);`,
     ].join("\n"),
   ));
   const bucket = await mf.getR2Bucket("MAIL_BUCKET");
-  for (const key of ["att/aA", "att/aO", "raw/mA1.eml", "raw/mO1.eml"]) await bucket.put(key, `bytes of ${key}`);
+  for (const key of ["att/aA", "att/aO", "raw/mA1.eml", "raw/mO1.eml", "raw/mD1.eml"]) await bucket.put(key, `bytes of ${key}`);
 });
 after(() => mf?.dispose());
 
@@ -89,6 +101,8 @@ async function query(file, name, args, session = MEMBER) {
   return (await createFromReadableStream(res.body, { serverConsumerManifest: { moduleMap: {}, serverModuleMap: {}, moduleLoading: null } })).actionResult;
 }
 const form = (fields) => Object.entries(fields).reduce((f, [k, v]) => (f.append(k, v), f), new FormData());
+const row = (id) => db.prepare("SELECT folder, is_read, is_starred, spam_reason FROM messages WHERE id = ?").bind(id).first();
+const act = (ids, action, extra = {}) => call("mail", "updateMessages", [{ mailboxId: "mine", ids, scope: "message", action, ...extra }]);
 const folderOf = async (id) => (await db.prepare("SELECT folder FROM messages WHERE id = ?").bind(id).first()).folder;
 
 describe("files", () => {
@@ -146,7 +160,7 @@ describe("a folder", () => {
     // Each folder in the sidebar, with its badge when it has unread mail.
     const html = await page("/mb/mine/inbox");
     const badges = Object.fromEntries([...html.matchAll(/truncate">(Inbox|Sent|Archive|Spam|Trash)<\/span>(?:<span role="img" aria-label="(\d+) unread")?/g)].map((m) => [m[1], m[2] ?? null]));
-    assert.deepEqual(badges, { Inbox: "1", Sent: null, Archive: null, Spam: null, Trash: null });
+    assert.deepEqual(badges, { Inbox: "4", Sent: null, Archive: null, Spam: null, Trash: "1" });
   });
 });
 
@@ -180,6 +194,50 @@ describe("acting on messages", () => {
     for (const path of ["/mb/mine/inbox", "/account/notifications"])
       assert.notEqual((await call("mail", "updateMessages", [{ mailboxId: "mine", ids: ["mA1"], scope: "message", action: "trash" }], OUTSIDER, path)).ok, true);
     assert.equal(await folderOf("mA1"), "inbox");
+  });
+});
+
+describe("what each action does", () => {
+  test("read and unread", async () => {
+    await act(["mR1"], "read");
+    assert.equal((await row("mR1")).is_read, 1);
+    await act(["mR1"], "unread");
+    assert.equal((await row("mR1")).is_read, 0);
+  });
+
+  test("marked as spam: read, with the reason; back out of it, without; sent mail goes back to Sent", async () => {
+    await act(["mS1", "mS2"], "spam");
+    for (const id of ["mS1", "mS2"])
+      assert.deepEqual({ ...(await row(id)) }, { folder: "spam", is_read: 1, is_starred: 0, spam_reason: "You marked it as spam, so this sender is blocked." }, id);
+    await act(["mS1", "mS2"], "inbox");
+    assert.deepEqual([{ ...(await row("mS1")) }, { ...(await row("mS2")) }], [
+      { folder: "inbox", is_read: 1, is_starred: 0, spam_reason: null },
+      { folder: "sent", is_read: 1, is_starred: 0, spam_reason: null },
+    ]);
+  });
+
+  test("opening a conversation marks it read: this mailbox's part, and what's in Trash only when opened from Trash", async () => {
+    const unread = async () => Promise.all(["mU1", "mU2", "mOU"].map(async (id) => (await row(id)).is_read));
+    await call("mail", "markThreadRead", [{ mailboxId: "mine", threadId: "tU", folder: "inbox" }]);
+    assert.deepEqual(await unread(), [1, 0, 0]);
+    await call("mail", "markThreadRead", [{ mailboxId: "mine", threadId: "tU", folder: "trash" }]);
+    assert.deepEqual(await unread(), [1, 1, 0]);
+  });
+
+  test("deleting for good takes what's in Trash, its files with it, and leaves the rest", async () => {
+    await act(["mD1", "mR1"], "delete");
+    assert.equal(await db.prepare("SELECT 1 FROM messages WHERE id = 'mD1'").first(), null);
+    assert.equal(await (await mf.getR2Bucket("MAIL_BUCKET")).head("raw/mD1.eml"), null);
+    assert.ok(await row("mR1"), "an inbox message isn't deleted for good");
+  });
+
+  test("through the API, spam and inbox only move it: unread stays unread, with no reason given", async () => {
+    const post = (id, action) => request(`/api/v1/messages/${id}`, { method: "POST", headers: { Authorization: `Bearer ${KEY2}`, "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+    await db.prepare("UPDATE messages SET folder = 'sent', is_read = 0 WHERE id = 'mS2'").run();
+    assert.equal((await post("mS2", "spam")).status, 200);
+    assert.deepEqual({ ...(await row("mS2")) }, { folder: "spam", is_read: 0, is_starred: 0, spam_reason: null });
+    assert.equal((await post("mS2", "inbox")).status, 200);
+    assert.equal((await row("mS2")).folder, "sent");
   });
 });
 

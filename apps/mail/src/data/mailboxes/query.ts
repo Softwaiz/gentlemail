@@ -7,7 +7,7 @@ import { toSender } from "@/lib/senders";
 import { sesAccount } from "@/lib/ses";
 import type { SenderRule } from "@/lib/spam";
 import { domainOf } from "@/lib/util";
-import { exists, rows } from "../rows";
+import { type Mailboxes, exists, rows } from "../rows";
 import { SenderQuery } from "../senders/query";
 
 /*
@@ -15,8 +15,8 @@ import { SenderQuery } from "../senders/query";
  * each sends. Writes are in mutation.ts. Its messages are another area. Receiving and sending mail are pieces of work of
  * their own (lib/inbound.ts, lib/route.ts); deciding what's spam is in lib/spam.ts.
  *
- * Who may open a mailbox is written once, here: an admin opens every one, anyone else those they're a member of. The
- * methods that end in For take the person and apply it in their SQL.
+ * Who may open a mailbox is written once, here (openableBy): an admin opens every one, anyone else those they're a
+ * member of. The methods that end in For take the person and apply it in their SQL, and so do other areas' reads.
  *
  * Nothing else here checks access: callers do, before calling. So never add "use server" to this file: browsers could
  * then call these directly.
@@ -25,36 +25,39 @@ import { SenderQuery } from "../senders/query";
 export type MailboxListItem = Mailbox & { total: number; member_names: string | null; ses_ready: number | null };
 export type MailboxUser = { id: string; name: string; email: string; role: string; member: number };
 
-/** The mailboxes a person sees: every one for an admin, otherwise those they're a member of. `columns` of `m`. */
-const mailboxesForUser = (user: User, columns: string) =>
-  user.role === "admin"
-    ? env.DB.prepare(`SELECT ${columns} FROM mailboxes m ORDER BY m.address`)
-    : env.DB.prepare(`SELECT ${columns} FROM mailboxes m JOIN mailbox_members mm ON mm.mailbox_id = m.id WHERE mm.user_id = ? ORDER BY m.address`).bind(
-        user.id,
-      );
+/**
+ * The mailboxes a person can open, for `column IN (…)`: every one for an admin, otherwise those they're a member of.
+ * The only place this rule is written: every read of what one person may open, here and in other areas (contacts),
+ * goes through it.
+ */
+export function openableBy(user: Pick<User, "id" | "role">): Mailboxes {
+  if (user.role === "admin") return { sql: "SELECT id FROM mailboxes", binds: [] };
+  return { sql: "SELECT mailbox_id FROM mailbox_members WHERE user_id = ?", binds: [user.id] };
+}
+
+/** The mailboxes a person can open, `columns` of `m`, by address. */
+const mailboxesFor = (user: User, columns: string) => {
+  const open = openableBy(user);
+  return env.DB.prepare(`SELECT ${columns} FROM mailboxes m WHERE m.id IN (${open.sql}) ORDER BY m.address`).bind(...open.binds);
+};
 
 export class MailboxQuery {
   /** The mailboxes a person can open, with how many unread messages each inbox holds. */
   static async listFor(user: User): Promise<(Mailbox & { unread: number })[]> {
     const unread = "(SELECT COUNT(*) FROM messages x WHERE x.mailbox_id = m.id AND x.folder = 'inbox' AND x.is_read = 0) AS unread";
-    return (await mailboxesForUser(user, `m.*, ${unread}`).all<Mailbox & { unread: number }>()).results;
+    return (await mailboxesFor(user, `m.*, ${unread}`).all<Mailbox & { unread: number }>()).results;
   }
 
   /** The same mailboxes, ids and addresses only (no unread counts). */
   static async addressesFor(user: User): Promise<{ id: string; address: string }[]> {
-    return (await mailboxesForUser(user, "m.id, m.address").all<{ id: string; address: string }>()).results;
+    return (await mailboxesFor(user, "m.id, m.address").all<{ id: string; address: string }>()).results;
   }
 
   /** The mailbox, if this person may open it. */
   static async getFor(user: User, mailboxId: string): Promise<Mailbox | null> {
-    if (user.role === "admin") {
-      return env.DB.prepare("SELECT * FROM mailboxes WHERE id = ?").bind(mailboxId).first<Mailbox>();
-    }
-    return env.DB.prepare(
-      `SELECT m.* FROM mailboxes m JOIN mailbox_members mm ON mm.mailbox_id = m.id
-       WHERE m.id = ? AND mm.user_id = ?`,
-    )
-      .bind(mailboxId, user.id)
+    const open = openableBy(user);
+    return env.DB.prepare(`SELECT m.* FROM mailboxes m WHERE m.id = ? AND m.id IN (${open.sql})`)
+      .bind(mailboxId, ...open.binds)
       .first<Mailbox>();
   }
 

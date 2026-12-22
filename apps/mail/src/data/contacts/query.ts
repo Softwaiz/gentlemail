@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import type { User } from "@/lib/auth";
 import { foldName } from "@/lib/contacts";
 import type { Addr } from "@/lib/util";
+import { openableBy } from "../mailboxes/query";
 import { type Mailboxes, exists, likeText, rows } from "../rows";
 
 /*
@@ -45,15 +46,9 @@ export type KnownContact = { id: string; search: string; phone: string; company:
 /** A contact as the API and AI assistants get it, with the address of its mailbox and its own separated by commas. */
 export type FullContact = Contact & { mailbox_address: string; emails: string };
 
-/** The mailboxes a person can open, for `column IN (…)`. */
-function openable(user: User): Mailboxes {
-  if (user.role === "admin") return { sql: "SELECT id FROM mailboxes", binds: [] };
-  return { sql: "SELECT mailbox_id FROM mailbox_members WHERE user_id = ?", binds: [user.id] };
-}
-
-/** The mailboxes whose contacts a person sees: those they can open, and those opened to them by an admin. */
+/** The mailboxes whose contacts a person sees: those they can open (MailboxQuery's rule), and those opened to them by an admin. */
 function visible(user: User): Mailboxes {
-  const open = openable(user);
+  const open = openableBy(user);
   if (user.role === "admin") return open;
   return {
     sql: `${open.sql}
@@ -88,7 +83,7 @@ export class ContactQuery {
 
   /** A contact this person may change: one of a mailbox they can open. Seeing it isn't enough. */
   static async editableContact(user: User, id: string): Promise<Contact | null> {
-    const scope = openable(user);
+    const scope = openableBy(user);
     return env.DB.prepare(`SELECT ${COLUMNS} FROM contacts c WHERE c.id = ? AND c.mailbox_id IN (${scope.sql})`)
       .bind(id, ...scope.binds)
       .first<Contact>();
@@ -99,7 +94,7 @@ export class ContactQuery {
    * of the name or of the company, or an address, starts with it.
    */
   static async list(user: User, mailboxId: string, typed: string, limit: number): Promise<{ contacts: ContactRow[]; total: number }> {
-    const scope = openable(user);
+    const scope = openableBy(user);
     const q = typed.trim();
     const match = q ? typedMatch(q) : null;
     const where = `c.mailbox_id = ? AND c.mailbox_id IN (${scope.sql})${match ? ` AND ${match.sql}` : ""}`;
@@ -125,7 +120,7 @@ export class ContactQuery {
    * mailboxes this person can open, whoever the contact belongs to, and never from Trash.
    */
   static async exchanged(user: User, contactId: string, limit: number): Promise<Exchange[]> {
-    const [seen, open] = [visible(user), openable(user)];
+    const [seen, open] = [visible(user), openableBy(user)];
     const columns = "m.mailbox_id, m.thread_id, m.folder, m.direction, m.subject, m.snippet, m.date, m.is_read, m.has_attachments";
     return rows<Exchange>(
       env.DB.prepare(
@@ -148,7 +143,7 @@ export class ContactQuery {
   /** Which of these addresses are contacts in this mailbox already. The addresses go as one value: there can be many. */
   static async savedAddresses(user: User, mailboxId: string, emails: string[]): Promise<SavedAddress[]> {
     if (!emails.length) return [];
-    const scope = openable(user);
+    const scope = openableBy(user);
     return rows<SavedAddress>(
       env.DB.prepare(
         `SELECT a.email, a.contact_id, c.name FROM contact_addresses a JOIN contacts c ON c.id = a.contact_id
@@ -170,7 +165,7 @@ export class ContactQuery {
 
   /** This mailbox's contacts, for someone who may add an address to them: a word of the name or an address starts with what's typed. */
   static async editableMatches(user: User, mailboxId: string, typed: string, limit = 8): Promise<{ id: string; name: string; emails: string }[]> {
-    const scope = openable(user);
+    const scope = openableBy(user);
     return rows<{ id: string; name: string; emails: string }>(
       env.DB.prepare(
         `SELECT c.id, c.name, (SELECT GROUP_CONCAT(a.email, ', ') FROM contact_addresses a WHERE a.contact_id = c.id) AS emails
@@ -189,7 +184,7 @@ export class ContactQuery {
   static async suggestions(user: User, typed: string, limit = 8): Promise<Suggestion[]> {
     const q = typed.trim();
     if (!q) return [];
-    const [seen, open] = [visible(user), openable(user)];
+    const [seen, open] = [visible(user), openableBy(user)];
     const name = `% ${likeText(foldName(q))}%`;
     const email = `${likeText(q)}%`;
     const [contacts, written] = await env.DB.batch<{ name: string; email: string; contactId: string | null }>([
@@ -213,7 +208,7 @@ export class ContactQuery {
    * whose name is one of theirs. For someone who can open it. Both lists go as one value each: they can be long.
    */
   static async alreadyThere(user: User, mailboxId: string, emails: string[], searches: string[]): Promise<{ byEmail: Map<string, string>; contacts: Map<string, KnownContact> }> {
-    const scope = openable(user);
+    const scope = openableBy(user);
     const [withAddress, nameless] = await env.DB.batch([
       env.DB.prepare(
         `SELECT a.email, c.id, c.search, c.phone, c.company, c.note, (SELECT COUNT(*) FROM contact_addresses x WHERE x.contact_id = c.id) AS addresses
@@ -235,7 +230,7 @@ export class ContactQuery {
 
   /** A mailbox's contacts to write in a file, `size` at a time from the one after `after`, for someone who can open it. */
   static async toExport(user: User, mailboxId: string, after: string, size: number): Promise<{ id: string; name: string; phone: string; company: string; note: string; emails: string }[]> {
-    const scope = openable(user);
+    const scope = openableBy(user);
     return rows(
       env.DB.prepare(
         `SELECT c.id, c.name, c.phone, c.company, c.note, COALESCE(${EMAILS}, '') AS emails FROM contacts c

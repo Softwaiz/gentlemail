@@ -233,7 +233,7 @@ describe("what each action does", () => {
 
   test("through the API, spam and inbox only move it: unread stays unread, with no reason given", async () => {
     const post = (id, action) => request(`/api/v1/messages/${id}`, { method: "POST", headers: { Authorization: `Bearer ${KEY2}`, "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
-    await db.prepare("UPDATE messages SET folder = 'sent', is_read = 0 WHERE id = 'mS2'").run();
+    await db.prepare("UPDATE messages SET folder = 'sent', is_read = 0, spam_reason = NULL WHERE id = 'mS2'").run();
     assert.equal((await post("mS2", "spam")).status, 200);
     assert.deepEqual({ ...(await row("mS2")) }, { folder: "spam", is_read: 0, is_starred: 0, spam_reason: null });
     assert.equal((await post("mS2", "inbox")).status, 200);

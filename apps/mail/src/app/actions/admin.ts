@@ -112,10 +112,11 @@ export const createMailbox = serverAction([
     // SES first: if it refuses, there's no mailbox yet, and the steps are still open to try again.
     const sender: Awaited<ReturnType<typeof senderFor>> = via === "ses" ? await senderFor(address, name) : { added: false };
     if ("error" in sender) return fail(sender.error);
-    // The sender just added to SES goes again when there's no mailbox for it.
+    // The sender just added to SES goes again when there's no mailbox for it. A mailbox made with it meanwhile (the same
+    // address tried again) keeps it: the row is deleted only if no mailbox has its address, and put back if SES refuses.
     const undoSender = async () => {
       const row = sender.added ? await SenderQuery.byEmail(address) : null;
-      if (row && !(await releaseSender(row))) await SenderMutation.remove(row.id);
+      if (row && (await SenderMutation.removeUnused(row.id)) && (await releaseSender(row))) await SenderMutation.restore(row);
     };
     let id: string | null;
     try {
@@ -126,9 +127,11 @@ export const createMailbox = serverAction([
       if (/UNIQUE/i.test(String(e))) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
       throw e;
     }
-    // Its domain was deleted or turned off meanwhile.
+    // Its domain was deleted or turned off meanwhile, or the sender it found was being taken away.
     if (!id) {
       await undoSender();
+      if (via === "ses" && (await DomainQuery.isActive(domain)) && !(await SenderQuery.byEmail(address)))
+        return fail(t({ id: "admin.sender_removed_meanwhile", message: "Its sender was being removed at the same moment. Try again." }));
       return fail(t({ id: "admin.domain_unknown_turned_off", message: "That domain is unknown or turned off." }));
     }
     // Otherwise no message: the page congratulates.

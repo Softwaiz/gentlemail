@@ -26,16 +26,17 @@ function memberStatements(mailboxId: string, userIds: string[]): D1PreparedState
 export class MailboxMutation {
   /**
    * The mailbox and who can use it, or neither. Returns its id, or null if its domain was deleted or turned off
-   * meanwhile (checked again here: an admin can do that between the action's check and this). Throws (UNIQUE) if the
-   * address is taken.
+   * meanwhile (checked again here: an admin can do that between the action's check and this), or if it sends through SES
+   * and its sender was deleted meanwhile (SenderMutation.removeUnused). Throws (UNIQUE) if the address is taken.
    */
   static async add(m: { address: string; domain: string; name: string; sendVia: Mailbox["send_via"]; memberIds: string[] }): Promise<string | null> {
     const id = newId();
     const [made] = await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO mailboxes (id, address, display_name, signature, active, created_at, send_via)
-         SELECT ?, ?, ?, '', 1, ?, ? WHERE EXISTS (SELECT 1 FROM domains WHERE name = ? AND active = 1)`,
-      ).bind(id, m.address, m.name, now(), m.sendVia, m.domain),
+         SELECT ?, ?, ?, '', 1, ?, ? WHERE EXISTS (SELECT 1 FROM domains WHERE name = ? AND active = 1)
+           AND (? != 'ses' OR EXISTS (SELECT 1 FROM senders WHERE email = ?))`,
+      ).bind(id, m.address, m.name, now(), m.sendVia, m.domain, m.sendVia, m.address),
       ...memberStatements(id, m.memberIds),
     ]);
     return made.meta.changes ? id : null;

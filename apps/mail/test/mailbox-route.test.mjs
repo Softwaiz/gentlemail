@@ -23,12 +23,12 @@ const json = (body, status = 200, type) => WorkerResponse.json(body, { status, h
 const broken = () => new WorkerResponse(null, { status: 302, headers: { Location: "nowhere:x" } });
 const refuse = (status, type, message) => () => json({ message }, status, type);
 async function aws(req) {
+  await meanwhile?.(req);
   if (down) return broken();
   const url = new URL(req.url);
   asked.push(`${req.method} ${url.pathname}`);
   if (url.host.startsWith("sts.")) return new WorkerResponse("<Account>123456789012</Account>");
   if (url.pathname.startsWith("/v2/email/identities")) {
-    await meanwhile?.();
     if (refuseMailFrom && url.pathname.endsWith("/mail-from")) return json({ message: "slow down" }, 429, "TooManyRequestsException");
     if (gone && req.method === "POST") gone = false;
     else if (gone) return json({ message: "no such identity" }, 404, "NotFoundException");
@@ -352,7 +352,7 @@ describe("creating and deleting a mailbox", () => {
   test("a domain turned off while its mailbox is being made: no mailbox, no members, no sender left", async () => {
     const made = () => db.prepare("SELECT 1 FROM mailboxes WHERE address = 'race@alpha.test'").first();
     // Turned off while SES is asked for the sender, after the action checked the domain.
-    meanwhile = () => db.prepare("UPDATE domains SET active = 0 WHERE name = 'alpha.test'").run();
+    meanwhile = (req) => req.url.includes("/identities") && db.prepare("UPDATE domains SET active = 0 WHERE name = 'alpha.test'").run();
     try {
       const r = await call("admin", "createMailbox", [form({ local: "race", domain: "alpha.test", send_via: "ses", members: "u2" })]);
       assert.equal(r.ok, false);
@@ -366,6 +366,55 @@ describe("creating and deleting a mailbox", () => {
     assert.deepEqual(await senders(), ["ses@alpha.test"]);
     // Back on, the same mailbox can be made.
     assert.equal((await call("admin", "createMailbox", [form({ local: "race", domain: "alpha.test", send_via: "ses" })])).ok, true);
+  });
+
+  /** Runs `during` while the request asks SES about its sender, with the domain turned off meanwhile; puts the domain back after. */
+  const offDuring = async (local, during, more = {}) => {
+    meanwhile = async (req) => {
+      if (!req.url.includes("/identities")) return;
+      await db.prepare("UPDATE domains SET active = 0 WHERE name = 'alpha.test'").run();
+      await during?.();
+    };
+    try {
+      return await call("admin", "createMailbox", [form({ local, domain: "alpha.test", send_via: "ses", ...more })]);
+    } finally {
+      meanwhile = undefined;
+      await db.prepare("UPDATE domains SET active = 1 WHERE name = 'alpha.test'").run();
+    }
+  };
+  const senderOf = (email) => db.prepare("SELECT id FROM senders WHERE email = ?").bind(email).first();
+
+  test("a refused creation keeps the sender that the same mailbox, tried again meanwhile, was made with", async () => {
+    // The second try lands while the first one waits: the domain is back on, it finds the sender and makes the mailbox.
+    const r = await offDuring("retry", () => db.prepare("INSERT INTO mailboxes (id, address, display_name, signature, active, created_at, send_via) VALUES ('retry', 'retry@alpha.test', 'Retry', '', 1, 1, 'ses')").run());
+    assert.equal(r.ok, false);
+    assert.ok(await senderOf("retry@alpha.test"), "the mailbox made meanwhile keeps its sender");
+    await db.prepare("DELETE FROM mailboxes WHERE id = 'retry'").run();
+  });
+
+  test("a mailbox that sends through SES isn't made once its sender is gone", async () => {
+    // Its sender is deleted between being saved and the mailbox being saved (another admin removing it in Campaigns →
+    // Senders): nothing is asked of SES in between, so a trigger stands in for them.
+    await db.prepare("CREATE TRIGGER sender_gone AFTER INSERT ON senders WHEN NEW.email = 'late@alpha.test' BEGIN DELETE FROM senders WHERE id = NEW.id; END").run();
+    try {
+      const r = await call("admin", "createMailbox", [form({ local: "late", domain: "alpha.test", send_via: "ses" })]);
+      assert.equal(r.ok, false);
+      assert.match(r.error ?? "", /Try again/);
+    } finally {
+      await db.prepare("DROP TRIGGER sender_gone").run();
+    }
+    assert.equal(await db.prepare("SELECT 1 FROM mailboxes WHERE address = 'late@alpha.test'").first(), null);
+    assert.equal((await call("admin", "createMailbox", [form({ local: "late", domain: "alpha.test", send_via: "ses" })])).ok, true);
+  });
+
+  test("a refused creation puts its sender back when SES won't let the domain go", async () => {
+    await db.prepare("DELETE FROM senders").run();
+    refuseDelete = true;
+    const r = await offDuring("kept");
+    assert.equal(r.ok, false);
+    assert.ok(asked.includes("DELETE /v2/email/identities/alpha.test"));
+    const row = await db.prepare("SELECT identity_created FROM senders WHERE email = 'kept@alpha.test'").first();
+    assert.equal(row?.identity_created, 1, "still known, so it can be removed from SES later");
   });
 
   test("the last sender goes with its domain in SES; without the tick, it stays", async () => {

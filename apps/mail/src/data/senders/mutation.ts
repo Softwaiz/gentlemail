@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { normalizeEmail } from "@/lib/lists";
-import type { DnsRecord, SenderStatus } from "@/lib/senders";
+import type { DnsRecord, SenderRow, SenderStatus } from "@/lib/senders";
 import { newId, now } from "@/lib/util";
 
 /*
@@ -47,5 +47,23 @@ export class SenderMutation {
   /** Only the row: release it from SES first (releaseSender in app/actions/add-sender.ts). */
   static async remove(id: string): Promise<void> {
     await env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(id).run();
+  }
+
+  /**
+   * Deletes a sender no mailbox has its address: false when one does, made meanwhile with it, which keeps it. The mailbox
+   * that sends through SES is only created while its sender is here (MailboxMutation.add), so one of the two always wins.
+   */
+  static async removeUnused(id: string): Promise<boolean> {
+    const r = await env.DB.prepare("DELETE FROM senders WHERE id = ? AND NOT EXISTS (SELECT 1 FROM mailboxes WHERE address = senders.email)").bind(id).run();
+    return r.meta.changes > 0;
+  }
+
+  /** Puts back a sender deleted by removeUnused, as it was, when SES then refused to let it go. */
+  static async restore(row: SenderRow): Promise<void> {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, for_mailbox, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+      .bind(row.id, row.email, row.name, row.domain, row.status, row.dns, row.checked_at, row.identity_created, row.for_mailbox ?? 0, row.created_at, row.updated_at)
+      .run();
   }
 }

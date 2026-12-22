@@ -72,6 +72,10 @@ export class CampaignQuery {
     return exists(env.DB.prepare("SELECT 1 FROM campaigns LIMIT 1"));
   }
 
+  static async exists(id: string): Promise<boolean> {
+    return exists(env.DB.prepare("SELECT 1 FROM campaigns WHERE id = ?").bind(id));
+  }
+
   static async get(id: string): Promise<CampaignRow | null> {
     return env.DB.prepare("SELECT * FROM campaigns WHERE id = ?").bind(id).first<CampaignRow>();
   }

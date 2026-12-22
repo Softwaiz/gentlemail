@@ -74,6 +74,10 @@ import { purgeExpiredOAuth } from "@/lib/oauth";
 import { checkForUpdates } from "@/lib/updates";
 import { t } from "@lingui/core/macro";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { CampaignQuery } from "@/data/campaigns/query";
+import { DomainQuery } from "@/data/domains/query";
+import { ListQuery } from "@/data/lists/query";
+import { WebhookQuery } from "@/data/webhooks/query";
 
 // The campaign sender (one Durable Object per campaign) is exported from the Worker's entry module.
 export { CampaignSender } from "@/lib/campaigns/sender";
@@ -188,17 +192,17 @@ const app = defineApp([
     route("/admin/updates", [requireAdmin, (ri) => AdminPage(ri, "updates")]),
     route("/admin/api", [requireAdmin, DevelopersPage]),
     route("/admin/api/:tab", [requireAdmin, DevelopersPage]),
-    route("/admin/webhooks/:id", [requireAdmin, requireRecord("webhooks", "webhook"), WebhookPage]),
-    route("/admin/domains/:id", [requireAdmin, requireRecord("domains", "domain"), AdminDomainPage]),
-    route("/admin/mailboxes/:id", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "details")]),
-    route("/admin/mailboxes/:id/signature", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "signature")]),
-    route("/admin/mailboxes/:id/access", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "access")]),
-    route("/admin/mailboxes/:id/sending", [requireAdmin, requireRecord("mailboxes", "mailbox"), (ri) => AdminMailboxPage(ri, "sending")]),
+    route("/admin/webhooks/:id", [requireAdmin, requireRecord(WebhookQuery.exists, "webhook"), WebhookPage]),
+    route("/admin/domains/:id", [requireAdmin, requireRecord(DomainQuery.exists, "domain"), AdminDomainPage]),
+    route("/admin/mailboxes/:id", [requireAdmin, requireRecord(MailboxQuery.exists, "mailbox"), (ri) => AdminMailboxPage(ri, "details")]),
+    route("/admin/mailboxes/:id/signature", [requireAdmin, requireRecord(MailboxQuery.exists, "mailbox"), (ri) => AdminMailboxPage(ri, "signature")]),
+    route("/admin/mailboxes/:id/access", [requireAdmin, requireRecord(MailboxQuery.exists, "mailbox"), (ri) => AdminMailboxPage(ri, "access")]),
+    route("/admin/mailboxes/:id/sending", [requireAdmin, requireRecord(MailboxQuery.exists, "mailbox"), (ri) => AdminMailboxPage(ri, "sending")]),
     route("/admin/users/:id", [requireAdmin, () => redirect("/admin/users")]),
 
     // Lists people subscribe to: admins, and people an admin gave the Campaigns right.
     route("/lists", [requireCampaigns, ListsPage]),
-    route("/lists/:id", [requireCampaigns, requireRecord("lists", "list"), ListPage]),
+    route("/lists/:id", [requireCampaigns, requireRecord(ListQuery.exists, "list"), ListPage]),
     // Campaign settings (Amazon SES): admins only, as the keys are.
     route("/campaigns/settings", [requireAdmin, (ri) => CampaignSettingsPage(ri, "ses")]),
     route("/campaigns/settings/sending", [requireAdmin, (ri) => CampaignSettingsPage(ri, "sending")]),
@@ -206,7 +210,7 @@ const app = defineApp([
     route("/campaigns/settings/do-not-send", [requireAdmin, (ri) => CampaignSettingsPage(ri, "do-not-send")]),
     // Campaigns: the same people as lists.
     route("/campaigns", [requireCampaigns, CampaignsPage]),
-    route("/campaigns/:id", [requireCampaigns, requireRecord("campaigns", "campaign"), CampaignPage]),
+    route("/campaigns/:id", [requireCampaigns, requireRecord(CampaignQuery.exists, "campaign"), CampaignPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),
     route("/mb/:mailboxId/settings", [requireUser, requireMailbox, (ri) => SettingsPage(ri, "signature")]),

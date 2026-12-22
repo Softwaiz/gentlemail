@@ -52,6 +52,10 @@ export class ListQuery {
     return exists(env.DB.prepare("SELECT 1 FROM lists LIMIT 1"));
   }
 
+  static async exists(id: string): Promise<boolean> {
+    return exists(env.DB.prepare("SELECT 1 FROM lists WHERE id = ?").bind(id));
+  }
+
   static async get(id: string): Promise<ListRow | null> {
     return env.DB.prepare("SELECT * FROM lists WHERE id = ?").bind(id).first<ListRow>();
   }

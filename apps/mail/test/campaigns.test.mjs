@@ -852,6 +852,26 @@ describe("each campaign on its own", () => {
     assert.equal(await as("p2"), "Hi", "on another campaign's list only");
   });
 
+  test("a duplicate points at its own copy of the header image from the start, and leaves no file when it can't be made", async () => {
+    // Notes a campaign added with another's uploaded image, even for a moment.
+    await db.prepare("CREATE TRIGGER shared_image AFTER INSERT ON campaigns WHEN NEW.header_image != '' AND EXISTS (SELECT 1 FROM campaigns o WHERE o.id != NEW.id AND o.header_image = NEW.header_image) BEGIN INSERT OR REPLACE INTO settings (key, value) VALUES ('test_shared_image', NEW.id); END").run();
+    const id = await newCampaign("Shared?");
+    const image = (await call("uploadHeaderImageAction", [imageForm(id, png())])).data.image;
+    const copy = (await call("duplicateCampaignAction", [id])).redirect.split("/").pop();
+    assert.equal((await request(`/campaign-image/${copy}/${await headerOf(copy)}`)).status, 200);
+    assert.equal(await db.prepare("SELECT value FROM settings WHERE key = 'test_shared_image'").first(), null);
+    await db.prepare("DROP TRIGGER shared_image").run();
+    // The original is deleted while its image is copied: no new draft, and no file left for one.
+    await db.prepare("CREATE TRIGGER gone_meanwhile BEFORE INSERT ON campaigns WHEN NEW.name = 'Shared? (copy)' BEGIN SELECT RAISE(IGNORE); END").run();
+    const bucket = await mf.getR2Bucket("MAIL_BUCKET");
+    const files = async () => (await bucket.list({ prefix: "campaigns/" })).objects.length;
+    const before = await files();
+    assert.equal((await call("duplicateCampaignAction", [id])).ok, false);
+    assert.equal(await files(), before);
+    assert.equal((await request(`/campaign-image/${id}/${image}`)).status, 200, "the original keeps its own");
+    await db.prepare("DROP TRIGGER gone_meanwhile").run();
+  });
+
   test("only the instance's first campaign says it's the first", async () => {
     await db.prepare("DELETE FROM campaigns").run();
     const create = async () => (await call("createCampaignAction", [form({ name: "First?", template: "blank" })])).redirect;

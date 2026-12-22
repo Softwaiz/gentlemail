@@ -51,18 +51,17 @@ export class CampaignMutation {
   }
 
   /**
-   * Adds a draft with the same content, lists and settings as this campaign. Returns its id, or null if the campaign was
-   * deleted meanwhile. Its header image is still the original's: duplicateCampaign gives it its own.
+   * Adds draft `copy` with the same content, lists and settings as campaign `id`, and its own header image (copied by
+   * duplicateCampaign). False if the campaign was deleted meanwhile.
    */
-  static async duplicate(id: string, userId: string, name: string): Promise<string | null> {
-    const copy = newId();
+  static async duplicate(id: string, copy: string, c: { userId: string; name: string; headerImage: string }): Promise<boolean> {
     const t = now();
     const [made] = await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO campaigns (id, number, name, sender_id, reply_mailbox_id, default_language, header_image, track_opens, batch_size, interval_minutes, created_by, created_at, updated_at)
-         SELECT ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM campaigns), ?, sender_id, reply_mailbox_id, default_language, header_image, track_opens, batch_size, interval_minutes, ?, ?, ?
+         SELECT ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM campaigns), ?, sender_id, reply_mailbox_id, default_language, ?, track_opens, batch_size, interval_minutes, ?, ?, ?
          FROM campaigns WHERE id = ?`,
-      ).bind(copy, name, userId, t, t, id),
+      ).bind(copy, c.name, c.headerImage, c.userId, t, t, id),
       env.DB.prepare(
         `INSERT INTO campaign_versions (campaign_id, language, subject, preview, html, text, button_label, button_url, updated_at)
          SELECT ?, language, subject, preview, html, text, button_label, button_url, ? FROM campaign_versions
@@ -77,7 +76,7 @@ export class CampaignMutation {
         "INSERT INTO campaign_conditions (campaign_id, position, field, operator, value) SELECT ?, position, field, operator, value FROM campaign_conditions WHERE campaign_id = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?)",
       ).bind(copy, id, copy),
     ]);
-    return made.meta.changes ? copy : null;
+    return made.meta.changes > 0;
   }
 
   /**

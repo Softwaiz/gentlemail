@@ -1,9 +1,10 @@
 import { env } from "cloudflare:workers";
 import { fieldsOf, kindOf, usable } from "./conditions";
-import { copyHeaderImage, isUploadedImage } from "./image";
+import { copyHeaderImage, deleteHeaderImage, isUploadedImage } from "./image";
 import { readyTemplate } from "./templates";
 import { sesEvents } from "../senders";
 import { sesAccount } from "../ses";
+import { newId } from "../util";
 import { CampaignMutation } from "@/data/campaigns/mutation";
 import { CampaignQuery } from "@/data/campaigns/query";
 import { SenderQuery } from "@/data/senders/query";
@@ -94,11 +95,14 @@ const htmlTextGuess = (html: string) =>
  * Returns its id, or null if the campaign was deleted meanwhile.
  */
 export async function duplicateCampaign(id: string, userId: string, name: string): Promise<string | null> {
-  const copy = await CampaignMutation.duplicate(id, userId, name);
-  if (!copy) return null;
-  const image = (await CampaignQuery.get(copy))?.header_image ?? "";
-  if (isUploadedImage(image)) await CampaignMutation.setHeaderImage(copy, image, await copyHeaderImage(id, copy, image));
-  return copy;
+  const original = await CampaignQuery.get(id);
+  if (!original) return null;
+  // Its image is copied first, so the new draft points at its own copy from the start.
+  const copy = newId();
+  const image = await copyHeaderImage(id, copy, original.header_image);
+  if (await CampaignMutation.duplicate(id, copy, { userId, name, headerImage: image })) return copy;
+  await deleteHeaderImage(copy, image);
+  return null;
 }
 
 /* ---------- Before sending ---------- */

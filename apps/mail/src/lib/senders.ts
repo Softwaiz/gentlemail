@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import type { AwsCredentials } from "@/lib/aws";
-import { block } from "@/lib/do-not-send";
 import { normalizeEmail } from "@/lib/lists";
 import { noConfigurationSet } from "@/lib/send/errors";
 import { SAME_KEYS, sameKeysBinds, sesAccount, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { snsCall, xmlValue } from "@/lib/sns";
 import { domainOf, now } from "@/lib/util";
+import { DoNotSendMutation } from "@/data/do-not-send/mutation";
 import { SettingMutation } from "@/data/settings/mutation";
 import { SettingQuery } from "@/data/settings/query";
 
@@ -49,9 +49,6 @@ export type SenderRow = {
 export type Sender = Omit<SenderRow, "dns" | "identity_created"> & { records: DnsRecord[] };
 
 export const toSender = ({ dns, identity_created: _, ...row }: SenderRow): Sender => ({ ...row, records: JSON.parse(dns) as DnsRecord[] });
-
-/** The sender with this From address, or null. */
-export const senderByEmail = (email: string) => env.DB.prepare("SELECT * FROM senders WHERE email = ?").bind(normalizeEmail(email)).first<SenderRow>();
 
 /** The From address's domain, as the SES identity: news@News.Example.com → news.example.com. */
 export const senderDomain = domainOf;
@@ -407,7 +404,7 @@ export async function handleSesEvent(event: SesEvent): Promise<string[]> {
       if (r.emailAddress) hits.push({ email: r.emailAddress, reason: "complaint", detail: event.complaint?.complaintFeedbackType ?? "" });
   }
   for (const h of hits.slice(0, 100)) {
-    await block(h.email, h.reason, h.detail);
+    await DoNotSendMutation.add(h.email, h.reason, h.detail);
     await markBounced(h.email, h.reason);
   }
   return hits.map((h) => normalizeEmail(h.email));

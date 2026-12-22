@@ -353,6 +353,40 @@ describe("checking and removing", () => {
   });
 });
 
+describe("several senders", () => {
+  test("removing one leaves the others as they were, and the domain they share in SES", async () => {
+    await ready();
+    assert.equal((await addSender("hello@news.example.com", "Hello")).ok, true);
+    const row = (email) => db.prepare("SELECT * FROM senders WHERE email = ?").bind(email).first();
+    const other = await row("hello@news.example.com");
+    asked = [];
+    assert.equal((await call("senders", "removeSenderAction", [(await row("news@news.example.com")).id])).ok, true);
+    assert.equal(sesAsked("DELETE", "/v2/email/identities/news.example.com").length, 0);
+    assert.equal(await row("news@news.example.com"), null);
+    assert.deepEqual(await row("hello@news.example.com"), other);
+    // Now it's the last one: its domain goes from SES with it.
+    assert.equal((await call("senders", "removeSenderAction", [other.id])).ok, true);
+    assert.equal(sesAsked("DELETE", "/v2/email/identities/news.example.com").length, 1);
+  });
+
+  test("the tabs count them, and the addresses not to send to", async () => {
+    await ready();
+    assert.equal((await addSender("hello@news.example.com", "Hello")).ok, true);
+    await db.batch(["a", "b", "c"].map((n) => db.prepare("INSERT INTO do_not_send (email, reason, detail, created_at) VALUES (?, 'manual', '', 1)").bind(`${n}@example.org`)));
+    const props = (await page("/campaigns/settings/sending")).replaceAll("\\", "");
+    const countOf = (href) => props.match(new RegExp(`"href":"${href}","label":"[^"]*","count":(\\d+)`))?.[1];
+    assert.deepEqual([countOf("/campaigns/settings/senders"), countOf("/campaigns/settings/do-not-send")], ["2", "3"]);
+  });
+
+  test("a list takes a verified sender only, and its page offers no other", async () => {
+    await db.batch([["yes", "verified"], ["no", "pending"]].map(([id, status]) => db.prepare("INSERT INTO senders (id, email, name, domain, status, created_at, updated_at) VALUES (?, ?, '', 'news.example.com', ?, 1, 1)").bind(id, `${id}@news.example.com`, status)));
+    const html = await page("/lists/l2");
+    assert.ok(html.includes("yes@news.example.com") && !html.includes("no@news.example.com"));
+    const choose = (id) => call("lists", "updateListAction", [form({ id: "l2", name: "Product", sender_id: id })], ADMIN, "/lists");
+    assert.deepEqual([(await choose("no")).ok, (await choose("gone")).ok, (await choose("yes")).ok], [false, false, true]);
+  });
+});
+
 describe("sending through SES", () => {
   const testSend = async () => call("senders", "sendTestAction", [(await sender()).id]);
   const outbound = () => sesAsked("POST", "/v2/email/outbound-emails");
@@ -557,6 +591,22 @@ describe("the do-not-send list", () => {
     assert.deepEqual(await blocked(), []);
     html = await page("/campaigns/settings/do-not-send");
     assert.ok(html.includes("Nobody is on the list."));
+  });
+
+  test("one address is added and removed without touching the others, and keeps its first reason", async () => {
+    const add = (email, detail) => call("senders", "blockAddressAction", [form({ email, detail })], ADMIN, "/campaigns/settings/do-not-send");
+    await db.prepare("INSERT INTO do_not_send (email, reason, detail, created_at) VALUES ('first@example.org', 'complaint', 'abuse', 1)").run();
+    assert.equal((await add("first@example.org", "again")).ok, false);
+    assert.equal((await add("a_b@example.org", "")).ok, true);
+    assert.equal((await add("axb@example.org", "")).ok, true);
+    // What's typed is matched as it is: "_" isn't any character.
+    const found = await page("/campaigns/settings/do-not-send?q=A_B");
+    assert.ok(found.includes("a_b@example.org") && !found.includes("axb@example.org"));
+    assert.equal((await call("senders", "unblockAddressAction", ["A_B@example.org"])).ok, true);
+    assert.deepEqual(await blocked(), [
+      { email: "axb@example.org", reason: "manual", detail: "" },
+      { email: "first@example.org", reason: "complaint", detail: "abuse" },
+    ]);
   });
 
   test("a long list is shown a page at a time", async () => {

@@ -1,10 +1,11 @@
 "use server";
 
-import { env, waitUntil } from "cloudflare:workers";
+import { waitUntil } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
 import { ListMutation } from "@/data/lists/mutation";
 import { ListQuery } from "@/data/lists/query";
+import { SenderQuery } from "@/data/senders/query";
 import {
   FIELD_TYPES,
   type FieldType,
@@ -91,7 +92,7 @@ export const updateListAction = serverAction([
       if (requestInfo.ctx.user?.role !== "admin") return fail(t({ id: "lists.sender_admins", message: "Only admins choose a list's sender." }));
       const chosen = text(form, "sender_id");
       senderId = chosen && chosen !== "none" ? chosen : null;
-      if (senderId && senderId !== list.sender_id && !(await env.DB.prepare("SELECT 1 FROM senders WHERE id = ? AND status = 'verified'").bind(senderId).first()))
+      if (senderId && senderId !== list.sender_id && !(await SenderQuery.isVerified(senderId)))
         return fail(t({ id: "lists.sender_unverified", message: "Choose a verified sender." }));
     }
     await ListMutation.save(id, { name, description: text(form, "description").slice(0, 1000), confirm: !!form.get("confirm"), senderId });

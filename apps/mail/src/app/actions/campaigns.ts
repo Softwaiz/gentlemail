@@ -3,7 +3,8 @@
 import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, adminOnly, campaignsOnly, fail, ok, text } from "@/app/actions/guards";
-import { AdminMutation } from "@/data/admin/mutation";
+import { SettingMutation } from "@/data/settings/mutation";
+import { SenderQuery } from "@/data/senders/query";
 import { checkCampaignPace, checkPaceSettings } from "@/lib/campaigns/pace";
 import { readConditions } from "@/lib/campaigns/conditions";
 import { type PreviewPerson, countRecipients, personOption, someRecipients } from "@/lib/campaigns/recipients";
@@ -17,7 +18,6 @@ import {
   duplicateCampaign,
   getCampaign,
   isEditable,
-  maySendFrom,
   saveCampaign,
   setHeaderImage,
 } from "@/lib/campaigns";
@@ -119,9 +119,9 @@ export const saveCampaignAction = serverAction([
     let senderId: string | null = null;
     if (sender && sender !== "none") {
       // A new choice must be verified; the one already saved is kept even if it no longer is (sending says so).
-      if (sender !== c.sender_id && !(await env.DB.prepare("SELECT 1 FROM senders WHERE id = ? AND status = 'verified'").bind(sender).first()))
+      if (sender !== c.sender_id && !(await SenderQuery.isVerified(sender)))
         return fail(t({ id: "campaigns.sender_unverified", message: "This sender isn't verified in Amazon SES yet." }));
-      if (sender !== c.sender_id && !(await maySendFrom(user(), sender))) return fail(senderNotYours());
+      if (sender !== c.sender_id && !(await SenderQuery.maySendFrom(user(), sender))) return fail(senderNotYours());
       senderId = sender;
     }
 
@@ -326,7 +326,7 @@ export const saveCampaignSettingsAction = serverAction([
       );
     }
     const language = text(form, "language");
-    await AdminMutation.saveCampaignSettings({
+    await SettingMutation.saveCampaignSettings({
       postalAddress: String(form.get("postal_address") ?? "").trim().replace(/\r\n/g, "\n").slice(0, 500),
       pace: checked.settings,
       language: isLocale(language) ? language : "en",

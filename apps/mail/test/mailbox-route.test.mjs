@@ -225,6 +225,37 @@ describe("choosing the route", () => {
     assert.equal((await add()).ok, false);
   });
 
+  test("adding one mailbox's address as a sender leaves another mailbox's as its own", async () => {
+    await db.prepare("DELETE FROM senders").run();
+    await setRoute("ses", "ses");
+    await setRoute("cf", "ses");
+    assert.equal((await call("senders", "createSenderAction", [form({ email: "ses@alpha.test", name: "News" })])).ok, true);
+    assert.deepEqual((await db.prepare("SELECT email, name, for_mailbox FROM senders ORDER BY email").all()).results, [
+      { email: "cf@alpha.test", name: "Box cf", for_mailbox: 1 },
+      { email: "ses@alpha.test", name: "News", for_mailbox: 0 },
+    ]);
+  });
+
+  test("a domain counts as verified when one of its senders is, whichever was checked last", async () => {
+    await setRoute("ses", "ses");
+    await db.prepare("INSERT INTO senders (id, email, name, domain, status, dns, checked_at, created_at, updated_at) VALUES ('s2', 'late@alpha.test', '', 'alpha.test', 'failed', '[]', 99, 1, 1), ('s3', 'else@beta.test', '', 'beta.test', 'failed', '[]', 100, 1, 1)").run();
+    assert.equal((await send()).status, 201);
+    assert.equal(sent.length, 1, "through SES");
+    assert.match((await page("/admin/mailboxes/ses/sending")).replaceAll("\\", ""), /"connected":true,"status":"verified"/);
+  });
+
+  test("deleting a mailbox says what still uses its sender, and only its own", async () => {
+    await db.batch([
+      db.prepare("INSERT INTO senders (id, email, name, domain, status, created_at, updated_at) VALUES ('s2', 'cf@alpha.test', '', 'alpha.test', 'verified', 1, 1)"),
+      ...[["u1", "s1"], ["u2", "s1"], ["u3", "s2"]].map(([id, sender]) => db.prepare("INSERT INTO lists (id, name, sender_id, created_at, updated_at) VALUES (?, ?, ?, 1, 1)").bind(id, id, sender)),
+      ...[["c1", 1, "draft"], ["c2", 2, "done"]].map(([id, number, status]) => db.prepare("INSERT INTO campaigns (id, number, name, sender_id, status, created_at, updated_at) VALUES (?, ?, ?, 's1', ?, 1, 1)").bind(id, number, id, status)),
+    ]);
+    assert.match(await page("/admin/mailboxes/ses"), /3 lists and campaigns use it/, "two lists and the draft, not the campaign that's done");
+    assert.match(await page("/admin/mailboxes/cf"), /1 list or campaign uses it/);
+    await db.batch(["DELETE FROM lists", "DELETE FROM campaigns"].map((s) => db.prepare(s)));
+    assert.match(await page("/admin/mailboxes/cf"), /itself stays in SES/, "another sender is on the domain");
+  });
+
   test("the last sender of a domain a mailbox sends from stays until the mailbox is back on Cloudflare", async () => {
     await setRoute("ses", "ses");
     assert.equal((await call("senders", "removeSenderAction", ["s1"])).ok, false);

@@ -1,5 +1,5 @@
 import { DurableObject, env } from "cloudflare:workers";
-import { type EngineDeps, runBatch } from "./engine";
+import { type EngineDeps, cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, testSend } from "./engine";
 import { campaignFooter } from "./footer";
 import { openUrl, unsubscribeUrl } from "../lists/links";
 import { sendWithSes } from "../send";
@@ -74,7 +74,47 @@ export class CampaignSender extends DurableObject<Env> {
 }
 
 /** The object of one campaign. */
-export const senderOf = (campaignId: string) => env.CAMPAIGN_SENDER.get(env.CAMPAIGN_SENDER.idFromName(campaignId));
+const senderOf = (campaignId: string) => env.CAMPAIGN_SENDER.get(env.CAMPAIGN_SENDER.idFromName(campaignId));
+
+/* ---------- Starting and stopping ---------- */
+
+/*
+ * The database says what state a campaign is in; its Durable Object only holds the alarm for the next batch. So each of
+ * these changes the state first, and the alarm only if that worked. Callers check the Campaigns right before.
+ */
+
+/** Starts a draft at `at`: writes who gets it, then sets the alarm for its first batch. */
+export async function startSending(id: string, at: number, now: number) {
+  const r = await startCampaign(env.DB, id, { at, now });
+  if (r.ok) await senderOf(id).schedule(id, at);
+  return r;
+}
+
+/** False if it wasn't going out. */
+export async function pauseSending(id: string): Promise<boolean> {
+  if (!(await pauseCampaign(env.DB, id, Date.now()))) return false;
+  await senderOf(id).stop();
+  return true;
+}
+
+/** Returns when its next batch is due, or null if it wasn't paused. */
+export async function resumeSending(id: string, now: number): Promise<number | null> {
+  const next = await resumeCampaign(env.DB, id, now);
+  if (next !== null) await senderOf(id).schedule(id, next);
+  return next;
+}
+
+/** Nobody still waiting gets it. False if it wasn't going out or paused. */
+export async function cancelSending(id: string): Promise<boolean> {
+  if (!(await cancelCampaign(env.DB, id, Date.now()))) return false;
+  await senderOf(id).stop();
+  return true;
+}
+
+/** Sends a campaign to a few addresses, to see it in a mailbox. */
+export const sendTest = (id: string, to: string[]) => testSend(engineDeps(), id, to, `${publicUrl()}/campaigns/${id}`);
+
+/* ---------- Cron ---------- */
 
 /** How late a batch may be before the sweep wakes its campaign up, and how long a claim may last before it's stale. */
 const LATE = 10 * 60_000;

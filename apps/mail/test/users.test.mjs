@@ -9,6 +9,8 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
 
+/** Never a code: neither six digits nor a recovery code's ten letters and digits, so it can't match by chance. */
+const WRONG_CODE = "not-a-code";
 const ADA = "session-users-ada", ADA_PHONE = "session-users-ada-phone", MIA = "session-users-mia", NOE = "session-users-noe";
 const t = Date.now();
 let mf, db, request;
@@ -282,12 +284,12 @@ describe("signing in", () => {
     let cookie = await begin();
     assert.equal((await open("/login/verify", cookie)).status, 200);
     for (let n = 1; n <= 4; n++) {
-      const res = await verify(cookie, "000000");
+      const res = await verify(cookie, WRONG_CODE);
       assert.equal(res.status, 401);
       assert.match(await res.text(), new RegExp(`${5 - n} tr(y|ies) left`));
       assert.equal(await attempts(), n);
     }
-    const last = await verify(cookie, "000000");
+    const last = await verify(cookie, WRONG_CODE);
     await last.text();
     assert.deepEqual([last.status, last.headers.get("location")], [303, "/login?err=too_many_codes"]);
     assert.equal(await attempts(), undefined, "the sign-in is over");
@@ -310,7 +312,7 @@ describe("signing in", () => {
     const begin = async (id) => (await post("/login", { email: `${id}@alpha.test`, password: `${id}-password-1`, next: "/" })).headers.get("set-cookie").split(";")[0];
     const mia = await begin("mia");
     await begin("noe");
-    const res = await request("/login/verify", { method: "POST", headers: { Origin: BASE, Cookie: mia, "Content-Type": "application/x-www-form-urlencoded" }, body: "code=000000" });
+    const res = await request("/login/verify", { method: "POST", headers: { Origin: BASE, Cookie: mia, "Content-Type": "application/x-www-form-urlencoded" }, body: `code=${WRONG_CODE}` });
     await res.text();
     assert.deepEqual(await all("SELECT user_id, attempts FROM login_challenges ORDER BY user_id"), [{ user_id: "mia", attempts: 1 }, { user_id: "noe", attempts: 0 }]);
   });

@@ -13,7 +13,7 @@ import { routeFailure } from "../src/lib/send/errors.ts";
 const ADMIN = "session-route-admin", MEMBER = "session-route-member", KEY = "gm_route_test_key";
 const SETTINGS_KEY = "s".repeat(64);
 let mf, db, request, sent, answer;
-let asked = [], identity, exists, refuseDelete, refuseMailFrom, down, gone;
+let asked = [], identity, exists, refuseDelete, refuseMailFrom, down, gone, meanwhile;
 const TOKENS = ["tokenone", "tokentwo"];
 const pendingIdentity = { VerifiedForSendingStatus: false, DkimAttributes: { Status: "PENDING", Tokens: TOKENS } };
 const verifiedIdentity = { VerifiedForSendingStatus: true, DkimAttributes: { Status: "SUCCESS", Tokens: TOKENS } };
@@ -23,6 +23,7 @@ const json = (body, status = 200, type) => WorkerResponse.json(body, { status, h
 const broken = () => new WorkerResponse(null, { status: 302, headers: { Location: "nowhere:x" } });
 const refuse = (status, type, message) => () => json({ message }, status, type);
 async function aws(req) {
+  await meanwhile?.(req);
   if (down) return broken();
   const url = new URL(req.url);
   asked.push(`${req.method} ${url.pathname}`);
@@ -84,6 +85,8 @@ const stored = (id) => db.prepare("SELECT * FROM messages WHERE id = ?").bind(id
 const senders = async () => (await db.prepare("SELECT email FROM senders ORDER BY email").all()).results.map((r) => r.email);
 const count = async () => (await db.prepare("SELECT COUNT(*) AS n FROM messages").first()).n;
 const page = async (path, session = ADMIN) => (await request(path, { headers: { Cookie: `kb_session=${session}` } })).text();
+/** The props a page sent to the browser, in one piece: the page cuts them into chunks anywhere, even inside a word. */
+const payload = (html) => [...html.matchAll(/__FLIGHT_DATA\|\|=\[\]\)\.push\(("(?:[^"\\]|\\.)*")\)/g)].map((m) => JSON.parse(m[1])).join("");
 
 before(async () => {
   ({ mf, db, request } = await startWorker(seed, { bindings: { SETTINGS_KEY }, outbound: aws }));
@@ -95,6 +98,7 @@ beforeEach(async () => {
   asked = [];
   identity = verifiedIdentity;
   exists = refuseDelete = refuseMailFrom = down = gone = false;
+  meanwhile = undefined;
   answer = () => json({ MessageId: `0102-message-${sent.length}` });
   await db.batch(["DELETE FROM settings", "DELETE FROM senders", "DELETE FROM do_not_send", "DELETE FROM messages", "UPDATE mailboxes SET send_via = 'cloudflare'"].map((s) => db.prepare(s)));
   assert.equal((await connect()).ok, true);
@@ -345,6 +349,101 @@ describe("creating and deleting a mailbox", () => {
     assert.equal(await made("half"), false);
     const r = await create("plain", "cloudflare");
     assert.deepEqual([r.ok, r.data.send_via, r.data.connected, await senders()], [true, "cloudflare", false, []]);
+  });
+
+  test("a domain turned off while its mailbox is being made: no mailbox, no members, no sender left", async () => {
+    const made = () => db.prepare("SELECT 1 FROM mailboxes WHERE address = 'race@alpha.test'").first();
+    // Turned off while SES is asked for the sender, after the action checked the domain.
+    meanwhile = (req) => req.url.includes("/identities") && db.prepare("UPDATE domains SET active = 0 WHERE name = 'alpha.test'").run();
+    try {
+      const r = await call("admin", "createMailbox", [form({ local: "race", domain: "alpha.test", send_via: "ses", members: "u2" })]);
+      assert.equal(r.ok, false);
+      assert.match(r.error ?? "", /unknown or turned off/);
+    } finally {
+      meanwhile = undefined;
+      await db.prepare("UPDATE domains SET active = 1 WHERE name = 'alpha.test'").run();
+    }
+    assert.equal(await made(), null);
+    assert.equal(await db.prepare("SELECT 1 FROM mailbox_members m LEFT JOIN mailboxes b ON b.id = m.mailbox_id WHERE b.id IS NULL").first(), null);
+    assert.deepEqual(await senders(), ["ses@alpha.test"]);
+    // Back on, the same mailbox can be made.
+    assert.equal((await call("admin", "createMailbox", [form({ local: "race", domain: "alpha.test", send_via: "ses" })])).ok, true);
+  });
+
+  /** Runs `during` while the request asks SES about its sender, with the domain turned off meanwhile; puts the domain back after. */
+  const offDuring = async (local, during, more = {}) => {
+    meanwhile = async (req) => {
+      if (!req.url.includes("/identities")) return;
+      await db.prepare("UPDATE domains SET active = 0 WHERE name = 'alpha.test'").run();
+      await during?.();
+    };
+    try {
+      return await call("admin", "createMailbox", [form({ local, domain: "alpha.test", send_via: "ses", ...more })]);
+    } finally {
+      meanwhile = undefined;
+      await db.prepare("UPDATE domains SET active = 1 WHERE name = 'alpha.test'").run();
+    }
+  };
+  const senderOf = (email) => db.prepare("SELECT id FROM senders WHERE email = ?").bind(email).first();
+
+  test("a refused creation keeps the sender that the same mailbox, tried again meanwhile, was made with", async () => {
+    // The second try lands while the first one waits: the domain is back on, it finds the sender and makes the mailbox.
+    const r = await offDuring("retry", () => db.prepare("INSERT INTO mailboxes (id, address, display_name, signature, active, created_at, send_via) VALUES ('retry', 'retry@alpha.test', 'Retry', '', 1, 1, 'ses')").run());
+    assert.equal(r.ok, false);
+    assert.ok(await senderOf("retry@alpha.test"), "the mailbox made meanwhile keeps its sender");
+    await db.prepare("DELETE FROM mailboxes WHERE id = 'retry'").run();
+  });
+
+  test("a refused creation keeps a sender that a list or a campaign chose meanwhile", async () => {
+    await db.batch([
+      db.prepare("INSERT INTO lists (id, name, created_at, updated_at) VALUES ('pick', 'Pick', 1, 1)"),
+      db.prepare("INSERT INTO campaigns (id, number, name, created_at, updated_at) VALUES ('pick', 9001, 'Pick', 1, 1)"),
+      // Chosen in Campaigns as soon as it's saved: nothing asks SES after that, so a trigger stands in for the admin.
+      db.prepare("CREATE TRIGGER sender_picked AFTER INSERT ON senders BEGIN UPDATE lists SET sender_id = NEW.id WHERE id = 'pick' AND NEW.email = 'listed@alpha.test'; UPDATE campaigns SET sender_id = NEW.id WHERE id = 'pick' AND NEW.email = 'chosen@alpha.test'; END"),
+    ]);
+    try {
+      for (const [local, table] of [["listed", "lists"], ["chosen", "campaigns"]]) {
+        assert.equal((await offDuring(local)).ok, false);
+        const sender = await senderOf(`${local}@alpha.test`);
+        assert.ok(sender, `the sender ${table} chose is kept`);
+        assert.equal((await db.prepare(`SELECT sender_id FROM ${table} WHERE id = 'pick'`).first()).sender_id, sender.id);
+      }
+    } finally {
+      await db.batch(["DROP TRIGGER sender_picked", "DELETE FROM lists WHERE id = 'pick'", "DELETE FROM campaigns WHERE id = 'pick'"].map((q) => db.prepare(q)));
+    }
+  });
+
+  test("a mailbox that sends through SES isn't made once its sender is gone", async () => {
+    // Its sender is deleted between being saved and the mailbox being saved (another admin removing it in Campaigns →
+    // Senders): nothing is asked of SES in between, so a trigger stands in for them.
+    await db.prepare("CREATE TRIGGER sender_gone AFTER INSERT ON senders WHEN NEW.email = 'late@alpha.test' BEGIN DELETE FROM senders WHERE id = NEW.id; END").run();
+    try {
+      const r = await call("admin", "createMailbox", [form({ local: "late", domain: "alpha.test", send_via: "ses" })]);
+      assert.equal(r.ok, false);
+      assert.match(r.error ?? "", /Try again/);
+    } finally {
+      await db.prepare("DROP TRIGGER sender_gone").run();
+    }
+    assert.equal(await db.prepare("SELECT 1 FROM mailboxes WHERE address = 'late@alpha.test'").first(), null);
+    assert.equal((await call("admin", "createMailbox", [form({ local: "late", domain: "alpha.test", send_via: "ses" })])).ok, true);
+  });
+
+  test("a refused creation leaves its domain in SES, and keeps the sender, when that's the domain's last", async () => {
+    // Taking the domain out of SES takes a while, and the same mailbox tried again meanwhile would rely on it: left to an admin.
+    await db.prepare("DELETE FROM senders").run();
+    const r = await offDuring("kept");
+    assert.equal(r.ok, false);
+    assert.match(r.error ?? "", /kept@alpha\.test, stays in Campaigns → Settings → Senders/);
+    assert.ok(!asked.some((a) => a.startsWith("DELETE")), "SES is asked to delete nothing");
+    const row = await db.prepare("SELECT identity_created FROM senders WHERE email = 'kept@alpha.test'").first();
+    assert.equal(row?.identity_created, 1, "still known, so it's removed from SES with it later");
+    // Another sender on the domain: this one can go at once, without SES.
+    await db.prepare("INSERT INTO senders (id, email, name, domain, status, dns, identity_created, created_at, updated_at) VALUES ('s1', 'ses@alpha.test', '', 'alpha.test', 'verified', '[]', 1, 1, 1)").run();
+    asked = [];
+    const again = await offDuring("gone");
+    assert.match(again.error ?? "", /^That domain is unknown or turned off\.$/);
+    assert.equal(await senderOf("gone@alpha.test"), null);
+    assert.ok(!asked.some((a) => a.startsWith("DELETE")));
   });
 
   test("the last sender goes with its domain in SES; without the tick, it stays", async () => {
@@ -760,7 +859,7 @@ describe("each mailbox on its own", () => {
     await db.prepare("INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) VALUES ('cf', 'u1')").run();
     const html = await page("/account/notifications");
     // Each mailbox's card, in order, with the mode chosen for it.
-    const cards = [...html.matchAll(/(cf|ses)@alpha\.test[^]*?defaultValue\\?":\\?"(all|important|none)/g)].map((m) => `${m[1]}:${m[2]}`);
+    const cards = [...payload(html).matchAll(/"children":"(cf|ses)@alpha\.test"[^]*?"defaultValue":"(all|important|none)"/g)].map((m) => `${m[1]}:${m[2]}`);
     assert.deepEqual([...new Set(cards)], ["cf:all", "ses:none"]);
     await db.prepare("DELETE FROM mailbox_members WHERE mailbox_id = 'cf' AND user_id = 'u1'").run();
   });

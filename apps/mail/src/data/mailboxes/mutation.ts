@@ -11,31 +11,35 @@ import { newId, now } from "@/lib/util";
  * add "use server" to this file: browsers could then call these directly.
  */
 
-/** Replaces the member list of a mailbox (admins always have access, so they're skipped). */
+/** Replaces the member list of a mailbox (admins always have access, so they're skipped). Only of a mailbox that exists. */
 function memberStatements(mailboxId: string, userIds: string[]): D1PreparedStatement[] {
   return [
     env.DB.prepare("DELETE FROM mailbox_members WHERE mailbox_id = ?").bind(mailboxId),
     ...userIds.map((uid) =>
-      env.DB.prepare("INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) SELECT ?, id FROM users WHERE id = ? AND role != 'admin'").bind(mailboxId, uid),
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) SELECT ?, id FROM users WHERE id = ? AND role != 'admin' AND EXISTS (SELECT 1 FROM mailboxes WHERE id = ?)",
+      ).bind(mailboxId, uid, mailboxId),
     ),
   ];
 }
 
 export class MailboxMutation {
-  /** The mailbox and who can use it, or neither. Returns its id; throws (UNIQUE) if the address is taken. */
-  static async add(m: { address: string; name: string; sendVia: Mailbox["send_via"]; memberIds: string[] }): Promise<string> {
+  /**
+   * The mailbox and who can use it, or neither. Returns its id, or null if its domain was deleted or turned off
+   * meanwhile (checked again here: an admin can do that between the action's check and this), or if it sends through SES
+   * and its sender was deleted meanwhile (SenderMutation.removeUnused). Throws (UNIQUE) if the address is taken.
+   */
+  static async add(m: { address: string; domain: string; name: string; sendVia: Mailbox["send_via"]; memberIds: string[] }): Promise<string | null> {
     const id = newId();
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO mailboxes (id, address, display_name, signature, active, created_at, send_via) VALUES (?, ?, ?, '', 1, ?, ?)").bind(
-        id,
-        m.address,
-        m.name,
-        now(),
-        m.sendVia,
-      ),
+    const [made] = await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO mailboxes (id, address, display_name, signature, active, created_at, send_via)
+         SELECT ?, ?, ?, '', 1, ?, ? WHERE EXISTS (SELECT 1 FROM domains WHERE name = ? AND active = 1)
+           AND (? != 'ses' OR EXISTS (SELECT 1 FROM senders WHERE email = ?))`,
+      ).bind(id, m.address, m.name, now(), m.sendVia, m.domain, m.sendVia, m.address),
       ...memberStatements(id, m.memberIds),
     ]);
-    return id;
+    return made.meta.changes ? id : null;
   }
 
   /** `signature`: the statement readSignature (lib/signature.ts) gives, saved together with the rest. */

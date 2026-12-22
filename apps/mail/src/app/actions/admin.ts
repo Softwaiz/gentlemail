@@ -71,8 +71,10 @@ export const deleteDomain = serverAction([
   async (id: string): Promise<ActionResult> => {
     const domain = await DomainQuery.get(id);
     if (!domain) return fail(t({ id: "admin.domain_no_longer_exists", message: "This domain no longer exists." }));
-    if (await DomainQuery.hasMailboxes(domain.name)) return fail(t({ id: "admin.delete_mailboxes_domain_first", message: "Delete the mailboxes on this domain first." }));
-    await DomainMutation.remove(id);
+    const mailboxesFirst = () => fail(t({ id: "admin.delete_mailboxes_domain_first", message: "Delete the mailboxes on this domain first." }));
+    if (await DomainQuery.hasMailboxes(domain.name)) return mailboxesFirst();
+    // A mailbox created on it meanwhile keeps it.
+    if (!(await DomainMutation.remove(id))) return mailboxesFirst();
     return ok(t({ id: "admin.domain_removed", message: `${domain.name} removed.` }), { redirect: "/admin/domains" });
   },
 ]);
@@ -110,15 +112,30 @@ export const createMailbox = serverAction([
     // SES first: if it refuses, there's no mailbox yet, and the steps are still open to try again.
     const sender: Awaited<ReturnType<typeof senderFor>> = via === "ses" ? await senderFor(address, name) : { added: false };
     if ("error" in sender) return fail(sender.error);
-    let id: string;
-    try {
-      id = await MailboxMutation.add({ address, name, sendVia: via, memberIds: form.getAll("members").map(String) });
-    } catch (e) {
+    // The sender just added to SES goes again when nothing uses it: deleted in one statement, without asking SES, so a
+    // mailbox made with it meanwhile (the same address tried again) or a list or campaign that chose it keeps it. The last
+    // sender of a domain GentleMail added to SES stays, for an admin to remove: true when it did.
+    const undoSender = async () => {
       const row = sender.added ? await SenderQuery.byEmail(address) : null;
-      if (row && !(await releaseSender(row))) await SenderMutation.remove(row.id);
+      return !!row && !(await SenderMutation.removeUnused(row.id));
+    };
+    let id: string | null;
+    try {
+      id = await MailboxMutation.add({ address, domain, name, sendVia: via, memberIds: form.getAll("members").map(String) });
+    } catch (e) {
+      await undoSender();
       // The same address created twice at once.
       if (/UNIQUE/i.test(String(e))) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
       throw e;
+    }
+    // Its domain was deleted or turned off meanwhile, or the sender it found was being taken away.
+    if (!id) {
+      const kept = await undoSender();
+      if (via === "ses" && (await DomainQuery.isActive(domain)) && !(await SenderQuery.byEmail(address)))
+        return fail(t({ id: "admin.sender_removed_meanwhile", message: "Its sender was being removed at the same moment. Try again." }));
+      if (kept)
+        return fail(t({ id: "admin.domain_off_sender_kept", message: `That domain is unknown or turned off. Its sender, ${address}, stays in Campaigns → Settings → Senders: remove it there if you don't need it.` }));
+      return fail(t({ id: "admin.domain_unknown_turned_off", message: "That domain is unknown or turned off." }));
     }
     // Otherwise no message: the page congratulates.
     return ok(sender.problem ? noEvents(sender.problem) : undefined, { data: await MailboxQuery.sending({ id, address, send_via: via }) });

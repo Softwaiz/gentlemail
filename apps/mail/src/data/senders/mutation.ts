@@ -48,4 +48,25 @@ export class SenderMutation {
   static async remove(id: string): Promise<void> {
     await env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(id).run();
   }
+
+  /**
+   * Deletes a sender nothing uses and that SES doesn't need to hear about: false, keeping it, when a mailbox has its
+   * address (made meanwhile with it), a list or campaign chose it, or it's the last sender of a domain GentleMail added to
+   * SES. That one needs releaseSender (app/actions/add-sender.ts) first, which asks SES and so leaves time for a mailbox
+   * to be made on the domain meanwhile: an admin removes it, in Campaigns → Settings → Senders. The mailbox that sends
+   * through SES is only created while its sender is here (MailboxMutation.add), so one of the two always wins.
+   */
+  static async removeUnused(id: string): Promise<boolean> {
+    const r = await env.DB.prepare(
+      `DELETE FROM senders WHERE id = ?
+         AND NOT EXISTS (SELECT 1 FROM mailboxes WHERE address = senders.email)
+         AND NOT EXISTS (SELECT 1 FROM lists WHERE sender_id = senders.id)
+         AND NOT EXISTS (SELECT 1 FROM campaigns WHERE sender_id = senders.id)
+         AND (identity_created = 0 OR EXISTS (SELECT 1 FROM senders o WHERE o.domain = senders.domain AND o.id != senders.id))`,
+    )
+      .bind(id)
+      .run();
+    return r.meta.changes > 0;
+  }
+
 }

@@ -4,6 +4,7 @@ import type { RequestInfo } from "rwsdk/worker";
 import { type ApiAuth, SCOPES, type Scope, apiError, apiJson, authenticate, can, coveredMailboxes, mailboxesWith } from "@/lib/apikeys";
 import { type AttachmentRow, type Mailbox, type MessageRow, getHtmlBody, isFolder, replyRecipients } from "@/lib/db";
 import { type MessageFilter, MessageQuery } from "@/data/messages/query";
+import { type MessageChange, MessageMutation } from "@/data/messages/mutation";
 import { ApiKeyQuery } from "@/data/api-keys/query";
 import { SendError, type OutgoingFile, sendMail } from "@/lib/outbound";
 import { type Addr, htmlToText, isEmail, parseAddressList } from "@/lib/util";
@@ -243,18 +244,9 @@ export async function getMessage(auth: ApiAuth, id: string) {
   });
 }
 
-const ACTIONS: Record<string, string> = {
-  read: "is_read = 1",
-  unread: "is_read = 0",
-  star: "is_starred = 1",
-  unstar: "is_starred = 0",
-  archive: "folder = 'archive'",
-  trash: "folder = 'trash'",
-  spam: "folder = 'spam'",
-  inbox: "folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END",
-};
-
-export const MESSAGE_ACTIONS = Object.keys(ACTIONS);
+/** What a key can do to a message: each a change of MessageMutation's with the same name. */
+export const MESSAGE_ACTIONS = ["read", "unread", "star", "unstar", "archive", "trash", "spam", "inbox"] as const satisfies readonly MessageChange[];
+const isAction = (a: string): a is (typeof MESSAGE_ACTIONS)[number] => (MESSAGE_ACTIONS as readonly string[]).includes(a);
 
 // Any key: actOnMessage() answers with what is missing (organize_required, forbidden or not found).
 export const messageActionHandler = withKey(null, async ({ params, request }, auth) => {
@@ -272,8 +264,8 @@ export async function actOnMessage(auth: ApiAuth, id: string, action: string) {
     if (!auth.can.organize) return apiError(403, "forbidden", 'This key has no "organize" permission on any mailbox.');
     return apiError(404, "not_found", "No such message.");
   }
-  if (!ACTIONS[action]) return apiError(422, "invalid_action", `action must be one of: ${Object.keys(ACTIONS).join(", ")}.`);
-  await env.DB.prepare(`UPDATE messages SET ${ACTIONS[action]} WHERE id = ?`).bind(msg.id).run();
+  if (!isAction(action)) return apiError(422, "invalid_action", `action must be one of: ${MESSAGE_ACTIONS.join(", ")}.`);
+  await MessageMutation.change([msg.id], action);
   return apiJson({ id: msg.id, action, status: "ok" });
 }
 

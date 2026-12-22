@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { MailboxQuery } from "@/data/mailboxes/query";
 import { MessageQuery } from "@/data/messages/query";
+import { MessageMutation } from "@/data/messages/mutation";
 import type { ContactsFor } from "./contacts";
 import type { User } from "./auth";
 import { type Addr, domainOf } from "./util";
@@ -138,7 +139,7 @@ export async function deleteMessageForever(msg: MessageRow) {
     (k): k is string => !!k,
   );
   if (keys.length) await env.MAIL_BUCKET.delete(keys);
-  await env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(msg.id).run();
+  await MessageMutation.remove(msg.id);
 }
 
 export type SwitcherGroup = {

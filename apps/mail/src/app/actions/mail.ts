@@ -1,6 +1,6 @@
 "use server";
 
-import { env, waitUntil } from "cloudflare:workers";
+import { waitUntil } from "cloudflare:workers";
 import { MailboxMutation } from "@/data/mailboxes/mutation";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
@@ -14,12 +14,13 @@ import { deleteStored, draftFilesForSending } from "@/lib/drafts";
 import { readSignature } from "@/lib/signature";
 import { signatureProblemText } from "@/app/actions/signature-errors";
 import { learnFrom } from "@/lib/spam";
-import { type Addr, byteLength, chunks, isEmail, parseAddressList } from "@/lib/util";
+import { type Addr, byteLength, isEmail, parseAddressList } from "@/lib/util";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
 import { i18n } from "@/lib/i18n";
 import { MailboxQuery } from "@/data/mailboxes/query";
 import { MessageQuery } from "@/data/messages/query";
+import { MessageMutation } from "@/data/messages/mutation";
 
 /* Mailbox mutations. signedIn runs first; each action then checks access to the mailbox. */
 
@@ -71,38 +72,24 @@ export const updateMessages = serverAction([
     const inFolder = input.scope === "thread" && input.folder && isFolder(input.folder) ? input.folder : undefined;
     const msgs = await MessageQuery.selected(mailbox.id, ids, input.scope === "message" ? "message" : "thread", inFolder);
     if (!msgs.length) return ok();
-    const update = (set: string, ...vals: unknown[]) =>
-      env.DB.batch(
-        chunks(msgs.map((m) => m.id)).map((part) =>
-          env.DB.prepare(`UPDATE messages SET ${set} WHERE id IN (${part.map(() => "?").join(",")})`).bind(...vals, ...part),
-        ),
-      );
-
+    const found = msgs.map((m) => m.id);
     switch (input.action) {
       case "read":
-        await update("is_read = 1");
-        break;
       case "unread":
-        await update("is_read = 0");
-        break;
       case "star":
-        await update("is_starred = 1");
-        break;
       case "unstar":
-        await update("is_starred = 0");
-        break;
       case "archive":
       case "trash":
-        await update("folder = ?", input.action);
+        await MessageMutation.change(found, input.action);
         break;
       case "spam":
-        await update("folder = 'spam', is_read = 1, spam_reason = ?", "You marked it as spam, so this sender is blocked.");
+        await MessageMutation.change(found, "markedSpam");
         await learnFrom(msgs, "block");
         break;
       case "inbox":
         // Out of spam means "not spam": trust the sender from now on.
         if (msgs.some((m) => m.folder === "spam")) await learnFrom(msgs.filter((m) => m.folder === "spam"), "allow");
-        await update("folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END, spam_reason = NULL");
+        await MessageMutation.change(found, "notSpam");
         break;
       case "delete":
         for (const m of msgs) if (m.folder === "trash" || m.folder === "spam") await deleteMessageForever(m);
@@ -126,12 +113,7 @@ export const markThreadRead = serverAction([
   async (input: { mailboxId: string; threadId: string; folder: string }): Promise<ActionResult> => {
     const mailbox = await mailboxFor(input.mailboxId);
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
-    await env.DB.prepare(
-      `UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0
-       ${input.folder === "trash" ? "" : "AND folder != 'trash'"}`,
-    )
-      .bind(mailbox.id, input.threadId)
-      .run();
+    await MessageMutation.readThread(mailbox.id, input.threadId, input.folder === "trash");
     return ok();
   },
 ]);

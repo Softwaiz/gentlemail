@@ -1,5 +1,6 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { ContactMutation } from "@/data/contacts/mutation";
+import { MessageMutation } from "@/data/messages/mutation";
 import { DomainQuery } from "@/data/domains/query";
 import { type Mailbox, type MessageRow, domainOf, getHtmlBody, parseAddrs } from "./db";
 import { DoNotSendQuery } from "@/data/do-not-send/query";
@@ -326,7 +327,7 @@ export async function sendMail(input: SendInput): Promise<string> {
       sentVia,
       fallbackReason,
     ),
-    ContactMutation.sentTo(id, [...input.to, ...input.cc, ...input.bcc]),
+    MessageMutation.sentTo(id, [...input.to, ...input.cc, ...input.bcc]),
     ContactMutation.rememberRecipients(mailbox.id, [...input.to, ...input.cc, ...input.bcc]),
   ];
 

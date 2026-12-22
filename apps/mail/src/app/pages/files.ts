@@ -3,12 +3,13 @@ import type { RequestInfo } from "rwsdk/worker";
 import { notFound } from "@/app/http";
 import { CampaignMutation } from "@/data/campaigns/mutation";
 import { CampaignQuery } from "@/data/campaigns/query";
-import { type AttachmentRow, getHtmlBody, getMessageForUser, listAttachments } from "@/lib/db";
+import { getHtmlBody } from "@/lib/db";
 import { isUploadedImage, readHeaderImage } from "@/lib/campaigns/image";
 import { PIXEL } from "@/lib/campaigns/opens";
 import { readOpen } from "@/lib/lists/links";
 import { escapeHtml, htmlHasOwnColors } from "@/lib/util";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
 
 const disposition = (type: "inline" | "attachment", filename: string) => {
   const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
@@ -19,11 +20,9 @@ const INLINE_SAFE = /^(image\/(png|jpe?g|gif|webp|avif|bmp)|application\/pdf|tex
 
 /** GET /attachments/:id — download (or ?inline=1 to view safe types). */
 export async function attachmentHandler({ params, ctx, request }: RequestInfo) {
-  const att = await env.DB.prepare("SELECT * FROM attachments WHERE id = ?")
-    .bind(params.id)
-    .first<AttachmentRow>();
+  const att = await MessageQuery.attachment(params.id);
   if (!att) return notFound();
-  if (!(await getMessageForUser(ctx.user!, att.message_id))) return notFound();
+  if (!(await MessageQuery.getFor(ctx.user!, att.message_id))) return notFound();
 
   const obj = await env.MAIL_BUCKET.get(att.r2_key);
   if (!obj) return notFound();
@@ -120,7 +119,7 @@ export async function openHandler({ params, request, cf }: RequestInfo) {
 
 /** GET /raw/:id — original .eml */
 export async function rawHandler({ params, ctx }: RequestInfo) {
-  const found = await getMessageForUser(ctx.user!, params.id);
+  const found = await MessageQuery.getFor(ctx.user!, params.id);
   if (!found?.msg.raw_key) return notFound();
   const obj = await env.MAIL_BUCKET.get(found.msg.raw_key);
   if (!obj) return notFound();
@@ -173,7 +172,7 @@ async function sanitize(html: string): Promise<string> {
  * when the URL is opened directly). Remote content only with ?images=1.
  */
 export async function bodyHandler({ params, ctx, request }: RequestInfo) {
-  const found = await getMessageForUser(ctx.user!, params.id);
+  const found = await MessageQuery.getFor(ctx.user!, params.id);
   if (!found) return notFound();
   const { msg } = found;
   const allowRemote = new URL(request.url).searchParams.get("images") === "1";
@@ -182,7 +181,7 @@ export async function bodyHandler({ params, ctx, request }: RequestInfo) {
   let html = await sanitize(raw);
 
   // Point cid: references at our attachment endpoint.
-  const atts = await listAttachments([msg.id]);
+  const atts = await MessageQuery.attachments([msg.id]);
   const byCid = new Map(atts.filter((a) => a.content_id).map((a) => [a.content_id!.toLowerCase(), a.id]));
   html = html.replace(/cid:([^"'\s)>]+)/gi, (whole, cid: string) => {
     const id = byCid.get(decodeURIComponent(cid).toLowerCase());

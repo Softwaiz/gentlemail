@@ -1,6 +1,5 @@
 "use server";
 
-import { env } from "cloudflare:workers";
 import { requestInfo, serverAction, serverQuery } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
 import {
@@ -17,6 +16,7 @@ import { NotificationMutation } from "@/data/notifications/mutation";
 import { type DeviceState, NotificationQuery } from "@/data/notifications/query";
 import { t } from "@lingui/core/macro";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
 
 const me = () => requestInfo.ctx.user!;
 
@@ -175,8 +175,7 @@ export const muteThread = serverAction([
     const mailbox = await MailboxQuery.getFor(user, String(input?.mailboxId));
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
     const threadId = String(input.threadId);
-    const exists = await env.DB.prepare("SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1").bind(mailbox.id, threadId).first();
-    if (!exists) return fail(t({ id: "errors.thread_missing", message: "That conversation doesn't exist any more." }));
+    if (!(await MessageQuery.hasThread(mailbox.id, threadId))) return fail(t({ id: "errors.thread_missing", message: "That conversation doesn't exist any more." }));
     await NotificationMutation.setMuted(user.id, mailbox.id, threadId, !!input.muted);
     return ok(
       input.muted

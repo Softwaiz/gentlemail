@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { User } from "../auth";
-import { type Mailbox, type MessageRow, getHtmlBody, listAttachments, replyRecipients } from "../db";
+import { type Mailbox, type MessageRow, getHtmlBody, replyRecipients } from "../db";
+import { MessageQuery } from "@/data/messages/query";
 import { DraftQuery } from "@/data/drafts/query";
 import { type DraftFile, publicFile } from "../drafts";
 import { replyIntro } from "../outbound";
@@ -86,7 +87,7 @@ export async function loadComposer(user: User, mailbox: Mailbox, open: ComposerO
   // Images shown in the message go along inside it, so they aren't listed as files.
   const forwardFiles =
     original && mode === "forward"
-      ? (await listAttachments([original.id])).filter((a) => a.disposition !== "inline" || !a.content_id).map((a) => ({ id: a.id, filename: a.filename, size: a.size }))
+      ? (await MessageQuery.attachments([original.id])).filter((a) => a.disposition !== "inline" || !a.content_id).map((a) => ({ id: a.id, filename: a.filename, size: a.size }))
       : [];
 
   return {

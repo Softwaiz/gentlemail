@@ -1,7 +1,8 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { env } from "cloudflare:workers";
-import { type AttachmentRow, type MessageRow, listAttachments, parseAddrs } from "./db";
+import { type AttachmentRow, type MessageRow, parseAddrs } from "./db";
+import { MessageQuery } from "@/data/messages/query";
 import { chunks, newId, now } from "./util";
 
 export type WebhookEvent = "message.received" | "message.sent" | "subscriber.subscribed" | "subscriber.unsubscribed" | "campaign.replied";
@@ -163,7 +164,7 @@ export async function emitMessageEvent(event: WebhookEvent, messageId: string) {
   if (!hooks.length) return;
 
   const mailbox = await env.DB.prepare("SELECT address FROM mailboxes WHERE id = ?").bind(msg.mailbox_id).first<{ address: string }>();
-  const atts = await listAttachments([msg.id]);
+  const atts = await MessageQuery.attachments([msg.id]);
   const data = messageJson(msg, mailbox?.address ?? "", atts);
 
   await Promise.all(

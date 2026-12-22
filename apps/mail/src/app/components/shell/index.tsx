@@ -1,5 +1,6 @@
 import type { User } from "@/lib/auth";
-import { switcherGroups, unreadByFolder } from "@/lib/db";
+import { switcherGroups } from "@/lib/db";
+import { MessageQuery } from "@/data/messages/query";
 import { type FlashCode, flashText } from "@/app/http";
 import { DraftQuery } from "@/data/drafts/query";
 import { updateNews } from "@/lib/updates";
@@ -14,7 +15,7 @@ type Props = Omit<ShellViewProps, "user" | "groups" | "unread" | "update" | "dra
 export async function Shell({ user, mailboxId, ...rest }: Props) {
   const groups = await switcherGroups(user);
   const open = groups.some((g) => g.mailboxes.some((m) => m.id === mailboxId));
-  const unread = open ? await unreadByFolder(mailboxId!) : {};
+  const unread = open ? await MessageQuery.unreadByFolder(mailboxId!) : {};
   const drafts = open ? await DraftQuery.count(user, mailboxId!) : 0;
   const update = await updateNews(user);
   return <ShellView user={user} update={update} groups={groups} mailboxId={mailboxId} unread={unread} drafts={drafts} {...rest} />;

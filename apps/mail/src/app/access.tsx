@@ -5,6 +5,7 @@ import { showError } from "@/app/pages/errors";
 import { ContactQuery } from "@/data/contacts/query";
 import { isFolder } from "@/lib/db";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
 
 /*
  * Route middleware for pages. It runs before the page renders, so it can set
@@ -40,10 +41,7 @@ export function requireFolder(ri: RequestInfo) {
 /** A conversation that has no message left at all in this mailbox. */
 export async function requireThread(ri: RequestInfo) {
   if (ri.isAction) return; // the page handles a thread that the action just deleted
-  const found = await env.DB.prepare("SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1")
-    .bind(ri.params.mailboxId, ri.params.threadId)
-    .first();
-  if (!found) return showError(ri, "message", ri.params.mailboxId);
+  if (!(await MessageQuery.hasThread(ri.params.mailboxId, ri.params.threadId))) return showError(ri, "message", ri.params.mailboxId);
 }
 
 /** A contact of this mailbox. */

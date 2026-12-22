@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { Download, ImageOff, Megaphone, OctagonAlert } from "lucide-react";
 import type { Person } from "@/app/components/contacts/add";
@@ -16,7 +15,8 @@ import { ThreadReply } from "@/app/components/mail/thread-reply";
 import { missing } from "@/app/pages/errors";
 import { redirect } from "@/app/http";
 import { spamReasonText as spamReason } from "@/lib/spam";
-import { type AttachmentRow, type MessageRow, isFolder, listAttachments, parseAddrs } from "@/lib/db";
+import { type AttachmentRow, type MessageRow, isFolder, parseAddrs } from "@/lib/db";
+import { MessageQuery } from "@/data/messages/query";
 import { type Addr, formatAddr, formatBytes, formatDate, htmlHasOwnColors, initials, isEmail } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
 import { MailboxQuery } from "@/data/mailboxes/query";
@@ -32,11 +32,7 @@ export async function ThreadPage(ri: RequestInfo) {
   const url = new URL(request.url);
   const folder = isFolder(url.searchParams.get("f") ?? "") ? url.searchParams.get("f")! : "inbox";
 
-  const { results: msgs } = await env.DB.prepare(
-    `SELECT * FROM messages WHERE mailbox_id = ? AND thread_id = ? ${folder === "trash" ? "" : "AND folder != 'trash'"} ORDER BY date ASC`,
-  )
-    .bind(mailbox.id, params.threadId)
-    .all<MessageRow>();
+  const msgs = await MessageQuery.thread(mailbox.id, params.threadId, folder === "trash");
   if (!msgs.length) {
     // Just moved to Trash or deleted by an action from this email: the next one, or the list, is on its way.
     if (ri.isAction) return <Pane open top={<ThreadBar />}>{null}</Pane>;
@@ -45,7 +41,7 @@ export async function ThreadPage(ri: RequestInfo) {
   }
 
   const hasUnread = msgs.some((m) => !m.is_read);
-  const atts = await listAttachments(msgs.map((m) => m.id));
+  const atts = await MessageQuery.attachments(msgs.map((m) => m.id));
   const byMsg = new Map<string, AttachmentRow[]>();
   for (const a of atts) byMsg.set(a.message_id, [...(byMsg.get(a.message_id) ?? []), a]);
 
@@ -62,14 +58,7 @@ export async function ThreadPage(ri: RequestInfo) {
   const replies = msgs.filter((m) => m.campaign_id);
   const labels = new Map<string, { campaign: string; campaignId: string; subscriber: string }>();
   if (replies.length) {
-    const { results } = await env.DB.prepare(
-      `SELECT m.id, c.id AS campaign_id, c.name, s.email, s.first_name, s.last_name FROM messages m
-       JOIN campaigns c ON c.id = m.campaign_id LEFT JOIN subscribers s ON s.id = m.campaign_subscriber_id
-       WHERE m.mailbox_id = ? AND m.thread_id = ? AND m.campaign_id IS NOT NULL`,
-    )
-      .bind(mailbox.id, params.threadId)
-      .all<{ id: string; campaign_id: string; name: string; email: string | null; first_name: string | null; last_name: string | null }>();
-    for (const r of results)
+    for (const r of await MessageQuery.campaignReplies(mailbox.id, params.threadId))
       labels.set(r.id, { campaign: r.name, campaignId: r.campaign_id, subscriber: [r.first_name, r.last_name].filter(Boolean).join(" ") || r.email || "" });
   }
 

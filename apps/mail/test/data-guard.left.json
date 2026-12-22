@@ -1,15 +1,8 @@
 {
   "access.tsx": [
-    "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")",
     "prepare(`SELECT 1 FROM ${table} WHERE id = ?`)"
   ],
-  "actions/drafts.ts": [
-    "prepare(\"SELECT id, thread_id FROM messages WHERE id = ? AND mailbox_id = ?\")"
-  ],
   "actions/mail.ts": [
-    "col = input.scope === \"message\" ? \"id\" : \"thread_id\"",
-    "inFolder = input.scope === \"thread\" && input.folder && isFolder(input.folder)",
-    "prepare(`SELECT * FROM messages WHERE mailbox_id = ? AND ${col} IN (${part.map(() => \"?\").join(\",\")}) ${inFolder ? \"AND folder = ?\" : \"\"}`)",
     "env.DB.batch(…)",
     "prepare(`UPDATE messages SET ${set} WHERE id IN (${part.map(() => \"?\").join(\",\")})`)",
     "update(\"is_read = 1\")",
@@ -19,60 +12,16 @@
     "update(\"folder = ?\", input.action)",
     "update(\"folder = 'spam', is_read = 1, spam_reason = ?\", \"You marked it as spam, so this sender is blocked.\")",
     "update(\"folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END, spam_reason = NULL\")",
-    "prepare(`UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0 ${input.folder === \"trash\" ? \"\" : \"AND folder != 'trash'\"}`)",
-    "prepare(\"SELECT * FROM messages WHERE id = ? AND mailbox_id = ?\")"
-  ],
-  "actions/notifications.ts": [
-    "prepare(\"SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1\")"
+    "prepare(`UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0 ${input.folder === \"trash\" ? \"\" : \"AND folder != 'trash'\"}`)"
   ],
   "api/index.ts": [
-    "prepare(\"SELECT m.*, b.address AS mailbox_address FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE m.id = ?\")",
-    "covered = coveredMailboxes(auth)",
-    "prepare(`SELECT b.id, b.address, b.display_name, b.active, ${MAILBOX_PERMS_SQL} FROM ${covered.sql} GROUP BY b.id HAVING ${SCOPES.map((s) => `MAX(g.can_${s}) = 1`).join(\" OR \")} ORDER BY b.address`)",
-    "prepare(\"SELECT thread_id, sent_via FROM messages WHERE id = ?\")",
-    "where: string[] = []",
-    "where.push(\"m.mailbox_id = ?\")",
-    "readable = readableSql(auth)",
-    "where.push(readable.sql)",
-    "where.push(\"m.folder = ?\")",
-    "where.push(\"m.folder NOT IN ('spam', 'trash')\")",
-    "where.push(\"m.is_read = 0\")",
-    "s = searchSql(search)",
-    "where.push(s.sql)",
-    "where.push(\"m.date > ?\")",
-    "prepare(`SELECT m.*, b.address AS mailbox_address FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id ${where.length ? \"WHERE \" + where.join(\" AND \") : \"\"} ORDER BY m.date DESC LIMIT ?`)",
     "ACTIONS: Record<string, string> = { read: \"is_read = 1\", unread: \"is_read = 0\", star: \"is_starred = 1\", unstar: \"is_starred = 0\", archive: \"folder = 'archive'\", trash: \"folder = 'trash'\", spam: \"folder = 'spam'\", inbox: \"folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END\", }",
     "actOnMessage(auth, params.id, typeof b?.action === \"string\" ? b.action : \"\")",
-    "prepare(`UPDATE messages SET ${ACTIONS[action]} WHERE id = ?`)",
-    "prepare(`SELECT a.*, m.mailbox_id, b.address AS mailbox_address FROM attachments a JOIN messages m ON m.id = a.message_id JOIN mailboxes b ON b.id = m.mailbox_id WHERE a.id = ?`)"
-  ],
-  "mcp.ts": [
-    "readable = readableSql(auth)",
-    "from = `FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE m.thread_id = ? AND ${readable.sql}`",
-    "prepare(`SELECT m.*, b.address AS mailbox_address ${from} ORDER BY m.date ${order}, m.id ${order} LIMIT ?`)",
-    "env.DB.batch(…)",
-    "select(\"ASC\", 1)",
-    "select(\"DESC\", THREAD_LIMIT - 1)",
-    "prepare(`SELECT COUNT(*) AS n ${from}`)"
+    "prepare(`UPDATE messages SET ${ACTIONS[action]} WHERE id = ?`)"
   ],
   "pages/auth/index.tsx": [
     "prepare(\"SELECT COUNT(*) AS n FROM users\")",
     "prepare(\"SELECT id, password_hash, mfa_enabled_at FROM users WHERE email = ?\")",
     "prepare(\"UPDATE login_challenges SET attempts = ? WHERE id = ?\")"
-  ],
-  "pages/files.ts": [
-    "prepare(\"SELECT * FROM attachments WHERE id = ?\")"
-  ],
-  "pages/mailbox/index.tsx": [
-    "url = new URL(request.url)",
-    "folder = isFolder(url.searchParams.get(\"f\") ?? \"\") ? url.searchParams.get(\"f\")! : \"inbox\"",
-    "prepare(`SELECT * FROM messages WHERE mailbox_id = ? AND thread_id = ? ${folder === \"trash\" ? \"\" : \"AND folder != 'trash'\"} ORDER BY date ASC`)",
-    "prepare(`SELECT m.id, c.id AS campaign_id, c.name, s.email, s.first_name, s.last_name FROM messages m JOIN campaigns c ON c.id = m.campaign_id LEFT JOIN subscribers s ON s.id = m.campaign_subscriber_id WHERE m.mailbox_id = ? AND m.thread_id = ? AND m.campaign_id IS NOT NULL`)"
-  ],
-  "pages/mailbox/layout.tsx": [
-    "CAMPAIGN_NAME = \"(SELECT c.name FROM campaigns c WHERE c.id = m.campaign_id) AS campaign_name\"",
-    "search = searchSql(q)",
-    "prepare(`SELECT m.*, 1 AS thread_count, (1 - m.is_read) AS thread_unread, m.is_starred AS thread_starred, ${CAMPAIGN_NAME} FROM messages m WHERE m.mailbox_id = ? AND m.folder != 'trash' AND ${search.sql} ORDER BY m.date DESC LIMIT ? OFFSET ?`)",
-    "prepare(`SELECT m.*, s.thread_count, s.thread_unread, s.thread_starred, ${CAMPAIGN_NAME} FROM messages m JOIN ( SELECT thread_id, MAX(date) AS last, COUNT(*) AS thread_count, SUM(1 - is_read) AS thread_unread, MAX(is_starred) AS thread_starred FROM messages WHERE mailbox_id = ?1 AND folder = ?2 GROUP BY thread_id ) s ON s.thread_id = m.thread_id AND s.last = m.date WHERE m.mailbox_id = ?1 AND m.folder = ?2 GROUP BY m.thread_id ORDER BY m.date DESC LIMIT ?3 OFFSET ?4`)"
   ]
 }

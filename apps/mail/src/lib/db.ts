@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
 import type { ContactsFor } from "./contacts";
-import { chunks } from "./util";
 import type { User } from "./auth";
 import { type Addr, domainOf } from "./util";
 
@@ -122,29 +122,6 @@ export function replyRecipients(
   return { to, cc };
 }
 
-export async function getMessageForUser(user: User, messageId: string) {
-  const msg = await env.DB.prepare("SELECT * FROM messages WHERE id = ?")
-    .bind(messageId)
-    .first<MessageRow>();
-  if (!msg) return null;
-  const mailbox = await MailboxQuery.getFor(user, msg.mailbox_id);
-  if (!mailbox) return null;
-  return { msg, mailbox };
-}
-
-export async function listAttachments(messageIds: string[]): Promise<AttachmentRow[]> {
-  const out: AttachmentRow[] = [];
-  for (const part of chunks(messageIds)) {
-    const { results } = await env.DB.prepare(
-      `SELECT * FROM attachments WHERE message_id IN (${part.map(() => "?").join(",")}) ORDER BY created_at`,
-    )
-      .bind(...part)
-      .all<AttachmentRow>();
-    out.push(...results);
-  }
-  return out;
-}
-
 export async function getHtmlBody(msg: MessageRow): Promise<string | null> {
   if (msg.html_body) return msg.html_body;
   if (msg.html_key) {
@@ -156,7 +133,7 @@ export async function getHtmlBody(msg: MessageRow): Promise<string | null> {
 
 /** Deletes a message and its R2 objects. */
 export async function deleteMessageForever(msg: MessageRow) {
-  const atts = await listAttachments([msg.id]);
+  const atts = await MessageQuery.attachments([msg.id]);
   const keys = [...atts.map((a) => a.r2_key), msg.raw_key, msg.html_key].filter(
     (k): k is string => !!k,
   );
@@ -178,24 +155,4 @@ export async function switcherGroups(user: User): Promise<SwitcherGroup[]> {
     groups.get(d)!.mailboxes.push({ id: m.id, address: m.address, name: m.display_name, unread: m.unread, active: !!m.active });
   }
   return [...groups.values()].sort((a, b) => a.domain.localeCompare(b.domain));
-}
-
-/** Unread messages per folder of one mailbox. */
-export async function unreadByFolder(mailboxId: string): Promise<Partial<Record<Folder, number>>> {
-  const { results } = await env.DB.prepare(
-    "SELECT folder, COUNT(*) AS n FROM messages WHERE mailbox_id = ? AND is_read = 0 GROUP BY folder",
-  )
-    .bind(mailboxId)
-    .all<{ folder: Folder; n: number }>();
-  return Object.fromEntries(results.map((r) => [r.folder, r.n]));
-}
-
-/**
- * SQL condition for a search, for the webmail and the API: the words anywhere in
- * the subject, sender, To, Cc or text of message `m`. % and _ match themselves.
- */
-export function searchSql(term: string): { sql: string; binds: string[] } {
-  const like = `%${term.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
-  const columns = ["m.subject", "m.from_addr", "m.from_name", "m.to_json", "m.cc_json", "m.text_body"];
-  return { sql: `(${columns.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(" OR ")})`, binds: columns.map(() => like) };
 }

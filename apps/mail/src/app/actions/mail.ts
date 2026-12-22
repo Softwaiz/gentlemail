@@ -6,7 +6,7 @@ import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
 import { ContactQuery } from "@/data/contacts/query";
 import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
-import { type MessageRow, deleteMessageForever, isFolder } from "@/lib/db";
+import { deleteMessageForever, isFolder } from "@/lib/db";
 import { SendError, sendMail } from "@/lib/outbound";
 import { DraftMutation } from "@/data/drafts/mutation";
 import { DraftQuery } from "@/data/drafts/query";
@@ -19,6 +19,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
 import { i18n } from "@/lib/i18n";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
 
 /* Mailbox mutations. signedIn runs first; each action then checks access to the mailbox. */
 
@@ -67,17 +68,8 @@ export const updateMessages = serverAction([
     const ids = input.ids.filter(Boolean).slice(0, 500);
     if (!ids.length) return fail(t({ id: "errors.select_one", message: "Select at least one conversation." }));
 
-    const col = input.scope === "message" ? "id" : "thread_id";
-    const inFolder = input.scope === "thread" && input.folder && isFolder(input.folder);
-    const msgs: MessageRow[] = [];
-    for (const part of chunks(ids)) {
-      const { results } = await env.DB.prepare(
-        `SELECT * FROM messages WHERE mailbox_id = ? AND ${col} IN (${part.map(() => "?").join(",")}) ${inFolder ? "AND folder = ?" : ""}`,
-      )
-        .bind(mailbox.id, ...part, ...(inFolder ? [input.folder] : []))
-        .all<MessageRow>();
-      msgs.push(...results);
-    }
+    const inFolder = input.scope === "thread" && input.folder && isFolder(input.folder) ? input.folder : undefined;
+    const msgs = await MessageQuery.selected(mailbox.id, ids, input.scope === "message" ? "message" : "thread", inFolder);
     if (!msgs.length) return ok();
     const update = (set: string, ...vals: unknown[]) =>
       env.DB.batch(
@@ -195,7 +187,7 @@ export const sendMessage = serverAction([
 
     const originalId = text(form, "original");
     const original = originalId
-      ? await env.DB.prepare("SELECT * FROM messages WHERE id = ? AND mailbox_id = ?").bind(originalId, mailbox.id).first<MessageRow>()
+      ? await MessageQuery.in(mailbox.id, originalId)
       : null;
     const modeRaw = text(form, "mode");
     const mode = modeRaw === "reply" || modeRaw === "forward" ? modeRaw : null;

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { type ApiKeyRow, type Connection, type Grant, type ListGrant, liveListGrantSql } from "@/lib/apikeys";
+import { type ApiKeyRow, type Connection, type Grant, type ListGrant, MAILBOX_PERMS_SQL, SCOPES, type Scope, liveListGrantSql } from "@/lib/apikeys";
 import { exists, rows } from "../rows";
 
 /*
@@ -14,6 +14,20 @@ export type KeyKind = "keys" | "connections";
 type Page = { size: number; offset: number };
 
 export class ApiKeyQuery {
+  /** The mailboxes a key or assistant can do something on (`covered`: coveredMailboxes in lib/apikeys.ts), with what it can do on each. */
+  static async mailboxes(covered: { sql: string; binds: unknown[] }) {
+    const { results } = await env.DB.prepare(
+      `SELECT b.id, b.address, b.display_name, b.active,
+       ${MAILBOX_PERMS_SQL}
+     FROM ${covered.sql}
+     GROUP BY b.id HAVING ${SCOPES.map((s) => `MAX(g.can_${s}) = 1`).join(" OR ")}
+     ORDER BY b.address`,
+    )
+      .bind(...covered.binds)
+      .all<{ id: string; address: string; display_name: string; active: number } & Record<`can_${Scope}`, number>>();
+    return results;
+  }
+
   /** A page of the keys made in Admin, active ones first. Assistants are in connections(). */
   static async list({ size, offset }: Page): Promise<ApiKeyRow[]> {
     return rows<ApiKeyRow>(

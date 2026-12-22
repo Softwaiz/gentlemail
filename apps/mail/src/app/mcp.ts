@@ -1,12 +1,12 @@
-import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { appName } from "@/app/components/brand";
 import { json } from "@/app/http";
-import { MESSAGE_ACTIONS, actOnMessage, getMessage, listMailboxes, listMessages, messageFor, readableSql, sendMessage } from "@/app/api";
+import { MESSAGE_ACTIONS, actOnMessage, getMessage, listMailboxes, listMessages, messageFor, sendMessage } from "@/app/api";
 import { createContact, listContacts } from "@/app/api/contacts";
 import { putSubscribers, readLists, readSubscribers } from "@/app/api/lists";
-import { type ApiAuth, type ListAuth, type Scope, authenticate } from "@/lib/apikeys";
-import { type MessageRow, getHtmlBody, listAttachments, replyRecipients } from "@/lib/db";
+import { type ApiAuth, type ListAuth, type Scope, authenticate, mailboxesWith } from "@/lib/apikeys";
+import { MessageQuery } from "@/data/messages/query";
+import { type MessageRow, getHtmlBody, replyRecipients } from "@/lib/db";
 import { messageJson } from "@/lib/webhooks";
 import { formatAddr, htmlToText } from "@/lib/util";
 import pkg from "../../package.json";
@@ -215,24 +215,16 @@ const TOOLS: Tool[] = [
       const id = nonEmpty(a.thread_id);
       if (!id) return toolError("Give the thread_id.");
       // The first message (what was asked) and the newest ones, and how many there are.
-      const readable = readableSql(auth);
-      const from = `FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE m.thread_id = ? AND ${readable.sql}`;
-      const select = (order: string, limit: number) =>
-        env.DB.prepare(`SELECT m.*, b.address AS mailbox_address ${from} ORDER BY m.date ${order}, m.id ${order} LIMIT ?`).bind(id, ...readable.binds, limit);
-      const [first, newest, count] = await env.DB.batch<any>([
-        select("ASC", 1),
-        select("DESC", THREAD_LIMIT - 1),
-        env.DB.prepare(`SELECT COUNT(*) AS n ${from}`).bind(id, ...readable.binds),
-      ]);
-      const rows = [...(newest.results as (MessageRow & { mailbox_address: string })[])].reverse();
-      const oldest = first.results[0] as (MessageRow & { mailbox_address: string }) | undefined;
+      const found = await MessageQuery.threadIn(mailboxesWith(auth, "read"), id, THREAD_LIMIT - 1);
+      const rows = [...found.newest].reverse();
+      const oldest = found.first;
       if (!oldest) return toolError("No such conversation.");
       if (rows[0]?.id !== oldest.id) rows.unshift(oldest);
-      const leftOut = (count.results[0] as { n: number }).n - rows.length;
+      const leftOut = found.count - rows.length;
       // The whole thread fits TEXT_LIMIT: at most 25 messages, so each still gets 1,200 characters or more.
       const perMessage = Math.floor(TEXT_LIMIT / rows.length);
       // Each message as get_message gives it. Bodies may be in R2: fetched together.
-      const atts = await listAttachments(rows.map((m) => m.id));
+      const atts = await MessageQuery.attachments(rows.map((m) => m.id));
       const messages = await Promise.all(
         rows.map(async (m) => {
           const data = messageJson(m, m.mailbox_address, atts.filter((x) => x.message_id === m.id));

@@ -13,7 +13,7 @@ import { routeFailure } from "../src/lib/send/errors.ts";
 const ADMIN = "session-route-admin", MEMBER = "session-route-member", KEY = "gm_route_test_key";
 const SETTINGS_KEY = "s".repeat(64);
 let mf, db, request, sent, answer;
-let asked = [], identity, exists, refuseDelete, refuseMailFrom, down, gone;
+let asked = [], identity, exists, refuseDelete, refuseMailFrom, down, gone, meanwhile;
 const TOKENS = ["tokenone", "tokentwo"];
 const pendingIdentity = { VerifiedForSendingStatus: false, DkimAttributes: { Status: "PENDING", Tokens: TOKENS } };
 const verifiedIdentity = { VerifiedForSendingStatus: true, DkimAttributes: { Status: "SUCCESS", Tokens: TOKENS } };
@@ -28,6 +28,7 @@ async function aws(req) {
   asked.push(`${req.method} ${url.pathname}`);
   if (url.host.startsWith("sts.")) return new WorkerResponse("<Account>123456789012</Account>");
   if (url.pathname.startsWith("/v2/email/identities")) {
+    await meanwhile?.();
     if (refuseMailFrom && url.pathname.endsWith("/mail-from")) return json({ message: "slow down" }, 429, "TooManyRequestsException");
     if (gone && req.method === "POST") gone = false;
     else if (gone) return json({ message: "no such identity" }, 404, "NotFoundException");
@@ -95,6 +96,7 @@ beforeEach(async () => {
   asked = [];
   identity = verifiedIdentity;
   exists = refuseDelete = refuseMailFrom = down = gone = false;
+  meanwhile = undefined;
   answer = () => json({ MessageId: `0102-message-${sent.length}` });
   await db.batch(["DELETE FROM settings", "DELETE FROM senders", "DELETE FROM do_not_send", "DELETE FROM messages", "UPDATE mailboxes SET send_via = 'cloudflare'"].map((s) => db.prepare(s)));
   assert.equal((await connect()).ok, true);
@@ -345,6 +347,25 @@ describe("creating and deleting a mailbox", () => {
     assert.equal(await made("half"), false);
     const r = await create("plain", "cloudflare");
     assert.deepEqual([r.ok, r.data.send_via, r.data.connected, await senders()], [true, "cloudflare", false, []]);
+  });
+
+  test("a domain turned off while its mailbox is being made: no mailbox, no members, no sender left", async () => {
+    const made = () => db.prepare("SELECT 1 FROM mailboxes WHERE address = 'race@alpha.test'").first();
+    // Turned off while SES is asked for the sender, after the action checked the domain.
+    meanwhile = () => db.prepare("UPDATE domains SET active = 0 WHERE name = 'alpha.test'").run();
+    try {
+      const r = await call("admin", "createMailbox", [form({ local: "race", domain: "alpha.test", send_via: "ses", members: "u2" })]);
+      assert.equal(r.ok, false);
+      assert.match(r.error ?? "", /unknown or turned off/);
+    } finally {
+      meanwhile = undefined;
+      await db.prepare("UPDATE domains SET active = 1 WHERE name = 'alpha.test'").run();
+    }
+    assert.equal(await made(), null);
+    assert.equal(await db.prepare("SELECT 1 FROM mailbox_members m LEFT JOIN mailboxes b ON b.id = m.mailbox_id WHERE b.id IS NULL").first(), null);
+    assert.deepEqual(await senders(), ["ses@alpha.test"]);
+    // Back on, the same mailbox can be made.
+    assert.equal((await call("admin", "createMailbox", [form({ local: "race", domain: "alpha.test", send_via: "ses" })])).ok, true);
   });
 
   test("the last sender goes with its domain in SES; without the tick, it stays", async () => {

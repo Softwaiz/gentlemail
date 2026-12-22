@@ -20,11 +20,15 @@ export class DomainMutation {
     await env.DB.prepare("UPDATE domains SET active = ? WHERE id = ?").bind(active ? 1 : 0, id).run();
   }
 
-  /** With what API keys and assistants were given on it. Its mailboxes aren't touched: check there are none first. */
-  static async remove(id: string): Promise<void> {
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM domains WHERE id = ?").bind(id),
-      env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'domain' AND target_id = ?").bind(id),
+  /**
+   * With what API keys and assistants were given on it, only while no mailbox is on it (checked again here: a mailbox
+   * can be created between the action's check and this). False if it has one.
+   */
+  static async remove(id: string): Promise<boolean> {
+    const [removed] = await env.DB.batch([
+      env.DB.prepare("DELETE FROM domains WHERE id = ? AND NOT EXISTS (SELECT 1 FROM mailboxes WHERE address LIKE '%@' || domains.name)").bind(id),
+      env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'domain' AND target_id = ? AND NOT EXISTS (SELECT 1 FROM domains WHERE id = ?)").bind(id, id),
     ]);
+    return removed.meta.changes > 0;
   }
 }

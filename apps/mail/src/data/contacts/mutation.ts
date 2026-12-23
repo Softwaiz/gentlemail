@@ -173,12 +173,6 @@ export class ContactMutation {
     ]);
   }
 
-  /** Keeps who a sent message went to, for their contact's page. A statement: it runs with the one that keeps the sent copy, after it. */
-  static sentTo(messageId: string, people: Addr[]): D1PreparedStatement {
-    const emails = [...new Set(people.map((p) => p.address.toLowerCase()))];
-    return env.DB.prepare("INSERT INTO sent_to (email, message_id) SELECT value, ? FROM json_each(?)").bind(messageId, JSON.stringify(emails));
-  }
-
   /** Remembers who a message went to, to suggest them later. A statement: it runs with the one that keeps the sent copy. */
   static rememberRecipients(mailboxId: string, people: Addr[]): D1PreparedStatement {
     return env.DB.prepare(

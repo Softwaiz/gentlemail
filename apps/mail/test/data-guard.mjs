@@ -1,8 +1,8 @@
 /* Finds what a source file asks the database, for data-guard.test.mjs. */
 import { parseSync } from "vite";
 
-/** Text that is a statement, or a query inside one. */
-const SQL = /\bSELECT\b[\s\S]*\bFROM\b|\bINSERT( OR \w+)? INTO\b|\bDELETE FROM\b|\bUPDATE \w+ SET\b/;
+/** Text that is a statement, or a query inside one, in any case. A word joined by a hyphen is a class name (`radix-select-content`), not SQL. */
+const SQL = /(?<![\w-])SELECT(?![\w-])[\s\S]*(?<![\w-])FROM(?![\w-])|\bINSERT( OR \w+)? INTO\b|\bDELETE FROM\b|\bUPDATE \w+ SET\b/i;
 
 const isNode = (v) => typeof v?.type === "string";
 const children = (n) => Object.values(n).flat().filter(isNode);

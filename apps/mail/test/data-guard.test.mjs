@@ -1,16 +1,7 @@
 /*
  * No database access in src/app/ (PRD 33): pages, actions, routes, the API and MCP call the classes in src/data/
- * (or a workflow in src/lib/), never env.DB or SQL of their own.
- *
- * Older files still have some. data-guard.left.json lists it by file (path from src/app/): each whole statement, and the
- * pieces it's put together from in that file (see data-guard.mjs). Anything else fails, even in a file that has others: a
- * new query, or an old one changed anywhere in its text.
- *
- * Passing doesn't mean a query still returns the same: when a piece is added, the values bound and the access checks
- * aren't seen (the full list is in data-guard.mjs). A change to those needs a test of what it does.
- *
- * Moving one out, remove its entry in the same pull request (and the file once it's empty). Fixing one where it is,
- * replace its entry with the text the failure shows, so the review sees the change. Never add one for new code.
+ * (or a workflow in src/lib/), never env.DB or SQL of their own. Every file there is read with data-guard.mjs, which finds
+ * SQL and uses of the database however they're written; finding any fails.
  */
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,24 +11,12 @@ import { fileURLToPath } from "node:url";
 import { databaseUses } from "./data-guard.mjs";
 
 const APP = fileURLToPath(new URL("../src/app/", import.meta.url));
-const LEFT = JSON.parse(readFileSync(new URL("./data-guard.left.json", import.meta.url), "utf8"));
 
 function sourceFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const path = join(dir, e.name);
     if (e.isDirectory()) return sourceFiles(path);
     return /\.(ts|tsx)$/.test(e.name) && !/\.stories\.tsx$/.test(e.name) ? [path] : [];
-  });
-}
-
-/** What's in `a` and not in `b`, each counted as many times as it's there. */
-function missing(a, b) {
-  const left = [...b];
-  return a.filter((entry) => {
-    const i = left.indexOf(entry);
-    if (i === -1) return true;
-    left.splice(i, 1);
-    return false;
   });
 }
 
@@ -48,18 +27,10 @@ const found = Object.fromEntries(
     .filter(([, uses]) => uses.length),
 );
 
-/** Entries of `a` missing from `b`, as they'd be written in the list. */
-const differences = (a, b) => Object.entries(a).flatMap(([file, uses]) => missing(uses, b[file] ?? []).map((entry) => `${file}: ${JSON.stringify(entry)}`));
-
 describe("database access in src/app/", () => {
-  test("nothing new, and nothing changed", () => {
-    const added = differences(found, LEFT);
-    assert.equal(added.length, 0, `Not in data-guard.left.json. Use (or add) a method in src/data/<area>/ instead; see AGENTS.md.\n${added.join("\n")}`);
-  });
-
-  test("the list of what's left is exact", () => {
-    const gone = differences(LEFT, found);
-    assert.equal(gone.length, 0, `Moved out or changed: remove these from data-guard.left.json (and a file once it's empty).\n${gone.join("\n")}`);
+  test("none", () => {
+    const uses = Object.entries(found).flatMap(([file, list]) => list.map((use) => `${file}: ${use}`));
+    assert.equal(uses.length, 0, `Use (or add) a method in src/data/<area>/ instead; see AGENTS.md.\n${uses.join("\n")}`);
   });
 });
 
@@ -98,7 +69,17 @@ describe("the guard sees", () => {
     assert.deepEqual(uses('run("SELECT id FROM users")'), ['"SELECT id FROM users"']);
   });
 
+  test("SQL in lowercase or mixed case, or with brackets against its words", () => {
+    assert.deepEqual(uses('run("select id from users")'), ['"select id from users"']);
+    assert.deepEqual(uses('run(`Insert Or Ignore Into users (id) VALUES (?)`)'), ["`Insert Or Ignore Into users (id) VALUES (?)`"]);
+    assert.deepEqual(uses('run("delete from users")'), ['"delete from users"']);
+    assert.deepEqual(uses('run("SELECT(id) FROM messages")'), ['"SELECT(id) FROM messages"']);
+    assert.deepEqual(uses('run("select count(*)from(select id from messages)")'), ['"select count(*)from(select id from messages)"']);
+    assert.deepEqual(uses('run("update users set a = 1")'), ['"update users set a = 1"']);
+  });
+
   test("nothing where there's no database", () => {
     assert.deepEqual(uses("/^(INPUT|SELECT)$/.exec(tag); // SELECT id FROM users"), []);
+    assert.deepEqual(uses('cn("radix-select-content slide-in-from-top-2")'), []);
   });
 });

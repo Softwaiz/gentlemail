@@ -10,6 +10,8 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+## 0.14.0 (2026-12-23)
+
 ### Added
 - **Add contact** on an open email saves the people on it as contacts of the mailbox: one or several at once, each with the name you give, as a new contact or added to one you have. Everyone who can open the mailbox sees them. On a phone it's in the message's ⋮ menu. ([#108](https://github.com/Softwaiz/gentlemail/pull/108))
 - **Contacts** in the sidebar, under the mail folders: everyone saved in the mailbox, by name, with a search. Open someone to see their addresses, phone, company and note, write to them, and find the emails you exchanged. Add, edit or delete a contact there too. See [Contacts](https://gentlemail.dev/docs/guides/contacts/). ([#108](https://github.com/Softwaiz/gentlemail/pull/108))

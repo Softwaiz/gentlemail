@@ -12,7 +12,7 @@
  * Programs sending HTML through the API are not cleaned: their key holder chose it.
  */
 
-import { isSendableUrl } from "@/lib/links";
+import { isSendableUrl } from "../links.ts";
 
 /** Tags kept, after renaming (b → strong, i → em, strike and del → s). */
 const KEEP = new Set(["p", "br", "strong", "em", "u", "s", "sub", "sup", "a", "ul", "ol", "li", "blockquote", "code"]);

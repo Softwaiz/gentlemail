@@ -12,9 +12,10 @@ const people = [
   { name: "Anna Lopez", address: "anna@acme.example" },
   { name: "", address: "events@venue.example" },
 ];
+// As the composer shows it: with a way to the message that was sent.
 const Sent = ({ who }: { who: typeof people }) => (
   <div className="p-6">
-    <Button onClick={() => toast.success("Message sent.", offerToSave({ mailboxId: "hello", people: who }))}>Send</Button>
+    <Button onClick={() => toast.success("Message sent.", { ...offerToSave({ mailboxId: "hello", people: who }), action: { label: "View message", onClick: () => {} } })}>Send</Button>
     <SaveRecipients />
   </div>
 );
@@ -39,3 +40,14 @@ export const TwoPeople: Story = {
 };
 
 export const OnePerson: Story = { render: () => <Sent who={people.slice(0, 1)} /> };
+
+/** A long address without a name: on its own line under "Add to contacts", shortened, the whole of it on hover. */
+export const LongAddress: Story = {
+  render: () => <Sent who={[{ name: "", address: "someone.with.a.long.address05@example.example" }]} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Send" }));
+    const add = await within(document.body).findByRole("button", { name: "Add someone.with.a.long.address05@example.example to contacts" });
+    await expect(add).toHaveAttribute("title", "someone.with.a.long.address05@example.example");
+    await expect(add.getBoundingClientRect().height).toBeLessThanOrEqual(48);
+  },
+};

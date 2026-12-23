@@ -69,10 +69,12 @@ describe("the guard sees", () => {
     assert.deepEqual(uses('run("SELECT id FROM users")'), ['"SELECT id FROM users"']);
   });
 
-  test("SQL in lowercase or mixed case, the same as in capitals", () => {
+  test("SQL in lowercase or mixed case, or with brackets against its words", () => {
     assert.deepEqual(uses('run("select id from users")'), ['"select id from users"']);
     assert.deepEqual(uses('run(`Insert Or Ignore Into users (id) VALUES (?)`)'), ["`Insert Or Ignore Into users (id) VALUES (?)`"]);
     assert.deepEqual(uses('run("delete from users")'), ['"delete from users"']);
+    assert.deepEqual(uses('run("SELECT(id) FROM messages")'), ['"SELECT(id) FROM messages"']);
+    assert.deepEqual(uses('run("select count(*)from(select id from messages)")'), ['"select count(*)from(select id from messages)"']);
     assert.deepEqual(uses('run("update users set a = 1")'), ['"update users set a = 1"']);
   });
 

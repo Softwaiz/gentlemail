@@ -69,7 +69,15 @@ describe("the guard sees", () => {
     assert.deepEqual(uses('run("SELECT id FROM users")'), ['"SELECT id FROM users"']);
   });
 
+  test("SQL in lowercase or mixed case, the same as in capitals", () => {
+    assert.deepEqual(uses('run("select id from users")'), ['"select id from users"']);
+    assert.deepEqual(uses('run(`Insert Or Ignore Into users (id) VALUES (?)`)'), ["`Insert Or Ignore Into users (id) VALUES (?)`"]);
+    assert.deepEqual(uses('run("delete from users")'), ['"delete from users"']);
+    assert.deepEqual(uses('run("update users set a = 1")'), ['"update users set a = 1"']);
+  });
+
   test("nothing where there's no database", () => {
     assert.deepEqual(uses("/^(INPUT|SELECT)$/.exec(tag); // SELECT id FROM users"), []);
+    assert.deepEqual(uses('cn("radix-select-content slide-in-from-top-2")'), []);
   });
 });

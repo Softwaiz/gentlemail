@@ -2,7 +2,7 @@
 import { parseSync } from "vite";
 
 /** Text that is a statement, or a query inside one. */
-const SQL = /\bSELECT\b[\s\S]*\bFROM\b|\bINSERT( OR \w+)? INTO\b|\bDELETE FROM\b|\bUPDATE \w+ SET\b/;
+const SQL = /\bSELECT\s[\s\S]*\sFROM\s|\bINSERT( OR \w+)? INTO\b|\bDELETE FROM\b|\bUPDATE \w+ SET\b/i;
 
 const isNode = (v) => typeof v?.type === "string";
 const children = (n) => Object.values(n).flat().filter(isNode);

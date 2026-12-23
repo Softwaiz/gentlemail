@@ -367,6 +367,104 @@ describe("the engine", () => {
 
 /* ---------- Replies ---------- */
 
+describe("a campaign designed in the builder (PRD 36)", () => {
+  beforeEach(() => setPace('{"pace":{"batchSize":50,"intervalMinutes":15},"limits":{"maxBatch":100,"minInterval":1}}'));
+  const IMG = "f0000000-0000-4000-8000-0000000000aa";
+  const design = {
+    root: { props: { background: "#f4f4f2" } },
+    content: [
+      { type: "Image", props: { id: "hero", src: IMG, alt: "Spring" } },
+      {
+        type: "Row",
+        props: {
+          id: "r",
+          layout: "1-1",
+          one: [{ type: "Text", props: { id: "hello", text: '<p>Hi {{first_name | "there"}}</p>' } }],
+          two: [{ type: "Button", props: { id: "cta", label: "Shop", href: "https://example.com/shop" } }],
+        },
+      },
+    ],
+  };
+  const designed = async (doc = design, words = { hello: { text: "<p>Salut {{first_name}}</p>" }, cta: { label: "Acheter" } }) => {
+    const id = await draft({ lists: ["small"] });
+    await db.batch([
+      db.prepare("UPDATE campaigns SET document = ? WHERE id = ?").bind(typeof doc === "string" ? doc : JSON.stringify(doc), id),
+      db.prepare("UPDATE campaign_versions SET words = ? WHERE campaign_id = ? AND language = 'fr'").bind(JSON.stringify(words), id),
+    ]);
+    return id;
+  };
+
+  test("goes out from its document, in each person's words, with the footer", async () => {
+    const id = await designed();
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+    assert.equal(w.sent.length, 3);
+    const anna = w.sent.find((m) => m.to === "anna@example.com");
+    const bob = w.sent.find((m) => m.to === "bob@example.com");
+    assert.equal(anna.subject, "Bonjour Anna", "the subject is still the version's");
+    assert.match(anna.html, /Salut Anna/);
+    assert.match(anna.html, />Acheter<\/a>/);
+    assert.match(anna.html, /href="https:\/\/example.com\/shop"/, "the link is shared");
+    assert.match(bob.html, /Hi there/);
+    assert.match(bob.html, />Shop<\/a>/);
+    for (const m of [anna, bob]) {
+      assert.ok(!m.html.includes("<p>Salut</p>") && !m.html.includes("Hi Anna</p><p>"), "the old editor's text isn't used");
+      assert.match(m.html, /class="gm-col"/);
+      assert.ok(m.html.includes(`<img src="${BASE}/campaign-image/${id}/${IMG}"`));
+      assert.match(m.html, /1 Main Street<br>75001 Paris/);
+      assert.match(m.html, /Unsubscribe<\/a>/);
+      assert.match(m.text, /Unsubscribe: http:\/\/gentlemail\.test\/u\//);
+      assert.ok(m.headers["List-Unsubscribe"]);
+    }
+    assert.match(bob.text, /^Hi there\n\nShop: https:\/\/example.com\/shop/);
+  });
+
+  test("with opens recorded, the first uploaded image counts them; without one, an invisible image", async () => {
+    const withImage = await designed();
+    const without = await designed({ root: { props: {} }, content: [{ type: "Text", props: { id: "hello", text: "<p>Hi</p>" } }] });
+    for (const id of [withImage, without]) {
+      await db.prepare("UPDATE campaigns SET track_opens = 1 WHERE id = ?").bind(id).run();
+      await startCampaign(db, id, { at: T0, now: T0 });
+    }
+    const asked = [];
+    const w = world();
+    w.deps.openUrl = async (c) => (asked.push(c), `${BASE}/o/${c.subscriberId}${c.image ? `.${c.image}` : ""}`);
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, withImage)).next;
+    const bob = w.sent.find((m) => m.to === "bob@example.com");
+    assert.ok(bob.html.includes(`<img src="${BASE}/o/sb.${IMG}"`), "the person's own address, naming the image");
+    assert.ok(!bob.html.includes('width="1" height="1"'));
+    assert.ok(asked.every((c) => c.image === IMG));
+    w.sent.length = 0;
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, without)).next;
+    assert.match(w.sent.find((m) => m.to === "bob@example.com").html, /<img src="http:\/\/gentlemail\.test\/o\/sb" alt="" width="1" height="1"/);
+  });
+
+  test("a document the renderer refuses stops the campaign before anyone is sent anything", async () => {
+    const id = await designed({ root: { props: {} }, content: [{ type: "Script", props: { id: "x" } }] });
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    const r = await runBatch(w.deps, id);
+    assert.equal(r.next, null);
+    assert.equal(w.sent.length, 0);
+    const c = await campaign(id);
+    assert.equal(c.status, "paused");
+    assert.equal(c.stopped_reason, "no_content");
+    const deps = { db, base: BASE, footer: w.deps.footer, send: async () => assert.fail("nothing is sent") };
+    assert.deepEqual(await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`), { ok: false, reason: "no_content" });
+  });
+
+  test("a test send shows the design, in the default language", async () => {
+    const id = await designed();
+    const got = [];
+    const deps = { db, base: BASE, footer: world().deps.footer, send: async (m) => (got.push(m), { ok: true, providerId: "x" }) };
+    assert.equal((await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`)).ok, true);
+    assert.match(got[0].html, /Hi there/);
+    assert.match(got[0].html, /class="gm-col"/);
+    assert.match(got[0].subject, /^\[Test\] Hello there/);
+  });
+});
+
 describe("fixes from review: the engine", () => {
   test("resumed before its scheduled time, a campaign waits for that time again", async () => {
     const id = await draft();

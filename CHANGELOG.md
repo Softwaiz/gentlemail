@@ -10,6 +10,9 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+### Upgrading
+- Migration `0025_campaign_documents.sql` (where campaigns designed in the coming email builder keep their design, and each language its words). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` after deploying. Nothing changes until then, or after: campaigns are written and sent as before. ([#127](https://github.com/Softwaiz/gentlemail/pull/127))
+
 ## 0.14.0 (2026-12-23)
 
 ### Added

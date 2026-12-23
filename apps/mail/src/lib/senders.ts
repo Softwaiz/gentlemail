@@ -1,11 +1,13 @@
 import { env } from "cloudflare:workers";
 import type { AwsCredentials } from "@/lib/aws";
-import { block } from "@/lib/do-not-send";
 import { normalizeEmail } from "@/lib/lists";
-import { noConfigurationSet } from "@/lib/send-errors";
+import { noConfigurationSet } from "@/lib/send/errors";
 import { SAME_KEYS, sameKeysBinds, sesAccount, sesCall, sesCredentials, SesError } from "@/lib/ses";
 import { snsCall, xmlValue } from "@/lib/sns";
-import { domainOf, newId, now } from "@/lib/util";
+import { domainOf, now } from "@/lib/util";
+import { DoNotSendMutation } from "@/data/do-not-send/mutation";
+import { SettingMutation } from "@/data/settings/mutation";
+import { SettingQuery } from "@/data/settings/query";
 
 /*
  * Senders and SES events (PRD 16, items 16 and 17).
@@ -47,14 +49,6 @@ export type SenderRow = {
 export type Sender = Omit<SenderRow, "dns" | "identity_created"> & { records: DnsRecord[] };
 
 export const toSender = ({ dns, identity_created: _, ...row }: SenderRow): Sender => ({ ...row, records: JSON.parse(dns) as DnsRecord[] });
-
-export const listSenders = async () =>
-  (await env.DB.prepare("SELECT * FROM senders ORDER BY email COLLATE NOCASE").all<SenderRow>()).results.map(toSender);
-
-export const getSender = (id: string) => env.DB.prepare("SELECT * FROM senders WHERE id = ?").bind(id).first<SenderRow>();
-
-/** The sender with this From address, or null. */
-export const senderByEmail = (email: string) => env.DB.prepare("SELECT * FROM senders WHERE email = ?").bind(normalizeEmail(email)).first<SenderRow>();
 
 /** The From address's domain, as the SES identity: news@News.Example.com → news.example.com. */
 export const senderDomain = domainOf;
@@ -187,18 +181,6 @@ export async function recheckDomain(creds: AwsCredentials, domain: string) {
   return checkDomain(creds, domain);
 }
 
-/** Saves a new sender with what SES said about its domain. */
-export async function insertSender(s: { email: string; name: string; domain: string; status: SenderStatus; records: DnsRecord[]; identityCreated: boolean; forMailbox?: boolean }) {
-  const id = newId();
-  const t = now();
-  await env.DB.prepare(
-    "INSERT INTO senders (id, email, name, domain, status, dns, checked_at, identity_created, for_mailbox, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  )
-    .bind(id, normalizeEmail(s.email), s.name, s.domain, s.status, JSON.stringify(s.records), t, s.identityCreated ? 1 : 0, s.forMailbox ? 1 : 0, t, t)
-    .run();
-  return id;
-}
-
 /* ---------- SES events: configuration set → SNS topic → /hooks/ses ---------- */
 
 /** How SES events reach this instance, kept in `settings`. */
@@ -228,12 +210,11 @@ const EVENTS = "ses_events";
 const OLD_TOPIC = 14 * 86_400_000;
 
 export async function sesEvents(): Promise<SesEvents | null> {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(EVENTS).first<{ value: string }>();
-  return row ? (JSON.parse(row.value) as SesEvents) : null;
+  const saved = await SettingQuery.get(EVENTS);
+  return saved === null ? null : (JSON.parse(saved) as SesEvents);
 }
 
-export const saveSesEvents = (e: SesEvents) =>
-  env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(EVENTS, JSON.stringify(e)).run();
+export const saveSesEvents = (e: SesEvents) => SettingMutation.put(EVENTS, JSON.stringify(e)).run();
 
 /** Whether what this topic posts is ours to read: "current" also confirms the subscription, "old" only reports. */
 export function topicState(e: SesEvents, arn: unknown, at = now()): "current" | "old" | null {
@@ -279,11 +260,11 @@ export const leaveSesEvents = () => leaveEvents(false);
  * same account, everything stays.
  */
 export async function changeSesOwner(owner: string): Promise<{ moved: boolean; changes: D1PreparedStatement[] }> {
-  const saved = (await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(OWNER).first<{ value: string }>())?.value;
+  const saved = await SettingQuery.get(OWNER);
   const events = await sesEvents();
   // Connected before the owner was kept: the topic's ARN names it (arn:aws:sns:<region>:<account>:<name>).
   const old = saved ?? events?.topicArn.split(":").slice(3, 5).join(":");
-  const save = env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").bind(OWNER, owner);
+  const save = SettingMutation.put(OWNER, owner);
   if (old === owner) {
     // Connected again after Disconnect: its topic is in use again. Not one still left from another account.
     const back = env.DB.prepare("UPDATE settings SET value = json_remove(value, '$.leftAt') WHERE key = ? AND instr(json_extract(value, '$.topicArn'), ?) > 0").bind(EVENTS, `:${owner}:`);
@@ -423,7 +404,7 @@ export async function handleSesEvent(event: SesEvent): Promise<string[]> {
       if (r.emailAddress) hits.push({ email: r.emailAddress, reason: "complaint", detail: event.complaint?.complaintFeedbackType ?? "" });
   }
   for (const h of hits.slice(0, 100)) {
-    await block(h.email, h.reason, h.detail);
+    await DoNotSendMutation.add(h.email, h.reason, h.detail);
     await markBounced(h.email, h.reason);
   }
   return hits.map((h) => normalizeEmail(h.email));

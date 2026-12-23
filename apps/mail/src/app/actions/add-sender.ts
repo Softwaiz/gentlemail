@@ -1,10 +1,13 @@
-import { env } from "cloudflare:workers";
+import { AdminQuery } from "@/data/admin/query";
+import { SenderMutation } from "@/data/senders/mutation";
+import { SenderQuery } from "@/data/senders/query";
 import { requestInfo } from "rwsdk/worker";
 import { sesMessage } from "@/app/actions/ses-errors";
-import { createIdentity, deleteIdentity, fetchIdentity, insertSender, NoPublicHttps, readIdentity, readySesEvents, recheckDomain, senderDomain, type SenderRow, type SenderStatus, setMailFrom, setUpEvents } from "@/lib/senders";
-import { sesCredentials, SesError } from "@/lib/ses";
+import { createIdentity, deleteIdentity, fetchIdentity, NoPublicHttps, readIdentity, readySesEvents, recheckDomain, senderDomain, type SenderRow, type SenderStatus, setMailFrom, setUpEvents } from "@/lib/senders";
+import { SesError, sesCredentials } from "@/lib/ses";
 import { publicUrl } from "@/lib/webhooks";
 import { t } from "@lingui/core/macro";
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 /*
  * Adding a sender to Amazon SES and taking it away, for Campaigns → Settings → Senders and for a mailbox set to send through SES. Not a
@@ -42,7 +45,7 @@ export async function addSender(email: string, name: string, forMailbox = false)
     const domain = senderDomain(email);
     const { events, problem } = await ensureEvents(creds);
     // Another sender on this domain: its identity is already there, only the address is new.
-    const sibling = await env.DB.prepare("SELECT identity_created FROM senders WHERE domain = ? LIMIT 1").bind(domain).first<{ identity_created: number }>();
+    const sibling = await SenderQuery.domain(domain);
     const created = sibling ? { created: !!sibling.identity_created } : await createIdentity(creds, domain, events);
     // A domain this call just created in SES is deleted again if a later step fails, so none is left there unknown.
     const justCreated = !sibling && created.created;
@@ -53,7 +56,7 @@ export async function addSender(email: string, name: string, forMailbox = false)
         // The other senders' domain is gone from SES, or SES is another account now: added there again.
         if (!(sibling && e instanceof SesError && e.type === "NotFoundException")) throw e;
         await recheckDomain(creds, domain);
-        created.created = !!(await env.DB.prepare("SELECT identity_created FROM senders WHERE domain = ? LIMIT 1").bind(domain).first<{ identity_created: number }>())?.identity_created;
+        created.created = !!(await SenderQuery.domain(domain))?.identity_created;
         return fetchIdentity(creds, domain);
       });
       if (!sibling && !identity?.MailFromAttributes?.MailFromDomain) {
@@ -62,12 +65,12 @@ export async function addSender(email: string, name: string, forMailbox = false)
       }
       identity ??= await fetchIdentity(creds, domain);
       ({ status, records } = readIdentity(domain, creds.region, identity));
-      await insertSender({ email, name, domain, status, records, identityCreated: created.created, forMailbox });
+      await SenderMutation.add({ email, name, domain, status, records, identityCreated: created.created, forMailbox });
     } catch (e) {
       // The same address added twice at once: the other call saved it. If this one made the identity, that
       // sender is the one to remember it.
       if (/UNIQUE/i.test(String(e))) {
-        if (justCreated) await env.DB.prepare("UPDATE senders SET identity_created = 1 WHERE domain = ?").bind(domain).run();
+        if (justCreated) await SenderMutation.setIdentityCreated(domain);
         return exists();
       }
       if (justCreated) await deleteIdentity(creds, domain).catch((d) => console.error("couldn't delete the SES identity again", d));
@@ -85,12 +88,9 @@ export async function addSender(email: string, name: string, forMailbox = false)
  * `leaving`: the mailbox being deleted with it, which doesn't need the domain any more.
  */
 export async function releaseSender(sender: SenderRow, leaving = ""): Promise<string | null> {
-  const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM senders WHERE domain = ? AND id != ?").bind(sender.domain, sender.id).first<{ n: number }>();
-  if (others?.n) return null;
+  if (await SenderQuery.domainHasOthers(sender.domain, sender.id)) return null;
   // Mailboxes that send through SES need the domain there: without it, their mail would quietly take Cloudflare.
-  const user = await env.DB.prepare("SELECT address FROM mailboxes WHERE send_via = 'ses' AND id != ? AND substr(address, instr(address, '@') + 1) = ? COLLATE NOCASE LIMIT 1")
-    .bind(leaving, sender.domain)
-    .first<{ address: string }>();
+  const user = await MailboxQuery.sesOnDomain(sender.domain, leaving);
   if (user) return t({ id: "senders.in_use", message: `${user.address} sends through Amazon SES with this domain. Set it to Cloudflare first, in Admin → Mailboxes.` });
   if (!sender.identity_created) return null;
   try {

@@ -6,13 +6,13 @@ import { $getRoot } from "lexical";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { FormError } from "@/app/components/action-form";
-import { RichEditor } from "@/app/components/rich-editor";
+import { RichEditor } from "@/app/components/editor";
 import { Field } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Slider } from "@/app/components/ui/slider";
 import { Switch } from "@/app/components/ui/switch";
-import { LOGO_DEFAULT, LOGO_MAX, LOGO_MIN, type LogoPosition, type SignatureLook, signatureBlock } from "@/lib/signature-html";
+import { LOGO_DEFAULT, LOGO_MAX, LOGO_MIN, type LogoPosition, type SignatureLook, signatureBlock } from "@/lib/signature/html";
 import { textToHtml } from "@/lib/util";
 import { t } from "@lingui/core/macro";
 

@@ -1,15 +1,19 @@
-import { env } from "cloudflare:workers";
+import { MailboxQuery } from "@/data/mailboxes/query";
 import { SignOutForm } from "@/app/components/push";
 import type { RequestInfo } from "rwsdk/worker";
-import { targetNames } from "@/app/components/access-summary";
+import { targetNames } from "@/app/components/connections/access-summary";
 import { Connections } from "@/app/components/connections";
 import { MfaPanel } from "@/app/components/mfa-panel";
 import { PageHeader, Shell, flashFrom } from "@/app/components/shell";
 import { Section } from "@/app/components/section";
 import { redirect, safeNext } from "@/app/http";
-import { AuthCard } from "@/app/pages/auth-views";
-import { type Grant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
-import { isMfaRequired, recoveryCodesLeft } from "@/lib/mfa";
+import { AuthCard } from "@/app/pages/auth/views";
+import type { Grant } from "@/lib/apikeys";
+import { ApiKeyQuery } from "@/data/api-keys/query";
+import { DomainQuery } from "@/data/domains/query";
+import { ListQuery } from "@/data/lists/query";
+import { SettingQuery } from "@/data/settings/query";
+import { UserQuery } from "@/data/users/query";
 import { publicUrl } from "@/lib/webhooks";
 import { readerZone } from "@/lib/timezone";
 import { dateLocale } from "@/lib/util";
@@ -19,14 +23,12 @@ import { t } from "@lingui/core/macro";
 
 /** Names of the domains and mailboxes these grants are on, and nothing else. */
 async function namesFor(grants: Grant[]) {
-  const ids = (type: string) => JSON.stringify([...new Set(grants.filter((g) => g.target_type === type).map((g) => g.target_id))]);
+  const ids = (type: string) => [...new Set(grants.filter((g) => g.target_type === type).map((g) => g.target_id))];
   const [domains, mailboxes] = await Promise.all([
-    env.DB.prepare("SELECT id, name FROM domains WHERE id IN (SELECT value FROM json_each(?))").bind(ids("domain")).all<{ id: string; name: string }>(),
-    env.DB.prepare("SELECT id, address FROM mailboxes WHERE id IN (SELECT value FROM json_each(?))")
-      .bind(ids("mailbox"))
-      .all<{ id: string; address: string }>(),
+    DomainQuery.namesOf(ids("domain")),
+    MailboxQuery.addressesOf(ids("mailbox")),
   ]);
-  return targetNames({ domains: domains.results, mailboxes: mailboxes.results });
+  return targetNames({ domains, mailboxes });
 }
 
 const quietLink = "cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-violet";
@@ -39,15 +41,15 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
     url.searchParams.set("next", "/");
     return redirect(url.pathname + url.search);
   }
-  const [row, codesLeft, required, connections, grants, listGrants, { results: lists }] = await Promise.all([
-    env.DB.prepare("SELECT mfa_enabled_at FROM users WHERE id = ?").bind(user.id).first<{ mfa_enabled_at: number | null }>(),
-    recoveryCodesLeft(user.id),
-    isMfaRequired(),
-    listConnections(user.id),
-    listActiveGrants("connections", user.id),
-    listActiveListGrants("connections", user.id),
+  const [mfaEnabledAt, codesLeft, required, connections, grants, listGrants, lists] = await Promise.all([
+    UserQuery.mfaEnabledAt(user.id),
+    UserQuery.recoveryCodesLeft(user.id),
+    SettingQuery.isMfaRequired(),
+    ApiKeyQuery.connections({ userId: user.id }),
+    ApiKeyQuery.grants("connections", user.id),
+    ApiKeyQuery.listGrants("connections", user.id),
     // List names only for someone who may hold list access: nobody else's page reads them.
-    user.campaigns ? env.DB.prepare("SELECT id, name FROM lists").all<{ id: string; name: string }>() : Promise.resolve({ results: [] as { id: string; name: string }[] }),
+    user.campaigns ? ListQuery.names() : [],
   ]);
   const names = await namesFor(grants);
   // Sent here to set up required two-step verification from another page: go back there afterwards.
@@ -55,11 +57,11 @@ export async function SecurityPage({ ctx, request }: RequestInfo) {
   const back = next ? safeNext(next) : null;
 
   const flash = flashFrom(request, { msg: ["recovery_used"], err: ["recovery_last"] });
-  const on = !!row?.mfa_enabled_at;
+  const on = mfaEnabledAt !== null;
   const panel = (
     <MfaPanel
       enabled={on}
-      enabledAt={row?.mfa_enabled_at ? new Date(row.mfa_enabled_at).toLocaleDateString(dateLocale(), { dateStyle: "medium", timeZone: readerZone() ?? "UTC" }) : null}
+      enabledAt={mfaEnabledAt ? new Date(mfaEnabledAt).toLocaleDateString(dateLocale(), { dateStyle: "medium", timeZone: readerZone() ?? "UTC" }) : null}
       codesLeft={codesLeft}
       required={required}
       email={user.email}

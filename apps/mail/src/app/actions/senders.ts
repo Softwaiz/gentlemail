@@ -1,19 +1,15 @@
 "use server";
 
-import { env } from "cloudflare:workers";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
 import { addSender, baseUrl, eventsProblem, notConnected, releaseSender } from "@/app/actions/add-sender";
 import { sesMessage } from "@/app/actions/ses-errors";
-import { block, isBlocked, unblock } from "@/lib/do-not-send";
+import { DoNotSendMutation } from "@/data/do-not-send/mutation";
+import { DoNotSendQuery } from "@/data/do-not-send/query";
+import { SenderMutation } from "@/data/senders/mutation";
+import { SenderQuery } from "@/data/senders/query";
 import { normalizeEmail } from "@/lib/lists";
-import {
-  recheckDomain,
-  getSender,
-  isSenderAddress,
-  senderByEmail,
-  setUpEvents,
-} from "@/lib/senders";
+import { isSenderAddress, recheckDomain, setUpEvents } from "@/lib/senders";
 import { sendWithSes } from "@/lib/send";
 import { sesCredentials } from "@/lib/ses";
 import { escapeHtml, isEmail } from "@/lib/util";
@@ -30,9 +26,9 @@ export const createSenderAction = serverAction([
     const email = normalizeEmail(text(form, "email"));
     const name = text(form, "name").replace(/\s+/g, " ").slice(0, 100);
     if (!isSenderAddress(email)) return fail(t({ id: "senders.bad_email", message: "Enter the From address, such as news@news.example.com." }));
-    const existing = await senderByEmail(email);
+    const existing = await SenderQuery.byEmail(email);
     if (existing?.for_mailbox) {
-      await env.DB.prepare("UPDATE senders SET for_mailbox = 0, name = ?, updated_at = ? WHERE id = ?").bind(name || existing.name, Date.now(), existing.id).run();
+      await SenderMutation.share(existing.id, name || existing.name);
       return ok(t({ id: "senders.shared", message: "Everyone with the Campaigns right can now send campaigns from this address." }));
     }
     if (existing) return fail(t({ id: "senders.exists", message: "This address is already a sender." }));
@@ -52,7 +48,7 @@ export const createSenderAction = serverAction([
 export const checkSenderAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
-    const sender = await getSender(String(id));
+    const sender = await SenderQuery.get(String(id));
     if (!sender) return fail(t({ id: "senders.missing", message: "This sender doesn't exist any more." }));
     try {
       const creds = await sesCredentials();
@@ -75,11 +71,11 @@ export const checkSenderAction = serverAction([
 export const removeSenderAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
-    const sender = await getSender(String(id));
+    const sender = await SenderQuery.get(String(id));
     if (!sender) return fail(t({ id: "senders.missing", message: "This sender doesn't exist any more." }));
     const problem = await releaseSender(sender);
     if (problem) return fail(problem);
-    await env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(sender.id).run();
+    await SenderMutation.remove(sender.id);
     return ok(t({ id: "senders.removed", message: "Sender removed." }));
   },
 ]);
@@ -88,7 +84,7 @@ export const removeSenderAction = serverAction([
 export const sendTestAction = serverAction([
   adminOnly,
   async (id: string): Promise<ActionResult> => {
-    const sender = await getSender(String(id));
+    const sender = await SenderQuery.get(String(id));
     if (!sender) return fail(t({ id: "senders.missing", message: "This sender doesn't exist any more." }));
     const to = requestInfo.ctx.user!.email;
     // Outgoing mail stays English.
@@ -135,8 +131,8 @@ export const blockAddressAction = serverAction([
   async (form: FormData): Promise<ActionResult> => {
     const email = normalizeEmail(text(form, "email"));
     if (!isEmail(email)) return fail(t({ id: "do_not_send.bad_email", message: "Enter an email address." }));
-    if (await isBlocked(email)) return fail(t({ id: "do_not_send.already", message: "This address is already on the list." }));
-    await block(email, "manual", text(form, "detail"));
+    if (await DoNotSendQuery.has(email)) return fail(t({ id: "do_not_send.already", message: "This address is already on the list." }));
+    await DoNotSendMutation.add(email, "manual", text(form, "detail"));
     return ok(t({ id: "do_not_send.added", message: "Nothing will be sent to this address." }));
   },
 ]);
@@ -145,7 +141,7 @@ export const blockAddressAction = serverAction([
 export const unblockAddressAction = serverAction([
   adminOnly,
   async (email: string): Promise<ActionResult> => {
-    await unblock(String(email));
+    await DoNotSendMutation.remove(String(email));
     return ok(t({ id: "do_not_send.removed", message: "Removed from the do-not-send list." }));
   },
 ]);

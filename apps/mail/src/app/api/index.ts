@@ -1,0 +1,289 @@
+import { env } from "cloudflare:workers";
+import { MailboxQuery } from "@/data/mailboxes/query";
+import type { RequestInfo } from "rwsdk/worker";
+import { type ApiAuth, SCOPES, type Scope, apiError, apiJson, authenticate, can, coveredMailboxes, mailboxesWith } from "@/lib/apikeys";
+import { type AttachmentRow, type Mailbox, type MessageRow, getHtmlBody, isFolder, replyRecipients } from "@/lib/db";
+import { type MessageFilter, MessageQuery } from "@/data/messages/query";
+import { type MessageChange, MessageMutation } from "@/data/messages/mutation";
+import { ApiKeyQuery } from "@/data/api-keys/query";
+import { SendError, type OutgoingFile, sendMail } from "@/lib/outbound";
+import { type Addr, htmlToText, isEmail, parseAddressList } from "@/lib/util";
+import { messageJson } from "@/lib/webhooks";
+
+/*
+ * Public HTTP API, authenticated with API keys created in Admin → API & webhooks.
+ *   POST /api/v1/send                 send (scope: send)
+ *   GET  /api/v1/mailboxes            mailboxes this key can use, with its permissions on each
+ *   GET  /api/v1/messages             list and search (scope: read)
+ *   GET  /api/v1/messages/:id         one message with text and HTML (scope: read)
+ *   POST /api/v1/messages/:id         mark read/unread, archive, trash, star… (scope: organize)
+ *   GET  /api/v1/attachments/:id      attachment bytes (scope: read)
+ * Contacts are in src/app/api/contacts.ts, lists in src/app/api/lists.ts.
+ *
+ * A key's access is a set of grants (all mailboxes, a domain, a mailbox), each
+ * with read, organize, send, contacts_read and/or contacts_write; every request is checked against the mailbox it touches.
+ *
+ * The work itself is in the functions below the handlers (sendMessage,
+ * listMessages…), which take an authenticated key and return the response;
+ * the MCP endpoint (src/app/mcp.ts) calls the same ones.
+ */
+
+type Handler = (info: RequestInfo, auth: ApiAuth) => Promise<Response>;
+
+/** Wraps a handler with key auth; `scope: null` accepts a key with any permission. */
+export const withKey =
+  (scope: Scope | null, fn: Handler) =>
+  async (info: RequestInfo): Promise<Response> => {
+    const auth = await authenticate(info.request, scope);
+    if (auth instanceof Response) return auth;
+    try {
+      return await fn(info, auth);
+    } catch (e) {
+      console.error("api error", e);
+      return apiError(500, "internal", "Something went wrong on our side.");
+    }
+  };
+
+export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const v = await request.json();
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Accepts "a@b.c", "Name <a@b.c>", {address, name} or an array of those. */
+function toAddrs(v: unknown): Addr[] | null {
+  if (v == null) return [];
+  const list = Array.isArray(v) ? v : [v];
+  const out: Addr[] = [];
+  for (const item of list) {
+    if (typeof item === "string") out.push(...parseAddressList(item));
+    else if (item && typeof item === "object" && typeof (item as any).address === "string")
+      out.push({ address: (item as any).address.trim(), name: String((item as any).name ?? "").trim() });
+    else return null;
+  }
+  return out.every((a) => isEmail(a.address)) ? out : null;
+}
+
+export async function mailboxFor(auth: ApiAuth, address: string, scope: Scope) {
+  const mb = await MailboxQuery.byAddress(address);
+  if (!mb || !can(auth, mb, scope)) return null;
+  return mb;
+}
+
+const mailboxOf = (msg: MessageRow & { mailbox_address: string }) => ({ id: msg.mailbox_id, address: msg.mailbox_address });
+
+export async function messageFor(auth: ApiAuth, id: string, scope: Scope) {
+  const msg = await MessageQuery.withMailbox(id);
+  if (!msg || !can(auth, mailboxOf(msg), scope)) return null;
+  return msg;
+}
+
+/** The mailboxes this key can do something on, with what it can do there. */
+async function usableMailboxes(auth: ApiAuth) {
+  return ApiKeyQuery.mailboxes(coveredMailboxes(auth));
+}
+
+/* ---------- POST /api/v1/send ---------- */
+
+export const sendHandler = withKey("send", async ({ request }, auth) => sendMessage(auth, await readJson(request)));
+
+/** `loaded`: the message being answered, when the caller already fetched it with messageFor(auth, id, "read"). */
+export async function sendMessage(auth: ApiAuth, b: Record<string, unknown> | null, loaded?: MessageRow & { mailbox_address: string }) {
+  if (!b) return apiError(400, "invalid_json", "Send a JSON object body.");
+
+  if (typeof b.from !== "string") return apiError(422, "invalid_from", '"from" must be the address of one of your mailboxes.');
+  const mailbox = await mailboxFor(auth, b.from, "send");
+  if (!mailbox) return apiError(403, "mailbox_not_allowed", `This key can't send from ${b.from}.`);
+  if (!mailbox.active) return apiError(422, "mailbox_disabled", `${mailbox.address} is disabled.`);
+
+  // Optional threading: reply to a message stored in this mailbox. A reply
+  // quotes and threads the original, so the key must also be able to read it.
+  let original: MessageRow | null = null;
+  if (b.reply_to_message_id != null) {
+    if (!can(auth, mailbox, "read"))
+      return apiError(403, "read_required", `Replying needs the "read" permission on ${mailbox.address}.`);
+    const id = String(b.reply_to_message_id);
+    original = loaded?.id === id ? loaded : await messageFor(auth, id, "read");
+    if (!original || original.mailbox_id !== mailbox.id)
+      return apiError(404, "original_not_found", "reply_to_message_id isn't a message in this mailbox.");
+  }
+
+  let to = toAddrs(b.to);
+  const cc = toAddrs(b.cc);
+  const bcc = toAddrs(b.bcc);
+  if (!to || !cc || !bcc) return apiError(422, "invalid_recipient", "to, cc and bcc must hold valid email addresses.");
+  // No recipients given: as the webmail answers (the sender, or for a message sent from here, its recipients).
+  if (!to.length && original) to = replyRecipients(original, mailbox.address).to;
+
+  const text = typeof b.text === "string" ? b.text : null;
+  const html = typeof b.html === "string" ? b.html : null;
+  if (text === null && html === null) return apiError(422, "missing_body", 'Provide "text", "html" or both.');
+
+  let subject = typeof b.subject === "string" ? b.subject : "";
+  if (!subject && original) subject = /^re:/i.test(original.subject) ? original.subject : `Re: ${original.subject}`;
+
+  const files: OutgoingFile[] = [];
+  if (b.attachments != null) {
+    if (!Array.isArray(b.attachments)) return apiError(422, "invalid_attachments", '"attachments" must be an array.');
+    for (const a of b.attachments as any[]) {
+      if (!a || typeof a.filename !== "string" || typeof a.content !== "string")
+        return apiError(422, "invalid_attachments", "Each attachment needs filename and base64 content.");
+      let bytes: Uint8Array;
+      try {
+        bytes = Uint8Array.from(atob(a.content), (c) => c.charCodeAt(0));
+      } catch {
+        return apiError(422, "invalid_attachments", `${a.filename}: content isn't valid base64.`);
+      }
+      files.push({ filename: a.filename, type: typeof a.content_type === "string" ? a.content_type : "", content: bytes.buffer as ArrayBuffer });
+    }
+  }
+
+  try {
+    const id = await sendMail({
+      mailbox,
+      to,
+      cc,
+      bcc,
+      subject,
+      body: text ?? htmlToText(html!),
+      html: html ?? undefined,
+      includeSignature: b.signature === true,
+      files,
+      original,
+      mode: original ? "reply" : null,
+      quote: b.quote === true,
+    });
+    const row = await MessageQuery.sent(id);
+    return apiJson({ id, thread_id: row?.thread_id, from: mailbox.address, status: "sent", sent_via: row?.sent_via }, 201);
+  } catch (e) {
+    if (e instanceof SendError) return apiError(422, e.code || "send_failed", e.message);
+    throw e;
+  }
+}
+
+/* ---------- GET /api/v1/mailboxes ---------- */
+
+export const mailboxesHandler = withKey(null, async (_info, auth) => listMailboxes(auth));
+
+export async function listMailboxes(auth: ApiAuth) {
+  const mailboxes = await usableMailboxes(auth);
+  return apiJson({
+    data: mailboxes.map((m) => ({
+      id: m.id,
+      address: m.address,
+      display_name: m.display_name,
+      active: !!m.active,
+      permissions: SCOPES.filter((s) => m[`can_${s}`]),
+    })),
+  });
+}
+
+/* ---------- GET /api/v1/messages ---------- */
+
+export const listHandler = withKey("read", async ({ request }, auth) => listMessages(auth, new URL(request.url).searchParams));
+
+/** `skipJunk`: with folder=all, leave out spam and trash (the MCP search's default). */
+export async function listMessages(auth: ApiAuth, q: URLSearchParams, opts: { skipJunk?: boolean } = {}) {
+  let mailboxes: MessageFilter["mailboxes"];
+  const mailboxParam = q.get("mailbox");
+  if (mailboxParam) {
+    const mb = await mailboxFor(auth, mailboxParam, "read");
+    if (!mb) return apiError(403, "mailbox_not_allowed", `This key can't read ${mailboxParam}.`);
+    mailboxes = mb.id;
+  } else {
+    // Only the mailboxes this key may read, worked out in SQL (no limit on how many).
+    mailboxes = mailboxesWith(auth, "read");
+  }
+  const folder = q.get("folder") ?? "inbox";
+  if (folder !== "all" && !isFolder(folder)) return apiError(422, "invalid_folder", "folder must be inbox, sent, archive, spam, trash or all.");
+  // The webmail's search.
+  const search = (q.get("q") ?? "").trim().slice(0, 200);
+  const sinceRaw = q.get("since");
+  let since: number | undefined;
+  if (sinceRaw) {
+    since = /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : Date.parse(sinceRaw);
+    if (Number.isNaN(since)) return apiError(422, "invalid_since", "since must be an ISO date or epoch milliseconds.");
+  }
+  // Out-of-range values are brought within 1–100 (0 gives 1); a missing or unreadable one gives 25.
+  const raw = q.get("limit")?.trim();
+  const asked = raw ? Number(raw) : Number.NaN;
+  const limit = Number.isNaN(asked) ? 25 : Math.min(100, Math.max(1, Math.trunc(asked)));
+
+  const results = await MessageQuery.find({ mailboxes, folder, skipJunk: opts.skipJunk, unread: q.get("unread") === "true", search, since, limit });
+  // Group the page's attachments by message once, instead of filtering them all for each message.
+  const attsByMessage = new Map<string, AttachmentRow[]>();
+  for (const a of await MessageQuery.attachments(results.map((m) => m.id))) {
+    const list = attsByMessage.get(a.message_id);
+    if (list) list.push(a);
+    else attsByMessage.set(a.message_id, [a]);
+  }
+  return apiJson({
+    data: results.map((m) => {
+      const { text: _t, ...summary } = messageJson(m, m.mailbox_address, attsByMessage.get(m.id) ?? []);
+      return summary;
+    }),
+  });
+}
+
+/* ---------- GET / POST /api/v1/messages/:id ---------- */
+
+export const messageHandler = withKey("read", async ({ params }, auth) => getMessage(auth, params.id));
+
+export async function getMessage(auth: ApiAuth, id: string) {
+  const msg = await messageFor(auth, id, "read");
+  if (!msg) return apiError(404, "not_found", "No such message.");
+  return apiJson({
+    data: {
+      ...messageJson(msg, msg.mailbox_address, await MessageQuery.attachments([msg.id])),
+      // Raw HTML exactly as received. Never render it in a browser without sanitising it.
+      html: await getHtmlBody(msg),
+    },
+  });
+}
+
+/** What a key can do to a message: each a change of MessageMutation's with the same name. */
+export const MESSAGE_ACTIONS = ["read", "unread", "star", "unstar", "archive", "trash", "spam", "inbox"] as const satisfies readonly MessageChange[];
+const isAction = (a: string): a is (typeof MESSAGE_ACTIONS)[number] => (MESSAGE_ACTIONS as readonly string[]).includes(a);
+
+// Any key: actOnMessage() answers with what is missing (organize_required, forbidden or not found).
+export const messageActionHandler = withKey(null, async ({ params, request }, auth) => {
+  const b = await readJson(request);
+  return actOnMessage(auth, params.id, typeof b?.action === "string" ? b.action : "");
+});
+
+export async function actOnMessage(auth: ApiAuth, id: string, action: string) {
+  const msg = await MessageQuery.withMailbox(id);
+  if (!msg || !can(auth, mailboxOf(msg), "organize")) {
+    // One it can see but not file: say what's missing, as a reply does for read. This is
+    // what a key from before Organize existed gets, so it's checked before "no organize at all".
+    if (msg && can(auth, mailboxOf(msg), "read"))
+      return apiError(403, "organize_required", `Marking and moving messages needs the "organize" permission on ${msg.mailbox_address}.`);
+    if (!auth.can.organize) return apiError(403, "forbidden", 'This key has no "organize" permission on any mailbox.');
+    return apiError(404, "not_found", "No such message.");
+  }
+  if (!isAction(action)) return apiError(422, "invalid_action", `action must be one of: ${MESSAGE_ACTIONS.join(", ")}.`);
+  await MessageMutation.change([msg.id], action);
+  return apiJson({ id: msg.id, action, status: "ok" });
+}
+
+/* ---------- GET /api/v1/attachments/:id ---------- */
+
+export const attachmentApiHandler = withKey("read", async ({ params }, auth) => {
+  const att = await MessageQuery.attachmentWithMailbox(params.id);
+  if (!att || !can(auth, { id: att.mailbox_id, address: att.mailbox_address }, "read")) return apiError(404, "not_found", "No such attachment.");
+  const obj = await env.MAIL_BUCKET.get(att.r2_key);
+  if (!obj) return apiError(404, "not_found", "Attachment content is missing.");
+  return new Response(obj.body, {
+    headers: {
+      "Content-Type": att.content_type || "application/octet-stream",
+      "Content-Length": String(obj.size),
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(att.filename)}`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});
+
+export const apiNotFound = () => apiError(404, "not_found", "Unknown API route. See /admin/api for the reference.");

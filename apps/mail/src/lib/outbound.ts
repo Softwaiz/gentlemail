@@ -1,8 +1,11 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { type Mailbox, type MessageRow, domainOf, getHtmlBody, isDomainActive, parseAddrs } from "./db";
-import { blockedAmong } from "./do-not-send";
+import { ContactMutation } from "@/data/contacts/mutation";
+import { MessageMutation } from "@/data/messages/mutation";
+import { DomainQuery } from "@/data/domains/query";
+import { type Mailbox, type MessageRow, domainOf, getHtmlBody, parseAddrs } from "./db";
+import { DoNotSendQuery } from "@/data/do-not-send/query";
 import { sendMailboxWithSes } from "./route";
-import type { FallbackReason } from "./send-errors";
+import type { FallbackReason } from "./send/errors";
 import { hasSignature, outgoingSignature } from "./signature";
 import { resolveThreadId } from "./threads";
 import { emitMessageEvent } from "./webhooks";
@@ -183,14 +186,14 @@ async function sendWithCloudflare(
 export async function sendMail(input: SendInput): Promise<string> {
   const { mailbox, original, mode } = input;
   const recipients = [...input.to, ...input.cc, ...input.bcc];
-  if (!(await isDomainActive(domainOf(mailbox.address)))) {
+  if (!(await DomainQuery.isActive(domainOf(mailbox.address)))) {
     throw new SendError(`Sending from ${domainOf(mailbox.address)} is disabled.`);
   }
   if (!recipients.length) throw new SendError("Add at least one recipient.");
   if (recipients.length > 50) throw new SendError("Maximum 50 recipients per email.");
   // Before any route: an address that bounced isn't tried again, through SES or through Cloudflare instead.
   if (mailbox.send_via === "ses") {
-    const blocked = await blockedAmong(recipients.flatMap((a) => [a.address, asciiAddress(a.address)]));
+    const blocked = await DoNotSendQuery.among(recipients.flatMap((a) => [a.address, asciiAddress(a.address)]));
     if (blocked.size) throw new SendError(`On the do-not-send list: ${[...blocked].join(", ")}`, "recipient_blocked");
   }
 
@@ -324,6 +327,8 @@ export async function sendMail(input: SendInput): Promise<string> {
       sentVia,
       fallbackReason,
     ),
+    MessageMutation.sentTo(id, [...input.to, ...input.cc, ...input.bcc]),
+    ContactMutation.rememberRecipients(mailbox.id, [...input.to, ...input.cc, ...input.bcc]),
   ];
 
   for (const f of files) {

@@ -1,11 +1,15 @@
 import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { notFound } from "@/app/http";
-import { type AttachmentRow, getHtmlBody, getMailboxForUser, getMessageForUser, listAttachments } from "@/lib/db";
-import { isUploadedImage, readHeaderImage } from "@/lib/campaign-image";
-import { PIXEL, campaignImageOf, recordOpen } from "@/lib/campaign-opens";
-import { readOpen } from "@/lib/list-links";
+import { CampaignMutation } from "@/data/campaigns/mutation";
+import { CampaignQuery } from "@/data/campaigns/query";
+import { getHtmlBody } from "@/lib/db";
+import { isUploadedImage, readHeaderImage } from "@/lib/campaigns/image";
+import { PIXEL } from "@/lib/campaigns/opens";
+import { readOpen } from "@/lib/lists/links";
 import { escapeHtml, htmlHasOwnColors } from "@/lib/util";
+import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
 
 const disposition = (type: "inline" | "attachment", filename: string) => {
   const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
@@ -16,11 +20,9 @@ const INLINE_SAFE = /^(image\/(png|jpe?g|gif|webp|avif|bmp)|application\/pdf|tex
 
 /** GET /attachments/:id — download (or ?inline=1 to view safe types). */
 export async function attachmentHandler({ params, ctx, request }: RequestInfo) {
-  const att = await env.DB.prepare("SELECT * FROM attachments WHERE id = ?")
-    .bind(params.id)
-    .first<AttachmentRow>();
+  const att = await MessageQuery.attachment(params.id);
   if (!att) return notFound();
-  if (!(await getMessageForUser(ctx.user!, att.message_id))) return notFound();
+  if (!(await MessageQuery.getFor(ctx.user!, att.message_id))) return notFound();
 
   const obj = await env.MAIL_BUCKET.get(att.r2_key);
   if (!obj) return notFound();
@@ -42,7 +44,7 @@ export async function attachmentHandler({ params, ctx, request }: RequestInfo) {
 
 /** GET /signature-logo/:mailboxId: the logo of a mailbox's signature, for people who can open the mailbox. */
 export async function signatureLogoHandler({ params, ctx }: RequestInfo) {
-  const mailbox = await getMailboxForUser(ctx.user!, params.mailboxId);
+  const mailbox = await MailboxQuery.getFor(ctx.user!, params.mailboxId);
   const obj = mailbox?.logo_key ? await env.MAIL_BUCKET.get(mailbox.logo_key) : null;
   if (!mailbox || !obj) return notFound();
   return new Response(obj.body, {
@@ -91,7 +93,7 @@ export async function openHandler({ params, request, cf }: RequestInfo) {
   const token = String(params.token ?? "");
   const head = request.method === "HEAD";
   const claim = await readOpen(token);
-  if (claim && !head) cf.waitUntil(recordOpen(env.DB, claim, Date.now()).catch((e) => console.error("open not recorded", e)));
+  if (claim && !head) cf.waitUntil(CampaignMutation.recordOpen(claim).catch((e) => console.error("open not recorded", e)));
   try {
     // A made-up or changed token gets the invisible image only: it never reads a campaign.
     if (claim?.image) {
@@ -99,7 +101,7 @@ export async function openHandler({ params, request, cf }: RequestInfo) {
       const image = await readHeaderImage(claim.campaignId, claim.image);
       if (image) return imageResponse(image, head, "private, no-store, max-age=0");
     }
-    const c = claim && !claim.image ? await campaignImageOf(env.DB, claim.campaignId) : null;
+    const c = claim && !claim.image ? await CampaignQuery.headerImage(claim.campaignId) : null;
     if (c && isUploadedImage(c.header_image)) {
       const image = await readHeaderImage(c.id, c.header_image);
       if (image) return imageResponse(image, head, "private, no-store, max-age=0");
@@ -117,7 +119,7 @@ export async function openHandler({ params, request, cf }: RequestInfo) {
 
 /** GET /raw/:id — original .eml */
 export async function rawHandler({ params, ctx }: RequestInfo) {
-  const found = await getMessageForUser(ctx.user!, params.id);
+  const found = await MessageQuery.getFor(ctx.user!, params.id);
   if (!found?.msg.raw_key) return notFound();
   const obj = await env.MAIL_BUCKET.get(found.msg.raw_key);
   if (!obj) return notFound();
@@ -170,7 +172,7 @@ async function sanitize(html: string): Promise<string> {
  * when the URL is opened directly). Remote content only with ?images=1.
  */
 export async function bodyHandler({ params, ctx, request }: RequestInfo) {
-  const found = await getMessageForUser(ctx.user!, params.id);
+  const found = await MessageQuery.getFor(ctx.user!, params.id);
   if (!found) return notFound();
   const { msg } = found;
   const allowRemote = new URL(request.url).searchParams.get("images") === "1";
@@ -179,7 +181,7 @@ export async function bodyHandler({ params, ctx, request }: RequestInfo) {
   let html = await sanitize(raw);
 
   // Point cid: references at our attachment endpoint.
-  const atts = await listAttachments([msg.id]);
+  const atts = await MessageQuery.attachments([msg.id]);
   const byCid = new Map(atts.filter((a) => a.content_id).map((a) => [a.content_id!.toLowerCase(), a.id]));
   html = html.replace(/cid:([^"'\s)>]+)/gi, (whole, cid: string) => {
     const id = byCid.get(decodeURIComponent(cid).toLowerCase());

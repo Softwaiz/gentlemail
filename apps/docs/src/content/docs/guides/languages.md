@@ -45,7 +45,7 @@ Every word on screen comes from a key in a catalog, in `apps/mail/src/locales/<l
 1. In `apps/mail/lingui.config.ts`, add its code to `locales` (`"es"`).
 2. Run `npm run i18n` from `apps/mail`. It creates `src/locales/es/messages.po` with every key, untranslated.
 3. Fill in each `msgstr` with the text in that language. Keep the values as they are: `{0}`, `{name}`, `<0>…</0>` and the plural forms (`{count, plural, one {…} other {…}}`, with the forms that language needs).
-4. In `src/lib/i18n.ts`, add it to `LOCALES`, import its catalog, and give its name in its own language in `LOCALE_NAMES` (`Español`).
+4. In `src/lib/i18n/index.ts`, add it to `LOCALES`, import its catalog, and give its name in its own language in `LOCALE_NAMES` (`Español`).
 5. Run `npm run i18n` again: the app uses the compiled `messages.ts` it writes, not the `.po` file, and it counts what's left to translate. A key not translated yet shows in English, never blank.
 6. `npm test` checks that every English key is translated, with the same values.
 

@@ -3,9 +3,9 @@
 import { waitUntil } from 'cloudflare:workers';
 import { serverAction, serverQuery } from 'rwsdk/worker';
 import { campaignsOnly, fail, ok, type ActionResult } from './guards';
-import { CSV_BATCH, CSV_MAX_BYTES, type CsvMapping, type CsvRow, type CsvResult } from '@/lib/list-csv';
-import { fieldsOf, getList, readFieldValues, saveSubscribers, emitMemberEvents, type SubscriberInput } from '@/lib/lists';
-import { type ListField } from '@/lib/lists';
+import { CSV_BATCH, CSV_MAX_BYTES, type CsvMapping, type CsvRow, type CsvResult } from '@/lib/lists/csv';
+import { readFieldValues, saveSubscribers, emitMemberEvents, type ListField, type SubscriberInput } from '@/lib/lists';
+import { ListQuery } from '@/data/lists/query';
 import { isEmail } from '@/lib/util';
 import { isLocale } from '@/lib/i18n';
 import { t } from '@lingui/core/macro';
@@ -13,8 +13,8 @@ import { t } from '@lingui/core/macro';
 type CsvResponse = ActionResult<CsvResult[]> | { ok: false; error: string; code: 'mapping_changed'; fields: ListField[] };
 
 async function process(listId: string, rows: CsvRow[], mapping: CsvMapping, preview: boolean): Promise<CsvResponse> {
-  if (!(await getList(listId))) return fail(t({ id: 'lists.list_gone', message: 'This list no longer exists.' }));
-  const fields = await fieldsOf(listId);
+  if (!(await ListQuery.get(listId))) return fail(t({ id: 'lists.list_gone', message: 'This list no longer exists.' }));
+  const fields = await ListQuery.fields(listId);
   const allowed = new Set(['', 'email', 'first_name', 'last_name', 'language', ...fields.map((f) => `field:${f.key}`)]);
   if (!Array.isArray(mapping)) return fail(t({ id: 'csv.invalid_mapping', message: 'Choose each column once, including one email column, then preview again.' }));
   if (mapping.some((m) => typeof m === 'string' && m.startsWith('field:') && !allowed.has(m))) {

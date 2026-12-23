@@ -5,7 +5,7 @@ import { serverAction } from "rwsdk/worker";
 import { type ActionResult, adminOnly, fail, ok, text } from "@/app/actions/guards";
 import { baseUrl, eventsProblem } from "@/app/actions/add-sender";
 import { noSettingsKey, sesMessage } from "@/app/actions/ses-errors";
-import { fetchAccount, forgetSes, hasSettingsKey, saveSes, saveSesAccount, sesCredentials, SES_REGIONS } from "@/lib/ses";
+import { fetchAccount, forgetSes, hasSettingsKey, SES_REGIONS, saveSes, saveSesAccount, sesCredentials } from "@/lib/ses";
 import { changeSesOwner, checkNewDomains, leaveSesEvents, sesEvents, setUpEvents } from "@/lib/senders";
 import { awsOwner } from "@/lib/sns";
 import { t } from "@lingui/core/macro";

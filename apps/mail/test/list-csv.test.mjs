@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createFromReadableStream, encodeReply } from 'react-server-dom-webpack/client.edge';
 import { BASE, q, sha256, startWorker } from './harness.mjs';
-import { parseCsv, csvRecord, CSV_EXPORT_MARKER, CSV_EXPORT_VERSION, deduplicateRows } from '../src/lib/list-csv.ts';
+import { parseCsv, csvRecord, CSV_EXPORT_MARKER, CSV_EXPORT_VERSION, deduplicateRows } from '../src/lib/lists/csv.ts';
 
 let mf, db, request;
 const ADMIN = 'csv-admin', CAMPAIGNER = 'csv-campaigner', MEMBER = 'csv-member';
@@ -130,6 +130,23 @@ test('100-person batches cross D1 bind limits, retries do not duplicate subscrib
   assert.ok(parsed.rows.some(r=>r.values.includes('bounced')));
 });
 
+
+test("an export holds this list's people only, with their status on it", async () => {
+  const t = Date.now();
+  await db.batch([
+    db.prepare("INSERT INTO lists (id,name,created_at,updated_at) VALUES ('other','Other list',?,?)").bind(t, t),
+    ...['both', 'elsewhere'].map((id) => db.prepare("INSERT INTO subscribers (id,email,created_at,updated_at) VALUES (?,?,?,?)").bind(id, `${id}@example.test`, t, t)),
+    ...[['csv', 'both', 'subscribed'], ['other', 'both', 'unsubscribed'], ['other', 'elsewhere', 'subscribed']].map(([list, id, status]) =>
+      db.prepare("INSERT INTO list_members (list_id,subscriber_id,status,source,created_at,updated_at) VALUES (?,?,?,'manual',?,?)").bind(list, id, status, t, t)),
+  ]);
+  const people = async (list) => {
+    const csv = parseCsv(await (await request(`/lists/${list}/export.csv`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text(), ',');
+    return csv.rows.map((r) => [r.values[0], r.values[csv.headers.indexOf('status')]]).filter(([email]) => /^(both|elsewhere)@/.test(email));
+  };
+  assert.deepEqual(await people('csv'), [['both@example.test', 'subscribed']]);
+  assert.deepEqual(await people('other'), [['both@example.test', 'unsubscribed'], ['elsewhere@example.test', 'subscribed']]);
+  await db.batch([db.prepare("DELETE FROM lists WHERE id = 'other'"), db.prepare("DELETE FROM subscribers WHERE id IN ('both','elsewhere')")]);
+});
 
 test('GentleMail exports round-trip formula-like text and apostrophes without changing shared subscriber data', async () => {
   const names = ['+33 6 12 34', '=SUM(1)', '-a value', '@someone', "'a name", "'+33", "''two quotes"];

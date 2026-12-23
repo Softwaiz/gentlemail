@@ -1,4 +1,5 @@
-import { env } from "cloudflare:workers";
+import { SettingMutation } from "@/data/settings/mutation";
+import { SettingQuery } from "@/data/settings/query";
 import type { User } from "./auth";
 import { newerReleases, parseReleases, type Release } from "./releases";
 import { now } from "./util";
@@ -19,15 +20,11 @@ const TIMEOUT = 10_000;
 
 const laterKey = (userId: string) => `update_later:${userId}`;
 
-const save = (key: string, value: string) =>
-  env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value);
+const save = SettingMutation.put;
+const read = SettingQuery.getMany;
 
-async function read(...keys: string[]): Promise<Map<string, string>> {
-  const { results } = await env.DB.prepare(`SELECT key, value FROM settings WHERE key IN (${keys.map(() => "?").join(",")})`)
-    .bind(...keys)
-    .all<{ key: string; value: string }>();
-  return new Map(results.map((r) => [r.key, r.value]));
-}
+/** On unless an admin turned it off. The one place that reads 'update_check'. */
+const turnedOn = (saved: Map<string, string>) => saved.get("update_check") !== "0";
 
 type Stored = { checked_at: number; releases: unknown };
 const parseStored = (json: string | undefined): Stored | null => {
@@ -42,7 +39,7 @@ const parseStored = (json: string | undefined): Stored | null => {
 export async function checkForUpdates({ force = false } = {}): Promise<void> {
   try {
     const saved = await read("update_check", "update_releases");
-    if (saved.get("update_check") === "0") return;
+    if (!turnedOn(saved)) return;
     const last = parseStored(saved.get("update_releases"))?.checked_at ?? 0;
     if (!force && now() - last < EVERY) return;
     const res = await fetch(SOURCE, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
@@ -77,7 +74,7 @@ export type UpdateNews = { current: string; releases: Release[]; /** This person
 export async function updateNews(user: User): Promise<UpdateNews | null> {
   if (user.role !== "admin" || user.mustSetUpMfa) return null;
   const saved = await read("update_check", "update_releases", laterKey(user.id));
-  if (saved.get("update_check") === "0") return null;
+  if (!turnedOn(saved)) return null;
   const releases = newerReleases(parseReleases(parseStored(saved.get("update_releases"))), __APP_VERSION__);
   if (!releases.length) return null;
   return { current: __APP_VERSION__, releases, later: saved.get(laterKey(user.id)) === releases[0].version };
@@ -87,14 +84,14 @@ export async function closeUpdateNews(userId: string, version: string): Promise<
   await save(laterKey(userId), version).run();
 }
 
-export const forgetUpdateNews = (userId: string) => env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(laterKey(userId));
+export const forgetUpdateNews = (userId: string) => SettingMutation.remove(laterKey(userId));
 
 export async function isUpdateCheckOn(): Promise<boolean> {
-  return (await read("update_check")).get("update_check") !== "0";
+  return turnedOn(await read("update_check"));
 }
 
 export async function setUpdateCheck(on: boolean): Promise<void> {
   await save("update_check", on ? "1" : "0").run();
   if (on) await checkForUpdates({ force: true });
-  else await env.DB.prepare("DELETE FROM settings WHERE key = 'update_releases'").run();
+  else await SettingMutation.remove("update_releases").run();
 }

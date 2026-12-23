@@ -1,5 +1,5 @@
 import { SecretBoxError, SesError } from "@/lib/ses";
-import { refusedAction } from "@/lib/ses-policy";
+import { refusedAction } from "@/lib/ses/policy";
 import { t } from "@lingui/core/macro";
 
 /* What people are told when Amazon SES (or SNS) refuses, shared by the SES, senders and do-not-send actions. */

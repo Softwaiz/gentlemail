@@ -2,7 +2,10 @@ import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { redirect, requireUser } from "@/app/http";
 import { showError } from "@/app/pages/errors";
-import { getMailboxForUser, isFolder } from "@/lib/db";
+import { ContactQuery } from "@/data/contacts/query";
+import { isFolder } from "@/lib/db";
+import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
 
 /*
  * Route middleware for pages. It runs before the page renders, so it can set
@@ -26,8 +29,8 @@ export function requireCampaigns(ri: RequestInfo) {
 /** /mb/:mailboxId/…: "Mailbox not found" if it doesn't exist, "Access restricted" if it isn't yours. */
 export async function requireMailbox(ri: RequestInfo) {
   const id = ri.params.mailboxId;
-  if (await getMailboxForUser(ri.ctx.user!, id)) return;
-  const exists = await env.DB.prepare("SELECT 1 FROM mailboxes WHERE id = ?").bind(id).first();
+  if (await MailboxQuery.getFor(ri.ctx.user!, id)) return;
+  const exists = await MailboxQuery.exists(id);
   return showError(ri, exists ? "mailbox-restricted" : "mailbox");
 }
 
@@ -38,18 +41,21 @@ export function requireFolder(ri: RequestInfo) {
 /** A conversation that has no message left at all in this mailbox. */
 export async function requireThread(ri: RequestInfo) {
   if (ri.isAction) return; // the page handles a thread that the action just deleted
-  const found = await env.DB.prepare("SELECT 1 FROM messages WHERE mailbox_id = ? AND thread_id = ? LIMIT 1")
-    .bind(ri.params.mailboxId, ri.params.threadId)
-    .first();
-  if (!found) return showError(ri, "message", ri.params.mailboxId);
+  if (!(await MessageQuery.hasThread(ri.params.mailboxId, ri.params.threadId))) return showError(ri, "message", ri.params.mailboxId);
 }
 
-/** Admin pages for one record (/admin/domains/:id, …). */
+/** A contact of this mailbox. */
+export async function requireContact(ri: RequestInfo) {
+  if (ri.isAction) return; // the page handles a contact that the action just deleted
+  const contact = await ContactQuery.editableContact(ri.ctx.user!, ri.params.contactId);
+  if (contact?.mailbox_id !== ri.params.mailboxId) return showError(ri, "contact", ri.params.mailboxId);
+}
+
+/** Pages for one record (/admin/domains/:id, …): `exists` is its area's (DomainQuery.exists, …). */
 export const requireRecord =
-  (table: "domains" | "mailboxes" | "webhooks" | "lists" | "campaigns", kind: "domain" | "mailbox" | "webhook" | "list" | "campaign") => async (ri: RequestInfo) => {
+  (exists: (id: string) => Promise<boolean>, kind: "domain" | "mailbox" | "webhook" | "list" | "campaign") => async (ri: RequestInfo) => {
     if (ri.isAction) return; // the page handles a record that the action just deleted
-    const found = await env.DB.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).bind(ri.params.id).first();
-    if (!found) return showError(ri, kind);
+    if (!(await exists(ri.params.id))) return showError(ri, kind);
   };
 
 /** Last route: anything that matched nothing else. */

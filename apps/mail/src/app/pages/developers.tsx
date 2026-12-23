@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { Plus } from "lucide-react";
 import {
@@ -14,7 +13,7 @@ import { ActionButton, ActionForm, ConfirmAction, FormDialog } from "@/app/compo
 import { Code, CodeSamples, type Sample } from "@/app/components/code-samples";
 import { highlight } from "@/lib/highlight";
 import { FormSelect, type Option } from "@/app/components/form-select";
-import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/key-dialog";
+import { type AccessTargets, type AccessValue, EditKeyAccessDialog, NewKeyDialog } from "@/app/components/connections/key-dialog";
 import { PageHeader, Shell } from "@/app/components/shell";
 import { Field, Section, StatusBadge } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
@@ -26,21 +25,23 @@ import { missing, showError } from "@/app/pages/errors";
 import { PageTabs, type PageTab } from "@/app/components/page-tabs";
 import { Pager } from "@/app/components/pager";
 import { pageWindow } from "@/lib/pages";
-import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/access-summary";
+import { AccessSummary, grantValue, listGrantValue, targetNames } from "@/app/components/connections/access-summary";
 import { ConnectionCards } from "@/app/components/connections";
 import { EmptyState, NoKeyArt, NoWebhookArt } from "@/app/components/empty-state";
 import { BottomBar, TabHeading, itemCard, tableCard } from "@/app/components/bottom-bar";
-import { type ApiKeyRow, type Grant, type ListGrant, listActiveGrants, listActiveListGrants, listConnections } from "@/lib/apikeys";
-import { type Mailbox } from "@/lib/db";
+import type { Grant, ListGrant } from "@/lib/apikeys";
+import { AdminQuery } from "@/data/admin/query";
+import { DomainQuery } from "@/data/domains/query";
+import { ListQuery } from "@/data/lists/query";
+import { WebhookQuery } from "@/data/webhooks/query";
+import { ApiKeyQuery } from "@/data/api-keys/query";
 import { formatDate } from "@/lib/util";
 import { cn } from "@/lib/utils";
-import { type DeliveryRow, EVENTS, type WebhookRow, publicUrl } from "@/lib/webhooks";
+import { EVENTS, type WebhookRow, publicUrl } from "@/lib/webhooks";
 import { i18n } from "@/lib/i18n";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-
-const listMailboxes = async () =>
-  (await env.DB.prepare("SELECT id, address FROM mailboxes ORDER BY address").all<Pick<Mailbox, "id" | "address">>()).results;
+import { MailboxQuery } from "@/data/mailboxes/query";
 
 const mailboxOptions = (list: { id: string; address: string }[]): Option[] => [
   { value: "all", label: t({ id: "developers.all_mailboxes", message: "All mailboxes" }) },
@@ -204,14 +205,7 @@ export const apiTabHref = (tab: ApiTab) => `/admin/api/${tab}`;
  * and Quick reference. Each shows how many it holds; `counts` is returned for the API tabs' paging.
  */
 export async function adminTabs(active: "domains" | "users" | "mailboxes" | "updates" | ApiTab) {
-  const counts = (await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM domains) AS domains,
-            (SELECT COUNT(*) FROM users) AS users,
-            (SELECT COUNT(*) FROM mailboxes) AS mailboxes,
-            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
-            (SELECT COUNT(*) FROM api_keys WHERE user_id IS NOT NULL AND revoked_at IS NULL) AS assistants,
-            (SELECT COUNT(*) FROM webhooks) AS webhooks`,
-  ).first<Record<"domains" | "users" | "mailboxes" | "keys" | "assistants" | "webhooks", number>>())!;
+  const counts = await AdminQuery.counts();
   const tabs: PageTab[] = [
     { href: "/admin/domains", label: t({ id: "admin.domains", message: "Domains" }), count: counts.domains, active: active === "domains" },
     { href: "/admin/users", label: t({ id: "admin.users", message: "Users" }), count: counts.users, active: active === "users" },
@@ -240,8 +234,8 @@ export async function DevelopersPage(ri: RequestInfo) {
   if (!isApiTab(tab)) return showError(ri, "page");
   const asked = new URL(request.url).searchParams.get("page");
 
-  const mailboxes = await listMailboxes();
-  const { results: domains } = await env.DB.prepare("SELECT id, name FROM domains ORDER BY name").all<{ id: string; name: string }>();
+  const mailboxes = await MailboxQuery.addresses();
+  const domains = await DomainQuery.names();
   const targets: AccessTargets = { domains, mailboxes };
   const names = targetNames(targets);
   const label = (id: string | null) =>
@@ -260,13 +254,11 @@ export async function DevelopersPage(ri: RequestInfo) {
   let body: React.ReactNode;
   if (tab === "keys") {
     const w = pageWindow(counts.keys, asked);
-    const [{ results: keys }, allGrants, allListGrants, { results: lists }] = await Promise.all([
-      env.DB.prepare("SELECT * FROM api_keys WHERE user_id IS NULL ORDER BY revoked_at IS NOT NULL, created_at DESC LIMIT ? OFFSET ?")
-        .bind(w.size, w.offset)
-        .all<ApiKeyRow>(),
-      listActiveGrants(),
-      listActiveListGrants(),
-      env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
+    const [keys, allGrants, allListGrants, lists] = await Promise.all([
+      ApiKeyQuery.list(w),
+      ApiKeyQuery.grants("keys"),
+      ApiKeyQuery.listGrants("keys"),
+      ListQuery.names(),
     ]);
     const listNames = new Map(lists.map((l) => [l.id, l.name]));
     const grantsByKey = new Map<string, Grant[]>();
@@ -363,11 +355,11 @@ export async function DevelopersPage(ri: RequestInfo) {
     );
   } else if (tab === "assistants") {
     const w = pageWindow(counts.assistants, asked);
-    const [connections, grants, listGrants, { results: lists }] = await Promise.all([
-      listConnections(undefined, { limit: w.size, offset: w.offset }),
-      listActiveGrants("connections"),
-      listActiveListGrants("connections"),
-      env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all<{ id: string; name: string }>(),
+    const [connections, grants, listGrants, lists] = await Promise.all([
+      ApiKeyQuery.connections(w),
+      ApiKeyQuery.grants("connections"),
+      ApiKeyQuery.listGrants("connections"),
+      ListQuery.names(),
     ]);
     body = (
       <ConnectionCards
@@ -383,14 +375,7 @@ export async function DevelopersPage(ri: RequestInfo) {
     );
   } else if (tab === "webhooks") {
     const w = pageWindow(counts.webhooks, asked);
-    const { results: hooks } = await env.DB.prepare(
-      `SELECT w.*,
-         (SELECT status FROM webhook_deliveries d WHERE d.webhook_id = w.id ORDER BY created_at DESC LIMIT 1) AS last_status,
-         (SELECT COUNT(*) FROM webhook_deliveries d WHERE d.webhook_id = w.id AND d.status = 'failed') AS failed
-       FROM webhooks w ORDER BY w.created_at DESC LIMIT ? OFFSET ?`,
-    )
-      .bind(w.size, w.offset)
-      .all<WebhookRow & { last_status: string | null; failed: number }>();
+    const hooks = await WebhookQuery.list(w);
     // Experiment: no card around the tab. The list sits on the page, each webhook its own card. New webhook is right of
     // the headline from md up, and in a bar pinned to the bottom of the screen on phones.
     const newWebhook = (
@@ -528,14 +513,10 @@ const statusStyle: Record<string, string> = {
 
 export async function WebhookPage(ri: RequestInfo) {
   const { params, ctx } = ri;
-  const hook = await env.DB.prepare("SELECT * FROM webhooks WHERE id = ?").bind(params.id).first<WebhookRow>();
+  const hook = await WebhookQuery.get(params.id);
   if (!hook) return missing(ri, "webhook");
-  const mailboxes = await listMailboxes();
-  const { results: deliveries } = await env.DB.prepare(
-    "SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC LIMIT 30",
-  )
-    .bind(hook.id)
-    .all<DeliveryRow>();
+  const mailboxes = await MailboxQuery.addresses();
+  const deliveries = await WebhookQuery.deliveries(hook.id);
 
   return (
     <Shell user={ctx.user!} folder="admin">

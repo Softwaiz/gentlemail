@@ -5,8 +5,11 @@ export type Address = { name: string | null; address: string };
 /** Where a message is filed. */
 export type Folder = "inbox" | "sent" | "archive" | "spam" | "trash";
 
-/** "organize" (marking and moving messages) exists from GentleMail 0.6.1; before, "read" allowed it. */
-export type Permission = "read" | "organize" | "send";
+/**
+ * "organize" (marking and moving messages) exists from GentleMail 0.6.1; before, "read" allowed it. "contacts_read" and
+ * "contacts_write" exist from GentleMail 0.14.0.
+ */
+export type Permission = "read" | "organize" | "send" | "contacts_read" | "contacts_write";
 
 export type Mailbox = {
   id: string;
@@ -111,6 +114,52 @@ export type SendOptions = {
 };
 
 export type SendResult = { id: string; thread_id: string; from: string; status: "sent" };
+
+/* ---------- Contacts (GentleMail 0.14.0 and later) ---------- */
+
+/** Someone saved in a mailbox's contacts. */
+export type Contact = {
+  id: string;
+  mailbox: { id: string; address: string };
+  name: string;
+  /** The one to write to first. An address is in one contact per mailbox. */
+  emails: string[];
+  phone: string | null;
+  company: string | null;
+  note: string | null;
+  /** The name of the person, the assistant or the API key that saved it. */
+  created_by: string;
+  /** ISO 8601. */
+  created_at: string;
+  updated_at: string;
+};
+
+/** What a contact holds. In an update, anything left out stays as it is. */
+export type ContactInput = {
+  /** Without it, the first address is the name. */
+  name?: string | null;
+  /** Up to 20. In an update, they replace the ones it has. */
+  emails?: string[];
+  /** null clears it. */
+  phone?: string | null;
+  company?: string | null;
+  note?: string | null;
+};
+
+export type ListContactsOptions = {
+  /** Only this mailbox's address. Without it, every mailbox whose contacts the key can read. */
+  mailbox?: string;
+  /** The start of a name, a company or an address. */
+  q?: string;
+  /** Only the contact with exactly this address. */
+  email?: string;
+  /** From 1. */
+  page?: number;
+  /** 1 to 100, default 50. */
+  limit?: number;
+};
+
+export type ContactPage = { data: Contact[]; total: number; page: number; limit: number; has_more: boolean };
 
 /* ---------- Lists (GentleMail 0.11.0 and later) ---------- */
 

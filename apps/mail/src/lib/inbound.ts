@@ -1,6 +1,6 @@
 import { env, waitUntil } from "cloudflare:workers";
 import PostalMime, { type Address } from "postal-mime";
-import { campaignTag, isAutoReply, matchReply, recordReply } from "./campaign-replies";
+import { campaignTag, isAutoReply, matchReply, recordReply } from "./campaigns/replies";
 import { resolveThreadId } from "./threads";
 import { spamVerdict } from "./spam";
 import { emitCampaignReply, emitMessageEvent } from "./webhooks";

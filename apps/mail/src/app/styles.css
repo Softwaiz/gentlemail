@@ -300,6 +300,18 @@ input::-ms-reveal { display: none; }
   .composer-card { animation: none; }
 }
 
+/* What's being loaded (components/ui/skeleton.tsx): light passes over it. Still, with reduced motion. */
+.skeleton {
+  background: linear-gradient(100deg, transparent 35%, light-dark(#ffffffb3, #ffffff24) 50%, transparent 65%) 150% 0 / 250% 100% no-repeat light-dark(#080b1017, #ffffff17);
+  animation: skeleton 1.3s ease-in-out infinite;
+}
+@keyframes skeleton {
+  to { background-position: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
 /* The dashed line in the empty Connected assistants picture (components/connections.tsx) drifts toward the server. */
 @keyframes dash-drift {
   to { stroke-dashoffset: -18; }

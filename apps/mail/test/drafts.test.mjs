@@ -210,6 +210,16 @@ describe("files", () => {
     assert.equal((await upload(a.id, [["x.txt", "x"]], S2)).status, "gone");
   });
 
+  test("a file is removed only by the draft's writer, and only from that draft", async () => {
+    const a = await upload(null, [["mine.txt", "mine"]]);
+    const b = await upload(null, [["other.txt", "other"]]);
+    const remove = (id, session) => call("removeDraftFile", [{ mailboxId: "mb1", id, fileId: a.files[0].id }], session);
+    assert.equal((await remove(a.id, S2)).status, "gone");
+    assert.deepEqual((await remove(b.id)).files.map((f) => f.filename), ["other.txt"]);
+    assert.equal((await stored()).filter((k) => k.includes(a.id)).length, 1);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM draft_files WHERE draft_id = ?").bind(a.id).first()).n, 1);
+  });
+
   test("an upload no draft holds is deleted a day later, not before", async () => {
     const bucket = await mf.getR2Bucket("MAIL_BUCKET");
     await bucket.put("drafts/mb1/none/orphan", "x");
@@ -217,12 +227,16 @@ describe("files", () => {
     const held = await upload(null, [["held.txt", "held"]]);
     const hour = 3600e3;
     const at = (ms) => worker.scheduled({ cron: "* * * * *", scheduledTime: new Date(Math.ceil(ms / hour) * hour) });
+    const cursor = async () => (await db.prepare("SELECT value FROM settings WHERE key = 'draft_files_sweep_cursor'").first())?.value;
+    // Where the last run stopped, kept in settings; one storage doesn't take any more is dropped.
+    await db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('draft_files_sweep_cursor', 'not-a-cursor')").run();
     await at(Date.now() + 2 * hour);
     assert.ok((await stored()).includes("drafts/mb1/none/orphan"), "kept: less than a day old");
     await at(Date.now() + 26 * hour);
     const left = await stored();
     assert.ok(!left.includes("drafts/mb1/none/orphan"), "deleted a day later");
     assert.equal(left.filter((k) => k.includes(held.id)).length, 1, "a draft's own file stays");
+    assert.equal(await cursor(), "", "went through everything: the next run starts over");
   });
 });
 

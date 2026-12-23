@@ -1,23 +1,30 @@
 "use server";
 
-import { env, waitUntil } from "cloudflare:workers";
+import { waitUntil } from "cloudflare:workers";
+import { MailboxMutation } from "@/data/mailboxes/mutation";
 import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, fail, ok, signedIn, text } from "@/app/actions/guards";
-import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose-html";
-import { type MessageRow, deleteMessageForever, getMailboxForUser, isFolder } from "@/lib/db";
+import { ContactQuery } from "@/data/contacts/query";
+import { COMPOSER_HTML_LIMIT, COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
+import { deleteMessageForever, isFolder } from "@/lib/db";
 import { SendError, sendMail } from "@/lib/outbound";
-import { deleteStored, draftFiles, draftFilesForSending, getDraft } from "@/lib/drafts";
+import { DraftMutation } from "@/data/drafts/mutation";
+import { DraftQuery } from "@/data/drafts/query";
+import { deleteStored, draftFilesForSending } from "@/lib/drafts";
 import { readSignature } from "@/lib/signature";
 import { signatureProblemText } from "@/app/actions/signature-errors";
 import { learnFrom } from "@/lib/spam";
-import { byteLength, chunks, isEmail, parseAddressList } from "@/lib/util";
+import { type Addr, byteLength, isEmail, parseAddressList } from "@/lib/util";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
 import { i18n } from "@/lib/i18n";
+import { MailboxQuery } from "@/data/mailboxes/query";
+import { MessageQuery } from "@/data/messages/query";
+import { MessageMutation } from "@/data/messages/mutation";
 
 /* Mailbox mutations. signedIn runs first; each action then checks access to the mailbox. */
 
-const mailboxFor = (id: string) => getMailboxForUser(requestInfo.ctx.user!, id);
+const mailboxFor = (id: string) => MailboxQuery.getFor(requestInfo.ctx.user!, id);
 
 export type MailAction = "read" | "unread" | "star" | "unstar" | "archive" | "trash" | "spam" | "inbox" | "delete";
 
@@ -62,50 +69,27 @@ export const updateMessages = serverAction([
     const ids = input.ids.filter(Boolean).slice(0, 500);
     if (!ids.length) return fail(t({ id: "errors.select_one", message: "Select at least one conversation." }));
 
-    const col = input.scope === "message" ? "id" : "thread_id";
-    const inFolder = input.scope === "thread" && input.folder && isFolder(input.folder);
-    const msgs: MessageRow[] = [];
-    for (const part of chunks(ids)) {
-      const { results } = await env.DB.prepare(
-        `SELECT * FROM messages WHERE mailbox_id = ? AND ${col} IN (${part.map(() => "?").join(",")}) ${inFolder ? "AND folder = ?" : ""}`,
-      )
-        .bind(mailbox.id, ...part, ...(inFolder ? [input.folder] : []))
-        .all<MessageRow>();
-      msgs.push(...results);
-    }
+    const inFolder = input.scope === "thread" && input.folder && isFolder(input.folder) ? input.folder : undefined;
+    const msgs = await MessageQuery.selected(mailbox.id, ids, input.scope === "message" ? "message" : "thread", inFolder);
     if (!msgs.length) return ok();
-    const update = (set: string, ...vals: unknown[]) =>
-      env.DB.batch(
-        chunks(msgs.map((m) => m.id)).map((part) =>
-          env.DB.prepare(`UPDATE messages SET ${set} WHERE id IN (${part.map(() => "?").join(",")})`).bind(...vals, ...part),
-        ),
-      );
-
+    const found = msgs.map((m) => m.id);
     switch (input.action) {
       case "read":
-        await update("is_read = 1");
-        break;
       case "unread":
-        await update("is_read = 0");
-        break;
       case "star":
-        await update("is_starred = 1");
-        break;
       case "unstar":
-        await update("is_starred = 0");
-        break;
       case "archive":
       case "trash":
-        await update("folder = ?", input.action);
+        await MessageMutation.change(found, input.action);
         break;
       case "spam":
-        await update("folder = 'spam', is_read = 1, spam_reason = ?", "You marked it as spam, so this sender is blocked.");
+        await MessageMutation.change(found, "markedSpam");
         await learnFrom(msgs, "block");
         break;
       case "inbox":
         // Out of spam means "not spam": trust the sender from now on.
         if (msgs.some((m) => m.folder === "spam")) await learnFrom(msgs.filter((m) => m.folder === "spam"), "allow");
-        await update("folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END, spam_reason = NULL");
+        await MessageMutation.change(found, "notSpam");
         break;
       case "delete":
         for (const m of msgs) if (m.folder === "trash" || m.folder === "spam") await deleteMessageForever(m);
@@ -129,19 +113,14 @@ export const markThreadRead = serverAction([
   async (input: { mailboxId: string; threadId: string; folder: string }): Promise<ActionResult> => {
     const mailbox = await mailboxFor(input.mailboxId);
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
-    await env.DB.prepare(
-      `UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0
-       ${input.folder === "trash" ? "" : "AND folder != 'trash'"}`,
-    )
-      .bind(mailbox.id, input.threadId)
-      .run();
+    await MessageMutation.readThread(mailbox.id, input.threadId, input.folder === "trash");
     return ok();
   },
 ]);
 
 export const sendMessage = serverAction([
   signedIn,
-  async (form: FormData): Promise<ActionResult> => {
+  async (form: FormData): Promise<ActionResult<{ mailboxId: string; people: Addr[] }>> => {
     const mailbox = await mailboxFor(text(form, "mailbox_id"));
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
     if (!mailbox.active) return fail(t({ id: "errors.mailbox_off", message: "This mailbox is turned off, so it can't send." }));
@@ -155,8 +134,8 @@ export const sendMessage = serverAction([
 
     // Written in a draft: its files were uploaded as they were added, and it goes once the message is sent.
     const draftId = text(form, "draft_id");
-    const draft = draftId ? await getDraft(requestInfo.ctx.user!, mailbox.id, draftId) : null;
-    const stored = draft ? await draftFiles(draft.id) : [];
+    const draft = draftId ? await DraftQuery.get(requestInfo.ctx.user!, mailbox.id, draftId) : null;
+    const stored = draft ? await DraftQuery.files(draft.id) : [];
     const files = [];
     if (draft) {
       const kept = await draftFilesForSending(draft.id);
@@ -190,7 +169,7 @@ export const sendMessage = serverAction([
 
     const originalId = text(form, "original");
     const original = originalId
-      ? await env.DB.prepare("SELECT * FROM messages WHERE id = ? AND mailbox_id = ?").bind(originalId, mailbox.id).first<MessageRow>()
+      ? await MessageQuery.in(mailbox.id, originalId)
       : null;
     const modeRaw = text(form, "mode");
     const mode = modeRaw === "reply" || modeRaw === "forward" ? modeRaw : null;
@@ -213,16 +192,19 @@ export const sendMessage = serverAction([
         files,
         original,
         mode,
-        alsoRun: draft ? [env.DB.prepare("DELETE FROM drafts WHERE id = ?").bind(draft.id)] : [],
+        alsoRun: draft ? [DraftMutation.remove(draft.id)] : [],
       });
     } catch (e) {
       return fail(e instanceof SendError ? sendErrorText(e) : t({ id: "errors.send_failed", message: "Sending failed. Try again in a moment." }));
     }
     if (stored.length) waitUntil(deleteStored(stored.map((f) => f.r2_key)));
+    // Sent whatever happens here: not knowing who is saved only means not offering to save them.
+    const people = await ContactQuery.unsaved(requestInfo.ctx.user!, mailbox, [...to, ...cc, ...bcc]).catch(() => []);
+    const data = people.length ? { mailboxId: mailbox.id, people } : undefined;
     if (original && mode === "reply") {
-      return ok(t({ id: "done.reply_sent", message: "Reply sent." }), { redirect: `/mb/${mailbox.id}/thread/${original.thread_id}?f=${original.folder}` });
+      return ok(t({ id: "done.reply_sent", message: "Reply sent." }), { redirect: `/mb/${mailbox.id}/thread/${original.thread_id}?f=${original.folder}`, data });
     }
-    return ok(t({ id: "done.sent", message: "Message sent." }), { redirect: `/mb/${mailbox.id}/sent` });
+    return ok(t({ id: "done.sent", message: "Message sent." }), { redirect: `/mb/${mailbox.id}/sent`, data });
   },
 ]);
 
@@ -234,10 +216,7 @@ export const saveMailboxSettings = serverAction([
     const signature = await readSignature(form, mailbox);
     if (signature.problem) return fail(signatureProblemText(signature.problem));
     const { statement, done } = await signature.save();
-    await env.DB.batch([
-      statement,
-      env.DB.prepare("UPDATE mailboxes SET display_name = ? WHERE id = ?").bind(text(form, "display_name") || mailbox.display_name, mailbox.id),
-    ]);
+    await MailboxMutation.saveSettings(mailbox.id, { name: text(form, "display_name") || mailbox.display_name, signature: statement });
     await done();
     return ok(t({ id: "done.settings_saved", message: "Settings saved." }));
   },
@@ -248,7 +227,7 @@ export const removeSenderRule = serverAction([
   async (mailboxId: string, ruleId: string): Promise<ActionResult> => {
     const mailbox = await mailboxFor(mailboxId);
     if (!mailbox) return fail(t({ id: "errors.no_mailbox_access", message: "You don't have access to this mailbox." }));
-    await env.DB.prepare("DELETE FROM sender_rules WHERE id = ? AND mailbox_id = ?").bind(ruleId, mailbox.id).run();
+    await MailboxMutation.removeSenderRule(mailbox.id, String(ruleId));
     return ok(t({ id: "done.sender_removed", message: "Sender removed from the list." }));
   },
 ]);

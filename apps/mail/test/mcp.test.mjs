@@ -280,7 +280,8 @@ describe("consent screen", () => {
     const html = await res.text();
     assert.match(html, /calls itself (<!-- -->)?<span[^>]*>“(<!-- -->)?Test assistant(<!-- -->)?”/);
     assert.match(html, /one@alpha\.test/);
-    assert.doesNotMatch(html, /one@beta\.test/);
+    assert.doesNotMatch(html, /beta\.test/);
+    assert.doesNotMatch(html, /domain:d[AB]/, "a whole domain is an admin's to give");
     assert.doesNotMatch(html, /All mailboxes/);
     assert.match(res.headers.get("content-security-policy"), /form-action 'self' http:\/\/127\.0\.0\.1:6666/);
   });
@@ -294,11 +295,13 @@ describe("consent screen", () => {
       assert.doesNotMatch(await consent(other), /role="alert"/, other);
   });
 
-  test("an admin may grant all mailboxes", async () => {
+  test("an admin may grant all mailboxes, or a domain", async () => {
     const { body: client } = await register();
     const res = await request(`/oauth/authorize?${authorizeParams(client, pkce().challenge)}`, { headers: { Cookie: cookie("uAdmin") } });
     const html = await res.text();
     assert.match(html, /All mailboxes/);
+    assert.match(html, /domain:dA/);
+    assert.match(html, /domain:dB/);
     assert.match(html, /one@beta\.test/);
   });
 
@@ -1179,6 +1182,15 @@ describe("lists for assistants", () => {
     assert.equal((await token({ grant_type: "refresh_token", refresh_token: live.refresh_token, client_id: live.client.client_id })).status, 400);
   });
 
+  test("Security names the lists an assistant was given, and no other", async () => {
+    await db.batch([["named", "Given list"], ["unnamed", "Hidden list"]].map(([id, name]) => db.prepare("INSERT INTO lists (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)").bind(id, name)));
+    await connect("uCamp", { list_read: ["list:named"] });
+    const page = await (await request("/account/security", { headers: { Cookie: cookie("uCamp") } })).text();
+    assert.match(page, /Given list/);
+    assert.doesNotMatch(page, /Hidden list/);
+    await db.prepare("DELETE FROM lists WHERE id IN ('named', 'unnamed')").run();
+  });
+
   test("Security and Admin show effective list access after the owner's right changes", async () => {
     await connect("uCamp", { list_read: ["all"] });
     const page = async (path, user) => (await request(path, { headers: { Cookie: cookie(user) } })).text();
@@ -1243,6 +1255,30 @@ describe("requiring two-step verification", () => {
       assert.doesNotMatch(html, /Not now/);
       await set(false);
       assert.equal(await required(), "0");
+    } finally {
+      await db.prepare("DELETE FROM settings WHERE key = 'require_mfa'").run();
+      await db.prepare("UPDATE users SET mfa_enabled_at = NULL WHERE id = 'uAdmin'").run();
+    }
+  });
+
+  test("only '1' requires it: turned off again, nobody is held back and Security doesn't say it's required", async () => {
+    const page = async (user) => {
+      const res = await request("/account/security", { headers: { Cookie: cookie(user) }, redirect: "manual" });
+      return { status: res.status, html: await res.text() };
+    };
+    await db.prepare("UPDATE users SET mfa_enabled_at = 1 WHERE id = 'uAdmin'").run();
+    try {
+      await set(true);
+      assert.match((await page("uAdmin")).html, /Required for everyone on this server/);
+      assert.equal((await page("uMember")).status, 303);
+      await set(false);
+      assert.equal(await required(), "0");
+      const admin = await page("uAdmin");
+      assert.equal(admin.status, 200);
+      assert.doesNotMatch(admin.html, /Required for everyone on this server/);
+      const member = await page("uMember");
+      assert.equal(member.status, 200);
+      assert.doesNotMatch(member.html, /Your admin requires two-step verification/);
     } finally {
       await db.prepare("DELETE FROM settings WHERE key = 'require_mfa'").run();
       await db.prepare("UPDATE users SET mfa_enabled_at = NULL WHERE id = 'uAdmin'").run();

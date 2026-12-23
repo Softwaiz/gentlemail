@@ -9,9 +9,9 @@ import { webcrypto } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { runBatch, startCampaign } from "../src/lib/campaign-engine.ts";
-import { listTracksOpens } from "../src/lib/campaign-opens.ts";
-import { renderCampaign } from "../src/lib/campaign-render.ts";
+import { runBatch, startCampaign } from "../src/lib/campaigns/engine.ts";
+import { listTracksOpens } from "../src/lib/campaigns/opens.ts";
+import { renderCampaign } from "../src/lib/campaigns/render.ts";
 
 let mf, db, request, bucket;
 const KEY = "campaign-opens-test-key-0123456789abcdef";
@@ -49,7 +49,7 @@ before(async () => {
 });
 after(() => mf?.dispose());
 
-/* Tokens signed as src/lib/list-links.ts signs them, with the same key. */
+/* Tokens signed as src/lib/lists/links.ts signs them, with the same key. */
 const enc = new TextEncoder();
 const b64url = (bytes) => Buffer.from(bytes).toString("base64url");
 async function hmac() {

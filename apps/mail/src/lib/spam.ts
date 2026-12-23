@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
+import { MailboxMutation } from "@/data/mailboxes/mutation";
+import { MailboxQuery } from "@/data/mailboxes/query";
 import { deleteMessageForever, type MessageRow } from "./db";
 import { domainOf } from "./db";
-import { newId, now } from "./util";
+import { now } from "./util";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -29,14 +31,9 @@ const header = (headers: Header[], key: string) => headers.find((h) => h.key ===
 /** Returns why the message is spam, or null when it belongs in the inbox. */
 export async function spamVerdict(mailboxId: string, from: string, headers: Header[]): Promise<string | null> {
   const address = from.toLowerCase();
-  const rule = await env.DB.prepare(
-    `SELECT kind FROM sender_rules WHERE mailbox_id = ? AND sender IN (?, ?)
-     ORDER BY CASE WHEN sender LIKE '@%' THEN 1 ELSE 0 END LIMIT 1`,
-  )
-    .bind(mailboxId, address, `@${domainOf(address)}`)
-    .first<{ kind: RuleKind }>();
-  if (rule?.kind === "allow") return null;
-  if (rule?.kind === "block") return "You marked this sender as spam.";
+  const rule = await MailboxQuery.senderRule(mailboxId, address, `@${domainOf(address)}`);
+  if (rule === "allow") return null;
+  if (rule === "block") return "You marked this sender as spam.";
 
   if (/^\s*yes/i.test(header(headers, "x-spam-flag"))) return "Flagged as spam before it reached us.";
 
@@ -50,14 +47,7 @@ export async function spamVerdict(mailboxId: string, from: string, headers: Head
 }
 
 /** Remembers a sender for a mailbox; a newer choice replaces the older one. */
-export async function setSenderRule(mailboxId: string, sender: string, kind: RuleKind) {
-  await env.DB.prepare(
-    `INSERT INTO sender_rules (id, mailbox_id, sender, kind, created_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (mailbox_id, sender) DO UPDATE SET kind = excluded.kind, created_at = excluded.created_at`,
-  )
-    .bind(newId(), mailboxId, sender.toLowerCase(), kind, now())
-    .run();
-}
+export const setSenderRule = (mailboxId: string, sender: string, kind: RuleKind) => MailboxMutation.setSenderRule(mailboxId, sender, kind);
 
 /** Learns from the user moving incoming mail in or out of spam. */
 export async function learnFrom(messages: MessageRow[], kind: RuleKind) {

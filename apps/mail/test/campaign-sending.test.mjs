@@ -1,5 +1,5 @@
 /*
- * Sending campaigns (PRD 16, items 21–25). The engine (src/lib/campaign-engine.ts) runs here directly against the
+ * Sending campaigns (PRD 16, items 21–25). The engine (src/lib/campaigns/engine.ts) runs here directly against the
  * Worker's database with a fake Send, so every batch, retry and crash can be played out: nobody ever gets the same
  * campaign twice. Then the Worker itself: who may start, pause and cancel, its Durable Object really running a batch,
  * test sends, and replies coming back labelled.
@@ -9,8 +9,8 @@ import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend } from "../src/lib/campaign-engine.ts";
-import { campaignTag, isAutoReply, matchReply, recordReply } from "../src/lib/campaign-replies.ts";
+import { cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend } from "../src/lib/campaigns/engine.ts";
+import { campaignTag, isAutoReply, matchReply, recordReply } from "../src/lib/campaigns/replies.ts";
 
 let mf, db, request;
 const ADMIN = "session-sending-admin";
@@ -357,11 +357,11 @@ describe("the engine", () => {
   });
 
   test("campaigns never go through Cloudflare Email Service", () => {
-    for (const f of ["src/lib/campaign-engine.ts", "src/lib/campaign-sender.ts", "src/app/actions/campaign-sending.ts"]) {
+    for (const f of ["src/lib/campaigns/engine.ts", "src/lib/campaigns/sender.ts", "src/app/actions/campaign-sending.ts"]) {
       const src = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-      assert.doesNotMatch(src, /env\.EMAIL|send_email|from "\.\/outbound"|@\/lib\/outbound|sendMessage/, f);
+      assert.doesNotMatch(src, /env\.EMAIL|send_email|from "(\.\.?\/)+outbound"|@\/lib\/outbound|sendMessage/, f);
     }
-    assert.match(readFileSync(new URL("../src/lib/campaign-sender.ts", import.meta.url), "utf8"), /send: sendWithSes/);
+    assert.match(readFileSync(new URL("../src/lib/campaigns/sender.ts", import.meta.url), "utf8"), /send: sendWithSes/);
   });
 });
 

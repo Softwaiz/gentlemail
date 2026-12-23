@@ -91,6 +91,28 @@ const file = await mail.attachments.download(message.attachments[0].url);
 await env.FILES.put(message.attachments[0].filename, file.body); // stream to R2
 ```
 
+## Contacts
+
+<p class="since">Since 0.3.0</p>
+
+With a key that has the **contacts** permissions on a mailbox (GentleMail 0.14.0 and later), find and keep up to date the people saved in its [contacts](/docs/guides/contacts/):
+
+```ts
+const { data } = await mail.contacts.list({ mailbox: "support@example.com", q: "ada" });
+const [known] = (await mail.contacts.list({ email: "ada@example.org" })).data; // who has this address
+
+const ada = await mail.contacts.create({
+  mailbox: "support@example.com",
+  name: "Ada Lopez",
+  emails: ["ada@example.org"],
+  company: "Acme",
+});
+await mail.contacts.update(ada.id, { phone: "+33 6 12 34 56 78", company: null }); // null empties a field
+await mail.contacts.delete(ada.id);
+```
+
+`contacts.get(id)` reads one. `list()` answers a page, with `total` and `has_more`. In an update, `emails` replaces all the addresses. Adding an address that's already in a contact of the mailbox throws a `GentleMailError` with code `address_taken`. See [Contacts](/docs/api/contacts/) for the permissions and limits.
+
 ## Lists and subscribers
 
 <p class="since">Since 0.2.0</p>

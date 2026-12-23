@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { newId, now } from "./util";
+import { now } from "./util";
+import { MFA_REQUIRED_SQL } from "@/data/settings/query";
 
 export type User = {
   id: string;
@@ -105,7 +106,7 @@ export async function getUserFromRequest(request: Request): Promise<User | null>
   if (!token) return null;
   const row = await env.DB.prepare(
     `SELECT u.id, u.email, u.name, u.role, u.language, u.can_campaign AS campaigns, u.mfa_enabled_at IS NOT NULL AS mfa,
-       EXISTS (SELECT 1 FROM settings WHERE key = 'require_mfa' AND value = '1') AS required
+       ${MFA_REQUIRED_SQL} AS required
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.id = ? AND s.expires_at > ?`,
@@ -151,23 +152,13 @@ export async function getLoginChallenge(request: Request): Promise<LoginChalleng
     .first<LoginChallenge>();
 }
 
+/** A wrong code: how many there have been so far on this pending sign-in. */
+export async function setLoginChallengeAttempts(id: string, attempts: number): Promise<void> {
+  await env.DB.prepare("UPDATE login_challenges SET attempts = ? WHERE id = ?").bind(attempts, id).run();
+}
+
 /** Ends the pending sign-in (done, or too many wrong codes). Returns Set-Cookie. */
 export async function endLoginChallenge(id: string, request: Request): Promise<string> {
   await env.DB.prepare("DELETE FROM login_challenges WHERE id = ?").bind(id).run();
   return cookieHeader("", 0, isSecure(request), CHALLENGE_COOKIE, "/login");
-}
-
-export async function createUser(input: {
-  email: string;
-  name: string;
-  password: string;
-  role: "admin" | "member";
-}): Promise<string> {
-  const id = newId();
-  await env.DB.prepare(
-    "INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  )
-    .bind(id, input.email.trim().toLowerCase(), input.name.trim(), await hashPassword(input.password), input.role, now())
-    .run();
-  return id;
 }

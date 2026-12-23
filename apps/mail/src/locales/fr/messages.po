@@ -7,12 +7,12 @@ msgstr ""
 "Language: fr\n"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/index.tsx:145
+#: src/app/pages/mailbox/index.tsx:134
 msgid "thread.bcc"
 msgstr ", cci {bcc}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/index.tsx:144
+#: src/app/pages/mailbox/index.tsx:133
 msgid "thread.cc"
 msgstr ", cc {cc}"
 
@@ -37,7 +37,7 @@ msgstr "(pas encore d'objet)"
 #: src/app/components/mail/message-list.tsx:133
 #: src/app/components/mail/panes.tsx:23
 #: src/app/pages/contacts/views.tsx:126
-#: src/app/pages/mailbox/index.tsx:79
+#: src/app/pages/mailbox/index.tsx:68
 #: src/lib/notifications.ts:174
 msgid "common.no_subject"
 msgstr "(sans objet)"
@@ -66,13 +66,13 @@ msgstr "{0, plural, one {# contact ajouté.} other {# contacts ajoutés.}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox/layout.tsx:155
+#: src/app/pages/mailbox/layout.tsx:119
 msgid "mailbox.count_unread"
 msgstr "{0, plural, one {# conversation, {unreadHere, plural, one {# non lue} other {# non lues}}} other {# conversations, {unreadHere, plural, one {# non lue} other {# non lues}}}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox/layout.tsx:156
+#: src/app/pages/mailbox/layout.tsx:120
 msgid "mailbox.count"
 msgstr "{0, plural, one {# conversation} other {# conversations}}"
 
@@ -102,7 +102,7 @@ msgstr "{0, plural, one {# boîte mail} other {# boîtes mail}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: msgs.length
-#: src/app/pages/mailbox/index.tsx:81
+#: src/app/pages/mailbox/index.tsx:70
 msgid "thread.messages"
 msgstr "{0, plural, one {# message} other {# messages}}"
 
@@ -133,13 +133,13 @@ msgstr "{0, plural, one {# en attente} other {# en attente}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox/layout.tsx:152
+#: src/app/pages/mailbox/layout.tsx:116
 msgid "mailbox.count_more_unread"
 msgstr "{0, plural, one {#+ conversation, {unreadHere, plural, one {# non lue} other {# non lues}}} other {#+ conversations, {unreadHere, plural, one {# non lue} other {# non lues}}}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: rows.length
-#: src/app/pages/mailbox/layout.tsx:153
+#: src/app/pages/mailbox/layout.tsx:117
 msgid "mailbox.count_more"
 msgstr "{0, plural, one {#+ conversation} other {#+ conversations}}"
 
@@ -151,7 +151,7 @@ msgstr "{0, plural, one {Ajouter # contact} other {Ajouter # contacts}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: offer.people.length
-#: src/app/components/contacts/save-recipients.tsx:47
+#: src/app/components/contacts/save-recipients.tsx:55
 msgid "contacts.save_some"
 msgstr "{0, plural, one {Ajouter # personne aux contacts} other {Ajouter # personnes aux contacts}}"
 
@@ -289,7 +289,7 @@ msgstr "{0} est prête. Voici le chemin jusqu’à votre première campagne."
 #. placeholder {0}: a.address
 #. placeholder {0}: bad.address
 #: src/app/actions/contacts.ts:21
-#: src/app/actions/mail.ts:159
+#: src/app/actions/mail.ts:133
 msgid "errors.bad_address"
 msgstr "{0} n'est pas une adresse valide."
 
@@ -457,7 +457,7 @@ msgid "lists.field_reserved"
 msgstr "{key} est déjà une variable de chaque abonné. Choisissez un autre nom."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:180
+#: src/app/pages/mailbox/layout.tsx:144
 msgid "mailbox.empty"
 msgstr "Aucune conversation dans « {label} »."
 
@@ -473,7 +473,7 @@ msgid "keys.included"
 msgstr "{label} : inclus par une ligne plus large"
 
 #. js-lingui-explicit-id
-#: src/app/pages/auth/index.tsx:78
+#: src/app/pages/auth/index.tsx:74
 msgid "verify.code_wrong"
 msgstr "{left, plural, one {Ce code ne fonctionne pas. Encore # essai.} other {Ce code ne fonctionne pas. Encore # essais.}}"
 
@@ -534,7 +534,7 @@ msgid "contacts.import_no_room"
 msgstr "{noRoom, plural, one {# personne a plus d'adresses que son contact ne peut en contenir ({CONTACT_EMAILS_MAX}). Celles en trop sont laissées de côté.} other {# personnes ont plus d'adresses que leur contact ne peut en contenir ({CONTACT_EMAILS_MAX}). Celles en trop sont laissées de côté.}}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/index.tsx:82
+#: src/app/pages/mailbox/index.tsx:71
 msgid "thread.people"
 msgstr "{people, plural, one {# personne} other {# personnes}}"
 
@@ -606,7 +606,7 @@ msgid "access.deleted_mailbox"
 msgstr "une boîte mail supprimée"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:168
+#: src/app/actions/mail.ts:142
 msgid "drafts.file_missing"
 msgstr "Un fichier de ce brouillon est illisible. Retirez-le et ajoutez-le à nouveau."
 
@@ -621,8 +621,8 @@ msgid "campaigns.reply_to_hint"
 msgstr "Une boîte que vous pouvez ouvrir. Les réponses y arrivent, marquées avec cette campagne."
 
 #. js-lingui-explicit-id
-#: src/app/actions/drafts.ts:167
-#: src/app/actions/mail.ts:35
+#: src/app/actions/drafts.ts:165
+#: src/app/actions/mail.ts:37
 msgid "errors.max_files"
 msgstr "Un message peut contenir au plus 32 fichiers, images comprises."
 
@@ -751,7 +751,7 @@ msgid "editor.add"
 msgstr "Ajouter"
 
 #. js-lingui-explicit-id
-#: src/app/components/contacts/save-recipients.tsx:46
+#: src/app/components/contacts/save-recipients.tsx:43
 msgid "contacts.save_one"
 msgstr "Ajouter {name} aux contacts"
 
@@ -777,8 +777,8 @@ msgid "admin.no_mailboxes_need_domain"
 msgstr "Ajoutez d'abord un domaine actif dans l'onglet Domaines, puis créez ses boîtes mail ici."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:36
-#: src/app/actions/mail.ts:157
+#: src/app/actions/mail.ts:38
+#: src/app/actions/mail.ts:131
 msgid "errors.no_recipient"
 msgstr "Ajoutez au moins un destinataire."
 
@@ -787,7 +787,7 @@ msgstr "Ajoutez au moins un destinataire."
 #: src/app/components/contacts/add.tsx:107
 #: src/app/components/contacts/add.tsx:131
 #: src/app/components/contacts/book.tsx:461
-#: src/app/components/contacts/save-recipients.tsx:71
+#: src/app/components/contacts/save-recipients.tsx:80
 #: src/app/components/mail/message-card.tsx:134
 msgid "contacts.add"
 msgstr "Ajouter aux contacts"
@@ -878,6 +878,11 @@ msgstr "Ajoutez-les là où se trouve le DNS de votre domaine. Dans Cloudflare, 
 #: src/app/components/contacts/add.tsx:272
 msgid "contacts.to_existing"
 msgstr "Ajouter à un contact existant"
+
+#. js-lingui-explicit-id
+#: src/app/components/contacts/save-recipients.tsx:50
+msgid "contacts.save_to"
+msgstr "Ajouter aux contacts"
 
 #. js-lingui-explicit-id
 #: src/app/pages/campaigns/settings/views.tsx:249
@@ -1308,17 +1313,17 @@ msgid "action.archive"
 msgstr "Archiver"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:70
+#: src/app/pages/mailbox/layout.tsx:34
 msgid "mailbox.empty_archive_hint"
 msgstr "Archivez une conversation pour la retirer de la boîte de réception sans la supprimer."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:47
+#: src/app/actions/mail.ts:49
 msgid "done.archive"
 msgstr "Archivé."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:171
+#: src/worker.tsx:175
 msgid "nomailbox.body"
 msgstr "Demandez à un administrateur de vous donner accès à une boîte mail, puis reconnectez-vous."
 
@@ -1349,8 +1354,8 @@ msgid "drafts.files"
 msgstr "Fichiers joints"
 
 #. js-lingui-explicit-id
-#: src/app/actions/drafts.ts:165
-#: src/app/actions/mail.ts:177
+#: src/app/actions/drafts.ts:163
+#: src/app/actions/mail.ts:151
 #: src/app/components/compose/form.tsx:383
 msgid "errors.attachments_limit"
 msgstr "Les pièces jointes sont limitées à 25 Mo au total."
@@ -2144,7 +2149,7 @@ msgid "mail.list"
 msgstr "Conversations"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:74
+#: src/app/pages/mailbox/layout.tsx:38
 msgid "mailbox.empty_trash_hint"
 msgstr "Les conversations que vous supprimez passent d’abord par ici : vous pouvez encore les récupérer."
 
@@ -2408,7 +2413,7 @@ msgid "campaigns.delete_menu"
 msgstr "Supprimer…"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:51
+#: src/app/actions/mail.ts:53
 msgid "done.delete"
 msgstr "Supprimé définitivement."
 
@@ -2589,7 +2594,7 @@ msgid "contacts.import_finished"
 msgstr "C'est fait. Ils sont dans vos contacts."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/index.tsx:220
+#: src/app/pages/mailbox/index.tsx:209
 msgid "thread.download"
 msgstr "Télécharger"
 
@@ -2688,7 +2693,7 @@ msgstr "Modifier le lien"
 
 #. js-lingui-explicit-id
 #: src/app/components/mail/panes.tsx:21
-#: src/app/pages/mailbox/index.tsx:77
+#: src/app/pages/mailbox/index.tsx:66
 msgid "mail.email"
 msgstr "E-mail"
 
@@ -3451,7 +3456,7 @@ msgstr "dans les campagnes, seulement pour les personnes qui peuvent ouvrir cett
 
 #. js-lingui-explicit-id
 #. placeholder {0}: spamReason(m.spam_reason)
-#: src/app/pages/mailbox/index.tsx:174
+#: src/app/pages/mailbox/index.tsx:163
 msgid "thread.in_spam"
 msgstr "Dans les spams : {0}"
 
@@ -3503,7 +3508,7 @@ msgid "developers.sdk_intro"
 msgstr "Installez <0>gentlemail</0> depuis npm : typé, sans dépendances, fonctionne sur Workers, Node 20+, Deno et Bun. Il vérifie aussi pour vous la signature des webhooks."
 
 #. js-lingui-explicit-id
-#: src/app/pages/auth/index.tsx:119
+#: src/app/pages/auth/index.tsx:115
 msgid "setup.token_wrong"
 msgstr "Jeton de configuration invalide."
 
@@ -3882,7 +3887,7 @@ msgstr "En local, mettez <0>SETUP_TOKEN=…</0> dans <1>.dev.vars</1>."
 #. js-lingui-explicit-id
 #: src/app/components/shell/user-menu.tsx:123
 #: src/app/pages/security.tsx:97
-#: src/worker.tsx:174
+#: src/worker.tsx:178
 msgid "menu.logout"
 msgstr "Se déconnecter"
 
@@ -4027,12 +4032,12 @@ msgid "action.mark_unread"
 msgstr "Marquer comme non lu"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:49
+#: src/app/actions/mail.ts:51
 msgid "done.spam"
 msgstr "Signalé comme spam. Le courrier de cet expéditeur ira désormais dans les spams."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:33
+#: src/app/actions/mail.ts:35
 msgid "errors.max_recipients"
 msgstr "50 destinataires au maximum par e-mail."
 
@@ -4099,17 +4104,17 @@ msgid "errors.message_title"
 msgstr "Message introuvable"
 
 #. js-lingui-explicit-id
-#: src/lib/webhooks.ts:10
+#: src/lib/webhooks.ts:11
 msgid "webhooks.event_received"
 msgstr "Message reçu"
 
 #. js-lingui-explicit-id
-#: src/lib/webhooks.ts:11
+#: src/lib/webhooks.ts:12
 msgid "webhooks.event_sent"
 msgstr "Message envoyé"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:233
+#: src/app/actions/mail.ts:207
 #: src/app/components/compose/dock.tsx:418
 msgid "done.sent"
 msgstr "Message envoyé."
@@ -4179,12 +4184,12 @@ msgid "action.to_inbox"
 msgstr "Déplacer vers la boîte de réception"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:50
+#: src/app/actions/mail.ts:52
 msgid "done.inbox"
 msgstr "Déplacé vers la boîte de réception."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:48
+#: src/app/actions/mail.ts:50
 msgid "done.trash"
 msgstr "Placé dans la corbeille."
 
@@ -4199,7 +4204,7 @@ msgid "action.mute"
 msgstr "Sourdine"
 
 #. js-lingui-explicit-id
-#: src/app/actions/notifications.ts:183
+#: src/app/actions/notifications.ts:182
 msgid "notify.muted"
 msgstr "Sourdine activée. Vous ne serez plus notifié pour cette conversation."
 
@@ -4333,7 +4338,7 @@ msgid "lists.new"
 msgstr "Nouvelle liste"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:66
+#: src/app/pages/mailbox/layout.tsx:30
 msgid "mailbox.empty_inbox_hint"
 msgstr "Le nouveau courrier adressé à {address} apparaît ici."
 
@@ -4410,7 +4415,7 @@ msgid "developers.new_webhook"
 msgstr "Nouveau webhook"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:191
+#: src/app/pages/mailbox/layout.tsx:155
 msgid "mailbox.newer"
 msgstr "Plus récents"
 
@@ -4558,7 +4563,7 @@ msgid "switcher.none"
 msgstr "Aucune boîte mail ne correspond."
 
 #. js-lingui-explicit-id
-#: src/worker.tsx:170
+#: src/worker.tsx:174
 msgid "nomailbox.title"
 msgstr "Pas encore de boîte mail"
 
@@ -4638,8 +4643,8 @@ msgid "developers.no_webhooks_title"
 msgstr "Aucun webhook pour l'instant."
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/index.tsx:143
-#: src/app/pages/mailbox/layout.tsx:111
+#: src/app/pages/mailbox/index.tsx:132
+#: src/app/pages/mailbox/layout.tsx:75
 msgid "list.nobody"
 msgstr "personne"
 
@@ -4752,12 +4757,12 @@ msgid "drafts.not_saved"
 msgstr "Non enregistré, nouvel essai en cours"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:42
+#: src/app/actions/mail.ts:44
 msgid "errors.message_rejected"
 msgstr "Non envoyé : Amazon SES a refusé ce message. La raison habituelle est une adresse ou un type de pièce jointe qu'il n'accepte pas."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:40
+#: src/app/actions/mail.ts:42
 msgid "errors.recipient_blocked"
 msgstr "Non envoyé : le courrier vers {blocked} a déjà été rejeté, ou cette personne n'en veut pas. Un administrateur peut retirer une adresse de la liste à ne pas contacter."
 
@@ -4784,7 +4789,7 @@ msgid "action.not_spam"
 msgstr "Pas du spam"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:121
+#: src/app/actions/mail.ts:100
 msgid "done.not_spam"
 msgstr "Pas du spam. Le courrier de cet expéditeur reste dans la boîte de réception."
 
@@ -4827,7 +4832,7 @@ msgstr "Rien d'autre n'envoie depuis {domain} : le domaine est aussi retiré de 
 
 #. js-lingui-explicit-id
 #: src/app/components/contacts/book.tsx:131
-#: src/app/pages/mailbox/layout.tsx:180
+#: src/app/pages/mailbox/layout.tsx:144
 msgid "mailbox.nothing_found"
 msgstr "Aucun résultat"
 
@@ -4988,7 +4993,7 @@ msgid "domains.state_ok"
 msgstr "OK"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:196
+#: src/app/pages/mailbox/layout.tsx:160
 msgid "mailbox.older"
 msgstr "Plus anciens"
 
@@ -5181,7 +5186,7 @@ msgid "admin.made_open"
 msgstr "Ouvrir la boîte"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/index.tsx:185
+#: src/app/pages/mailbox/index.tsx:174
 msgid "thread.open_with_images"
 msgstr "Ouvrir avec les images"
 
@@ -5307,7 +5312,7 @@ msgid "setup.password"
 msgstr "Mot de passe (10 caractères ou plus)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/auth/index.tsx:124
+#: src/app/pages/auth/index.tsx:120
 msgid "setup.password_short"
 msgstr "Mot de passe trop court : utilisez 10 caractères ou plus."
 
@@ -5657,7 +5662,7 @@ msgid "ses.region"
 msgstr "Région"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/index.tsx:183
+#: src/app/pages/mailbox/index.tsx:172
 msgid "thread.images_blocked"
 msgstr "Les images distantes sont bloquées pour protéger votre vie privée."
 
@@ -5872,13 +5877,13 @@ msgid "thread.reply_all"
 msgstr "Répondre à tous"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:231
+#: src/app/actions/mail.ts:205
 msgid "done.reply_sent"
 msgstr "Réponse envoyée."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: campaign.campaign
-#: src/app/pages/mailbox/index.tsx:169
+#: src/app/pages/mailbox/index.tsx:158
 msgid "thread.campaign_reply"
 msgstr "Réponse à {0}"
 
@@ -5891,7 +5896,7 @@ msgstr "Réponse à {0}"
 #. js-lingui-explicit-id
 #. placeholder {0}: campaign.campaign
 #. placeholder {1}: campaign.subscriber
-#: src/app/pages/mailbox/index.tsx:168
+#: src/app/pages/mailbox/index.tsx:157
 msgid "thread.campaign_reply_from"
 msgstr "Réponse à {0} de {1}"
 
@@ -5931,7 +5936,7 @@ msgstr "Résultat"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: mailbox.address
-#: src/app/pages/mailbox/layout.tsx:147
+#: src/app/pages/mailbox/layout.tsx:111
 msgid "mailbox.search_results"
 msgstr "Résultats pour « {q} » dans {0}"
 
@@ -6204,7 +6209,7 @@ msgid "developers.sdk_guide"
 msgstr "Guide du SDK"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:144
+#: src/app/pages/mailbox/layout.tsx:108
 msgid "mailbox.search_title"
 msgstr "Recherche"
 
@@ -6230,7 +6235,7 @@ msgid "contacts.search"
 msgstr "Rechercher un contact"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:161
+#: src/app/pages/mailbox/layout.tsx:125
 msgid "mailbox.search_label"
 msgstr "Rechercher dans le courrier"
 
@@ -6240,7 +6245,7 @@ msgid "lists.search"
 msgstr "Chercher des abonnés"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:161
+#: src/app/pages/mailbox/layout.tsx:125
 msgid "mailbox.search_placeholder"
 msgstr "Rechercher dans cette boîte mail"
 
@@ -6297,7 +6302,7 @@ msgid "list.select_all"
 msgstr "Tout sélectionner"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:68
+#: src/app/actions/mail.ts:70
 msgid "errors.select_one"
 msgstr "Sélectionnez au moins une conversation."
 
@@ -6437,7 +6442,7 @@ msgid "admin.sender_name"
 msgstr "Nom de l'expéditeur"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:257
+#: src/app/actions/mail.ts:231
 msgid "done.sender_removed"
 msgstr "Expéditeur retiré de la liste."
 
@@ -6474,13 +6479,13 @@ msgid "campaigns.sending"
 msgstr "Envoi"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:224
+#: src/app/actions/mail.ts:198
 msgid "errors.send_failed"
 msgstr "L'envoi a échoué. Réessayez dans un instant."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: off[1]
-#: src/app/actions/mail.ts:38
+#: src/app/actions/mail.ts:40
 msgid "errors.sending_disabled"
 msgstr "L'envoi depuis {0} est désactivé."
 
@@ -6688,7 +6693,7 @@ msgid "shell.campaign_settings"
 msgstr "Réglages"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:247
+#: src/app/actions/mail.ts:221
 msgid "done.settings_saved"
 msgstr "Réglages enregistrés."
 
@@ -6872,17 +6877,17 @@ msgid "admin.someone_else_already_signs"
 msgstr "Quelqu'un d'autre se connecte déjà avec cet e-mail."
 
 #. js-lingui-explicit-id
-#: src/lib/webhooks.ts:12
+#: src/lib/webhooks.ts:13
 msgid "webhooks.event_subscribed"
 msgstr "Quelqu'un s'est abonné à une liste"
 
 #. js-lingui-explicit-id
-#: src/lib/webhooks.ts:13
+#: src/lib/webhooks.ts:14
 msgid "webhooks.event_unsubscribed"
 msgstr "Quelqu'un a quitté une liste"
 
 #. js-lingui-explicit-id
-#: src/lib/webhooks.ts:14
+#: src/lib/webhooks.ts:15
 msgid "webhooks.event_campaign_replied"
 msgstr "Quelqu'un a répondu à une campagne"
 
@@ -6922,7 +6927,7 @@ msgid "action.spam"
 msgstr "Spam"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:169
+#: src/app/pages/mailbox/layout.tsx:133
 msgid "mailbox.spam_note"
 msgstr "Les spams sont supprimés automatiquement au bout de {SPAM_RETENTION_DAYS} jours. Marquer une conversation « Pas du spam » garde désormais cet expéditeur dans votre boîte de réception."
 
@@ -7117,7 +7122,7 @@ msgid "editor.superscript"
 msgstr "Exposant"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:72
+#: src/app/pages/mailbox/layout.tsx:36
 msgid "mailbox.empty_spam_hint"
 msgstr "Les messages suspects arrivent ici plutôt que dans votre boîte de réception."
 
@@ -7177,7 +7182,7 @@ msgid "mfa.mismatch"
 msgstr "Ce code ne correspond pas. Utilisez le code le plus récent de votre application."
 
 #. js-lingui-explicit-id
-#: src/app/actions/notifications.ts:179
+#: src/app/actions/notifications.ts:178
 msgid "errors.thread_missing"
 msgstr "Cette conversation n'existe plus."
 
@@ -7266,7 +7271,7 @@ msgid "campaigns.header_image_alt"
 msgstr "L'image d'en-tête de la campagne"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:41
+#: src/app/actions/mail.ts:43
 msgid "errors.send_uncertain"
 msgstr "La connexion à Amazon SES a été coupée : ce message est peut-être parti. Vérifiez auprès d'un destinataire avant de le renvoyer."
 
@@ -7415,7 +7420,7 @@ msgid "errors.logo_link"
 msgstr "Le lien du logo doit être une adresse web, comme https://example.com."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:32
+#: src/app/actions/mail.ts:34
 msgid "errors.message_limit"
 msgstr "Le message et ses pièces jointes dépassent la limite de 25 Mo."
 
@@ -7857,7 +7862,7 @@ msgid "contacts.merge_nobody"
 msgstr "Cette boîte n'a pas d'autre contact."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:152
+#: src/app/actions/mail.ts:126
 msgid "errors.mailbox_off"
 msgstr "Cette boîte mail est désactivée, elle ne peut donc pas envoyer."
 
@@ -7887,8 +7892,8 @@ msgid "drafts.too_long"
 msgstr "Ce message est trop long pour être enregistré."
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:185
-#: src/app/actions/mail.ts:189
+#: src/app/actions/mail.ts:159
+#: src/app/actions/mail.ts:163
 msgid "errors.too_long"
 msgstr "Ce message est trop long pour être envoyé."
 
@@ -8004,13 +8009,13 @@ msgstr "À"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: names(m.to_json) || t({ id: "list.nobody", message: "nobody" })
-#: src/app/pages/mailbox/index.tsx:143
+#: src/app/pages/mailbox/index.tsx:132
 msgid "thread.to"
 msgstr "à {0}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: parseAddrs(m.to_json).map((a) => a.name || a.address).join(", ") || t({ id: "list.nobody", message: "nobody" })
-#: src/app/pages/mailbox/layout.tsx:111
+#: src/app/pages/mailbox/layout.tsx:75
 msgid "list.to"
 msgstr "À {0}"
 
@@ -8069,7 +8074,7 @@ msgid "settings.trusted"
 msgstr "Expéditeurs approuvés"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:181
+#: src/app/pages/mailbox/layout.tsx:145
 msgid "mailbox.nothing_found_hint"
 msgstr "Essayez un nom, une adresse ou un mot de l'objet."
 
@@ -8224,7 +8229,7 @@ msgid "domains.state_error"
 msgstr "Inconnu"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:119
+#: src/app/actions/mail.ts:98
 msgid "errors.unknown_action"
 msgstr "Action inconnue."
 
@@ -8239,7 +8244,7 @@ msgid "action.unmute"
 msgstr "Retirer la sourdine"
 
 #. js-lingui-explicit-id
-#: src/app/actions/notifications.ts:184
+#: src/app/actions/notifications.ts:183
 msgid "notify.unmuted"
 msgstr "Sourdine retirée. Vous serez de nouveau notifié pour cette conversation."
 
@@ -8553,7 +8558,7 @@ msgid "contacts.import_summary"
 msgstr "Ce que fait l'import"
 
 #. js-lingui-explicit-id
-#: src/app/pages/mailbox/layout.tsx:68
+#: src/app/pages/mailbox/layout.tsx:32
 msgid "mailbox.empty_sent_hint"
 msgstr "Ce que vous envoyez depuis {address} apparaît ici."
 
@@ -8654,7 +8659,7 @@ msgid "first.step_campaign"
 msgstr "Écrire une campagne et la leur envoyer"
 
 #. js-lingui-explicit-id
-#: src/app/actions/mail.ts:205
+#: src/app/actions/mail.ts:179
 msgid "errors.empty_message"
 msgstr "Écrivez d'abord un message ou joignez un fichier."
 
@@ -8690,7 +8695,7 @@ msgid "editor.placeholder"
 msgstr "Écrivez votre message…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/auth/index.tsx:44
+#: src/app/pages/auth/index.tsx:40
 msgid "signin.wrong_credentials"
 msgstr "E-mail ou mot de passe incorrect."
 
@@ -8745,11 +8750,11 @@ msgstr "Vous avez créé votre première liste !"
 #: src/app/actions/contacts.ts:83
 #: src/app/actions/contacts.ts:154
 #: src/app/actions/drafts.ts:44
-#: src/app/actions/mail.ts:66
-#: src/app/actions/mail.ts:136
-#: src/app/actions/mail.ts:151
-#: src/app/actions/mail.ts:241
-#: src/app/actions/mail.ts:255
+#: src/app/actions/mail.ts:68
+#: src/app/actions/mail.ts:115
+#: src/app/actions/mail.ts:125
+#: src/app/actions/mail.ts:215
+#: src/app/actions/mail.ts:229
 #: src/app/actions/notifications.ts:156
 #: src/app/actions/notifications.ts:176
 msgid "errors.no_mailbox_access"

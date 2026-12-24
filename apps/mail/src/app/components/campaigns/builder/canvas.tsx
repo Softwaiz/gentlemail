@@ -2,8 +2,11 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { t } from "@lingui/core/macro";
+import { GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Drop } from "./model";
 import type { Device } from "./shell";
 
 /*
@@ -11,14 +14,15 @@ import type { Device } from "./shell";
  * (data-block on each row and block), in a frame as wide as the device chosen. Over it, our own layer: the outline of
  * what's under the pointer, the selected block's outline, name and menu, and where a dragged block would land.
  * The width springs from one device to the other; the height follows the email, so the column scrolls, not the frame.
+ *
+ * A block in the email moves by dragging it (with a mouse), or by its name chip once selected (any pointer, touch
+ * included): it fades where it was, its name follows the pointer, and a line shows where it would land, between blocks
+ * of the email or of a column. Dropping it where it already is shows no line. Escape puts it back.
  */
 
 const WIDTH: Record<Device, number> = { computer: 720, phone: 375 };
 
 type Box = { top: number; left: number; width: number; height: number };
-
-/** Where a dragged block would go: at an index of the email, or into an empty column of a row. */
-export type Drop = { at: number } | { row: string; slot: string };
 
 const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
@@ -35,6 +39,31 @@ function cursor(d: Document) {
 /** Rows and blocks straight in the email (not inside a column), in order. */
 const topLevel = (doc: Document) => [...doc.querySelectorAll("[data-block]")].filter((el) => !el.parentElement?.closest("[data-block]"));
 
+/** How far the pointer goes before a press on a block becomes a drag (a shorter one is a click). */
+const SLOP = 5;
+
+/**
+ * The gap nearest to `y` among `els`, drawn as a line as wide as them. Null where the block being moved already is:
+ * just before or just after itself.
+ */
+function gap(els: Element[], y: number, moving: string | undefined, make: (at: number) => Drop, area: Box): { drop: Drop; box: Box } | null {
+  const boxes = els.map(boxOf);
+  let at = boxes.findIndex((b) => y < b.top + b.height / 2);
+  if (at < 0) at = boxes.length;
+  const from = moving ? els.findIndex((el) => el.getAttribute("data-block") === moving) : -1;
+  if (from >= 0 && (at === from || at === from + 1)) return null;
+  const last = boxes[boxes.length - 1];
+  const edge = at < boxes.length ? boxes[at].top : last ? last.top + last.height : area.top;
+  const ref = boxes[0] ?? area;
+  return { drop: make(at), box: { top: edge - 1, left: ref.left, width: ref.width, height: 2 } };
+}
+
+/** The nearest ancestor that scrolls up and down: the builder's middle column. */
+function scrollerOf(el: Element | null): HTMLElement | null {
+  for (let p = el?.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
+  return null;
+}
+
 export function Canvas({
   html,
   device,
@@ -44,6 +73,8 @@ export function Canvas({
   menu,
   dragging,
   onDrop,
+  onMove,
+  canGoInColumn,
 }: {
   html: string;
   device: Device;
@@ -56,6 +87,10 @@ export function Canvas({
   /** A block being dragged from the Blocks panel, and whether it can go into a column (a row can't). */
   dragging: { intoColumns: boolean } | null;
   onDrop: (drop: Drop) => void;
+  /** A block already in the email dropped somewhere else in it. */
+  onMove: (id: string, drop: Drop) => void;
+  /** Whether a block can go into a column (a row can't). */
+  canGoInColumn: (id: string) => boolean;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const reduced = useReducedMotion();
@@ -65,6 +100,10 @@ export function Canvas({
   const [line, setLine] = useState<{ drop: Drop; box: Box } | null>(null);
   const select = useRef(onSelect);
   select.current = onSelect;
+  // A block of the email being moved, and where the pointer is (in the builder's window).
+  const [moving, setMoving] = useState<{ id: string; x: number; y: number } | null>(null);
+  const live = useRef({ selected, moving, onMove, canGoInColumn, line });
+  live.current = { selected, moving, onMove, canGoInColumn, line };
 
   const doc = () => frame.current?.contentDocument ?? null;
   const find = useCallback((id: string) => doc()?.querySelector(`[data-block="${CSS.escape(id)}"]`) ?? null, []);
@@ -89,6 +128,8 @@ export function Canvas({
       cursor(d);
       d.addEventListener("click", (e) => {
         e.preventDefault();
+        // The click that ends a drag doesn't select what's under it: the moved block stays selected.
+        if (justMoved.current) return void (justMoved.current = false);
         const hit = (e.target as Element).closest?.("[data-block]");
         select.current(hit ? hit.getAttribute("data-block") : null);
       });
@@ -97,6 +138,33 @@ export function Canvas({
         setHover((h) => (hit ? (h?.id === hit.getAttribute("data-block") ? h : { id: hit.getAttribute("data-block")!, box: boxOf(hit) }) : null));
       });
       d.addEventListener("mouseleave", () => setHover(null));
+      // The browser's own drag (an image, a link) would take the pointer away from ours.
+      d.addEventListener("dragstart", (e) => e.preventDefault());
+      // Pressing a block and moving past SLOP drags it. Inside the selected block (a row), the selected one moves.
+      d.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || e.pointerType === "touch") return;
+        const hit = (e.target as Element).closest?.("[data-block]");
+        if (!hit) return;
+        const sel = live.current.selected;
+        const id = sel && hit.closest(`[data-block="${CSS.escape(sel)}"]`) ? sel : hit.getAttribute("data-block")!;
+        press.current = { id, x: e.clientX, y: e.clientY };
+      });
+      d.addEventListener("pointermove", (e) => {
+        const p = press.current;
+        if (!p) return;
+        const at = toWindow(e.clientX, e.clientY);
+        if (!live.current.moving) {
+          if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < SLOP) return;
+          startRef.current(p.id, at.x, at.y);
+        } else followRef.current(at.x, at.y);
+      });
+      d.addEventListener("pointerup", () => {
+        press.current = null;
+        if (live.current.moving) {
+          justMoved.current = true;
+          endRef.current(true);
+        }
+      });
       // Shortcuts work with the email focused too: its keys go to the builder's window.
       d.addEventListener("keydown", (e) => {
         window.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey }));
@@ -154,34 +222,156 @@ export function Canvas({
     if (selected) find(selected)?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
   }, [selected, find, reduced]);
 
-  // Dragging over the email: an empty column under the pointer takes the block; otherwise the gap nearest to it.
-  const dragOver = (e: React.DragEvent) => {
+  // Where a block would land with the pointer at (x, y) in the email: the email's placeholder when it's empty; in a
+  // column (filled or not) when the block can go there; otherwise the gap between the email's rows and blocks.
+  const target = (x: number, y: number, intoColumns: boolean, moving?: string): { drop: Drop; box: Box } | null => {
     const d = doc();
-    if (!d || !dragging) return;
+    if (!d) return null;
+    const el = d.elementFromPoint(x, y);
+    const email = el?.closest('[data-column="email"]');
+    if (email) return { drop: { at: 0 }, box: boxOf(email) };
+    const slot = intoColumns ? el?.closest("[data-slot]") : null;
+    if (slot) {
+      const row = slot.closest("[data-block]")!.getAttribute("data-block")!;
+      const name = slot.getAttribute("data-slot")!;
+      const empty = slot.querySelector(":scope > [data-column]");
+      if (empty) return { drop: { row, slot: name, at: 0 }, box: boxOf(empty) };
+      const blocks = [...slot.children].filter((c) => c.hasAttribute("data-block"));
+      return gap(blocks, y, moving, (at) => ({ row, slot: name, at }), boxOf(slot));
+    }
+    const all = topLevel(d);
+    return gap(all, y, moving, (at) => ({ at }), { top: 0, left: 0, width: frame.current!.clientWidth, height: 0 });
+  };
+
+  // From a point in the frame to one in the builder's window, and back.
+  const toWindow = (x: number, y: number) => {
+    const r = frame.current!.getBoundingClientRect();
+    return { x: x + r.left, y: y + r.top };
+  };
+  const toFrame = (x: number, y: number) => {
+    const r = frame.current!.getBoundingClientRect();
+    return { x: x - r.left, y: y - r.top };
+  };
+
+  // A block from the Blocks panel over the email.
+  const dragOver = (e: React.DragEvent) => {
+    if (!doc() || !dragging) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
-    const r = frame.current!.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
-    const column = d.elementFromPoint(x, y)?.closest("[data-column]");
-    if (column && column.getAttribute("data-column") === "email") return setLine({ drop: { at: 0 }, box: boxOf(column) });
-    if (column && dragging.intoColumns) {
-      const row = column.closest("[data-block]")!.getAttribute("data-block")!;
-      return setLine({ drop: { row, slot: column.getAttribute("data-column")! }, box: boxOf(column) });
-    }
-    const items = topLevel(d).map(boxOf);
-    let at = items.findIndex((b) => y < b.top + b.height / 2);
-    if (at < 0) at = items.length;
-    const edge = at < items.length ? items[at].top : items.length ? items[items.length - 1].top + items[items.length - 1].height : 0;
-    const left = items[0]?.left ?? 0;
-    setLine({ drop: { at }, box: { top: edge - 1, left, width: items[0]?.width ?? r.width, height: 2 } });
+    const p = toFrame(e.clientX, e.clientY);
+    setLine(target(p.x, p.y, dragging.intoColumns));
   };
+
+  // A block of the email being moved.
+  const press = useRef<{ id: string; x: number; y: number } | null>(null);
+  const justMoved = useRef(false);
+  const faded = useRef<HTMLElement | null>(null);
+  const follow = (x: number, y: number) => {
+    const m = live.current.moving;
+    if (!m) return;
+    setMoving({ ...m, x, y });
+    const p = toFrame(x, y);
+    setLine(target(p.x, p.y, live.current.canGoInColumn(m.id), m.id));
+  };
+  const start = (id: string, x: number, y: number) => {
+    const el = find(id) as HTMLElement | null;
+    if (el) {
+      el.style.transition = "opacity .15s";
+      el.style.opacity = "0.35";
+      faded.current = el;
+    }
+    doc()?.getSelection()?.removeAllRanges();
+    live.current.moving = { id, x, y };
+    setMoving({ id, x, y });
+    setHover(null);
+    follow(x, y);
+  };
+  const end = (dropIt: boolean) => {
+    const m = live.current.moving;
+    const l = live.current.line;
+    press.current = null;
+    live.current.moving = null;
+    if (faded.current) faded.current.style.opacity = "";
+    faded.current = null;
+    setMoving(null);
+    setLine(null);
+    if (m && dropIt && l) live.current.onMove(m.id, l.drop);
+  };
+  const startRef = useRef(start);
+  startRef.current = start;
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  const endRef = useRef(end);
+  endRef.current = end;
+
+  // While moving: Escape puts the block back (before the builder's Escape, which would unselect it), and the column
+  // scrolls when the pointer nears its top or bottom.
+  const isMoving = moving !== null;
+  useEffect(() => {
+    if (!isMoving) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      endRef.current(false);
+    };
+    window.addEventListener("keydown", key, true);
+    // Past the frame's edge, the builder's window has the pointer.
+    const over = (e: PointerEvent) => followRef.current(e.clientX, e.clientY);
+    const up = () => endRef.current(true);
+    window.addEventListener("pointermove", over);
+    window.addEventListener("pointerup", up);
+    const scroller = scrollerOf(frame.current);
+    let raf = 0;
+    const tick = () => {
+      const m = live.current.moving;
+      if (m && scroller) {
+        const r = scroller.getBoundingClientRect();
+        const edge = 56;
+        const speed = m.y < r.top + edge ? -(r.top + edge - m.y) : m.y > r.bottom - edge ? m.y - (r.bottom - edge) : 0;
+        if (speed) {
+          scroller.scrollTop += Math.max(-24, Math.min(24, speed / 2));
+          followRef.current(m.x, m.y);
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointermove", over);
+      window.removeEventListener("pointerup", up);
+      cancelAnimationFrame(raf);
+    };
+  }, [isMoving]);
+
+  // The selected block's name chip is its handle: any pointer, touch included, can drag it from there.
+  const grip = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0 || !selected) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      press.current = { id: selected, x: e.clientX, y: e.clientY };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const p = press.current;
+      if (!p) return;
+      if (!live.current.moving) {
+        if (Math.hypot(e.clientX - p.x, e.clientY - p.y) >= SLOP) start(p.id, e.clientX, e.clientY);
+      } else follow(e.clientX, e.clientY);
+    },
+    onPointerUp: () => {
+      press.current = null;
+      if (live.current.moving) end(true);
+    },
+    onPointerCancel: () => end(false),
+  };
+
   useEffect(() => {
     if (!dragging) setLine(null);
   }, [dragging]);
 
   const spring = { type: "spring", duration: 0.3, bounce: 0.1 } as const;
-  const showHover = hover && hover.id !== selected && !dragging;
+  const showHover = hover && hover.id !== selected && !dragging && !moving;
 
   return (
     <div className="flex min-h-full justify-center px-4 py-8 md:px-10">
@@ -218,7 +408,7 @@ export function Canvas({
           )}
 
           <AnimatePresence>
-            {picked && selected && !dragging && (
+            {picked && selected && !dragging && !moving && (
               <motion.div
                 key="picked"
                 initial={{ opacity: 0, ...picked }}
@@ -227,7 +417,14 @@ export function Canvas({
                 transition={{ ...spring, opacity: { duration: 0.15 } }}
                 className="absolute rounded-[3px] outline-2 outline-violet"
               >
-                <span className="absolute -top-6 left-0 rounded-[5px] bg-violet px-2 text-xs leading-6 font-medium whitespace-nowrap text-white">{nameOf(selected)}</span>
+                <span
+                  {...grip}
+                  title={t({ id: "builder.drag_to_move", message: "Drag to move" })}
+                  className="pointer-events-auto absolute -top-6 left-0 flex cursor-grab touch-none items-center gap-0.5 rounded-[5px] bg-violet pr-2 pl-1 text-xs leading-6 font-medium whitespace-nowrap text-white select-none active:cursor-grabbing"
+                >
+                  <GripVertical className="size-3.5 opacity-80" aria-hidden />
+                  {nameOf(selected)}
+                </span>
                 {/* Above the block, at its right; under it when there's no room above. */}
                 <div className={cn("pointer-events-auto absolute right-0", picked.top < 48 ? "top-[calc(100%+8px)]" : "-top-11")}>{menu}</div>
               </motion.div>
@@ -248,6 +445,24 @@ export function Canvas({
           </AnimatePresence>
         </div>
       </motion.div>
+
+      {/* The moved block's name follows the pointer. */}
+      {typeof document !== "undefined" && createPortal(<AnimatePresence>
+        {moving && (
+          <motion.div
+            key="moving"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.1 } }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            style={{ left: moving.x + 14, top: moving.y + 10 }}
+            className="pointer-events-none fixed z-50 flex items-center gap-1 rounded-[6px] bg-violet py-0.5 pr-2.5 pl-1.5 text-xs leading-5 font-medium text-white shadow-[0_6px_20px_-4px_#8155f680]"
+          >
+            <GripVertical className="size-3.5 opacity-80" aria-hidden />
+            {nameOf(moving.id)}
+          </motion.div>
+        )}
+      </AnimatePresence>, document.body)}
     </div>
   );
 }

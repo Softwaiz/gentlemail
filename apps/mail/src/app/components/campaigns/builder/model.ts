@@ -205,12 +205,49 @@ export function coloursOf(doc: EmailDocument): string[] {
   return [...out];
 }
 
-/** A new item at an index of the email, or a new block at the end of a row's column. */
-export function insert(content: Item[], where: number | { row: string; slot: string }, item: Item): Item[] {
-  if (typeof where === "number") return [...content.slice(0, where), item, ...content.slice(where)];
-  return content.map((it) =>
-    it.type === "Row" && it.props.id === where.row && (SLOT_NAMES as readonly string[]).includes(where.slot) && item.type !== "Row"
-      ? { ...it, props: { ...it.props, [where.slot]: [...it.props[where.slot as (typeof SLOT_NAMES)[number]], item] } }
-      : it,
-  );
+/** Where a block goes: at an index of the email, or at an index of a row's column (its end when `at` is left out). */
+export type Drop = { at: number } | { row: string; slot: string; at?: number };
+
+/** A new item where it was dropped. A row never goes into a column. */
+export function insert(content: Item[], where: Drop, item: Item): Item[] {
+  if (!("row" in where)) return [...content.slice(0, where.at), item, ...content.slice(where.at)];
+  if (item.type === "Row" || !(SLOT_NAMES as readonly string[]).includes(where.slot)) return content;
+  const slot = where.slot as (typeof SLOT_NAMES)[number];
+  return content.map((it) => {
+    if (it.type !== "Row" || it.props.id !== where.row) return it;
+    const list = it.props[slot];
+    const at = where.at ?? list.length;
+    return { ...it, props: { ...it.props, [slot]: [...list.slice(0, at), item, ...list.slice(at)] } };
+  });
+}
+
+/** Where an item is: its list (the email's, or a row's column) and its index there. */
+function placeOf(content: Item[], id: string): { row?: string; slot?: string; at: number } | null {
+  const at = content.findIndex((it) => it.props.id === id);
+  if (at >= 0) return { at };
+  for (const it of content)
+    if (it.type === "Row")
+      for (const slot of SLOT_NAMES) {
+        const i = it.props[slot].findIndex((b) => b.props.id === id);
+        if (i >= 0) return { row: it.props.id, slot, at: i };
+      }
+  return null;
+}
+
+/**
+ * Moves an item to where it was dropped, `at` counted in the document as it was before the move. Dropping it where it
+ * already is, a row into a column, or a row into itself changes nothing.
+ */
+export function relocate(content: Item[], id: string, where: Drop): Item[] {
+  const item = findItem(content, id);
+  const from = placeOf(content, id);
+  if (!item || !from) return content;
+  if ("row" in where && (item.type === "Row" || where.row === id)) return content;
+  const sameList = "row" in where ? from.row === where.row && from.slot === where.slot : from.row === undefined;
+  let at = where.at;
+  if (sameList && at !== undefined) {
+    if (at === from.at || at === from.at + 1) return content;
+    if (at > from.at) at -= 1;
+  }
+  return insert(remove(content, id), { ...where, at } as Drop, item);
 }

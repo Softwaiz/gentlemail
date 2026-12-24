@@ -151,13 +151,14 @@ describe("the email", () => {
       ],
     }).value;
     const sent = renderDocumentEmail({ subject: "", preview: "", document: d, imageUrl }, anna, footer).html;
-    assert.ok(!sent.includes("data-block") && !sent.includes("data-column"));
+    assert.ok(!sent.includes("data-block") && !sent.includes("data-column") && !sent.includes("data-slot"));
     assert.ok(!sent.includes("No picture yet") && !sent.includes("Drop a block here"), "nothing to send is drawn as nothing");
     const canvas = renderDocumentEmail({ subject: "", preview: "", document: d, imageUrl, marks: { placeholders } }, anna, footer).html;
     for (const id of ["pic", "row", "b&quot;x", "t"]) assert.ok(canvas.includes(`data-block="${id}"`), id);
     assert.ok(canvas.includes("No picture yet") && canvas.includes("No label yet"), "an empty image and button can still be selected");
     assert.ok(canvas.includes('data-column="two"') && canvas.includes("Drop a block here"), "an empty column shows where to drop");
     assert.ok(!canvas.includes('data-column="one"'), "a column with blocks has no placeholder");
+    assert.ok(canvas.includes('data-slot="one"') && canvas.includes('data-slot="two"'), "every column is marked, filled or not");
     assert.ok(!canvas.includes("Your email is empty"));
     const empty = { root: { props: d.root.props }, content: [] };
     assert.ok(renderDocumentEmail({ subject: "", preview: "", document: empty, imageUrl, marks: { placeholders } }, anna).html.includes('data-column="email"'), "an empty email shows where to start");

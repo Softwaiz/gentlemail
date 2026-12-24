@@ -596,7 +596,7 @@ msgid "campaigns.pace_batch"
 msgstr "Un envoi compte entre 1 et {maxBatch} personnes : les admins fixent la limite."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:86
+#: src/app/components/campaigns/builder/index.tsx:99
 msgid "builder.empty_button"
 msgstr "Un bouton a besoin d'un libellé et d'un lien"
 
@@ -2824,7 +2824,12 @@ msgid "folder.drafts"
 msgstr "Brouillons"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:89
+#: src/app/components/campaigns/builder/canvas.tsx:422
+msgid "builder.drag_to_move"
+msgstr "Glisser pour déplacer"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/index.tsx:102
 msgid "builder.empty_column"
 msgstr "Déposez un bloc ici"
 
@@ -2973,7 +2978,7 @@ msgid "campaigns.sub"
 msgstr "Des e-mails rédigés une fois et envoyés à vos listes, quelques-uns à la fois. Les réponses reviennent dans la boîte de votre choix."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:84
+#: src/app/components/campaigns/builder/index.tsx:97
 msgid "builder.empty_text"
 msgstr "Texte vide"
 
@@ -4948,7 +4953,7 @@ msgid "builder.image_none"
 msgstr "Pas encore d'image"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:85
+#: src/app/components/campaigns/builder/index.tsx:98
 msgid "builder.empty_image"
 msgstr "Pas encore d'image"
 
@@ -7938,7 +7943,7 @@ msgid "editor.failed"
 msgstr "L'éditeur ne fonctionne plus, la mise en forme est donc désactivée. Votre texte est conservé ci-dessous : terminez-le et envoyez-le, ou copiez-le et rechargez la page."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/canvas.tsx:194
+#: src/app/components/campaigns/builder/canvas.tsx:387
 msgid "builder.email"
 msgstr "L'e-mail"
 
@@ -8152,7 +8157,7 @@ msgid "lists.field_key_format"
 msgstr "Le nom de variable utilise des minuscules, des chiffres et _, et commence par une lettre."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:125
+#: src/app/components/campaigns/builder/index.tsx:145
 #: src/app/components/campaigns/builder/panels.tsx:173
 #: src/app/components/campaigns/builder/panels.tsx:212
 msgid "builder.whole_email"
@@ -9583,7 +9588,7 @@ msgid "notify.your_devices"
 msgstr "Vos appareils"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:90
+#: src/app/components/campaigns/builder/index.tsx:103
 msgid "builder.empty_email"
 msgstr "Votre e-mail est vide. Faites glisser un bloc ici, ou choisissez-en un à gauche."
 

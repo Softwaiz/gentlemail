@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@lingui/core/macro";
-import type { Block, DocumentStyle, EmailDocument, Item } from "@/lib/campaigns/document";
+import type { DocumentStyle, EmailDocument, Item } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { NEWSLETTER, footer, imageUrl, person, withDrawings } from "@/lib/campaigns/document/sample";
-import { Canvas, CanvasMenu, type Drop } from "./canvas";
-import { coloursOf, duplicate, findItem, insert, move, position, remove, settingsOf, update } from "./model";
+import { Canvas, CanvasMenu } from "./canvas";
+import { type Drop, coloursOf, duplicate, findItem, insert, move, position, relocate, remove, settingsOf, update } from "./model";
 import type { ButtonSettings, DividerSettings, HeadingSettings, ImageSettings, RowSettings, SpacerSettings, TextSettings } from "./model";
 import { type BlockKind, BlocksPanel, EmailSettings, LayersPanel, blockName, describeItem } from "./panels";
 import { ActionButtons, type BlockActions, BlockHeader, ButtonFields, DividerFields, HeadingFields, ImageFields, RowFields, SpacerFields, TextFields } from "./settings";
@@ -120,15 +120,22 @@ export function BuilderPreview({
   };
   const setStyle = (style: DocumentStyle) => change({ ...doc, root: { props: style } });
 
-  // A block dragged from the Blocks panel, dropped into the email or an empty column.
+  // A block dragged from the Blocks panel, dropped into the email or a column.
   const [dragging, setDragging] = useState<BlockKind | null>(null);
   const drop = (d: Drop) => {
     if (!dragging) return;
     const it = newItem(dragging);
-    setContent("at" in d ? insert(doc.content, d.at, it) : insert(doc.content, d, it as Block));
+    setContent(insert(doc.content, d, it));
     setSelected(it.props.id);
     setDragging(null);
   };
+  // A block already in the email, dragged somewhere else in it: it stays selected where it lands.
+  const moveTo = (id: string, d: Drop) => {
+    const next = relocate(doc.content, id, d);
+    if (next !== doc.content) setContent(next);
+    setSelected(id);
+  };
+  const canGoInColumn = (id: string) => findItem(doc.content, id)?.type !== "Row";
 
   const nameOf = (id: string) => {
     const it = findItem(doc.content, id);
@@ -259,6 +266,8 @@ export function BuilderPreview({
           menu={actions && <CanvasMenu><ActionButtons a={actions} compact /></CanvasMenu>}
           dragging={dragging ? { intoColumns: dragging !== "Row" } : null}
           onDrop={drop}
+          onMove={moveTo}
+          canGoInColumn={canGoInColumn}
         />
       }
       phonePanel={phonePanel}

@@ -137,7 +137,8 @@ function itemHtml(it: Item, width: number, c: Ctx): string {
     let blocks = p[SLOTS[i]].map((b) => blockHtml(b, w, c)).join("");
     if (!blocks && c.e.marks) blocks = `<div data-column="${SLOTS[i]}" style="padding:8px 0">${placeholder(c.e.marks.placeholders.column, c)}</div>`;
     const pad = `padding:0 ${i < widths.length - 1 ? GUTTER / 2 : 0}px 0 ${i > 0 ? GUTTER / 2 : 0}px`;
-    return `<td${p.stack && widths.length > 1 ? ' class="gm-col"' : ""} width="${w + (i > 0 ? GUTTER / 2 : 0) + (i < widths.length - 1 ? GUTTER / 2 : 0)}" valign="top" style="vertical-align:top;${pad}">${blocks}</td>`;
+    // With marks, each column says which it is, so the canvas can drop a block between the ones it holds.
+    return `<td${c.e.marks ? ` data-slot="${SLOTS[i]}"` : ""}${p.stack && widths.length > 1 ? ' class="gm-col"' : ""} width="${w + (i > 0 ? GUTTER / 2 : 0) + (i < widths.length - 1 ? GUTTER / 2 : 0)}" valign="top" style="vertical-align:top;${pad}">${blocks}</td>`;
   });
   const bg = p.background ? `;background:${p.background}` : "";
   return `<table${c.e.marks ? ` data-block="${escapeHtml(p.id)}"` : ""} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse${bg}"${p.background ? ` bgcolor="${p.background}"` : ""}><tr><td style="padding:${p.padding}px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${cells.join("")}</tr></table></td></tr></table>`;

@@ -1,6 +1,7 @@
 import { waitUntil } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { type ListAuth, type ListPerm, apiError, apiJson, authenticateLists, canList } from "@/lib/apikeys";
+import { ListMutation } from "@/data/lists/mutation";
 import { ListQuery } from "@/data/lists/query";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import {
@@ -17,7 +18,6 @@ import {
   readFieldValues,
   saveSubscribers,
   subscriberJson,
-  unsubscribe,
   updateSubscriber,
 } from "@/lib/lists";
 import { isEmail } from "@/lib/util";
@@ -328,7 +328,7 @@ export const deleteSubscriberHandler = withListKey("write", async ({ params }, a
   if (list instanceof Response) return list;
   const m = await subscriberInPath(list.id, params.subscriber);
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
-  if (await unsubscribe(list.id, m.id, "api"))
+  if (await ListMutation.unsubscribe(list.id, m.id, "api"))
     waitUntil(emitMemberEvents("subscriber.unsubscribed", list.id, [m.id]).catch((e) => console.error("list webhook failed", e)));
   // Unsubscribing twice is fine: the answer is the same.
   return answerAfterWrite(auth, list, m.id, { email: m.email });

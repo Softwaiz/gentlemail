@@ -1,13 +1,13 @@
-import { env } from "cloudflare:workers";
+import { type GivenDetails, ListMutation } from "@/data/lists/mutation";
 import { ListQuery } from "@/data/lists/query";
 import { sha256 } from "../auth";
 import { isLocale } from "../i18n";
-import { chunks, isEmail, newId, now } from "../util";
+import { isEmail } from "../util";
 import { emitEvents } from "../webhooks";
 
 /*
- * Who is on a list: adding people, changing them, leaving and erasing. Reading lists, and changing a list itself,
- * is data/lists/. Lists belong to the whole instance; who may manage them is
+ * Who is on a list: the decisions about adding people, changing them, leaving and erasing. Every read and write is
+ * in data/lists/ (ListQuery, ListMutation); this file has none. Lists belong to the whole instance; who may manage them is
  * checked by the callers (campaignsOnly, requireCampaigns). One rule matters above all: someone who left a list is
  * never made subscribed again by the operator (by hand, the API or an import), only by subscribing again themselves.
  */
@@ -198,15 +198,6 @@ export async function saveSubscriber(listId: string, input: SubscriberInput, sou
   return (await saveSubscribers(listId, [input], source))[0];
 }
 
-type Given = { first_name?: string; last_name?: string; language?: string | null; fields: Record<string, unknown> };
-
-/** A Data field's value is replaced whole, never merged into the one before: what keys it's given in an upsert. */
-const replaced = (g: Given) =>
-  Object.entries(g.fields)
-    .filter(([, v]) => v !== null && typeof v === "object")
-    .map(([k]) => k)
-    .sort();
-
 /**
  * saveSubscriber() for many people at once (up to a few hundred), in a handful of statements however many there
  * are, so a call of 100 stays far within D1's limits. One outcome per input, in order; the same address twice counts
@@ -231,26 +222,12 @@ export async function saveSubscribers(
   const hashOf = new Map(await Promise.all(valid.map(async (e) => [e, await erasedHash(e)] as const)));
 
   // Who asked to be erased: they're not written (and the write checks again, in case it happened since).
-  const erased = new Set<string>();
-  for (const part of chunks(valid)) {
-    const { results } = await env.DB.prepare(`SELECT email_hash FROM erased_subscribers WHERE email_hash IN (${part.map(() => "?").join(", ")})`)
-      .bind(...part.map((e) => hashOf.get(e)))
-      .all<{ email_hash: string }>();
-    for (const g of results) erased.add(g.email_hash);
-  }
+  const erased = await ListQuery.erased(valid.map((e) => hashOf.get(e)!));
 
   // A preview (the CSV review) works the outcomes out from each person's status now, as the write would, and
   // writes nothing. Callers still check access.
   if (preview) {
-    const status = new Map<string, MemberStatus>();
-    for (const part of chunks(valid)) {
-      const { results } = await env.DB.prepare(
-        `SELECT s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email IN (${part.map(() => "?").join(", ")})`,
-      )
-        .bind(listId, ...part)
-        .all<{ email: string; status: MemberStatus }>();
-      for (const r of results) status.set(r.email, r.status);
-    }
+    const status = await ListQuery.statuses(listId, valid);
     return emails.map((email) => {
       if (!isEmail(email)) return { outcome: "invalid_email" as const };
       if (erased.has(hashOf.get(email)!)) return { outcome: "erased" as const };
@@ -262,7 +239,7 @@ export async function saveSubscribers(
 
   // Per address, everything given, later on top. Outcomes come from the write itself (below), so two calls adding
   // the same person at once don't both say "added".
-  const given = new Map<string, Given>();
+  const given = new Map<string, GivenDetails>();
   inputs.forEach((input, i) => {
     const email = emails[i];
     if (!isEmail(email) || erased.has(hashOf.get(email)!)) return;
@@ -274,82 +251,7 @@ export async function saveSubscribers(
     given.set(email, g);
   });
 
-  const t = now();
-  const statements: D1PreparedStatement[] = [];
-  // Upserts, grouped by which details were given (each group updates only those), 11 people a statement. A row
-  // is skipped if the address was erased since the check above.
-  const groups = new Map<string, [string, Given][]>();
-  for (const entry of given) {
-    const cols = (["first_name", "last_name", "language"] as const).filter((c) => c in entry[1]).join(",");
-    const group = `${cols}|${replaced(entry[1]).join(",")}`;
-    groups.set(group, [...(groups.get(group) ?? []), entry]);
-  }
-  for (const [group, people] of groups) {
-    const [cols, objects] = group.split("|");
-    const shared = (c: string) =>
-      !keepShared ? `${c} = excluded.${c}`
-      : c === "language" ? "language = COALESCE(subscribers.language, excluded.language)"
-      : `${c} = CASE WHEN subscribers.${c} = '' THEN excluded.${c} ELSE subscribers.${c} END`;
-    // json_patch merges an object into the one already there; a Data field's object or list is removed first, so
-    // the new one replaces it. Keys are list field keys ([a-z][a-z0-9_]*, checked when the field was made).
-    const clear = objects ? objects.split(",").filter((k) => /^[a-z][a-z0-9_]*$/.test(k)) : [];
-    const before = clear.length ? `json_patch(fields, '${JSON.stringify(Object.fromEntries(clear.map((k) => [k, null])))}')` : "fields";
-    const set = [...(cols ? cols.split(",") : []).map(shared), `fields = json_patch(${before}, excluded.fields)`, "updated_at = excluded.updated_at"];
-    for (const part of byBytes(people, 11))
-      statements.push(
-        env.DB.prepare(
-          `INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at)
-           SELECT column1, column2, column3, column4, column5, column6, column7, column8
-           FROM (VALUES ${part.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")})
-           WHERE column9 NOT IN (SELECT email_hash FROM erased_subscribers)
-           ON CONFLICT (email) DO UPDATE SET ${set.join(", ")}`,
-        ).bind(
-          ...part.flatMap(([email, g]) => [newId(), email, g.first_name ?? "", g.last_name ?? "", g.language ?? null, JSON.stringify(g.fields), t, t, hashOf.get(email)]),
-        ),
-      );
-  }
-  const joined: number[] = []; // statements whose rows are people who just joined
-  const finals: number[] = []; // statements reading each person's id and status after the write
-  for (const part of chunks([...given.keys()])) {
-    const marks = part.map(() => "?").join(", ");
-    statements.push(
-      // The patch went in as it was given: a new person keeps no "removed" (null) values.
-      env.DB.prepare(`UPDATE subscribers SET fields = json_patch('{}', fields) WHERE email IN (${marks}) AND fields LIKE '%null%'`).bind(...part),
-    );
-    // Someone already on the list was touched now, whatever their status (it doesn't change).
-    statements.push(
-      env.DB.prepare(`UPDATE list_members SET updated_at = ? WHERE list_id = ? AND subscriber_id IN (SELECT id FROM subscribers WHERE email IN (${marks}))`).bind(
-        t,
-        listId,
-        ...part,
-      ),
-    );
-    joined.push(statements.length);
-    statements.push(
-      env.DB.prepare(
-        `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at)
-         SELECT ?, id, 'subscribed', ?, ?, ?, ? FROM subscribers WHERE email IN (${marks})
-         ON CONFLICT (list_id, subscriber_id) DO NOTHING RETURNING subscriber_id`,
-      ).bind(listId, source, t, t, t, ...part),
-    );
-    // A pending member the operator vouches for is subscribed. Anyone who left stays as they are.
-    joined.push(statements.length);
-    statements.push(
-      env.DB.prepare(
-        `UPDATE list_members SET status = 'subscribed', joined_at = ?, updated_at = ?
-         WHERE list_id = ? AND status = 'pending' AND subscriber_id IN (SELECT id FROM subscribers WHERE email IN (${marks})) RETURNING subscriber_id`,
-      ).bind(t, t, listId, ...part),
-    );
-    finals.push(statements.length);
-    statements.push(
-      env.DB.prepare(
-        `SELECT s.id, s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email IN (${marks})`,
-      ).bind(listId, ...part),
-    );
-  }
-  const results = statements.length ? await env.DB.batch<any>(statements) : [];
-  const justJoined = new Set(joined.flatMap((i) => (results[i].results as { subscriber_id: string }[]).map((r) => r.subscriber_id)));
-  const after = new Map(finals.flatMap((i) => (results[i].results as { id: string; email: string; status: MemberStatus }[]).map((r) => [r.email, r] as const)));
+  const { justJoined, after } = await ListMutation.saveMembers(listId, given, hashOf, source, keepShared);
 
   const seen = new Set<string>();
   return emails.map((email) => {
@@ -364,59 +266,31 @@ export async function saveSubscribers(
 }
 
 
-/**
- * People in groups of at most `n` whose given fields together stay under one row's worth, so a statement carrying
- * big Data fields stays within what D1 takes in one query. Someone bigger than that goes alone.
- */
-function byBytes(people: [string, Given][], n: number): [string, Given][][] {
-  const out: [string, Given][][] = [];
-  let part: [string, Given][] = [];
-  let bytes = 0;
-  for (const p of people) {
-    const size = fieldsBytes(p[1].fields);
-    if (part.length && (part.length >= n || bytes + size > FIELDS_MAX_BYTES)) {
-      out.push(part);
-      part = [];
-      bytes = 0;
-    }
-    part.push(p);
-    bytes += size;
-  }
-  if (part.length) out.push(part);
-  return out;
-}
-
 /** Changes a subscriber's details as seen from one list. The address can change if nobody else has it. */
 export async function updateSubscriber(listId: string, subscriberId: string, input: SubscriberInput): Promise<"saved" | "missing" | "invalid_email" | "taken" | "erased"> {
-  const row = await env.DB.prepare(
-    "SELECT s.email, s.fields FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id WHERE s.id = ? AND lm.list_id = ?",
-  )
-    .bind(subscriberId, listId)
-    .first<{ email: string; fields: string }>();
+  const row = await ListQuery.subscriber(listId, subscriberId);
   if (!row) return "missing";
   const email = normalizeEmail(input.email);
   if (!isEmail(email)) return "invalid_email";
+  const hash = await erasedHash(email);
   if (email !== row.email) {
-    if (await env.DB.prepare("SELECT 1 FROM subscribers WHERE email = ? AND id != ?").bind(email, subscriberId).first()) return "taken";
-    if (await env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(email)).first()) return "erased";
+    if (await ListQuery.emailTaken(email, subscriberId)) return "taken";
+    if ((await ListQuery.erased([hash])).size) return "erased";
   }
   try {
     // Checked again as it's written: the address may have been erased since.
-    const r = await env.DB.prepare(
-      "UPDATE subscribers SET email = ?, first_name = ?, last_name = ?, language = ?, fields = ?, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM erased_subscribers WHERE email_hash = ?)",
-    )
-      .bind(
+    const saved = await ListMutation.updateSubscriber(
+      subscriberId,
+      {
         email,
-        cleanText(input.firstName),
-        cleanText(input.lastName),
-        isLocale(input.language) ? input.language : null,
-        mergeFields(row.fields, input.fields ?? {}),
-        now(),
-        subscriberId,
-        await erasedHash(email),
-      )
-      .run();
-    if (!r.meta.changes) return (await env.DB.prepare("SELECT 1 FROM subscribers WHERE id = ?").bind(subscriberId).first()) ? "erased" : "missing";
+        first_name: cleanText(input.firstName),
+        last_name: cleanText(input.lastName),
+        language: isLocale(input.language) ? input.language : null,
+        fields: mergeFields(row.fields, input.fields ?? {}),
+      },
+      hash,
+    );
+    if (!saved) return (await ListQuery.subscriberExists(subscriberId)) ? "erased" : "missing";
   } catch (e) {
     // Someone else was given the address since the check above.
     if (String(e).includes("UNIQUE")) return "taken";
@@ -426,34 +300,13 @@ export async function updateSubscriber(listId: string, subscriberId: string, inp
 }
 
 /**
- * Takes someone off a list: marked unsubscribed, kept so they're never added back by mistake. A confirmation link
- * still waiting stops working, so an old email can't put them back.
- */
-export async function unsubscribe(listId: string, subscriberId: string, via: "link" | "header" | "api" | "manual") {
-  const t = now();
-  const [r] = await env.DB.batch([
-    env.DB.prepare(
-      "UPDATE list_members SET status = 'unsubscribed', left_at = ?, left_via = ?, updated_at = ? WHERE list_id = ? AND subscriber_id = ? AND status IN ('pending', 'subscribed')",
-    ).bind(t, via, t, listId, subscriberId),
-    env.DB.prepare("DELETE FROM subscribe_requests WHERE list_id = ? AND email = (SELECT email FROM subscribers WHERE id = ?)").bind(listId, subscriberId),
-  ]);
-  return r.meta.changes > 0;
-}
-
-/**
  * Erases a person at their request: from every list, with their details. Only a hash of the address is kept.
  * Webhook deliveries about them go too, sent or not, so nothing about them is kept or sent afterwards.
  */
 export async function eraseSubscriber(subscriberId: string) {
-  const row = await env.DB.prepare("SELECT email FROM subscribers WHERE id = ?").bind(subscriberId).first<{ email: string }>();
-  if (!row) return false;
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM webhook_deliveries WHERE event LIKE 'subscriber.%' AND json_extract(payload, '$.data.id') = ?").bind(subscriberId),
-    env.DB.prepare("INSERT OR IGNORE INTO erased_subscribers (email_hash, erased_at) VALUES (?, ?)").bind(await erasedHash(row.email), now()),
-    // A confirmation link waiting for them stops working too.
-    env.DB.prepare("DELETE FROM subscribe_requests WHERE email = ?").bind(row.email),
-    env.DB.prepare("DELETE FROM subscribers WHERE id = ?").bind(subscriberId),
-  ]);
+  const email = await ListQuery.subscriberEmail(subscriberId);
+  if (!email) return false;
+  await ListMutation.eraseSubscriber(subscriberId, email, await erasedHash(email));
   return true;
 }
 

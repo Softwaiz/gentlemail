@@ -11,6 +11,11 @@ import { fileURLToPath } from "node:url";
 import { databaseUses } from "./data-guard.mjs";
 
 const APP = fileURLToPath(new URL("../src/app/", import.meta.url));
+/*
+ * Areas of src/lib/ moved to src/data/ entirely: what they decide stays there, every read and write is a method of
+ * their classes. Add a folder here once its area has moved.
+ */
+const MOVED = ["lists"].map((area) => fileURLToPath(new URL(`../src/lib/${area}/`, import.meta.url)));
 
 function sourceFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -30,6 +35,15 @@ const found = Object.fromEntries(
 describe("database access in src/app/", () => {
   test("none", () => {
     const uses = Object.entries(found).flatMap(([file, list]) => list.map((use) => `${file}: ${use}`));
+    assert.equal(uses.length, 0, `Use (or add) a method in src/data/<area>/ instead; see AGENTS.md.\n${uses.join("\n")}`);
+  });
+});
+
+describe("database access in the areas of src/lib/ that moved to src/data/", () => {
+  test("none", () => {
+    const uses = MOVED.flatMap((dir) =>
+      sourceFiles(dir).flatMap((path) => databaseUses(readFileSync(path, "utf8"), path).map((use) => `${relative(dir, path)}: ${use}`)),
+    );
     assert.equal(uses.length, 0, `Use (or add) a method in src/data/<area>/ instead; see AGENTS.md.\n${uses.join("\n")}`);
   });
 });

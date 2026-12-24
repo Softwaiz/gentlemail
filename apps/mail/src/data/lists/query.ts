@@ -4,15 +4,19 @@ import { chunks } from "@/lib/util";
 import { exists, likeText, rows } from "../rows";
 
 /*
- * Lists, their fields and who is on them. Lists belong to the whole instance. Writes to a list itself are in
- * mutation.ts. Adding people, subscribing, confirming, leaving and erasing are one piece of work with one rule
- * (someone who left is never put back by the operator), in lib/lists/.
+ * Lists, their fields and who is on them. Lists belong to the whole instance. Writes are in mutation.ts. Deciding
+ * who may be added, confirmed or kept off a list (someone who left is never put back by the operator) is
+ * lib/lists/, which reads and writes through these two classes.
  *
  * Nothing here checks access: callers do, before calling. So never add "use server" to this file: browsers could then
  * call these directly.
  */
 
 export type ListWithCounts = ListRow & { counts: Counts };
+/** Someone asking, on a list's public page, to be subscribed once they confirm by email. */
+export type SubscribeRequest = { id: string; email: string; first_name: string; last_name: string; language: string | null; created_at: number; confirmed_at: number | null };
+/** What the unsubscribe page needs about someone on a list. */
+export type Leaving = { email: string; language: string | null; status: MemberStatus; name: string; sender_id: string | null };
 type Named = { id: string; name: string };
 type StatusCount = { status: MemberStatus; n: number };
 /** `clamp`: a page past the end shows the last one. */
@@ -132,5 +136,83 @@ export class ListQuery {
   /** The next 100 people on a list after this id ("" for the first), by id: to read them all, a part at a time. */
   static async subscribersAfter(listId: string, id: string): Promise<MemberRow[]> {
     return rows<MemberRow>(env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND lm.subscriber_id > ? ORDER BY lm.subscriber_id LIMIT 100`).bind(listId, id));
+  }
+
+  /* ---------- For adding, confirming and leaving (lib/lists/) ---------- */
+
+  /** Which of these erasure hashes are kept (any number): the people who asked to be erased. */
+  static async erased(hashes: string[]): Promise<Set<string>> {
+    const found = new Set<string>();
+    for (const part of chunks([...new Set(hashes)]))
+      for (const r of await rows<{ email_hash: string }>(
+        env.DB.prepare(`SELECT email_hash FROM erased_subscribers WHERE email_hash IN (${part.map(() => "?").join(", ")})`).bind(...part),
+      ))
+        found.add(r.email_hash);
+    return found;
+  }
+
+  /** The status on a list of those of these addresses (any number) who are on it. */
+  static async statuses(listId: string, emails: string[]): Promise<Map<string, MemberStatus>> {
+    const found = new Map<string, MemberStatus>();
+    for (const part of chunks([...new Set(emails)]))
+      for (const r of await rows<{ email: string; status: MemberStatus }>(
+        env.DB.prepare(
+          `SELECT s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email IN (${part.map(() => "?").join(", ")})`,
+        ).bind(listId, ...part),
+      ))
+        found.set(r.email, r.status);
+    return found;
+  }
+
+  /** Whoever has this address, on the list or not: `status` is null when they aren't on it. */
+  static async person(listId: string, email: string): Promise<{ id: string; language: string | null; status: MemberStatus | null } | null> {
+    return env.DB.prepare("SELECT s.id, s.language, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email = ?")
+      .bind(listId, email)
+      .first();
+  }
+
+  /** Whether someone other than this subscriber has the address. */
+  static async emailTaken(email: string, exceptId: string): Promise<boolean> {
+    return exists(env.DB.prepare("SELECT 1 FROM subscribers WHERE email = ? AND id != ?").bind(email, exceptId));
+  }
+
+  static async subscriberExists(id: string): Promise<boolean> {
+    return exists(env.DB.prepare("SELECT 1 FROM subscribers WHERE id = ?").bind(id));
+  }
+
+  /** A subscriber's address, whatever lists they're on; null if they're gone. */
+  static async subscriberEmail(id: string): Promise<string | null> {
+    return env.DB.prepare("SELECT email FROM subscribers WHERE id = ?").bind(id).first<string>("email");
+  }
+
+  /** The id of a request already made for this address on this list, kept so a link sent earlier keeps working. */
+  static async requestId(listId: string, email: string): Promise<string | null> {
+    return env.DB.prepare("SELECT id FROM subscribe_requests WHERE list_id = ? AND email = ?").bind(listId, email).first<string>("id");
+  }
+
+  static async request(id: string, listId: string): Promise<SubscribeRequest | null> {
+    return env.DB.prepare("SELECT id, email, first_name, last_name, language, created_at, confirmed_at FROM subscribe_requests WHERE id = ? AND list_id = ?")
+      .bind(id, listId)
+      .first<SubscribeRequest>();
+  }
+
+  /** Someone on a list, with the list's name and sender, for its unsubscribe page; null if they aren't on it. */
+  static async leaving(listId: string, subscriberId: string): Promise<Leaving | null> {
+    return env.DB.prepare(
+      `SELECT s.email, s.language, lm.status, l.name, l.sender_id FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id JOIN lists l ON l.id = lm.list_id
+       WHERE lm.list_id = ? AND lm.subscriber_id = ?`,
+    )
+      .bind(listId, subscriberId)
+      .first<Leaving>();
+  }
+
+  /** The other lists from this sender someone is still on (waiting or subscribed), by name. */
+  static async sameSender(subscriberId: string, senderId: string, except: string): Promise<Named[]> {
+    return rows<Named>(
+      env.DB.prepare(
+        `SELECT l.id, l.name FROM list_members lm JOIN lists l ON l.id = lm.list_id
+         WHERE lm.subscriber_id = ? AND l.sender_id = ? AND l.id != ? AND lm.status IN ('pending', 'subscribed') ORDER BY l.name COLLATE NOCASE`,
+      ).bind(subscriberId, senderId, except),
+    );
   }
 }

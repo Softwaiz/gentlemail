@@ -4,9 +4,14 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@lingui/core/macro";
+import type { Editor } from "@tiptap/core";
 import { GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { EditorVariable } from "@/app/components/campaigns/variable-picker";
+import type { TextStyle } from "@/lib/campaigns/document/text";
+import { EDITING, createInlineEditor, editorCss } from "./inline-text";
 import type { Drop } from "./model";
+import { TextMenu } from "./text-menu";
 import type { Device } from "./shell";
 
 /*
@@ -18,6 +23,11 @@ import type { Device } from "./shell";
  * A block in the email moves by dragging it (with a mouse), or by its name chip once selected (any pointer, touch
  * included): it fades where it was, its name follows the pointer, and a line shows where it would land, between blocks
  * of the email or of a column. Dropping it where it already is shows no line. Escape puts it back.
+ *
+ * A text or a heading is typed into where it is: a click on it once selected, or Enter, mounts the editor in its place
+ * (inline-text.ts) and the text menu replaces the block's. Escape, or selecting something else, ends the typing. While
+ * typing, a change that only touches those words leaves the frame as it is (no flicker, the caret stays); any other
+ * change redraws the email around the editor, which moves into the new one.
  */
 
 const WIDTH: Record<Device, number> = { computer: 720, phone: 375 };
@@ -29,11 +39,24 @@ const boxOf = (el: Element): Box => {
   return { top: r.top, left: r.left, width: r.width, height: r.height };
 };
 
-/** Links don't open while editing, and the pointer is the builder's. */
-function cursor(d: Document) {
+/** Links don't open while editing, the pointer is the builder's, and a text typed into keeps the email's look. */
+function prepare(d: Document, css: string) {
   const style = d.createElement("style");
-  style.textContent = "*{cursor:default!important}";
+  style.textContent = "*{cursor:default!important}\n" + css;
   d.head.appendChild(style);
+}
+
+/** A text block's cell: where its words are, and where the editor goes. */
+const cellOf = (d: Document, id: string) => d.querySelector(`[data-block="${CSS.escape(id)}"] td`);
+
+/** The email as drawn, less the words of the block being typed into: equal means only those words changed. */
+function withoutWords(d: Document, id: string): string {
+  const cell = cellOf(d, id);
+  const kept = cell ? [...cell.childNodes] : [];
+  cell?.replaceChildren();
+  const out = d.head.innerHTML + d.body.innerHTML;
+  cell?.replaceChildren(...kept);
+  return out;
 }
 
 /** Rows and blocks straight in the email (not inside a column), in order. */
@@ -75,6 +98,10 @@ export function Canvas({
   onDrop,
   onMove,
   canGoInColumn,
+  editable,
+  onText,
+  textStyle,
+  fields,
 }: {
   html: string;
   device: Device;
@@ -91,6 +118,14 @@ export function Canvas({
   onMove: (id: string, drop: Drop) => void;
   /** Whether a block can go into a column (a row can't). */
   canGoInColumn: (id: string) => boolean;
+  /** A text's words as written (variables unfilled), and whether it's a heading; null for a block that isn't typed into. */
+  editable: (id: string) => { html: string; heading: boolean } | null;
+  /** The words of a text typed into, after each change. */
+  onText: (id: string, html: string) => void;
+  /** The whole email's text colours, for the words while they're typed. */
+  textStyle: TextStyle;
+  /** The lists' fields, offered as variables beside the built-in ones. */
+  fields: EditorVariable[];
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const reduced = useReducedMotion();
@@ -102,8 +137,9 @@ export function Canvas({
   select.current = onSelect;
   // A block of the email being moved, and where the pointer is (in the builder's window).
   const [moving, setMoving] = useState<{ id: string; x: number; y: number } | null>(null);
-  const live = useRef({ selected, moving, onMove, canGoInColumn, line });
-  live.current = { selected, moving, onMove, canGoInColumn, line };
+  const live = useRef({ selected, moving, onMove, canGoInColumn, line, editable, onText, textStyle });
+  live.current = { selected, moving, onMove, canGoInColumn, line, editable, onText, textStyle };
+  const css = () => editorCss(live.current.textStyle);
 
   const doc = () => frame.current?.contentDocument ?? null;
   const find = useCallback((id: string) => doc()?.querySelector(`[data-block="${CSS.escape(id)}"]`) ?? null, []);
@@ -125,13 +161,18 @@ export function Canvas({
       // Once per load; about:blank (before the email is in) doesn't count.
       if (!d?.body || loaded.current || !d.querySelector("table")) return;
       loaded.current = true;
-      cursor(d);
+      prepare(d, css());
       d.addEventListener("click", (e) => {
         e.preventDefault();
         // The click that ends a drag doesn't select what's under it: the moved block stays selected.
         if (justMoved.current) return void (justMoved.current = false);
+        // Inside the text being typed into, a click only moves the caret.
+        if (typing.current?.mount.contains(e.target as Node)) return;
         const hit = (e.target as Element).closest?.("[data-block]");
-        select.current(hit ? hit.getAttribute("data-block") : null);
+        const id = hit ? hit.getAttribute("data-block") : null;
+        // A text already selected: the click starts typing, the caret where it was.
+        if (id && id === live.current.selected && live.current.editable(id)) return startTypingRef.current(id, { x: e.clientX, y: e.clientY });
+        select.current(id);
       });
       d.addEventListener("mousemove", (e) => {
         const hit = (e.target as Element).closest?.("[data-block]");
@@ -143,6 +184,7 @@ export function Canvas({
       // Pressing a block and moving past SLOP drags it. Inside the selected block (a row), the selected one moves.
       d.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || e.pointerType === "touch") return;
+        if (typing.current?.mount.contains(e.target as Node)) return;
         const hit = (e.target as Element).closest?.("[data-block]");
         if (!hit) return;
         const sel = live.current.selected;
@@ -167,6 +209,15 @@ export function Canvas({
       });
       // Shortcuts work with the email focused too: its keys go to the builder's window.
       d.addEventListener("keydown", (e) => {
+        // While typing, keys are the text's: Escape ends the typing, undo and redo stay the builder's, nothing else leaves.
+        if (typing.current) {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            return stopTypingRef.current();
+          }
+          const mod = e.metaKey || e.ctrlKey;
+          if (!(mod && ["z", "y"].includes(e.key.toLowerCase()))) return;
+        }
         window.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey }));
         if ((e.metaKey || e.ctrlKey) && ["z", "d"].includes(e.key.toLowerCase())) e.preventDefault();
       });
@@ -203,11 +254,27 @@ export function Canvas({
     if (!loaded.current || !d || html === shown.current) return;
     shown.current = html;
     const next = new DOMParser().parseFromString(html, "text/html");
+    const cur = typing.current;
+    if (cur) {
+      // Only the words being typed changed: they're already on screen.
+      const key = withoutWords(next, cur.id);
+      if (key === cur.rest) return;
+      cur.rest = key;
+    }
+    const focused = !!cur && cur.mount.contains(d.activeElement);
     d.head.replaceWith(d.importNode(next.head, true));
     d.body.replaceWith(d.importNode(next.body, true));
-    cursor(d);
+    prepare(d, css());
     watch(d);
     setHover(null);
+    // The editor moves into the new email, in its block's new cell; gone with its block, the typing ends.
+    if (cur) {
+      const cell = cellOf(d, cur.id);
+      if (cell) {
+        cell.replaceChildren(cur.mount);
+        if (focused) cur.editor.view.focus();
+      } else queueMicrotask(() => stopTypingRef.current());
+    }
     measureRef.current();
   };
   const applyRef = useRef(apply);
@@ -216,6 +283,88 @@ export function Canvas({
   const measureRef = useRef(measure);
   measureRef.current = measure;
   useEffect(measure, [measure]);
+
+  // Typing into a text: the editor in its cell, the text menu over it.
+  const typing = useRef<{ id: string; editor: Editor; mount: HTMLElement; last: string; rest: string } | null>(null);
+  const [typed, setTyped] = useState<{ id: string; heading: boolean; editor: Editor } | null>(null);
+  const [braces, setBraces] = useState<{ at: number; rect: DOMRect } | null>(null);
+  const startTyping = (id: string, at?: { x: number; y: number }) => {
+    const info = live.current.editable(id);
+    const d = doc();
+    if (!info || !d || typing.current?.id === id) return;
+    stopTyping();
+    const cell = cellOf(d, id);
+    if (!cell) return;
+    const mount = d.createElement("div");
+    mount.className = EDITING;
+    cell.replaceChildren(mount);
+    const editor = createInlineEditor({
+      mount,
+      html: info.html,
+      heading: info.heading,
+      onChange: (html) => {
+        if (typing.current?.editor !== editor) return;
+        typing.current.last = html;
+        live.current.onText(id, html);
+      },
+      onBraces: (pos) => {
+        const c = editor.view.coordsAtPos(pos);
+        const w = toWindow(c.left, c.top);
+        setBraces({ at: pos, rect: new DOMRect(w.x, w.y, 1, c.bottom - c.top) });
+      },
+      onSelection: () => {},
+    });
+    typing.current = { id, editor, mount, last: info.html, rest: withoutWords(new DOMParser().parseFromString(shown.current, "text/html"), id) };
+    setTyped({ id, heading: !editor.schema.nodes.bulletList, editor });
+    setHover(null);
+    // The caret where the click was, or at the end.
+    const pos = at ? editor.view.posAtCoords({ left: at.x, top: at.y }) : null;
+    if (pos) editor.chain().setTextSelection(pos.pos).focus().run();
+    else editor.commands.focus("end");
+  };
+  const stopTyping = () => {
+    const cur = typing.current;
+    if (!cur) return;
+    typing.current = null;
+    cur.editor.destroy();
+    setTyped(null);
+    setBraces(null);
+    // The words drawn again as they'll be sent (variables filled).
+    shown.current = "";
+    applyRef.current(latest.current);
+  };
+  const startTypingRef = useRef(startTyping);
+  startTypingRef.current = startTyping;
+  const stopTypingRef = useRef(stopTyping);
+  stopTypingRef.current = stopTyping;
+
+  // Typing ends when something else is selected, or a block is dragged.
+  useEffect(() => {
+    if (typing.current && (typing.current.id !== selected || dragging || moving)) stopTyping();
+  }, [selected, dragging, moving]);
+  useEffect(() => () => typing.current?.editor.destroy(), []);
+
+  // Words changed from outside while typing (undo, redo): the editor shows them.
+  const outside = typed ? editable(typed.id)?.html : undefined;
+  useEffect(() => {
+    const cur = typing.current;
+    if (!cur || outside === undefined || outside === cur.last) return;
+    cur.last = outside;
+    cur.editor.commands.setContent(outside, { emitUpdate: false });
+  }, [outside]);
+
+  // Enter on a selected text starts typing (not from a field, a button or a menu).
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || typing.current || !selected || !live.current.editable(selected)) return;
+      const el = e.target as HTMLElement | null;
+      if (el && el !== (window as unknown) && el.closest?.("input, textarea, select, button, a, [contenteditable], [role=dialog], [role=menu]")) return;
+      e.preventDefault();
+      startTypingRef.current(selected);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [selected]);
 
   // Picked in the layers: brought into view.
   useEffect(() => {
@@ -371,7 +520,7 @@ export function Canvas({
   }, [dragging]);
 
   const spring = { type: "spring", duration: 0.3, bounce: 0.1 } as const;
-  const showHover = hover && hover.id !== selected && !dragging && !moving;
+  const showHover = hover && hover.id !== selected && !dragging && !moving && !typed;
 
   return (
     <div className="flex min-h-full justify-center px-4 py-8 md:px-10">
@@ -426,7 +575,15 @@ export function Canvas({
                   {nameOf(selected)}
                 </span>
                 {/* Above the block, at its right; under it when there's no room above. */}
-                <div className={cn("pointer-events-auto absolute right-0", picked.top < 48 ? "top-[calc(100%+8px)]" : "-top-11")}>{menu}</div>
+                <div className={cn("pointer-events-auto absolute right-0", picked.top < 48 ? "top-[calc(100%+8px)]" : "-top-11")}>
+                  {typed?.id === selected ? (
+                    <CanvasMenu key="text">
+                      <TextMenu editor={typed.editor} heading={typed.heading} fields={fields} braces={braces} onBracesClose={() => setBraces(null)} />
+                    </CanvasMenu>
+                  ) : (
+                    menu
+                  )}
+                </div>
               </motion.div>
             )}
           </AnimatePresence>

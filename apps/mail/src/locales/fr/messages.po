@@ -596,7 +596,7 @@ msgid "campaigns.pace_batch"
 msgstr "Un envoi compte entre 1 et {maxBatch} personnes : les admins fixent la limite."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:99
+#: src/app/components/campaigns/builder/index.tsx:112
 msgid "builder.empty_button"
 msgstr "Un bouton a besoin d'un libellé et d'un lien"
 
@@ -873,6 +873,11 @@ msgid "connections.none_hint"
 msgstr "Ajoutez l'adresse ci-dessus à Claude, ChatGPT ou un autre assistant, puis connectez-vous depuis celui-ci. Il apparaîtra ici, avec ce à quoi il a accès."
 
 #. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:183
+msgid "builder.link_add"
+msgstr "Ajouter le lien"
+
+#. js-lingui-explicit-id
 #: src/app/pages/lists/views.tsx:529
 msgid "first.step_people"
 msgstr "Ajouter les personnes qui ont accepté de la recevoir"
@@ -959,6 +964,11 @@ msgstr "Adresse"
 #: src/app/components/mailboxes/new.tsx:124
 #: src/app/pages/admin/index.tsx:315
 msgid "admin.address"
+msgstr "Adresse"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:175
+msgid "builder.link_address"
 msgstr "Adresse"
 
 #. js-lingui-explicit-id
@@ -1524,6 +1534,11 @@ msgid "editor.bold"
 msgstr "Gras"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:68
+msgid "builder.bold"
+msgstr "Gras"
+
+#. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings.tsx:181
 msgid "builder.border_colour"
 msgstr "Bordure"
@@ -1586,6 +1601,11 @@ msgstr "Éditeur"
 #. js-lingui-explicit-id
 #: src/app/components/editor/index.tsx:484
 msgid "editor.bullets"
+msgstr "Liste à puces"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:82
+msgid "builder.bullets"
 msgstr "Liste à puces"
 
 #. js-lingui-explicit-id
@@ -2824,12 +2844,12 @@ msgid "folder.drafts"
 msgstr "Brouillons"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/canvas.tsx:422
+#: src/app/components/campaigns/builder/canvas.tsx:571
 msgid "builder.drag_to_move"
 msgstr "Glisser pour déplacer"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:102
+#: src/app/components/campaigns/builder/index.tsx:115
 msgid "builder.empty_column"
 msgstr "Déposez un bloc ici"
 
@@ -2978,7 +2998,7 @@ msgid "campaigns.sub"
 msgstr "Des e-mails rédigés une fois et envoyés à vos listes, quelques-uns à la fois. Les réponses reviennent dans la boîte de votre choix."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:97
+#: src/app/components/campaigns/builder/index.tsx:110
 msgid "builder.empty_text"
 msgstr "Texte vide"
 
@@ -3813,6 +3833,7 @@ msgid "campaigns.var_insert"
 msgstr "Insérer"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:102
 #: src/app/components/campaigns/editor.tsx:90
 #: src/app/components/campaigns/editor.tsx:213
 msgid "campaigns.insert_variable"
@@ -3921,6 +3942,11 @@ msgstr "C'est immédiat : vous ne recevrez plus leurs e-mails. Vous n'avez rien 
 #. js-lingui-explicit-id
 #: src/app/components/editor/index.tsx:474
 msgid "editor.italic"
+msgstr "Italique"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:71
+msgid "builder.italic"
 msgstr "Italique"
 
 #. js-lingui-explicit-id
@@ -4172,6 +4198,8 @@ msgstr "Lien"
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings.tsx:151
 #: src/app/components/campaigns/builder/settings.tsx:169
+#: src/app/components/campaigns/builder/text-menu.tsx:157
+#: src/app/components/campaigns/builder/text-menu.tsx:162
 msgid "builder.link"
 msgstr "Lien"
 
@@ -4953,7 +4981,7 @@ msgid "builder.image_none"
 msgstr "Pas encore d'image"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:98
+#: src/app/components/campaigns/builder/index.tsx:111
 msgid "builder.empty_image"
 msgstr "Pas encore d'image"
 
@@ -5366,6 +5394,11 @@ msgstr "Nombre"
 #. js-lingui-explicit-id
 #: src/app/components/editor/index.tsx:485
 msgid "editor.numbers"
+msgstr "Liste numérotée"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:85
+msgid "builder.numbers"
 msgstr "Liste numérotée"
 
 #. js-lingui-explicit-id
@@ -6249,6 +6282,11 @@ msgstr "Retirez les conditions sur des champs absents de ces listes, ou choisiss
 #: src/app/components/campaigns/header-image.tsx:141
 msgid "campaigns.image_remove_title"
 msgstr "Retirer l'image d'en-tête ?"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:179
+msgid "builder.link_remove"
+msgstr "Retirer le lien"
 
 #. js-lingui-explicit-id
 #: src/app/components/contacts/book.tsx:415
@@ -7943,7 +7981,7 @@ msgid "editor.failed"
 msgstr "L'éditeur ne fonctionne plus, la mise en forme est donc désactivée. Votre texte est conservé ci-dessous : terminez-le et envoyez-le, ou copiez-le et rechargez la page."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/canvas.tsx:387
+#: src/app/components/campaigns/builder/canvas.tsx:536
 msgid "builder.email"
 msgstr "L'e-mail"
 
@@ -8157,7 +8195,7 @@ msgid "lists.field_key_format"
 msgstr "Le nom de variable utilise des minuscules, des chiffres et _, et commence par une lettre."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:145
+#: src/app/components/campaigns/builder/index.tsx:166
 #: src/app/components/campaigns/builder/panels.tsx:173
 #: src/app/components/campaigns/builder/panels.tsx:212
 msgid "builder.whole_email"
@@ -8880,6 +8918,11 @@ msgid "editor.underline"
 msgstr "Souligné"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:74
+msgid "builder.underline"
+msgstr "Souligné"
+
+#. js-lingui-explicit-id
 #: src/app/components/drafts-list.tsx:44
 msgid "common.undo"
 msgstr "Annuler"
@@ -8965,6 +9008,11 @@ msgstr "Jusqu'à 25 Mo au total"
 #: src/app/components/campaigns/send-dialog.tsx:112
 msgid "campaigns.test_to_hint"
 msgstr "Jusqu'à 5 adresses, séparées par des virgules."
+
+#. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:183
+msgid "builder.link_update"
+msgstr "Mettre à jour"
 
 #. js-lingui-explicit-id
 #: src/app/components/lists/csv.tsx:25
@@ -9076,6 +9124,7 @@ msgid "lists.field_variable"
 msgstr "Variable"
 
 #. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/text-menu.tsx:105
 #: src/app/components/campaigns/editor.tsx:112
 msgid "campaigns.variable"
 msgstr "Variable"
@@ -9588,7 +9637,7 @@ msgid "notify.your_devices"
 msgstr "Vos appareils"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/index.tsx:103
+#: src/app/components/campaigns/builder/index.tsx:116
 msgid "builder.empty_email"
 msgstr "Votre e-mail est vide. Faites glisser un bloc ici, ou choisissez-en un à gauche."
 

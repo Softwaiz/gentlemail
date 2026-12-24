@@ -19,6 +19,15 @@ import { BuilderShell, type Device, type PhonePanel, type SaveState } from "./sh
  * kept on the block (2b teaches it).
  */
 
+/** The made-up lists' fields, offered as variables (names people gave them, so not translated). */
+const SAMPLE_FIELDS = [
+  { key: "company", label: "Company" },
+  { key: "favourite_piece", label: "Favourite piece" },
+];
+
+/** A text that is one heading and nothing else: typed into as a heading alone. A heading followed by more is a text. */
+const onlyHeading = (html: string) => /^\s*<h([1-3])[^>]*>(?:(?!<\/?(?:h[1-3]|p|ul|ol|li|blockquote)\b)[\s\S])*<\/h\1>\s*$/.test(html);
+
 let counter = 0;
 const newId = () => `new-${++counter}`;
 
@@ -59,15 +68,22 @@ export function BuilderPreview({
   // The document and its history, for undo and redo.
   const [history, setHistory] = useState<{ past: EmailDocument[]; now: EmailDocument; next: EmailDocument[] }>({ past: [], now: empty ? { ...NEWSLETTER, content: [] } : NEWSLETTER, next: [] });
   const doc = history.now;
-  const change = (next: EmailDocument) => {
-    setHistory((h) => ({ past: [...h.past, h.now].slice(-100), now: next, next: [] }));
+  // Typing in a text is one step per pause: changes to the same words less than 1.2 s apart join the last step.
+  const lastMerge = useRef<{ key: string; at: number } | null>(null);
+  const change = (next: EmailDocument, merge?: string) => {
+    const now = Date.now();
+    const join = !!merge && lastMerge.current?.key === merge && now - lastMerge.current.at < 1200;
+    lastMerge.current = merge ? { key: merge, at: now } : null;
+    setHistory((h) => (join ? { ...h, now: next, next: [] } : { past: [...h.past, h.now].slice(-100), now: next, next: [] }));
     touch();
   };
   const undo = () => {
+    lastMerge.current = null;
     setHistory((h) => (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], next: [h.now, ...h.next] } : h));
     touch();
   };
   const redo = () => {
+    lastMerge.current = null;
     setHistory((h) => (h.next.length ? { past: [...h.past, h.now], now: h.next[0], next: h.next.slice(1) } : h));
     touch();
   };
@@ -136,6 +152,14 @@ export function BuilderPreview({
     setSelected(id);
   };
   const canGoInColumn = (id: string) => findItem(doc.content, id)?.type !== "Row";
+
+  // Texts and headings are typed into on the canvas; their words as written, variables unfilled.
+  const editable = (id: string) => {
+    const it = findItem(doc.content, id);
+    return it?.type === "Text" ? { html: it.props.text, heading: onlyHeading(it.props.text) } : null;
+  };
+  const onText = (id: string, html: string) => change({ ...doc, content: update(doc.content, id, { text: html }) }, `text:${id}`);
+  const textStyle = { color: doc.root.props.text, link: doc.root.props.link, font: "inherit" };
 
   const nameOf = (id: string) => {
     const it = findItem(doc.content, id);
@@ -268,6 +292,10 @@ export function BuilderPreview({
           onDrop={drop}
           onMove={moveTo}
           canGoInColumn={canGoInColumn}
+          editable={editable}
+          onText={onText}
+          textStyle={textStyle}
+          fields={SAMPLE_FIELDS}
         />
       }
       phonePanel={phonePanel}

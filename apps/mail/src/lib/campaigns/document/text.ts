@@ -83,3 +83,15 @@ export function styleText(html: string, s: TextStyle): string {
   });
   return out + open.reverse().map((n) => `</${n}>`).join("");
 }
+
+/**
+ * The same looks as a style sheet under `scope`, for the builder's canvas while a text is typed into: the words keep
+ * the look they'll have in the email. Never in mail that goes out (mail apps drop style sheets).
+ */
+export function textCss(scope: string, s: TextStyle): string {
+  return [...BLOCKS, ...INLINE]
+    .map((tag) => [tag, styleOf(tag, s)] as const)
+    .filter(([, style]) => style)
+    .map(([tag, style]) => `${scope} ${tag}{${style}}`)
+    .join("\n");
+}

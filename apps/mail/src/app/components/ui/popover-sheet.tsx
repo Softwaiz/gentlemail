@@ -79,14 +79,18 @@ export function PopoverSheet({ open, onOpenChange, label, anchor, align = "end",
   )
 }
 
-function Sheet({
+/**
+ * A sheet that comes up from the bottom of a phone's screen, follows the finger down and stays above the keyboard.
+ * PopoverSheet's phone half; on its own for what only phones have (the builder's panels).
+ */
+export function Sheet({
   open,
   onOpenChange,
   label,
   onOpened,
   onCloseAutoFocus,
   children,
-}: Omit<Props, "anchor" | "align" | "className"> & { onOpened: () => void; onCloseAutoFocus: (e: Event) => void }) {
+}: Omit<Props, "anchor" | "align" | "className"> & { onOpened?: () => void; onCloseAutoFocus?: (e: Event) => void }) {
   const drag = useDragControls()
   const keyboard = useKeyboard(open)
   const sheet = useRef<HTMLDivElement>(null)
@@ -107,7 +111,7 @@ function Sheet({
                 // The keyboard only comes up when a field is tapped, not by itself over the sheet.
                 onOpenAutoFocus={(e) => {
                   e.preventDefault()
-                  onOpened()
+                  onOpened?.()
                   sheet.current?.focus()
                 }}
               >

@@ -1,0 +1,125 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
+import { BuilderPreview } from ".";
+
+/** The email builder's interface (PRD 36, phase 2a) on the made-up newsletter. */
+const meta = {
+  title: "Campaigns/Builder",
+  component: BuilderPreview,
+  parameters: { layout: "fullscreen" },
+  args: { name: "December newsletter", back: "/campaigns" },
+} satisfies Meta<typeof BuilderPreview>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Computer: Story = {};
+export const Light: Story = { globals: { theme: "light" } };
+export const Phone: Story = { args: { initialDevice: "phone" }, globals: { viewport: { value: "mobile1" } } };
+
+/** A block selected: the layers and the settings say which. */
+export const BlockSelected: Story = { args: { initialSelected: "chair-button" } };
+
+/** Layers shows the email's rows, their columns and blocks; picking one opens its settings. */
+export const PickALayer: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("radio", { name: "Layers" }));
+    await userEvent.click(await c.findByRole("button", { name: /See the chair/ }));
+    await expect(c.getByRole("button", { name: /See the chair/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(await c.findByRole("heading", { name: "Button" })).toBeVisible();
+  },
+};
+
+/** Adding a block puts it at the end, selects it, and Undo takes it away. */
+export const AddAndUndo: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const undo = c.getByRole("button", { name: "Undo" });
+    await expect(undo).toBeDisabled();
+    await userEvent.click(c.getByRole("button", { name: "Space" }));
+    await expect(await c.findByRole("heading", { name: "Space" })).toBeVisible();
+    await expect(undo).toBeEnabled();
+    await userEvent.click(undo);
+    await expect(undo).toBeDisabled();
+  },
+};
+
+/** The search narrows the blocks by name. */
+export const FindABlock: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.type(c.getByRole("textbox", { name: "Find a block" }), "but");
+    await expect(c.getByRole("button", { name: "Button" })).toBeVisible();
+    await expect(c.queryByRole("button", { name: "Image" })).toBeNull();
+  },
+};
+
+/** A row's settings: the ready layouts, the widths, and what happens on a phone. */
+export const RowSelected: Story = { args: { initialSelected: "products" } };
+export const HeadingSelected: Story = { args: { initialSelected: "intro" } };
+export const ImageSelected: Story = { args: { initialSelected: "chair" } };
+
+/** Going from three columns to two keeps every block: the third column's join the second. */
+export const FewerColumns: Story = {
+  args: { initialSelected: "products" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("radio", { name: "Layers" }));
+    await userEvent.click(c.getByRole("radio", { name: "50% · 50%" }));
+    await expect(c.getByRole("button", { name: /^Columns 1 · 1$/ })).toBeVisible();
+    await expect(c.getByRole("button", { name: /Stool €180/ })).toBeVisible();
+  },
+};
+
+/** The edge between two columns moves by 5 % with the arrow keys. */
+export const DragAnEdge: Story = {
+  args: { initialSelected: "feature" },
+  play: async ({ canvasElement }) => {
+    const edge = within(canvasElement).getByRole("slider", { name: /Edge between columns 1 and 2/ });
+    edge.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(edge).toHaveAttribute("aria-valuetext", "55% · 45%");
+  },
+};
+
+/** Cropped asks for a shape; an image without alt text is warned about. */
+export const ImageCropAndAlt: Story = {
+  args: { initialSelected: "chair" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("radio", { name: "Cropped" }));
+    await expect(await c.findByRole("radiogroup", { name: "Shape" })).toBeVisible();
+    await userEvent.clear(c.getByRole("textbox", { name: "Alt text" }));
+    await expect(await c.findByText(/Describe it for people who can't see images/)).toBeVisible();
+  },
+};
+
+/** Duplicate puts a copy under the block and selects it; Delete takes it away; Undo brings it back. */
+export const DuplicateDeleteUndo: Story = {
+  args: { initialSelected: "divider" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("radio", { name: "Layers" }));
+    await userEvent.click(c.getByRole("button", { name: "Duplicate" }));
+    await expect(c.getAllByRole("button", { name: /^Divider$/ })).toHaveLength(2);
+    await userEvent.click(c.getByRole("button", { name: "Delete" }));
+    await expect(c.getAllByRole("button", { name: /^Divider$/ })).toHaveLength(1);
+    await userEvent.click(c.getByRole("button", { name: "Undo" }));
+    await expect(c.getAllByRole("button", { name: /^Divider$/ })).toHaveLength(2);
+  },
+};
+
+/** An empty email: the canvas says where to start. */
+export const EmptyEmail: Story = { args: { empty: true } };
+
+/** Clicking a block in the email selects it: its settings open on the right. */
+export const SelectInTheEmail: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const frame = canvasElement.querySelector("iframe")!;
+    await new Promise((r) => setTimeout(r, 300));
+    const button = [...frame.contentDocument!.querySelectorAll("a")].find((a) => a.textContent === "See the chair")!;
+    button.click();
+    await expect(await c.findByRole("heading", { name: "Button" })).toBeVisible();
+  },
+};

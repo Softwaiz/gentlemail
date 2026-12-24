@@ -1,0 +1,237 @@
+"use client";
+
+import { Columns3, Heading1, Image as ImageIcon, Mail, Minus, MousePointerClick, MoveVertical, Search, Type, X } from "lucide-react";
+import { motion } from "motion/react";
+import { type ReactNode, useState } from "react";
+import { IconButton } from "@/app/components/ui/icon-button";
+import { Input } from "@/app/components/ui/input";
+import { ChoiceField, ColourField, NumberField } from "./fields";
+import type { DocumentStyle, EmailDocument, Item, Layout } from "@/lib/campaigns/document";
+import { t } from "@lingui/core/macro";
+
+/*
+ * What goes in the builder's columns (PRD 36, phase 2a): the blocks that can be added, the layers of the email, and
+ * the settings of what's selected. Our own components throughout (answer 20); they draw what they're given.
+ */
+
+export type BlockKind = "Row" | "Heading" | "Text" | "Image" | "Button" | "Divider" | "Spacer";
+
+const ICONS: Record<BlockKind, ReactNode> = {
+  Row: <Columns3 />,
+  Heading: <Heading1 />,
+  Text: <Type />,
+  Image: <ImageIcon />,
+  Button: <MousePointerClick />,
+  Divider: <Minus />,
+  Spacer: <MoveVertical />,
+};
+
+export const blockName = (kind: BlockKind) =>
+  ({
+    Row: t({ id: "builder.block.row", message: "Columns" }),
+    Heading: t({ id: "builder.block.heading", message: "Heading" }),
+    Text: t({ id: "builder.block.text", message: "Text" }),
+    Image: t({ id: "builder.block.image", message: "Image" }),
+    Button: t({ id: "builder.block.button", message: "Button" }),
+    Divider: t({ id: "builder.block.divider", message: "Divider" }),
+    Spacer: t({ id: "builder.block.spacer", message: "Space" }),
+  })[kind];
+
+/* ---------- Blocks ---------- */
+
+/** What can be added, by group, with a search. A card is dragged into the email, or added at the end with a click. */
+export function BlocksPanel({ onAdd, onDrag }: { onAdd: (kind: BlockKind) => void; onDrag?: (kind: BlockKind | null) => void }) {
+  const [q, setQ] = useState("");
+  const [dragged, setDragged] = useState<BlockKind | null>(null);
+  const groups: { title: string; kinds: BlockKind[] }[] = [
+    { title: t({ id: "builder.group.layout", message: "Layout" }), kinds: ["Row"] },
+    { title: t({ id: "builder.group.content", message: "Content" }), kinds: ["Heading", "Text", "Image", "Button"] },
+    { title: t({ id: "builder.group.spacing", message: "Spacing" }), kinds: ["Divider", "Spacer"] },
+  ];
+  const match = (k: BlockKind) => blockName(k).toLowerCase().includes(q.trim().toLowerCase());
+  const shown = groups.map((g) => ({ ...g, kinds: g.kinds.filter(match) })).filter((g) => g.kinds.length);
+  return (
+    <div className="grid gap-4">
+      <label className="relative block">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t({ id: "builder.search", message: "Find a block" })} aria-label={t({ id: "builder.search", message: "Find a block" })} className="h-9 pl-8" />
+      </label>
+      {shown.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t({ id: "builder.search_none", message: "No block by that name." })}</p>}
+      {shown.map((g) => (
+        <section key={g.title} className="grid gap-2">
+          <h3 className="px-1 text-xs font-medium text-muted-foreground">{g.title}</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {g.kinds.map((k) => (
+              // The browser's drag is on this wrapper: motion's own onDragStart is a different gesture.
+              <div
+                key={k}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("text/plain", k);
+                  e.dataTransfer.effectAllowed = "copy";
+                  setDragged(k);
+                  onDrag?.(k);
+                }}
+                onDragEnd={() => {
+                  setDragged(null);
+                  onDrag?.(null);
+                }}
+                className="grid"
+              >
+              <motion.button
+                type="button"
+                onClick={() => onAdd(k)}
+                animate={{ opacity: dragged === k ? 0.45 : 1 }}
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.96 }}
+                transition={{ type: "spring", duration: 0.28, bounce: 0.1 }}
+                className="flex cursor-grab flex-col items-start gap-2 rounded-xl bg-foreground/[0.045] p-3 text-left text-sm font-medium transition-colors hover:bg-foreground/[0.08] focus-visible:outline-2 focus-visible:outline-violet active:cursor-grabbing [&_svg]:size-4"
+              >
+                <span className="grid size-8 place-items-center rounded-lg bg-card text-foreground shadow-[0_1px_2px_light-dark(#080b101f,#00000066)]">{ICONS[k]}</span>
+                {blockName(k)}
+              </motion.button>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Layers ---------- */
+
+const plain = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const COLUMNS: Record<Layout, number> = { "1": 1, "1-1": 2, "1-2": 2, "2-1": 2, "1-1-1": 3, "1-1-1-1": 4 };
+const SLOT_KEYS = ["one", "two", "three", "four"] as const;
+
+/** How the layers name an item: its kind, and a few words of what's in it. */
+function describe(item: Item): { kind: BlockKind; detail: string } {
+  switch (item.type) {
+    case "Row":
+      return { kind: "Row", detail: item.props.layout.split("-").join(" · ") };
+    case "Text": {
+      // A text that starts with a heading is named by that heading alone.
+      const heading = item.props.text.match(/^\s*<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/);
+      return heading ? { kind: "Heading", detail: plain(heading[1]) } : { kind: "Text", detail: plain(item.props.text) };
+    }
+    case "Image":
+      return { kind: "Image", detail: item.props.alt };
+    case "Button":
+      return { kind: "Button", detail: item.props.label };
+    case "Divider":
+      return { kind: "Divider", detail: "" };
+    case "Spacer":
+      return { kind: "Spacer", detail: `${item.props.height} px` };
+  }
+}
+
+/** The email as a tree: rows, their columns, and the blocks in them. Picking one selects it. */
+export function LayersPanel({ document, selected, onSelect }: { document: EmailDocument; selected: string | null; onSelect: (id: string | null) => void }) {
+  const row = (item: Item, depth: number) => {
+    const { kind, detail } = describe(item);
+    const on = selected === item.props.id;
+    return (
+      <li key={item.props.id}>
+        <button
+          type="button"
+          onClick={() => onSelect(on ? null : item.props.id)}
+          aria-pressed={on}
+          style={{ paddingLeft: 8 + depth * 16 }}
+          className="relative flex h-9 w-full items-center gap-2 rounded-lg pr-2 text-left text-sm transition-colors hover:bg-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-violet [&_svg]:size-4 [&_svg]:shrink-0"
+        >
+          {on && <motion.span layoutId="layer-row" className="absolute inset-0 rounded-lg bg-foreground/[0.09]" transition={{ type: "spring", duration: 0.28, bounce: 0.12 }} />}
+          <span className="relative text-muted-foreground">{ICONS[kind]}</span>
+          <span className="relative shrink-0 font-medium">{blockName(kind)}</span>
+          {detail && <span className="relative min-w-0 truncate text-muted-foreground">{detail}</span>}
+        </button>
+        {item.type === "Row" && (
+          <ul>
+            {SLOT_KEYS.slice(0, COLUMNS[item.props.layout]).map((slot, i) => (
+              <li key={slot}>
+                <p style={{ paddingLeft: 8 + (depth + 1) * 16 }} className="flex h-7 items-center text-xs text-muted-foreground">
+                  {t({ id: "builder.column", message: `Column ${i + 1}` })}
+                </p>
+                <ul>{item.props[slot].map((child) => row(child, depth + 2))}</ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    );
+  };
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+      <button
+        type="button"
+        onClick={() => onSelect(null)}
+        aria-pressed={selected === null}
+        className="relative flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-medium transition-colors hover:bg-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-violet [&_svg]:size-4"
+      >
+        {selected === null && <motion.span layoutId="layer-row" className="absolute inset-0 rounded-lg bg-foreground/[0.09]" transition={{ type: "spring", duration: 0.28, bounce: 0.12 }} />}
+        <Mail className="relative text-muted-foreground" />
+        <span className="relative">{t({ id: "builder.whole_email", message: "The whole email" })}</span>
+      </button>
+      <ul>{document.content.map((item) => row(item, 0))}</ul>
+    </div>
+  );
+}
+
+/* ---------- Settings ---------- */
+
+/** The right column's header: what's being set, and a way back to the whole email's settings. */
+export function SettingsHeader({ icon, title, onClose }: { icon: ReactNode; title: string; onClose?: () => void }) {
+  return (
+    <div className="sticky top-0 z-10 flex h-14 items-center gap-2 bg-card px-4 [&_svg]:size-4">
+      <span className="text-muted-foreground">{icon}</span>
+      <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
+      {onClose && (
+        <IconButton label={t({ id: "builder.settings_close", message: "Back to the whole email" })} size="sm" onClick={onClose}>
+          <X />
+        </IconButton>
+      )}
+    </div>
+  );
+}
+
+/** A group of settings with its title, as the app's settings are grouped. */
+export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-3 px-4 py-4 [&+&]:border-t [&+&]:border-border/60">
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** With nothing selected: the whole email's look. */
+export function EmailSettings({ style, onChange, swatches }: { style: DocumentStyle; onChange: (style: DocumentStyle) => void; swatches: string[] }) {
+  const set = <K extends keyof DocumentStyle>(k: K, v: DocumentStyle[K]) => onChange({ ...style, [k]: v });
+  return (
+    <>
+      <SettingsHeader icon={<Mail />} title={t({ id: "builder.whole_email", message: "The whole email" })} />
+      <SettingsGroup title={t({ id: "builder.colours", message: "Colours" })}>
+        <ColourField label={t({ id: "builder.page_colour", message: "Page" })} value={style.background} onChange={(v) => set("background", v)} swatches={swatches} />
+        <ColourField label={t({ id: "builder.email_colour", message: "Email" })} value={style.content} onChange={(v) => set("content", v)} swatches={swatches} />
+        <ColourField label={t({ id: "builder.text_colour", message: "Text" })} value={style.text} onChange={(v) => set("text", v)} swatches={swatches} />
+        <ColourField label={t({ id: "builder.link_colour", message: "Links" })} value={style.link} onChange={(v) => set("link", v)} swatches={swatches} />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.type", message: "Type" })}>
+        <ChoiceField
+          label={t({ id: "builder.font", message: "Font" })}
+          value={style.font}
+          onChange={(v) => set("font", v)}
+          options={[
+            { value: "sans", label: t({ id: "builder.font_sans", message: "Sans" }) },
+            { value: "serif", label: t({ id: "builder.font_serif", message: "Serif" }) },
+          ]}
+        />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.size", message: "Size" })}>
+        <NumberField label={t({ id: "builder.width", message: "Width" })} value={style.width} onChange={(v) => set("width", v)} min={480} max={720} step={10} />
+      </SettingsGroup>
+    </>
+  );
+}
+
+export { describe as describeItem, ICONS as BLOCK_ICONS };

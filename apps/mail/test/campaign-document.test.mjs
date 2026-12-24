@@ -140,6 +140,30 @@ describe("the email", () => {
     assert.ok(!renderDocumentEmail({ subject: "", preview: "", document: doc(), imageUrl }, anna).html.includes("Unsubscribe"));
   });
 
+  test("the builder's marks are only on its canvas: mail that goes out has none", () => {
+    const placeholders = { Text: "Text", Image: "No picture yet", Button: "No label yet", Divider: "Divider", Spacer: "Space", column: "Drop a block here", email: "Your email is empty" };
+    const d = parseDocument({
+      root: { props: {} },
+      content: [
+        { type: "Image", props: { id: "pic", src: "" } },
+        { type: "Row", props: { id: "row", layout: "1-1", one: [{ type: "Button", props: { id: 'b"x', label: "", href: "" } }], two: [] } },
+        { type: "Text", props: { id: "t", text: "<p>Hi</p>" } },
+      ],
+    }).value;
+    const sent = renderDocumentEmail({ subject: "", preview: "", document: d, imageUrl }, anna, footer).html;
+    assert.ok(!sent.includes("data-block") && !sent.includes("data-column"));
+    assert.ok(!sent.includes("No picture yet") && !sent.includes("Drop a block here"), "nothing to send is drawn as nothing");
+    const canvas = renderDocumentEmail({ subject: "", preview: "", document: d, imageUrl, marks: { placeholders } }, anna, footer).html;
+    for (const id of ["pic", "row", "b&quot;x", "t"]) assert.ok(canvas.includes(`data-block="${id}"`), id);
+    assert.ok(canvas.includes("No picture yet") && canvas.includes("No label yet"), "an empty image and button can still be selected");
+    assert.ok(canvas.includes('data-column="two"') && canvas.includes("Drop a block here"), "an empty column shows where to drop");
+    assert.ok(!canvas.includes('data-column="one"'), "a column with blocks has no placeholder");
+    assert.ok(!canvas.includes("Your email is empty"));
+    const empty = { root: { props: d.root.props }, content: [] };
+    assert.ok(renderDocumentEmail({ subject: "", preview: "", document: empty, imageUrl, marks: { placeholders } }, anna).html.includes('data-column="email"'), "an empty email shows where to start");
+    assert.ok(!renderDocumentEmail({ subject: "", preview: "", document: empty, imageUrl }, anna).html.includes("data-column"));
+  });
+
   test("columns share the width, less the gaps between them; a row kept side by side doesn't stack", () => {
     assert.deepEqual(columnWidths("1", 552), [552]);
     assert.deepEqual(columnWidths("1-1", 552), [268, 268]);

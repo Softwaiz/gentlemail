@@ -37,6 +37,7 @@ import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, s
 import { purgeOldRequests } from "@/lib/lists/pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
+import { BuilderPreviewPage } from "@/app/pages/campaigns/builder";
 import { sesHookHandler } from "@/app/ses-hook";
 import { attachmentHandler, bodyHandler, campaignImageHandler, openHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, MailLayout } from "@/app/pages/mailbox/layout";
@@ -210,6 +211,8 @@ const app = defineApp([
     route("/campaigns/settings/do-not-send", [requireAdmin, (ri) => CampaignSettingsPage(ri, "do-not-send")]),
     // Campaigns: the same people as lists.
     route("/campaigns", [requireCampaigns, CampaignsPage]),
+    // The email builder's interface on a made-up newsletter, until it is wired to campaigns (PRD 36, phase 2a).
+    route("/campaigns/builder-preview", [requireCampaigns, BuilderPreviewPage]),
     route("/campaigns/:id", [requireCampaigns, requireRecord(CampaignQuery.exists, "campaign"), CampaignPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),

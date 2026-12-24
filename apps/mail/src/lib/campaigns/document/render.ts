@@ -33,6 +33,12 @@ export type DocumentEmail = {
   openImage?: string;
   /** Otherwise (no uploaded image), an invisible 1×1 image loaded from here. */
   pixel?: string;
+  /**
+   * Only for the builder's canvas, never for mail that goes out: each row and block carries `data-block="its id"`, so
+   * the builder knows what's under the pointer, and a block with nothing to send yet (an image without a picture, a
+   * button without a label or link) is drawn as a placeholder that can be selected.
+   */
+  marks?: { placeholders: Record<Block["type"] | "column" | "email", string> };
 };
 
 const web = (url: string) => (/^https?:\/\/[^\s"<>]+$/i.test(url.trim()) ? url.trim() : "");
@@ -55,7 +61,7 @@ const cell = (inner: string, style = "", alignTo = "") =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td${alignTo ? ` align="${alignTo}"` : ""} style="${style}">${inner}</td></tr></table>`;
 
 /** One block at a given width (px), as HTML. '' when there's nothing to show (a button without a label or link). */
-function blockHtml(b: Block, width: number, c: Ctx): string {
+function drawBlock(b: Block, width: number, c: Ctx): string {
   switch (b.type) {
     case "Text": {
       const html = styleText(fill(b.props.text, c.person, true), { color: c.text, link: c.link, font: c.font });
@@ -99,6 +105,21 @@ function blockHtml(b: Block, width: number, c: Ctx): string {
   }
 }
 
+/** Puts `data-block` on the outer table of a row's or block's HTML, for the builder's canvas. */
+const marked = (html: string, id: string) => html.replace(/^<table/, `<table data-block="${escapeHtml(id)}"`);
+
+/** The builder's placeholder: a dashed box with its (translated) name, where there's nothing to show yet. */
+const placeholder = (label: string, c: Ctx) =>
+  `<div style="border:1.5px dashed #b4b9b1;border-radius:8px;padding:20px 12px;text-align:center;font-family:${c.font};font-size:13px;line-height:1.4;color:#7b827c">${escapeHtml(label)}</div>`;
+
+/** One block as HTML; with marks, marked, and a placeholder where there's nothing to send yet. */
+function blockHtml(b: Block, width: number, c: Ctx): string {
+  const html = drawBlock(b, width, c);
+  if (!c.e.marks) return html;
+  if (html) return marked(html, b.props.id);
+  return marked(cell(placeholder(c.e.marks.placeholders[b.type], c), "padding:8px 0"), b.props.id);
+}
+
 /** How wide each of a row's columns is, in px, for a content width. */
 export function columnWidths(layout: string, width: number): number[] {
   const parts = layout.split("-").map(Number);
@@ -113,12 +134,13 @@ function itemHtml(it: Item, width: number, c: Ctx): string {
   const inner = width - 2 * p.padding;
   const widths = columnWidths(p.layout, inner);
   const cells = widths.map((w, i) => {
-    const blocks = p[SLOTS[i]].map((b) => blockHtml(b, w, c)).join("");
+    let blocks = p[SLOTS[i]].map((b) => blockHtml(b, w, c)).join("");
+    if (!blocks && c.e.marks) blocks = `<div data-column="${SLOTS[i]}" style="padding:8px 0">${placeholder(c.e.marks.placeholders.column, c)}</div>`;
     const pad = `padding:0 ${i < widths.length - 1 ? GUTTER / 2 : 0}px 0 ${i > 0 ? GUTTER / 2 : 0}px`;
     return `<td${p.stack && widths.length > 1 ? ' class="gm-col"' : ""} width="${w + (i > 0 ? GUTTER / 2 : 0) + (i < widths.length - 1 ? GUTTER / 2 : 0)}" valign="top" style="vertical-align:top;${pad}">${blocks}</td>`;
   });
   const bg = p.background ? `;background:${p.background}` : "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse${bg}"${p.background ? ` bgcolor="${p.background}"` : ""}><tr><td style="padding:${p.padding}px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${cells.join("")}</tr></table></td></tr></table>`;
+  return `<table${c.e.marks ? ` data-block="${escapeHtml(p.id)}"` : ""} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse${bg}"${p.background ? ` bgcolor="${p.background}"` : ""}><tr><td style="padding:${p.padding}px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${cells.join("")}</tr></table></td></tr></table>`;
 }
 
 function footerHtml(f: Footer, c: Ctx): string {
@@ -172,6 +194,7 @@ export function renderDocumentEmail(e: DocumentEmail, person: Person, footer?: F
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${s.content}" style="max-width:${s.width}px;background:${s.content};border-collapse:collapse"><tr><td style="padding:${PADDING}px;font-family:${c.font};font-size:16px;line-height:1.6;color:${s.text}">`,
   );
   for (const it of e.document.content) parts.push(itemHtml(it, inner, c));
+  if (!e.document.content.length && e.marks) parts.push(`<div data-column="email" style="padding:8px 0">${placeholder(e.marks.placeholders.email, c)}</div>`);
   if (footer) parts.push(footerHtml(footer, c));
   // An invisible 1×1 image, for a campaign that records opens and has no uploaded image to count them with.
   const pixel = web(e.pixel ?? "");

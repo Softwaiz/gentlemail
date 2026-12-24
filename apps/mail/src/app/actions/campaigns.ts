@@ -9,7 +9,8 @@ import { SenderQuery } from "@/data/senders/query";
 import { checkCampaignPace, checkPaceSettings } from "@/lib/campaigns/pace";
 import { readConditions } from "@/lib/campaigns/conditions";
 import { type PreviewPerson, personOption } from "@/lib/campaigns/recipients";
-import { HEADER_IMAGE_LIMIT, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
+import { HEADER_IMAGE_LIMIT, deleteCampaignImages, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
+import { type EmailDocument, type Words, blocksOf, parseDocument, parseWords } from "@/lib/campaigns/document";
 import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaigns/render";
 import { campaignFooter } from "@/lib/campaigns/footer";
 import { createCampaign, duplicateCampaign, isEditable } from "@/lib/campaigns";
@@ -185,6 +186,90 @@ export const removeHeaderImageAction = serverAction([
   },
 ]);
 
+/* ---------- The builder (PRD 36) ---------- */
+
+/** At most this much JSON for one design and its words: far above what an inbox shows before it clips (102 KB). */
+const DESIGN_LIMIT = 2_000_000;
+
+/** A design's text blocks, cleaned as the editor's text is: only the composer's tags, with headings. */
+async function cleanDesign(doc: EmailDocument): Promise<EmailDocument> {
+  const cleaned = new Map<string, string>();
+  for (const b of blocksOf(doc)) if (b.type === "Text") cleaned.set(b.props.id, await cleanComposerHtml(b.props.text, { headings: true }));
+  const swap = <T extends { type: string; props: { id: string } }>(b: T): T => (b.type === "Text" && cleaned.has(b.props.id) ? { ...b, props: { ...b.props, text: cleaned.get(b.props.id) } } : b);
+  return {
+    root: doc.root,
+    content: doc.content.map((it) => (it.type === "Row" ? { ...it, props: { ...it.props, one: it.props.one.map(swap), two: it.props.two.map(swap), three: it.props.three.map(swap), four: it.props.four.map(swap) } } : swap(it))),
+  };
+}
+
+/** One language's words, their text cleaned the same way. */
+async function cleanWords(w: Words): Promise<Words> {
+  const out: Words = {};
+  for (const [id, entry] of Object.entries(w)) out[id] = entry.text === undefined ? entry : { ...entry, text: await cleanComposerHtml(entry.text, { headings: true }) };
+  return out;
+}
+
+export type DesignSaved = { ok: true; saved: number } | { ok: false; error: string };
+
+/**
+ * Saves a draft's design as it's changed in the builder: the document (with the default language's words) and each
+ * other language's words. A `serverQuery` (POST): it checks access as an action does, without drawing the page again
+ * after each change. Refused for a campaign that started, a document the renderer doesn't know, or one too big.
+ */
+export const saveCampaignDesignQuery = serverQuery(
+  [
+    campaignsOnly,
+    async (input: { id: string; document: unknown; words?: Record<string, unknown> }): Promise<DesignSaved> => {
+      const id = String(input?.id ?? "");
+      const c = await CampaignQuery.get(id);
+      if (!c) return { ok: false, error: t({ id: "campaigns.gone", message: "This campaign no longer exists." }) };
+      if (!isEditable(c.status)) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
+      const raw = JSON.stringify(input.document ?? null);
+      const rawWords = JSON.stringify(input.words ?? {});
+      if (raw.length + rawWords.length > DESIGN_LIMIT) return { ok: false, error: t({ id: "campaigns.too_long", message: "This campaign is too long. Make it shorter." }) };
+      const parsed = parseDocument(input.document);
+      if (!parsed.ok) return { ok: false, error: t({ id: "builder.design_invalid", message: "This design can't be saved. Reload the page and try again." }) };
+      const document = await cleanDesign(parsed.value);
+      // Only the languages this campaign is written in, other than its default (whose words are the document's).
+      const languages = (await CampaignQuery.versions(id)).map((v) => v.language).filter((l) => l !== c.default_language);
+      const words: Record<string, string> = {};
+      for (const language of languages) {
+        const w = parseWords(input.words?.[language] ?? null);
+        words[language] = JSON.stringify(w.ok ? await cleanWords(w.value) : {});
+      }
+      if (!(await CampaignMutation.saveDesign(id, JSON.stringify(document), words))) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
+      return { ok: true, saved: Date.now() };
+    },
+  ],
+  { method: "POST" },
+);
+
+export type ImageUploaded = { ok: true; image: string } | { ok: false; error: string };
+
+/**
+ * An image for a draft's design, picked in the builder (a cropped one is made in the browser): PNG, JPEG, GIF or WebP
+ * (read from its bytes, not its name), up to 2 MB. Stored at once; the design saved next points at it.
+ */
+export const uploadCampaignImageQuery = serverQuery(
+  [
+    campaignsOnly,
+    async (form: FormData): Promise<ImageUploaded> => {
+      const id = text(form, "id");
+      const c = await CampaignQuery.get(id);
+      if (!c) return { ok: false, error: t({ id: "campaigns.gone", message: "This campaign no longer exists." }) };
+      if (!isEditable(c.status)) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
+      const file = form.get("image");
+      if (!file || typeof file === "string" || !file.size) return { ok: false, error: t({ id: "campaigns.image_none", message: "Choose an image first." }) };
+      if (file.size > HEADER_IMAGE_LIMIT) return { ok: false, error: t({ id: "builder.image_size", message: "An image can be at most 2 MB." }) };
+      const bytes = await file.arrayBuffer();
+      const type = headerImageType(bytes);
+      if (!type) return { ok: false, error: t({ id: "campaigns.image_type", message: "Use a PNG, JPEG, GIF or WebP image." }) };
+      return { ok: true, image: await storeHeaderImage(id, bytes, type) };
+    },
+  ],
+  { method: "POST" },
+);
+
 export const duplicateCampaignAction = serverAction([
   campaignsOnly,
   async (id: string): Promise<ActionResult> => {
@@ -203,7 +288,7 @@ export const deleteCampaignAction = serverAction([
     if (!c) return gone();
     if (!(await CampaignMutation.remove(id))) return fail(t({ id: "campaigns.delete_sending", message: "Cancel the campaign before deleting it." }));
     // A draft's image goes with it. One that started keeps it: emails already delivered still show it.
-    if (c.status === "draft") await deleteHeaderImage(id, c.header_image);
+    if (c.status === "draft") await deleteCampaignImages(id);
     return ok(t({ id: "campaigns.deleted", message: `${c.name} deleted.` }), { redirect: "/campaigns" });
   },
 ]);

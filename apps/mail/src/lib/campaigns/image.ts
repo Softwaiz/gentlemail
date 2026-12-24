@@ -60,3 +60,32 @@ export async function readHeaderImage(campaignId: string, fileId: string): Promi
   if (!obj || !type || !HEADER_IMAGE_TYPES.includes(type)) return null;
   return { body: obj.body, size: obj.size, type, etag: obj.httpEtag };
 }
+
+/**
+ * A design's images, copied from one campaign to another, and the design pointing at the copies (Duplicate, a
+ * template). An image that can't be copied any more is left out (the block shows no image), never shared.
+ */
+export async function copyDesignImages(from: string, to: string, json: string): Promise<string> {
+  const ids = [...new Set(json.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [])];
+  let out = json;
+  for (const old of ids) {
+    // Only ids that are files of this campaign: block ids or anything else stay as they are.
+    const obj = await env.MAIL_BUCKET.head(headerImageKey(from, old));
+    if (!obj) continue;
+    const fresh = await copyHeaderImage(from, to, old);
+    out = out.split(old).join(fresh);
+  }
+  return out;
+}
+
+/** Deletes every image a campaign holds (its header and its design's), when a draft is deleted. */
+export async function deleteCampaignImages(campaignId: string): Promise<void> {
+  if (!ID.test(campaignId)) return;
+  const prefix = `campaigns/${campaignId}/`;
+  let cursor: string | undefined;
+  do {
+    const page = await env.MAIL_BUCKET.list({ prefix, cursor });
+    if (page.objects.length) await env.MAIL_BUCKET.delete(page.objects.map((o) => o.key));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+}

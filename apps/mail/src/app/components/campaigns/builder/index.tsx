@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@lingui/core/macro";
-import type { DocumentStyle, EmailDocument, Item } from "@/lib/campaigns/document";
+import { type DocumentStyle, type EmailDocument, type Item, newItem as makeItem } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { NEWSLETTER, footer, imageUrl, person, withDrawings } from "@/lib/campaigns/document/sample";
 import { Canvas, CanvasMenu } from "./canvas";
@@ -31,24 +31,19 @@ const onlyHeading = (html: string) => /^\s*<h([1-3])[^>]*>(?:(?!<\/?(?:h[1-3]|p|
 let counter = 0;
 const newId = () => `new-${++counter}`;
 
+/** A new block of a kind, with its settings' defaults. */
 function newItem(kind: BlockKind): Item {
   const id = newId();
-  switch (kind) {
-    case "Row":
-      return { type: "Row", props: { id, layout: "1-1", stack: true, background: "", padding: 0, one: [], two: [], three: [], four: [] } };
-    case "Heading":
-      return { type: "Text", props: { id, text: "<h2>A new heading</h2>", align: "left" } };
-    case "Text":
-      return { type: "Text", props: { id, text: "<p>Write something here.</p>", align: "left" } };
-    case "Image":
-      return { type: "Image", props: { id, src: "", alt: "", href: "", width: 100, align: "center", radius: 0 } };
-    case "Button":
-      return { type: "Button", props: { id, label: "A button", href: "https://example.com", background: "#1a56db", color: "#ffffff", radius: 6, full: false, align: "left" } };
-    case "Divider":
-      return { type: "Divider", props: { id, color: "#e5e5e5", thickness: 1 } };
-    case "Spacer":
-      return { type: "Spacer", props: { id, height: 24 } };
-  }
+  const raw = {
+    Row: { type: "Row", props: { id, layout: "1-1" } },
+    Heading: { type: "Text", props: { id, text: "<h2>A new heading</h2>" } },
+    Text: { type: "Text", props: { id, text: "<p>Write something here.</p>" } },
+    Image: { type: "Image", props: { id, src: "" } },
+    Button: { type: "Button", props: { id, label: "A button", href: "https://example.com", background: "#1a56db" } },
+    Divider: { type: "Divider", props: { id } },
+    Spacer: { type: "Spacer", props: { id } },
+  }[kind];
+  return makeItem(raw);
 }
 
 export function BuilderPreview({

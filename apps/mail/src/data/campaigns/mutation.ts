@@ -54,17 +54,17 @@ export class CampaignMutation {
    * Adds draft `copy` with the same content, lists and settings as campaign `id`, and its own header image (copied by
    * duplicateCampaign). False if the campaign was deleted meanwhile.
    */
-  static async duplicate(id: string, copy: string, c: { userId: string; name: string; headerImage: string }): Promise<boolean> {
+  static async duplicate(id: string, copy: string, c: { userId: string; name: string; headerImage: string; document: string | null }): Promise<boolean> {
     const t = now();
     const [made] = await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO campaigns (id, number, name, sender_id, reply_mailbox_id, default_language, header_image, track_opens, batch_size, interval_minutes, created_by, created_at, updated_at)
-         SELECT ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM campaigns), ?, sender_id, reply_mailbox_id, default_language, ?, track_opens, batch_size, interval_minutes, ?, ?, ?
+        `INSERT INTO campaigns (id, number, name, sender_id, reply_mailbox_id, default_language, header_image, track_opens, batch_size, interval_minutes, created_by, created_at, updated_at, document)
+         SELECT ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM campaigns), ?, sender_id, reply_mailbox_id, default_language, ?, track_opens, batch_size, interval_minutes, ?, ?, ?, ?
          FROM campaigns WHERE id = ?`,
-      ).bind(copy, c.name, c.headerImage, c.userId, t, t, id),
+      ).bind(copy, c.name, c.headerImage, c.userId, t, t, c.document, id),
       env.DB.prepare(
-        `INSERT INTO campaign_versions (campaign_id, language, subject, preview, html, text, button_label, button_url, updated_at)
-         SELECT ?, language, subject, preview, html, text, button_label, button_url, ? FROM campaign_versions
+        `INSERT INTO campaign_versions (campaign_id, language, subject, preview, html, text, button_label, button_url, updated_at, words)
+         SELECT ?, language, subject, preview, html, text, button_label, button_url, ?, words FROM campaign_versions
          WHERE campaign_id = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?)`,
       ).bind(copy, t, id, copy),
       env.DB.prepare("INSERT INTO campaign_lists (campaign_id, list_id) SELECT ?, list_id FROM campaign_lists WHERE campaign_id = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?)").bind(
@@ -113,6 +113,24 @@ export class CampaignMutation {
            ON CONFLICT (campaign_id, language) DO UPDATE SET subject = excluded.subject, preview = excluded.preview, html = excluded.html,
              text = excluded.text, button_label = excluded.button_label, button_url = excluded.button_url, updated_at = excluded.updated_at`,
         ).bind(id, v.language, v.subject, v.preview, v.html, v.text, v.buttonLabel, v.buttonUrl, t, id),
+      ),
+    ]);
+    return r[0].meta.changes > 0;
+  }
+
+  /**
+   * Saves a draft's design (PRD 36): the document, with the default language's words, and each other language's own
+   * words (a language the campaign isn't written in is ignored). Only drafts change. False when it started meanwhile
+   * or was deleted.
+   */
+  static async saveDesign(id: string, document: string, words: Record<string, string>): Promise<boolean> {
+    const t = now();
+    const r = await env.DB.batch([
+      env.DB.prepare("UPDATE campaigns SET document = ?, updated_at = ? WHERE id = ? AND status = 'draft'").bind(document, t, id),
+      ...Object.entries(words).map(([language, w]) =>
+        env.DB.prepare(
+          "UPDATE campaign_versions SET words = ?, updated_at = ? WHERE campaign_id = ? AND language = ? AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'",
+        ).bind(w, t, id, language, id),
       ),
     ]);
     return r[0].meta.changes > 0;

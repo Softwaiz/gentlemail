@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { fieldsOf, kindOf, usable } from "./conditions";
-import { copyHeaderImage, deleteHeaderImage, isUploadedImage } from "./image";
+import { blocksOf, parseDocument } from "./document/index.ts";
+import { copyDesignImages, copyHeaderImage, deleteCampaignImages, deleteHeaderImage, isUploadedImage } from "./image";
+import { composerText } from "../compose/html";
 import { readyTemplate } from "./templates";
 import { sesEvents } from "../senders";
 import { sesAccount } from "../ses";
@@ -41,6 +43,8 @@ export type CampaignRow = {
   created_by: string | null;
   created_at: number;
   updated_at: number;
+  /** The builder's design (PRD 36) as JSON, with the default language's words; null for one written in the editor. */
+  document: string | null;
 };
 
 export type VersionRow = {
@@ -53,6 +57,8 @@ export type VersionRow = {
   button_label: string;
   button_url: string;
   updated_at: number;
+  /** For a designed campaign, this language's own words by block (JSON); null for the default language. */
+  words: string | null;
 };
 
 /** A campaign can be changed only before it starts. */
@@ -101,12 +107,14 @@ export async function duplicateCampaign(id: string, userId: string, name: string
   // Its image is copied first, so the new draft points at its own copy from the start.
   const copy = newId();
   const image = await copyHeaderImage(id, copy, original.header_image);
+  // A design's images too (PRD 36, answer 18): the copy points at its own, so deleting either never breaks the other.
+  const document = original.document ? await copyDesignImages(id, copy, original.document) : null;
   let made = false;
   try {
-    made = await CampaignMutation.duplicate(id, copy, { userId, name, headerImage: image });
+    made = await CampaignMutation.duplicate(id, copy, { userId, name, headerImage: image, document });
   } finally {
-    // Not added (the original was deleted meanwhile, or the database failed): no draft holds the copy.
-    if (!made) await deleteHeaderImage(copy, image);
+    // Not added (the original was deleted meanwhile, or the database failed): no draft holds the copies.
+    if (!made) await deleteCampaignImages(copy);
   }
   return made ? copy : null;
 }
@@ -130,6 +138,15 @@ export type SendProblem =
   | "no_ses"
   /** The bounce reports are gone from SES: nothing is sent without them. */
   | "no_reports";
+
+/** Whether a design says anything: a text with words, an image, or a button with its label and link. */
+export function designHasContent(json: string): boolean {
+  const d = parseDocument(json);
+  if (!d.ok) return false;
+  return blocksOf(d.value).some((b) =>
+    b.type === "Text" ? !!composerText(b.props.text).trim() : b.type === "Image" ? !!b.props.src : b.type === "Button" ? !!(b.props.label.trim() && b.props.href.trim()) : false,
+  );
+}
 
 /** What stops this campaign from being sent, in the order to fix it. Empty when it's ready. */
 export async function sendProblems(c: CampaignRow, settings?: CampaignSettings): Promise<{ problems: SendProblem[]; recipients: number }> {
@@ -156,7 +173,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
   if (!sender) problems.push("no_sender");
   if (!reply) problems.push("no_reply");
   if (!versions.length || versions.some((v) => !v.subject.trim())) problems.push("no_subject");
-  if (!versions.length || versions.some((v) => !v.text.trim() && !/<img\b/i.test(v.html))) problems.push("no_content");
+  if (!versions.length || (c.document ? !designHasContent(c.document) : versions.some((v) => !v.text.trim() && !/<img\b/i.test(v.html)))) problems.push("no_content");
   if (!s.postalAddress.trim()) problems.push("no_postal_address");
   const ses = await sesAccount();
   if (!ses || !ses.sendingEnabled) problems.push("no_ses");

@@ -1,74 +1,25 @@
-import type { Align, Block, EmailDocument, Item, Layout, RowBlock } from "@/lib/campaigns/document";
+import type { Block, ButtonBlock, DividerBlock, EmailDocument, ImageBlock, Item, Layout, RowBlock, SpacerBlock, TextBlock } from "@/lib/campaigns/document";
+// Relative, with its extension: the model test runs this file in Node, which knows no "@/".
+import { layoutSplit } from "../../../../lib/campaigns/document/index.ts";
 
 /*
- * What each block's settings edit (PRD 36, phase 2): the phase 1 document's props, and the ones phase 2 adds to it
- * (sizes, outline, fit and crop, row widths and phone options, space around blocks). The panel edits them all; the
- * renderer draws the phase 1 ones today and learns the rest when the builder is wired (2b). Pure, no React.
+ * What each block's settings edit (PRD 36, phase 2): the document's own props, filled in by parseDocument and newItem,
+ * so what the panel shows is what's saved and what the renderer draws. A heading is a text that is one heading alone;
+ * its level is read from its HTML. Pure, no React.
  */
 
-export type Around = { above: number; below: number };
-export type Shape = "original" | "1:1" | "4:3" | "3:2" | "16:9" | "2:1";
+export type { Around, Shape } from "@/lib/campaigns/document";
+export { layoutSplit };
 
-export type HeadingSettings = Around & { id: string; text: string; align: Align; level: 1 | 2 | 3; size: number; color: string };
-export type TextSettings = Around & { id: string; text: string; align: Align; size: number; color: string };
-export type ImageSettings = Around & {
-  id: string;
-  src: string;
-  alt: string;
-  href: string;
-  width: number;
-  align: Align;
-  radius: number;
-  fit: "contain" | "cover";
-  shape: Shape;
-  /** Where the crop is centred, 0 to 100 across and down. */
-  focus: { x: number; y: number };
-  background: string;
-  padding: number;
-};
-export type ButtonSettings = Around & {
-  id: string;
-  label: string;
-  href: string;
-  background: string;
-  color: string;
-  radius: number;
-  full: boolean;
-  align: Align;
-  width: "fit" | "full" | "fixed";
-  fixed: number;
-  size: "sm" | "md" | "lg";
-  style: "filled" | "outline";
-  borderWidth: number;
-};
-export type DividerSettings = Around & { id: string; color: string; thickness: number };
-export type SpacerSettings = { id: string; height: number };
-export type RowSettings = Around & {
-  id: string;
-  layout: Layout;
-  stack: boolean;
-  background: string;
-  padding: number;
-  /** Each column's share, in percent, adding up to 100. */
-  split: number[];
-  bleed: boolean;
-  gap: number;
-  valign: "top" | "middle" | "bottom";
-  reverse: boolean;
-  hide: "none" | "phone" | "computer";
-  radius: number;
-};
+export type TextSettings = TextBlock["props"];
+export type HeadingSettings = TextSettings & { level: 1 | 2 | 3 };
+export type ImageSettings = ImageBlock["props"];
+export type ButtonSettings = ButtonBlock["props"];
+export type DividerSettings = DividerBlock["props"];
+export type SpacerSettings = SpacerBlock["props"];
+export type RowSettings = Omit<RowBlock["props"], "one" | "two" | "three" | "four">;
 
 export const columnCount = (layout: Layout) => layout.split("-").length;
-
-/** A ready layout's shares: 1-2 is a third and two thirds. */
-export function layoutSplit(layout: Layout): number[] {
-  const parts = layout.split("-").map(Number);
-  const total = parts.reduce((a, b) => a + b, 0);
-  const shares = parts.map((p) => Math.round((p / total) * 100));
-  shares[shares.length - 1] += 100 - shares.reduce((a, b) => a + b, 0);
-  return shares;
-}
 
 /** The ready layout a split matches, if any (the thumbnails show it picked). */
 export function readyLayout(split: number[]): Layout | null {
@@ -76,29 +27,14 @@ export function readyLayout(split: number[]): Layout | null {
   return all.find((l) => layoutSplit(l).join() === split.join()) ?? null;
 }
 
-const AROUND: Around = { above: 0, below: 0 };
 const isHeading = (html: string) => /^\s*<h[1-3][\s>]/.test(html);
 const headingLevel = (html: string) => Number(html.match(/^\s*<h([1-3])/)?.[1] ?? 2) as 1 | 2 | 3;
 
-/** An item's props with every phase 2 setting filled in: what the panel shows. */
+/** An item's settings, as the panel shows them: its props, and a heading's level. */
 export function settingsOf(item: Item): Record<string, unknown> & { id: string } {
   const p = item.props as Record<string, unknown> & { id: string };
-  switch (item.type) {
-    case "Text":
-      return isHeading(item.props.text)
-        ? { ...AROUND, level: headingLevel(item.props.text), size: 0, color: "", ...p }
-        : { ...AROUND, size: 0, color: "", ...p };
-    case "Image":
-      return { ...AROUND, fit: "contain", shape: "original", focus: { x: 50, y: 50 }, background: "", padding: 0, ...p };
-    case "Button":
-      return { ...AROUND, width: item.props.full ? "full" : "fit", fixed: 200, size: "md", style: "filled", borderWidth: 2, ...p };
-    case "Divider":
-      return { ...AROUND, ...p };
-    case "Spacer":
-      return { ...p };
-    case "Row":
-      return { ...AROUND, split: layoutSplit(item.props.layout), bleed: false, gap: 16, valign: "top", reverse: false, hide: "none", radius: 0, ...p };
-  }
+  if (item.type === "Text" && isHeading(item.props.text)) return { ...p, level: headingLevel(item.props.text) };
+  return p;
 }
 
 /** Changes a heading's level in its HTML (the text keeps its words and marks). */
@@ -146,7 +82,7 @@ export function update(content: Item[], id: string, patch: Record<string, unknow
 /** Fewer columns: the blocks of those that go join the last one kept, so nothing is lost. */
 function setColumns(props: RowBlock["props"], layout: Layout): RowBlock["props"] {
   const keep = columnCount(layout);
-  const out = { ...props, layout };
+  const out = { ...props, layout, split: props.split.length === keep ? props.split : layoutSplit(layout) };
   const dropped = SLOT_NAMES.slice(keep).flatMap((s) => props[s]);
   for (const s of SLOT_NAMES.slice(keep)) out[s] = [];
   out[SLOT_NAMES[keep - 1]] = [...props[SLOT_NAMES[keep - 1]], ...dropped];

@@ -59,7 +59,24 @@ describe("the document", () => {
     const d = doc();
     assert.deepEqual(d.root.props, { background: "#f4f4f2", content: "#ffffff", text: "#222222", link: "#0055aa", font: "serif", width: 600 });
     const button = blocksOf(d).find((b) => b.props.id === "cta");
-    assert.deepEqual(button.props, { id: "cta", label: "Shop now", href: "https://example.com/shop?e={{email}}", background: "#aa0000", color: "#ffffff", radius: 6, full: true, align: "left" });
+    assert.deepEqual(button.props, {
+      id: "cta",
+      label: "Shop now",
+      href: "https://example.com/shop?e={{email}}",
+      background: "#aa0000",
+      color: "#ffffff",
+      radius: 6,
+      full: true,
+      align: "left",
+      // Written before widths: `full` becomes the width, the rest their defaults.
+      width: "full",
+      fixed: 200,
+      size: "md",
+      style: "filled",
+      borderWidth: 2,
+      above: 0,
+      below: 0,
+    });
     const odd = parseDocument({
       root: { props: { background: "red", width: 5000, font: "Comic Sans" } },
       content: [{ type: "Spacer", props: { id: "s", height: 9999, onclick: "x" } }, { type: "Image", props: { id: "i", width: -3 } }],
@@ -70,6 +87,33 @@ describe("the document", () => {
     assert.equal(odd.value.content[1].props.width, 10);
     // JSON as the database holds it.
     assert.equal(parseDocument(JSON.stringify(newsletter)).ok, true);
+  });
+
+  test("the builder's settings keep to their limits, and a document written before them reads as it did", () => {
+    const d = parseDocument({
+      root: { props: {} },
+      content: [
+        { type: "Row", props: { id: "r", layout: "1-1", split: [30, 70], gap: 99, valign: "sideways", hide: "phone", bleed: true, reverse: "yes", above: -4, below: 500 } },
+        { type: "Row", props: { id: "bad-split", layout: "1-1-1", split: [50, 50] } },
+        { type: "Row", props: { id: "bad-sum", layout: "1-1", split: [40, 40] } },
+        { type: "Row", props: { id: "too-thin", layout: "1-1", split: [5, 95] } },
+        { type: "Image", props: { id: "i", src: "https://example.com/a.png", fit: "cover", shape: "7:5", focus: { x: 140, y: "x" } } },
+        { type: "Button", props: { id: "b", label: "Go", href: "https://example.com", width: "fixed", fixed: 9000, size: "xl", style: "outline", borderWidth: 0 } },
+        { type: "Text", props: { id: "t", text: "<p>Hi</p>", size: 3, color: "red" } },
+      ],
+    });
+    assert.equal(d.ok, true);
+    const [row, badSplit, badSum, thin, img, btn, text] = d.value.content;
+    assert.deepEqual([row.props.split, row.props.gap, row.props.valign, row.props.hide, row.props.bleed, row.props.reverse, row.props.above, row.props.below], [[30, 70], 48, "top", "phone", true, false, 0, 96]);
+    assert.deepEqual(badSplit.props.split, [33, 33, 34], "a split that isn't one share per column is the layout's");
+    assert.deepEqual(badSum.props.split, [50, 50], "shares that don't add up to 100 are the layout's");
+    assert.deepEqual(thin.props.split, [50, 50], "no column thinner than 10%");
+    assert.deepEqual([img.props.fit, img.props.shape, img.props.focus, img.props.original], ["cover", "original", { x: 100, y: 50 }, "https://example.com/a.png"]);
+    assert.deepEqual([btn.props.width, btn.props.fixed, btn.props.size, btn.props.style, btn.props.borderWidth, btn.props.full], ["fixed", 600, "md", "outline", 1, false]);
+    assert.deepEqual([text.props.size, text.props.color], [10, ""]);
+    // The phase 1 newsletter, saved before these settings, gets every default.
+    const old = parseDocument(JSON.stringify(newsletter)).value;
+    for (const it of old.content) assert.deepEqual([it.props.above ?? 0, it.props.below ?? 0], [0, 0]);
   });
 
   test("a document it doesn't know is refused, with why", () => {
@@ -163,6 +207,54 @@ describe("the email", () => {
     const empty = { root: { props: d.root.props }, content: [] };
     assert.ok(renderDocumentEmail({ subject: "", preview: "", document: empty, imageUrl, marks: { placeholders } }, anna).html.includes('data-column="email"'), "an empty email shows where to start");
     assert.ok(!renderDocumentEmail({ subject: "", preview: "", document: empty, imageUrl }, anna).html.includes("data-column"));
+  });
+
+  test("the builder's settings reach the email: sizes, colours, space, button widths and outline, image frame", () => {
+    const d = parseDocument({
+      root: { props: {} },
+      content: [
+        { type: "Text", props: { id: "h", text: "<h2>Big</h2>", size: 40, color: "#aa0000", above: 10, below: 20 } },
+        { type: "Text", props: { id: "t", text: "<p>Small</p>", size: 13 } },
+        { type: "Button", props: { id: "b1", label: "Outline", href: "https://example.com", style: "outline", borderWidth: 3, background: "#123456", size: "lg" } },
+        { type: "Button", props: { id: "b2", label: "Fixed", href: "https://example.com", width: "fixed", fixed: 240, size: "sm" } },
+        { type: "Image", props: { id: "i", src: "https://example.com/a.png", background: "#eeeeee", padding: 12 } },
+        { type: "Divider", props: { id: "d", above: 4 } },
+      ],
+    }).value;
+    const html = renderDocumentEmail({ subject: "", preview: "", document: d, imageUrl }, anna).html;
+    assert.match(html, /<h2 style="[^"]*font-size:40px/, "a heading alone takes its size");
+    assert.match(html, /padding:18px 0 28px;[^"]*color:#aa0000/, "space around adds to the block's own, and its colour");
+    assert.match(html, /font-size:13px;line-height:1\.6;color:#1a1a1a;text-align:left"><p/, "a text's size is its cell's");
+    assert.match(html, /border:3px solid #123456;border-radius:6px"><a [^>]*padding:16px 32px;[^"]*font-size:18px/, "outline, large");
+    assert.ok(!/bgcolor="#123456"/.test(html), "an outline button has no fill");
+    assert.match(html, /width="240" style="border-collapse:separate;width:240px"/, "a fixed width");
+    assert.match(html, /padding:8px 16px;[^"]*font-size:14px/, "small");
+    assert.match(html, /bgcolor="#eeeeee" style="padding:12px;background:#eeeeee"/, "an image whole, on its background");
+    assert.match(html, /padding:16px 0 12px/, "a divider's space above");
+  });
+
+  test("rows: their split, gap, alignment, corners, reversed on phones, hidden on a size, full bleed", () => {
+    const row = (props) => ({ type: "Row", props: { id: "r", layout: "1-1", one: [{ type: "Text", props: { id: "a", text: "<p>A</p>" } }], two: [{ type: "Text", props: { id: "b", text: "<p>B</p>" } }], ...props } });
+    const render = (props, marks) =>
+      renderDocumentEmail({ subject: "", preview: "", document: parseDocument({ root: { props: {} }, content: [row(props)] }).value, imageUrl, ...(marks ? { marks: { placeholders: {} } } : {}) }, anna).html;
+    const widths = (h) => [...h.matchAll(/class="gm-col"[^>]* width="(\d+)"/g)].map((m) => Number(m[1]));
+    // 552 inside, less one 24 px gap: 30% and 70% of 528, each with half the gap on its inner side.
+    assert.deepEqual(widths(render({ split: [30, 70], gap: 24 })), [158 + 12, 369 + 12]);
+    assert.match(render({ valign: "middle" }), /valign="middle" style="vertical-align:middle/);
+    assert.match(render({ radius: 12 }), /border-radius:12px;overflow:hidden/);
+    const reversed = render({ reverse: true });
+    assert.match(reversed, /dir="rtl"/);
+    assert.ok(reversed.indexOf(">B<") < reversed.indexOf(">A<"), "written last first, so a phone stacks B above A");
+    const phone = render({ hide: "phone" });
+    assert.match(phone, /class="gm-hide-phone"/);
+    assert.match(phone, /\.gm-hide-phone\{display:none!important/);
+    const computer = render({ hide: "computer" });
+    assert.match(computer, /class="gm-hide-computer"[^>]*display:none;mso-hide:all/, "hidden until the phone media query shows it");
+    assert.ok(!/class="gm-hide-computer"[^>]*display:none/.test(render({ hide: "computer" }, true)), "in the builder it's dimmed, not gone");
+    const bleed = render({ bleed: true, background: "#ffeecc" });
+    assert.match(bleed, /<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffeecc" style="border-collapse:collapse;background:#ffeecc"><tr><td align="center" style="padding:0 12px">/, "the background runs the window's width");
+    assert.match(bleed, /max-width:600px;border-collapse:collapse/, "the content stays at the email's width");
+    assert.match(render({ above: 20, below: 8 }), /<td style="padding:20px 0 8px"><table[^>]*><tr><td style="padding:0px">/, "space around a row, outside its background");
   });
 
   test("columns share the width, less the gaps between them; a row kept side by side doesn't stack", () => {

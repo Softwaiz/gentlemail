@@ -75,7 +75,8 @@ const textColour = (swatches: string[], value: string, on: (v: string) => void) 
 );
 
 export function HeadingFields({ s, on, swatches }: Common & { s: HeadingSettings; on: (p: Partial<HeadingSettings>) => void }) {
-  const auto = { 1: 32, 2: 24, 3: 20 }[s.level];
+  // The renderer's own sizes for each level (text.ts).
+  const auto = { 1: 28, 2: 22, 3: 18 }[s.level];
   return (
     <>
       <SettingsGroup title={t({ id: "builder.type", message: "Type" })}>

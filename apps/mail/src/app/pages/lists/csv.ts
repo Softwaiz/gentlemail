@@ -11,7 +11,8 @@ export async function exportListCsv({ ctx, params, request }: RequestInfo) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
   const list = await ListQuery.get(params.id);
   if (!list) return new Response('Not found', { status: 404 });
-  const fields = await ListQuery.fields(list.id);
+  // Data fields (PRD 37) stay out: any JSON, up to a database row each, written and read through the API.
+  const fields = (await ListQuery.fields(list.id)).filter((f) => f.type !== 'data');
   let cursor = '', started = false;
   const encoder = new TextEncoder();
   const iso = (n: number | null) => n ? new Date(n).toISOString() : '';

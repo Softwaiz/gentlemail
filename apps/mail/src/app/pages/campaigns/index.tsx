@@ -14,6 +14,7 @@ import { t } from "@lingui/core/macro";
 import { CampaignView, CampaignsView } from "./views";
 import { CampaignQuery } from "@/data/campaigns/query";
 import { ListQuery } from "@/data/lists/query";
+import type { FieldType } from "@/lib/lists";
 import { SenderQuery } from "@/data/senders/query";
 import { SettingQuery } from "@/data/settings/query";
 import { MailboxQuery } from "@/data/mailboxes/query";
@@ -67,9 +68,10 @@ export async function CampaignPage(ri: RequestInfo) {
     ListQuery.allFields(),
     conditions.length ? CampaignQuery.countRecipients(chosen) : null,
   ]);
-  const listFields: Record<string, { key: string; label: string; type: "text" | "number" | "date" }[]> = {};
+  const listFields: Record<string, { key: string; label: string; type: FieldType }[]> = {};
   for (const f of fieldRows) (listFields[f.list_id] ??= []).push({ key: f.key, label: f.label, type: f.type });
-  const fields = [...new Map(fieldRows.map((f) => [f.key, f])).values()];
+  // A Data field (PRD 37) is no variable to greet someone with: it's for campaign logic.
+  const fields = [...new Map(fieldRows.filter((f) => f.type !== "data").map((f) => [f.key, f])).values()];
   const pace = await CampaignQuery.pace(c);
   let progress: CampaignProgressProps | undefined;
   if (c.status !== "draft") {

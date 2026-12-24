@@ -1,6 +1,7 @@
 import { waitUntil } from "cloudflare:workers";
 import type { RequestInfo } from "rwsdk/worker";
 import { type ListAuth, type ListPerm, apiError, apiJson, authenticateLists, canList } from "@/lib/apikeys";
+import { ListMutation } from "@/data/lists/mutation";
 import { ListQuery } from "@/data/lists/query";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import {
@@ -11,11 +12,12 @@ import {
   emitMemberEvents,
   isStatus,
   normalizeEmail,
+  FIELDS_MAX_BYTES,
+  fieldsBytes,
   parseFields,
   readFieldValues,
   saveSubscribers,
   subscriberJson,
-  unsubscribe,
   updateSubscriber,
 } from "@/lib/lists";
 import { isEmail } from "@/lib/util";
@@ -128,14 +130,22 @@ function readPerson(
     const unknown = Object.keys(b.fields).filter((k) => !fields.some((f) => f.key === k));
     if (unknown.length) return { code: "unknown_field", message: `This list has no field ${unknown.map((k) => `"${k}"`).join(", ")}. Add it on the list's page first.` };
     // A value is a string, a number or null; anything else (true, an object, a list) would be saved as its text.
-    const odd = Object.entries(b.fields).find(([, v]) => v !== null && typeof v !== "string" && typeof v !== "number");
+    // A Data field takes any JSON: an object, a list, text, a number, true or false (null removes it).
+    const isData = (k: string) => fields.some((f) => f.key === k && f.type === "data");
+    const odd = Object.entries(b.fields).find(([k, v]) => !isData(k) && v !== null && typeof v !== "string" && typeof v !== "number");
     if (odd) return { code: "invalid_field", message: `"${odd[0]}" must be a string, a number or null.` };
-    const { values, invalid } = readFieldValues(fields, b.fields);
+    const { values, invalid } = readFieldValues(fields, b.fields, { data: true });
     if (invalid) return { code: "invalid_field", message: `"${invalid.key}" must be ${invalid.type === "number" ? "a number" : invalid.type === "date" ? "a date, YYYY-MM-DD" : "text"}.` };
+    if (fieldsBytes(values) > FIELDS_MAX_BYTES) return tooLarge();
     input.fields = values;
   }
   return { input };
 }
+
+const tooLarge = () => ({
+  code: "too_large",
+  message: `A person's fields can hold at most ${FIELDS_MAX_BYTES.toLocaleString("en")} bytes of JSON together, what one database row keeps.`,
+});
 
 /** What an add did, as the API names it. "not_resubscribed": they had left the list, so they stay off it. */
 const RESULT = { added: "added", updated: "updated", left: "not_resubscribed", erased: "erased", invalid_email: "invalid_email" } as const;
@@ -224,7 +234,7 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
   for (const [i, p] of people.entries()) {
     const read = readPerson(p, fields);
     const where = many ? `subscribers[${i}]: ` : "";
-    if ("code" in read) return apiError(422, read.code, where + read.message);
+    if ("code" in read) return apiError(read.code === "too_large" ? 413 : 422, read.code, where + read.message);
     const email = normalizeEmail(read.input.email!);
     // An address that isn't valid gets its own invalid_email result below, however often it's there.
     if (isEmail(email) && seen.has(email)) return apiError(422, "duplicate_email", `${where}${email} is in this call twice.`);
@@ -277,7 +287,7 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
   const m = await subscriberInPath(list.id, params.subscriber);
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
   const read = readPerson(await readJson(request), await ListQuery.fields(list.id), true);
-  if ("code" in read) return apiError(read.code === "invalid_subscriber" ? 400 : 422, read.code === "invalid_subscriber" ? "invalid_json" : read.code, read.message);
+  if ("code" in read) return apiError(read.code === "invalid_subscriber" ? 400 : read.code === "too_large" ? 413 : 422, read.code === "invalid_subscriber" ? "invalid_json" : read.code, read.message);
   // An address, a name and a language are the person's on every list: only a key for all lists may change them
   // (one that's empty, it may fill in).
   if (!canList(auth, "", "write")) {
@@ -295,6 +305,10 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
   }
   // What isn't given stays as it is.
   const current = parseFields(m.fields);
+  if (fieldsBytes({ ...current, ...read.input.fields }) > FIELDS_MAX_BYTES) {
+    const big = tooLarge();
+    return apiError(413, big.code, big.message);
+  }
   const result = await updateSubscriber(list.id, m.id, {
     email: read.input.email ?? m.email,
     firstName: read.input.firstName ?? m.first_name,
@@ -314,7 +328,7 @@ export const deleteSubscriberHandler = withListKey("write", async ({ params }, a
   if (list instanceof Response) return list;
   const m = await subscriberInPath(list.id, params.subscriber);
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
-  if (await unsubscribe(list.id, m.id, "api"))
+  if (await ListMutation.unsubscribe(list.id, m.id, "api"))
     waitUntil(emitMemberEvents("subscriber.unsubscribed", list.id, [m.id]).catch((e) => console.error("list webhook failed", e)));
   // Unsubscribing twice is fine: the answer is the same.
   return answerAfterWrite(auth, list, m.id, { email: m.email });

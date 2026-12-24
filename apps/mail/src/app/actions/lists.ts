@@ -17,7 +17,6 @@ import {
   parseFields,
   readFieldValues,
   saveSubscriber,
-  unsubscribe,
   updateSubscriber,
 } from "@/lib/lists";
 import { t } from "@lingui/core/macro";
@@ -196,7 +195,7 @@ export const updateSubscriberAction = serverAction([
 export const unsubscribeAction = serverAction([
   campaignsOnly,
   async (listId: string, subscriberId: string): Promise<ActionResult> => {
-    if (!(await unsubscribe(listId, subscriberId, "manual"))) return fail(t({ id: "lists.not_subscribed", message: "This person isn't subscribed to this list." }));
+    if (!(await ListMutation.unsubscribe(listId, subscriberId, "manual"))) return fail(t({ id: "lists.not_subscribed", message: "This person isn't subscribed to this list." }));
     waitUntil(emitMemberEvents("subscriber.unsubscribed", listId, [subscriberId]).catch((e) => console.error("list webhook failed", e)));
     return ok(t({ id: "lists.unsubscribed", message: "Unsubscribed. They won't get this list's campaigns any more." }));
   },

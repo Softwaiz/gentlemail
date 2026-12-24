@@ -12,7 +12,8 @@ export type Person = {
   email: string;
   first_name?: string | null;
   last_name?: string | null;
-  fields?: Record<string, string | number | null | undefined>;
+  /** A Data field's value (PRD 37) can be any JSON: as a variable, a list or an object prints nothing. */
+  fields?: Record<string, unknown>;
 };
 
 export type Rendered = { subject: string; html: string; text: string };
@@ -46,7 +47,7 @@ export function valueOf(person: Person, name: string): string {
   const fields = person.fields ?? {};
   if (!Object.hasOwn(fields, name)) return "";
   const v = fields[name];
-  return v === null || v === undefined ? "" : String(v);
+  return v === null || v === undefined || typeof v === "object" ? "" : String(v);
 }
 
 /** Parses the inside of a {{…}}: null when it isn't a variable. */

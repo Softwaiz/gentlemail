@@ -62,7 +62,7 @@ export function BuilderShell(p: BuilderShellProps) {
         <TopBar {...p} />
         <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2 max-md:p-0">
           {/* Left: what can be added, and the layers. */}
-          <aside aria-label={t({ id: "builder.left", message: "Blocks and layers" })} className="hidden w-[272px] shrink-0 flex-col overflow-hidden rounded-2xl bg-card md:flex">
+          <aside aria-label={t({ id: "builder.left", message: "Blocks and layers" })} className="hidden w-[272px] shrink-0 flex-col overflow-hidden rounded-2xl bg-card [--panel:var(--card)] md:flex">
             <div className="flex shrink-0 items-center px-3 pt-3 pb-2">
               <Segmented
                 label={t({ id: "builder.left_show", message: "Show" })}
@@ -86,7 +86,7 @@ export function BuilderShell(p: BuilderShellProps) {
           </main>
 
           {/* Right: settings of what's selected. */}
-          <aside aria-label={p.settingsTitle} className="hidden w-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-card md:flex">
+          <aside aria-label={p.settingsTitle} className="hidden w-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-card [--panel:var(--card)] md:flex">
             <Swap id={p.settingsKey} className="scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
               {p.settings}
             </Swap>
@@ -222,7 +222,8 @@ function PhoneBar(p: BuilderShellProps) {
         </div>
       </nav>
       <Sheet open={p.phonePanel !== null} onOpenChange={(open) => !open && p.onPhonePanel(null)} label={p.phonePanel ? title[p.phonePanel] : ""}>
-        <div className="min-w-0 overflow-x-hidden px-4 pb-4">{p.phonePanel === "add" ? p.blocks : p.phonePanel === "layers" ? p.layers : p.settings}</div>
+        {/* Sticky headers inside take the sheet's colour. */}
+        <div className="min-w-0 overflow-x-hidden px-4 pb-4 [--panel:light-dark(#ffffff,#1a222b)]">{p.phonePanel === "add" ? p.blocks : p.phonePanel === "layers" ? p.layers : p.settings}</div>
       </Sheet>
     </>
   );

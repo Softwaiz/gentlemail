@@ -298,7 +298,7 @@ export function RowFields({ s, on, swatches }: Common & { s: RowSettings; on: (p
 /** The column's top for a selected block: what it is, a way back, and its actions. */
 export function BlockHeader({ kind, actions, onClose }: { kind: BlockKind; actions: BlockActions; onClose: () => void }) {
   return (
-    <div className="sticky top-0 z-10 bg-card">
+    <div className="sticky top-0 z-10 bg-(--panel)">
       <SettingsHeader icon={BLOCK_ICONS[kind]} title={blockName(kind)} onClose={onClose} />
       <ActionButtons a={actions} />
     </div>

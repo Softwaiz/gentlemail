@@ -182,7 +182,7 @@ export function LayersPanel({ document, selected, onSelect }: { document: EmailD
 /** The right column's header: what's being set, and a way back to the whole email's settings. */
 export function SettingsHeader({ icon, title, onClose }: { icon: ReactNode; title: string; onClose?: () => void }) {
   return (
-    <div className="sticky top-0 z-10 flex h-14 items-center gap-2 bg-card px-4 [&_svg]:size-4">
+    <div className="sticky top-0 z-10 flex h-14 items-center gap-2 bg-(--panel) px-4 [&_svg]:size-4">
       <span className="text-muted-foreground">{icon}</span>
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
       {onClose && (

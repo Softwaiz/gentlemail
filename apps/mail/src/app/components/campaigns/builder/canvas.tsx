@@ -519,6 +519,23 @@ export function Canvas({
     if (!dragging) setLine(null);
   }, [dragging]);
 
+  // The top of what's in view, in the email's coordinates: the selected block's menu never goes above it (under the top
+  // bar, or scrolled away), it stays in view over the block instead.
+  const [viewTop, setViewTop] = useState(-Infinity);
+  useEffect(() => {
+    const scroller = scrollerOf(frame.current);
+    if (!scroller) return;
+    const update = () => setViewTop(scroller.getBoundingClientRect().top - frame.current!.getBoundingClientRect().top);
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      scroller.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  const menuTop = picked ? Math.min(Math.max(-44, viewTop + 8 - picked.top), picked.height + 8) : -44;
+
   const spring = { type: "spring", duration: 0.3, bounce: 0.1 } as const;
   const showHover = hover && hover.id !== selected && !dragging && !moving && !typed;
 
@@ -575,7 +592,7 @@ export function Canvas({
                   {nameOf(selected)}
                 </span>
                 {/* Above the block, at its right; under it when there's no room above. */}
-                <div className={cn("pointer-events-auto absolute right-0", picked.top < 48 ? "top-[calc(100%+8px)]" : "-top-11")}>
+                <div className="pointer-events-auto absolute right-0" style={{ top: menuTop }}>
                   {typed?.id === selected ? (
                     <CanvasMenu key="text">
                       <TextMenu editor={typed.editor} heading={typed.heading} fields={fields} braces={braces} onBracesClose={() => setBraces(null)} />

@@ -4,7 +4,19 @@ import { missing } from "@/app/pages/errors";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
-import { PAGE_SIZE, isStatus, parseFields } from "@/lib/lists";
+import { type FieldValue, type ListField, PAGE_SIZE, dataPreview, isStatus, parseFields } from "@/lib/lists";
+
+/**
+ * A person's values for this list's fields. Data fields (any JSON, up to a database row) go as a short preview:
+ * the page holds fifty people at once.
+ */
+function memberFields(all: Record<string, FieldValue>, fields: ListField[]) {
+  const own = fields.filter((f) => Object.hasOwn(all, f.key));
+  return {
+    fields: Object.fromEntries(own.filter((f) => f.type !== "data").map((f) => [f.key, all[f.key]])),
+    data: Object.fromEntries(own.filter((f) => f.type === "data").map((f) => [f.key, dataPreview(all[f.key])])),
+  };
+}
 import { sendingProblem, senderOf } from "@/lib/lists/pages";
 import { formatDate } from "@/lib/util";
 import { publicUrl } from "@/lib/webhooks";
@@ -50,7 +62,7 @@ export async function ListPage(ri: RequestInfo) {
           firstName: m.first_name,
           lastName: m.last_name,
           language: m.language,
-          fields: parseFields(m.fields),
+          ...memberFields(parseFields(m.fields), fields),
           status: m.status,
           source: m.source,
           date: formatDate(m.joined_at ?? m.created_at),

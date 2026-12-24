@@ -7,11 +7,25 @@ const languages = [
   { value: "fr", label: "Français" },
 ];
 
+/** Anna's orders, as a shop sent them through the API (a Data field, PRD 37). */
+const ORDERS = {
+  json: JSON.stringify(
+    [
+      { id: "A-1042", date: "2026-12-01", total: 42.5, items: ["Beeswax candle", "Card"] },
+      { id: "A-0987", date: "2026-11-12", total: 18, items: ["Wool scarf"] },
+    ],
+    null,
+    2,
+  ),
+  bytes: 160,
+  cut: false,
+};
+
 const members: MemberItem[] = [
-  { id: "s1", email: "anna@example.test", firstName: "Anna", lastName: "Diallo", language: "fr", fields: { company: "Acme", seats: 12 }, status: "subscribed", source: "api", date: "Dec 2" },
-  { id: "s2", email: "bob@example.test", firstName: "", lastName: "", language: null, fields: {}, status: "pending", source: "page", date: "Dec 1" },
-  { id: "s3", email: "carol@example.test", firstName: "Carol", lastName: "", language: "en", fields: {}, status: "unsubscribed", source: "manual", date: "Nov 28" },
-  { id: "s4", email: "dan@bounce.test", firstName: "Dan", lastName: "Okafor", language: null, fields: {}, status: "bounced", source: "import", date: "Nov 20" },
+  { id: "s1", email: "anna@example.test", firstName: "Anna", lastName: "Diallo", language: "fr", fields: { company: "Acme", seats: 12 }, data: { orders: ORDERS }, status: "subscribed", source: "api", date: "Dec 2" },
+  { id: "s2", email: "bob@example.test", firstName: "", lastName: "", language: null, fields: {}, data: {}, status: "pending", source: "page", date: "Dec 1" },
+  { id: "s3", email: "carol@example.test", firstName: "Carol", lastName: "", language: "en", fields: {}, data: {}, status: "unsubscribed", source: "manual", date: "Nov 28" },
+  { id: "s4", email: "dan@bounce.test", firstName: "Dan", lastName: "Okafor", language: null, fields: {}, data: {}, status: "bounced", source: "import", date: "Nov 20" },
 ];
 
 const list: ListViewProps = {
@@ -20,6 +34,7 @@ const list: ListViewProps = {
   fields: [
     { key: "company", label: "Company", type: "text", position: 0 },
     { key: "seats", label: "Seats", type: "number", position: 1 },
+    { key: "orders", label: "Orders", type: "data", position: 2 },
   ],
   members,
   total: 4,
@@ -100,6 +115,28 @@ export const AddSubscriber: StoryObj<typeof ListView> = {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Add subscriber" }));
     await expect(await page.findByRole("checkbox", { name: /agreed to receive this list/ })).not.toBeChecked();
     await expect(page.getByLabelText("Seats")).toHaveAttribute("type", "number");
+    await expect(page.queryByRole("group", { name: "Orders" })).toBeNull();
+  },
+};
+
+/**
+ * A Data field (PRD 37) in the edit form: read-only JSON, written through the API. Long, it opens with "Show all";
+ * the Add form has no box for it, since there's nothing to show yet.
+ */
+export const DataField: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: list,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(within(canvasElement).getByText("Data")).toBeVisible();
+    await userEvent.click(within(canvasElement).getAllByRole("button", { name: "Edit" })[0]);
+    const orders = await page.findByRole("group", { name: "Orders" });
+    await expect(within(orders).getByText(/A-1042/)).toBeInTheDocument();
+    await expect(page.queryByRole("textbox", { name: "Orders" })).toBeNull();
+    const more = within(orders).getByRole("button", { name: /Show all \d+ lines/ });
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(more);
+    await expect(within(orders).getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
   },
 };
 

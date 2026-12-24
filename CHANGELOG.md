@@ -10,6 +10,12 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+### Added
+- Lists can have **Data** fields: any JSON your shop or app keeps about someone (their orders, products picked for them), for the conditions and loops coming to campaign emails. They're written only through the API and the SDK, and replaced whole each time. A subscriber's page shows them read-only. CSV imports, CSV exports and webhooks leave them out, and a segment can ask whether someone has one. See [Data fields](https://gentlemail.dev/docs/api/lists/#data-fields).
+
+### Upgrading
+- Migration `0026_data_fields.sql` lets list fields be of type Data. Deploys apply it; nothing else changes until you add one.
+
 ## 0.14.0 (2026-12-23)
 
 ### Added

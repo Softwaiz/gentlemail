@@ -28,8 +28,20 @@ export const STATUSES: MemberStatus[] = ["subscribed", "pending", "unsubscribed"
 export const isStatus = (s: unknown): s is MemberStatus => typeof s === "string" && (STATUSES as string[]).includes(s);
 
 export type Counts = Record<MemberStatus, number>;
-export type FieldType = "text" | "number" | "date";
-export const FIELD_TYPES: FieldType[] = ["text", "number", "date"];
+/**
+ * `data` (PRD 37): any JSON a shop or app keeps about someone (their orders, products picked for them), for campaign
+ * logic. Written only through the API, never by a form or an import, and kept out of webhooks and CSV exports.
+ */
+export type FieldType = "text" | "number" | "date" | "data";
+export const FIELD_TYPES: FieldType[] = ["text", "number", "date", "data"];
+/** A field's value as kept: text, a number, a YYYY-MM-DD date, or, for a Data field, any JSON. */
+export type FieldValue = string | number | boolean | null | FieldValue[] | { [key: string]: FieldValue };
+/**
+ * The most one person's fields can hold together: what a D1 row holds (2,000,000 bytes), less room for their
+ * address, name and the rest of the row. Not a limit of ours: the database refuses a bigger row.
+ */
+export const FIELDS_MAX_BYTES = 1_900_000;
+export const fieldsBytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
 export type ListField = { key: string; label: string; type: FieldType; position: number };
 
 export type MemberRow = {
@@ -89,11 +101,22 @@ export const keyFromLabel = (label: string) =>
 /**
  * The values given for a list's fields, kept only for fields it declares, as their type: a number, or a date as
  * YYYY-MM-DD. Empty means "remove this value". Returns the field that isn't valid, if one isn't.
+ *
+ * Data fields are read only when `data` is set (the API): their value is kept as given, any JSON, and null removes
+ * it. Otherwise (a form, an import) they're left out, so nothing typed or imported can change them.
  */
-export function readFieldValues(fields: ListField[], input: Record<string, unknown>): { values: Record<string, string | number | null>; invalid: ListField | null } {
-  const values: Record<string, string | number | null> = {};
+export function readFieldValues(
+  fields: ListField[],
+  input: Record<string, unknown>,
+  { data = false }: { data?: boolean } = {},
+): { values: Record<string, FieldValue>; invalid: ListField | null } {
+  const values: Record<string, FieldValue> = {};
   for (const f of fields) {
     if (!Object.hasOwn(input, f.key)) continue;
+    if (f.type === "data") {
+      if (data) values[f.key] = (input[f.key] ?? null) as FieldValue;
+      continue;
+    }
     const raw = cleanText(input[f.key]);
     if (!raw) {
       values[f.key] = null;
@@ -115,19 +138,19 @@ export function readFieldValues(fields: ListField[], input: Record<string, unkno
   return { values, invalid: null };
 }
 
-const mergeFields = (json: string, values: Record<string, string | number | null>) => {
+const mergeFields = (json: string, values: Record<string, FieldValue | undefined>) => {
   let current: Record<string, unknown> = {};
   try {
     current = JSON.parse(json) ?? {};
   } catch {}
   for (const [k, v] of Object.entries(values)) {
-    if (v === null) delete current[k];
+    if (v === null || v === undefined) delete current[k];
     else current[k] = v;
   }
   return JSON.stringify(current);
 };
 
-export const parseFields = (json: string): Record<string, string | number> => {
+export const parseFields = (json: string): Record<string, FieldValue> => {
   try {
     const v = JSON.parse(json);
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
@@ -135,6 +158,13 @@ export const parseFields = (json: string): Record<string, string | number> => {
     return {};
   }
 };
+
+/** What a page shows of a Data field: its JSON, pretty, cut after `max` characters, and how big it is in all. */
+export type DataPreview = { json: string; bytes: number; cut: boolean };
+export function dataPreview(value: FieldValue, max = 4000): DataPreview {
+  const json = JSON.stringify(value, null, 2);
+  return { json: json.slice(0, max), bytes: fieldsBytes(value), cut: json.length > max };
+}
 
 /* ---------- Adding, changing, leaving, erasing ---------- */
 
@@ -144,7 +174,7 @@ export type SubscriberInput = {
   lastName?: string;
   /** A locale such as "fr"; null clears it; undefined keeps it. */
   language?: string | null;
-  fields?: Record<string, string | number | null>;
+  fields?: Record<string, FieldValue>;
 };
 
 export type SaveOutcome =
@@ -169,6 +199,13 @@ export async function saveSubscriber(listId: string, input: SubscriberInput, sou
 }
 
 type Given = { first_name?: string; last_name?: string; language?: string | null; fields: Record<string, unknown> };
+
+/** A Data field's value is replaced whole, never merged into the one before: what keys it's given in an upsert. */
+const replaced = (g: Given) =>
+  Object.entries(g.fields)
+    .filter(([, v]) => v !== null && typeof v === "object")
+    .map(([k]) => k)
+    .sort();
 
 /**
  * saveSubscriber() for many people at once (up to a few hundred), in a handful of statements however many there
@@ -244,15 +281,21 @@ export async function saveSubscribers(
   const groups = new Map<string, [string, Given][]>();
   for (const entry of given) {
     const cols = (["first_name", "last_name", "language"] as const).filter((c) => c in entry[1]).join(",");
-    groups.set(cols, [...(groups.get(cols) ?? []), entry]);
+    const group = `${cols}|${replaced(entry[1]).join(",")}`;
+    groups.set(group, [...(groups.get(group) ?? []), entry]);
   }
-  for (const [cols, people] of groups) {
+  for (const [group, people] of groups) {
+    const [cols, objects] = group.split("|");
     const shared = (c: string) =>
       !keepShared ? `${c} = excluded.${c}`
       : c === "language" ? "language = COALESCE(subscribers.language, excluded.language)"
       : `${c} = CASE WHEN subscribers.${c} = '' THEN excluded.${c} ELSE subscribers.${c} END`;
-    const set = [...(cols ? cols.split(",") : []).map(shared), "fields = json_patch(fields, excluded.fields)", "updated_at = excluded.updated_at"];
-    for (const part of chunks(people, 11))
+    // json_patch merges an object into the one already there; a Data field's object or list is removed first, so
+    // the new one replaces it. Keys are list field keys ([a-z][a-z0-9_]*, checked when the field was made).
+    const clear = objects ? objects.split(",").filter((k) => /^[a-z][a-z0-9_]*$/.test(k)) : [];
+    const before = clear.length ? `json_patch(fields, '${JSON.stringify(Object.fromEntries(clear.map((k) => [k, null])))}')` : "fields";
+    const set = [...(cols ? cols.split(",") : []).map(shared), `fields = json_patch(${before}, excluded.fields)`, "updated_at = excluded.updated_at"];
+    for (const part of byBytes(people, 11))
       statements.push(
         env.DB.prepare(
           `INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at)
@@ -320,6 +363,28 @@ export async function saveSubscribers(
   });
 }
 
+
+/**
+ * People in groups of at most `n` whose given fields together stay under one row's worth, so a statement carrying
+ * big Data fields stays within what D1 takes in one query. Someone bigger than that goes alone.
+ */
+function byBytes(people: [string, Given][], n: number): [string, Given][][] {
+  const out: [string, Given][][] = [];
+  let part: [string, Given][] = [];
+  let bytes = 0;
+  for (const p of people) {
+    const size = fieldsBytes(p[1].fields);
+    if (part.length && (part.length >= n || bytes + size > FIELDS_MAX_BYTES)) {
+      out.push(part);
+      part = [];
+      bytes = 0;
+    }
+    part.push(p);
+    bytes += size;
+  }
+  if (part.length) out.push(part);
+  return out;
+}
 
 /** Changes a subscriber's details as seen from one list. The address can change if nobody else has it. */
 export async function updateSubscriber(listId: string, subscriberId: string, input: SubscriberInput): Promise<"saved" | "missing" | "invalid_email" | "taken" | "erased"> {
@@ -425,7 +490,8 @@ export async function emitMemberEvents(event: "subscriber.subscribed" | "subscri
   const list = await ListQuery.get(listId);
   if (!list) return;
   const [rows, fields] = await Promise.all([ListQuery.subscribersById(listId, ids), ListQuery.fields(listId)]);
-  const keys = fields.map((f) => f.key);
+  // Data fields stay out of webhooks: they can be large, and are read through the API.
+  const keys = fields.filter((f) => f.type !== "data").map((f) => f.key);
   // Each delivery is only recorded if the person still exists: someone erased meanwhile is never sent.
   await emitEvents(rows.map((m) => ({ event, data: subscriberJson(m, list, keys), subscriberId: m.id })));
 }

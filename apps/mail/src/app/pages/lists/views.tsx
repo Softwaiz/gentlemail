@@ -25,7 +25,8 @@ import { NameInput } from "@/app/components/ui/name-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { Textarea } from "@/app/components/ui/textarea";
 import type { SendingProblem } from "@/lib/lists/pages";
-import type { Counts, FieldType, ListField, MemberSource, MemberStatus } from "@/lib/lists";
+import type { Counts, DataPreview, FieldType, FieldValue, ListField, MemberSource, MemberStatus } from "@/lib/lists";
+import { DataValue } from "@/app/components/lists/data-value";
 import { cn } from "@/lib/utils";
 import { dateLocale } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
@@ -43,7 +44,10 @@ export type MemberItem = {
   lastName: string;
   /** A locale such as "fr", or null. */
   language: string | null;
-  fields: Record<string, string | number>;
+  /** Their values for this list's fields, Data fields aside. */
+  fields: Record<string, FieldValue>;
+  /** Their Data fields (PRD 37), as a preview: set through the API, shown read-only. */
+  data: Record<string, DataPreview>;
   status: MemberStatus;
   source: MemberSource;
   /** When they joined (or asked to), already formatted. */
@@ -74,6 +78,7 @@ const typeName = (k: FieldType) =>
     text: t({ id: "lists.type_text", message: "Text" }),
     number: t({ id: "lists.type_number", message: "Number" }),
     date: t({ id: "lists.type_date", message: "Date" }),
+    data: t({ id: "lists.type_data", message: "Data" }),
   })[k];
 
 /** 1240 → "1,240" (or "1 240" in French). */
@@ -392,7 +397,21 @@ function subscriberFields(listId: string, fields: ListField[], languages: Langua
       {fields.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
           {fields.map((f) => {
+            // Data fields (PRD 37) are written through the API only: shown read-only, and only once someone exists.
+            if (f.type === "data")
+              return !m ? null : (
+                <Field key={f.key} label={f.label} group wide>
+                  <DataValue preview={m.data[f.key]} />
+                </Field>
+              );
             const value = m?.fields[f.key];
+            // A list or an object (this variable is a Data field on another list): read-only too, never overwritten.
+            if (value !== null && typeof value === "object")
+              return (
+                <Field key={f.key} label={f.label} group wide>
+                  <DataValue preview={{ json: JSON.stringify(value, null, 2), bytes: 0, cut: false }} />
+                </Field>
+              );
             // A value saved under another type (another list's field with the same variable, or this one before
             // its type changed) shows as text: a number or date input would show it empty, and saving would erase it.
             const fits = value === undefined || (f.type === "number" ? typeof value === "number" : f.type === "date" ? /^\d{4}-\d{2}-\d{2}$/.test(String(value)) : true);
@@ -448,7 +467,7 @@ function FieldsSection({ listId, fields }: { listId: string; fields: ListField[]
               name="type"
               aria-label={t({ id: "lists.field_type", message: "Type" })}
               defaultValue="text"
-              options={(["text", "number", "date"] as const).map((k) => ({ value: k, label: typeName(k) }))}
+              options={(["text", "number", "date", "data"] as const).map((k) => ({ value: k, label: typeName(k) }))}
             />
           </Field>
         </FormDialog>

@@ -14,7 +14,8 @@ type CsvResponse = ActionResult<CsvResult[]> | { ok: false; error: string; code:
 
 async function process(listId: string, rows: CsvRow[], mapping: CsvMapping, preview: boolean): Promise<CsvResponse> {
   if (!(await ListQuery.get(listId))) return fail(t({ id: 'lists.list_gone', message: 'This list no longer exists.' }));
-  const fields = await ListQuery.fields(listId);
+  // Data fields (PRD 37) are written through the API only: no column can be imported into one.
+  const fields = (await ListQuery.fields(listId)).filter((f) => f.type !== 'data');
   const allowed = new Set(['', 'email', 'first_name', 'last_name', 'language', ...fields.map((f) => `field:${f.key}`)]);
   if (!Array.isArray(mapping)) return fail(t({ id: 'csv.invalid_mapping', message: 'Choose each column once, including one email column, then preview again.' }));
   if (mapping.some((m) => typeof m === 'string' && m.startsWith('field:') && !allowed.has(m))) {

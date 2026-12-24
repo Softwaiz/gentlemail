@@ -220,7 +220,7 @@ To stop needing this, move to a clone: follow [Deploy](#1-deploy) with your own 
 - [English and French](https://gentlemail.dev/docs/guides/languages/), each person their own; light and dark
 
 **Lists and campaigns** (sent through [your Amazon SES account](https://gentlemail.dev/docs/guides/sending/))
-- [Lists](https://gentlemail.dev/docs/guides/lists/) with fields of their own, CSV import and export, and [public pages](https://gentlemail.dev/docs/guides/subscribe-pages/) to subscribe, confirm and unsubscribe
+- [Lists](https://gentlemail.dev/docs/guides/lists/) with fields of their own (text, number, date, and [Data](https://gentlemail.dev/docs/api/lists/#data-fields): any JSON, set through the API), CSV import and export, and [public pages](https://gentlemail.dev/docs/guides/subscribe-pages/) to subscribe, confirm and unsubscribe
 - [Campaigns](https://gentlemail.dev/docs/guides/campaigns/) with templates, variables, segments, language versions and optional open tracking, sent a few at a time; replies come back to a mailbox
 - A do-not-send list, filled by bounces and complaints
 

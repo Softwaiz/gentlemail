@@ -4,6 +4,7 @@ import { RECIPIENT_WHERE, recipientsWhere } from "./recipients.ts";
 import { type Footer, type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
 import { type EmailDocument, blocksOf, parseDocument, versionDocument } from "./document/index.ts";
 import { renderDocumentEmail } from "./document/render.ts";
+import { eventIcs } from "./document/event.ts";
 import type { OutgoingMail, Send, SendResult } from "../send";
 
 /*
@@ -28,6 +29,10 @@ export type EngineDeps = {
   base: string;
   /** The address one person's email loads its image from when the campaign records opens (lists/links.ts, /o/<token>). */
   openUrl: (c: { campaignId: string; subscriberId: string }) => Promise<string>;
+  /** One person's web version, /v/<token> (lists/links.ts), for a design that shows it. */
+  viewUrl: (c: { campaignId: string; subscriberId: string }) => Promise<string>;
+  /** An Event block's calendar file, /e/<token>.ics (lists/links.ts). */
+  eventUrl: (c: { campaignId: string; blockId: string; language: string }) => Promise<string>;
   /** The signed unsubscribe link for one person (lists/links.ts). */
   unsubscribeUrl: (c: { subscriberId: string; listId: string; campaignId: string }) => Promise<string>;
   /** The footer in the person's language (footer.ts). */
@@ -70,11 +75,21 @@ function designOf(c: Pick<Campaign, "document">): EmailDocument | null | "invali
 /** The uploaded image that counts opens in a designed campaign: its first one. */
 const firstUpload = (design: EmailDocument) => blocksOf(design).find((b) => b.type === "Image" && UPLOADED.test(b.props.src))?.props as { src: string } | undefined;
 
+/** A designed email's own links: this person's web version, and each Event block's calendar file by block id. */
+type MailLinks = { view?: string; events?: Record<string, string> };
+
+/** Each Event block's calendar link in one language, signed once for everyone who reads that version. */
+async function eventLinks(deps: Pick<EngineDeps, "eventUrl">, id: string, design: EmailDocument | null, language: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (design) for (const b of blocksOf(design)) if (b.type === "Event") out[b.props.id] = await deps.eventUrl({ campaignId: id, blockId: b.props.id, language });
+  return out;
+}
+
 /**
  * One person's email. A designed campaign goes through the document's renderer, in the version's words; one written
  * before the builder goes out exactly as it always has. `own`: this person's open-counting address, or ''.
  */
-function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: string, own: string, person: Person, footer: Footer): Rendered {
+function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: string, own: string, person: Person, footer: Footer, links: MailLinks = {}): Rendered {
   if (!design)
     return renderCampaign(
       {
@@ -98,6 +113,9 @@ function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: str
       document: versionDocument(design, v.words, v.language === c.default_language),
       imageUrl: (image) => headerImageUrl(base, c.id, image),
       assetUrl: (path) => base + path,
+      language: v.language,
+      ...(links.view ? { viewUrl: links.view } : {}),
+      eventUrl: (blockId) => links.events?.[blockId] ?? "",
       ...(own ? (upload ? { openImage: own } : { pixel: own }) : {}),
     },
     person,
@@ -329,6 +347,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
   const record = (p: Claimed, sql: string, ...binds: unknown[]) =>
     db.prepare(`UPDATE campaign_sends SET ${sql} WHERE campaign_id = ? AND subscriber_id = ? AND status = 'sending'`).bind(...binds, id, p.subscriber_id).run();
 
+  const events = new Map<string, Record<string, string>>();
   for (let i = 0; i < people.length; i++) {
     const p = people[i];
     if (i > 0) await deps.sleep(spacing);
@@ -342,7 +361,9 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
       // Opens recorded: the image (or an invisible one) loads from this person's own address. Otherwise the shared one.
       const uploaded = design ? firstUpload(design)?.src : c.header_image && !/^https?:\/\//i.test(c.header_image) ? c.header_image : undefined;
       const own = c.track_opens ? await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) }) : "";
-      mail = mailOf(c, design, v, deps.base, own, { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) }, footer);
+      if (!events.has(language)) events.set(language, await eventLinks(deps, id, design, language));
+      const view = design?.root.props.viewOnline ? await deps.viewUrl({ campaignId: id, subscriberId: p.subscriber_id }) : undefined;
+      mail = mailOf(c, design, v, deps.base, own, { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) }, footer, { view, events: events.get(language) });
     } catch (e) {
       // This person's email couldn't be made; it was never sent. Counted as failed, and the others go on.
       await record(p, "status = 'failed', error = ?, language = ?", `could not build: ${String(e)}`.slice(0, 300), language);
@@ -418,7 +439,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
 }
 
 /** A test send to a few addresses (item 21): the default version, with no one's details, marked as a test. */
-export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" | "base">, id: string, to: string[], unsubscribeUrl: string): Promise<
+export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" | "base"> & Partial<Pick<EngineDeps, "viewUrl" | "eventUrl">>, id: string, to: string[], unsubscribeUrl: string): Promise<
   { ok: false; reason: "missing" | "no_sender" | "no_content" } | { ok: true; results: SendResult[] }
 > {
   const { db } = deps;
@@ -435,11 +456,16 @@ export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" |
   if (!v) return { ok: false as const, reason: "no_content" as const };
   const design = designOf(c);
   if (design === "invalid") return { ok: false as const, reason: "no_content" as const };
+  // A test's web version shows it with no one's details; its events work as everyone's will.
+  const links: MailLinks = {
+    view: design?.root.props.viewOnline && deps.viewUrl ? await deps.viewUrl({ campaignId: id, subscriberId: "test" }) : undefined,
+    events: deps.eventUrl ? await eventLinks({ eventUrl: deps.eventUrl }, id, design, v.language) : {},
+  };
   const results: SendResult[] = [];
   for (const address of to) {
     try {
     const footer = deps.footer(c.default_language, { listName: list?.name ?? "", senderName: sender.name || sender.email, postalAddress: postal ?? "", unsubscribeUrl });
-    const mail = mailOf(c, design, v, deps.base, "", { email: address }, footer);
+    const mail = mailOf(c, design, v, deps.base, "", { email: address }, footer, links);
     results.push(
       await deps.send({
         from: { address: sender.email, ...(sender.name ? { name: sender.name } : {}) },
@@ -457,4 +483,65 @@ export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" |
     }
   }
   return { ok: true as const, results };
+}
+
+/**
+ * One person's email as a web page (View in browser, PRD 36): their version, their details, their footer, as it was
+ * made for them, without counting an open. `subscriberId` "test": a test send's, with no one's details. Null when the
+ * campaign is gone, or it was never sent to that person (a signed link opens only its own email).
+ */
+export async function webVersion(
+  deps: Pick<EngineDeps, "db" | "footer" | "base" | "eventUrl" | "unsubscribeUrl">,
+  claim: { campaignId: string; subscriberId: string },
+): Promise<Rendered | null> {
+  const { db } = deps;
+  const id = claim.campaignId;
+  const c = await db.prepare("SELECT * FROM campaigns WHERE id = ?").bind(id).first<Campaign>();
+  if (!c) return null;
+  const design = designOf(c);
+  if (design === "invalid") return null;
+  const [sender, postal, versions] = await Promise.all([
+    c.sender_id ? db.prepare("SELECT email, name FROM senders WHERE id = ?").bind(c.sender_id).first<{ email: string; name: string }>() : null,
+    setting(db, "campaign_postal_address"),
+    db.prepare("SELECT * FROM campaign_versions WHERE campaign_id = ?").bind(id).all<Version>(),
+  ]);
+  const senderName = sender ? sender.name || sender.email : "";
+  const byLanguage = new Map(versions.results.map((v) => [v.language, v]));
+  if (claim.subscriberId === "test") {
+    const v = byLanguage.get(c.default_language);
+    if (!v) return null;
+    const list = await db.prepare("SELECT l.name FROM campaign_lists cl JOIN lists l ON l.id = cl.list_id WHERE cl.campaign_id = ? ORDER BY l.name LIMIT 1").bind(id).first<{ name: string }>();
+    const footer = deps.footer(c.default_language, { listName: list?.name ?? "", senderName, postalAddress: postal ?? "", unsubscribeUrl: `${deps.base}/campaigns/${id}` });
+    return mailOf(c, design, v, deps.base, "", { email: "" }, footer, { events: await eventLinks(deps, id, design, v.language) });
+  }
+  const p = await db
+    .prepare(
+      `SELECT cs.subscriber_id, cs.list_id, cs.language AS sent_language, s.email, s.first_name, s.last_name, s.language, s.fields, COALESCE(l.name, '') AS list_name
+       FROM campaign_sends cs JOIN subscribers s ON s.id = cs.subscriber_id LEFT JOIN lists l ON l.id = cs.list_id
+       WHERE cs.campaign_id = ? AND cs.subscriber_id = ? AND cs.status IN ('sent', 'unknown')`,
+    )
+    .bind(id, claim.subscriberId)
+    .first<Claimed & { sent_language: string | null }>();
+  if (!p) return null;
+  const language = p.sent_language && byLanguage.has(p.sent_language) ? p.sent_language : versionFor([...byLanguage.keys()], p.language, c.default_language);
+  const v = byLanguage.get(language);
+  if (!v) return null;
+  const unsubscribeUrl = await deps.unsubscribeUrl({ subscriberId: p.subscriber_id, listId: p.list_id, campaignId: id });
+  const footer = deps.footer(p.language, { listName: p.list_name, senderName, postalAddress: postal ?? "", unsubscribeUrl });
+  return mailOf(c, design, v, deps.base, "", { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) }, footer, {
+    events: await eventLinks(deps, id, design, language),
+  });
+}
+
+/** An Event block's calendar file: null when the campaign, the block or its language is gone, or it has no start. */
+export async function eventFile(db: D1Database, claim: { campaignId: string; blockId: string; language: string }, now: number): Promise<string | null> {
+  const c = await db.prepare("SELECT id, document, default_language FROM campaigns WHERE id = ?").bind(claim.campaignId).first<Pick<Campaign, "id" | "document" | "default_language">>();
+  if (!c) return null;
+  const design = designOf(c);
+  if (!design || design === "invalid") return null;
+  const v = await db.prepare("SELECT words FROM campaign_versions WHERE campaign_id = ? AND language = ?").bind(c.id, claim.language).first<{ words: string | null }>();
+  const doc = v ? versionDocument(design, v.words, claim.language === c.default_language) : design;
+  const block = blocksOf(doc).find((b) => b.type === "Event" && b.props.id === claim.blockId);
+  if (!block || block.type !== "Event") return null;
+  return eventIcs(block.props, `${c.id}-${claim.blockId}@gentlemail`, now);
 }

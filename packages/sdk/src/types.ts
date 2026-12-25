@@ -288,6 +288,8 @@ export type CampaignWords = Record<
     role?: string;
     caption?: string;
     code?: string;
+    location?: string;
+    details?: string;
     items?: { label?: string; href?: string }[];
     cells?: string[][];
   }

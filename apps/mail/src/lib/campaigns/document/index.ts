@@ -110,7 +110,31 @@ export type QuoteBlock = { type: "Quote"; props: { id: string; text: string; nam
 export type TableBlock = { type: "Table"; props: { id: string; cells: string[][]; header: boolean; stripes: boolean; border: string; size: number; align: Align } & Around };
 /** A code or coupon, large in a dashed box, with a line above it. */
 export type CodeBlock = { type: "Code"; props: { id: string; code: string; caption: string; color: string; background: string; border: string; size: number } & Around };
-export type Block = TextBlock | ImageBlock | ButtonBlock | DividerBlock | SpacerBlock | VideoBlock | SocialBlock | MenuBlock | CardBlock | QuoteBlock | TableBlock | CodeBlock;
+/**
+ * An event (PRD 36, phase 5): what, when, where, and an "Add to calendar" button to an .ics file the app serves.
+ * `start` and `end` are the wall time where it happens (`YYYY-MM-DDTHH:mm`) in `timezone` (an IANA name). `details`
+ * is plain text, its line breaks kept.
+ */
+export type EventBlock = {
+  type: "Event";
+  props: {
+    id: string;
+    heading: string;
+    start: string;
+    end: string;
+    timezone: string;
+    location: string;
+    details: string;
+    label: string;
+    align: Align;
+    background: string;
+    color: string;
+    buttonBackground: string;
+    buttonColor: string;
+    radius: number;
+  } & Around;
+};
+export type Block = TextBlock | ImageBlock | ButtonBlock | DividerBlock | SpacerBlock | VideoBlock | SocialBlock | MenuBlock | CardBlock | QuoteBlock | TableBlock | CodeBlock | EventBlock;
 
 /**
  * `stack`: on a phone, its columns go one under the other (the default); off keeps them side by side. `split`: each
@@ -141,7 +165,8 @@ export type RowBlock = {
 export type Item = RowBlock | Block;
 
 export type Font = "sans" | "serif";
-export type DocumentStyle = { background: string; content: string; text: string; link: string; font: Font; width: number };
+/** `viewOnline`: a "View it in your browser" link above the email, to each person's own web version. */
+export type DocumentStyle = { background: string; content: string; text: string; link: string; font: Font; width: number; viewOnline: boolean };
 export type EmailDocument = { root: { props: DocumentStyle }; content: Item[] };
 
 /** The words one language puts in place of the default's, by block id. Everything else is shared. */
@@ -157,13 +182,16 @@ export type Words = Record<
     role?: string;
     caption?: string;
     code?: string;
+    /** An event's place and details. */
+    location?: string;
+    details?: string;
     /** A menu's links, in order. */
     items?: { label?: string; href?: string }[];
     cells?: string[][];
   }
 >;
 
-export const DEFAULT_STYLE: DocumentStyle = { background: "#ffffff", content: "#ffffff", text: "#1a1a1a", link: "#1a56db", font: "sans", width: 600 };
+export const DEFAULT_STYLE: DocumentStyle = { background: "#ffffff", content: "#ffffff", text: "#1a1a1a", link: "#1a56db", font: "sans", width: 600, viewOnline: false };
 
 /** Limits: what one email can hold before it's too big for inboxes anyway (Gmail clips above 102 KB). */
 export const MAX_BLOCKS = 300;
@@ -203,6 +231,22 @@ function split(v: unknown, layout: Layout): number[] {
 }
 /** A colour as #rgb or #rrggbb, or the fallback. */
 export const colour = (v: unknown, fallback: string) => (typeof v === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim()) ? v.trim().toLowerCase() : fallback);
+
+/** A wall time, `YYYY-MM-DDTHH:mm` (seconds dropped), or '' when it isn't one. */
+const wallTime = (v: unknown) => {
+  const m = typeof v === "string" ? /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(v.trim()) : null;
+  return m && !Number.isNaN(Date.parse(`${m[1]}T${m[2]}:00Z`)) ? `${m[1]}T${m[2]}` : "";
+};
+/** An IANA time zone the runtime knows, or UTC. */
+const timeZone = (v: unknown) => {
+  if (typeof v !== "string" || !v || v.length > 64) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: v });
+    return v;
+  } catch {
+    return "UTC";
+  }
+};
 
 class Invalid extends Error {}
 const fail = (message: string): never => {
@@ -357,6 +401,27 @@ function leaf(raw: unknown, ids: Set<string>, where: string): Block {
           ...around(p),
         },
       };
+    case "Event":
+      return {
+        type: "Event",
+        props: {
+          id,
+          heading: str(p.heading, 300),
+          start: wallTime(p.start),
+          end: wallTime(p.end),
+          timezone: timeZone(p.timezone),
+          location: str(p.location, 500),
+          details: str(p.details, 2000),
+          label: str(p.label, 80),
+          align: align(p.align, "left"),
+          background: colour(p.background, "#f6f6f4"),
+          color: colour(p.color, ""),
+          buttonBackground: colour(p.buttonBackground, "#1a1a1a"),
+          buttonColor: colour(p.buttonColor, "#ffffff"),
+          radius: num(p.radius, 0, 32, 8),
+          ...around(p),
+        },
+      };
     case "Row":
       return fail(`${where}: a row can't go inside a column`);
     default:
@@ -431,6 +496,7 @@ export function parseDocument(raw: unknown): Parsed<EmailDocument> {
       link: colour(r.link, DEFAULT_STYLE.link),
       font: r.font === "serif" ? "serif" : "sans",
       width: num(r.width, 480, 720, DEFAULT_STYLE.width),
+      viewOnline: r.viewOnline === true,
     };
     const ids = new Set<string>();
     const content = raw.content.map((b, i) => item(b, ids, `block ${i + 1}`));
@@ -457,7 +523,7 @@ export function parseWords(raw: unknown): Parsed<Words> {
     if (!isObject(w) || id.length > MAX_ID) continue;
     const entry: Words[string] = {};
     if (typeof w.text === "string") entry.text = w.text.slice(0, MAX_TEXT);
-    for (const k of ["label", "href", "alt", "heading", "name", "role", "caption", "code"] as const) if (typeof w[k] === "string") entry[k] = (w[k] as string).slice(0, MAX_SHORT);
+    for (const k of ["label", "href", "alt", "heading", "name", "role", "caption", "code", "location", "details"] as const) if (typeof w[k] === "string") entry[k] = (w[k] as string).slice(0, MAX_SHORT);
     if (Array.isArray(w.items))
       entry.items = w.items.slice(0, MAX_LINKS).map((l) => (isObject(l) ? { ...(typeof l.label === "string" && { label: l.label.slice(0, 200) }), ...(typeof l.href === "string" && { href: l.href.slice(0, MAX_SHORT) }) } : {}));
     if (Array.isArray(w.cells)) entry.cells = w.cells.slice(0, MAX_ROWS).map((r) => (Array.isArray(r) ? r.slice(0, MAX_COLS).map((c) => (typeof c === "string" ? c.slice(0, 500) : "")) : []));
@@ -484,6 +550,10 @@ export function inLanguage(doc: EmailDocument, words: Words): EmailDocument {
       return { ...b, props: { ...q, alt: w.alt ?? q.alt, heading: w.heading ?? q.heading, text: w.text ?? q.text, label: w.label ?? q.label, href: w.href ?? q.href } };
     }
     if (b.type === "Quote") return { ...b, props: { ...b.props, text: w.text ?? b.props.text, name: w.name ?? b.props.name, role: w.role ?? b.props.role } };
+    if (b.type === "Event") {
+      const q = b.props;
+      return { ...b, props: { ...q, heading: w.heading ?? q.heading, location: w.location ?? q.location, details: w.details ?? q.details, label: w.label ?? q.label } };
+    }
     if (b.type === "Code") return { ...b, props: { ...b.props, code: w.code ?? b.props.code, caption: w.caption ?? b.props.caption } };
     // A menu's and a table's words go by position; one the language doesn't have keeps the default's.
     if (b.type === "Menu" && w.items)

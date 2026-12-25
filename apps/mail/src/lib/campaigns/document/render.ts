@@ -1,6 +1,7 @@
 import { composerText } from "../../compose/html.ts";
 import { type Footer, type Person, type Rendered, escapeHtml, fill } from "../render.ts";
 import { type Block, type EmailDocument, type Item, type Network, type RowBlock, SLOTS, layoutSplit } from "./index.ts";
+import { eventWhen } from "./event.ts";
 import { onlyHeading, styleText } from "./text.ts";
 
 /*
@@ -35,6 +36,12 @@ export type DocumentEmail = {
   openImage?: string;
   /** Otherwise (no uploaded image), an invisible 1×1 image loaded from here. */
   pixel?: string;
+  /** This person's web version (/v/<token>), shown above the email when the document asks for it. */
+  viewUrl?: string;
+  /** An Event block's calendar file (/e/<token>.ics), by block id. Without it, events have no button. */
+  eventUrl?: (blockId: string) => string;
+  /** The version's language (`en`, `fr`): how an event's date is written. */
+  language?: string;
   /**
    * Only for the builder's canvas, never for mail that goes out: each row and block carries `data-block="its id"`, so
    * the builder knows what's under the pointer, and a block with nothing to send yet (an image without a picture, a
@@ -210,6 +217,31 @@ function drawBlock(b: Block, width: number, c: Ctx): string {
         vpad(8, p),
       );
     }
+    case "Event": {
+      const p = b.props;
+      const heading = fill(p.heading, c.person, false).trim();
+      const when = eventWhen(p, c.e.language);
+      if (!heading && !when) return "";
+      const color = p.color || c.text;
+      const location = fill(p.location, c.person, false).trim();
+      const details = fill(p.details, c.person, false).trim();
+      const line = (text: string, style: string) => `<p style="margin:0;${style}">${text}</p>`;
+      const parts = [
+        heading && line(escapeHtml(heading), "font-size:20px;line-height:1.3;font-weight:700"),
+        when && line(escapeHtml(when), `margin-top:${heading ? 8 : 0}px;font-size:15px;line-height:1.5;font-weight:600`),
+        location && line(escapeHtml(location), "margin-top:4px;font-size:15px;line-height:1.5"),
+        details && line(escapeHtml(details).replace(/\r?\n/g, "<br>"), "margin-top:10px;font-size:15px;line-height:1.6;opacity:.85"),
+      ].filter(Boolean);
+      const href = when && c.e.eventUrl ? c.e.eventUrl(p.id) : "";
+      const button = href
+        ? buttonHtml({ label: p.label, href: "", background: p.buttonBackground, color: p.buttonColor, radius: 6, size: "sm", style: "filled", width: "fit", fixed: 0, borderWidth: 0 }, width, c, href)
+        : "";
+      if (button) parts.push(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${p.align === "center" ? "center" : p.align}" style="margin-top:16px"><tr><td>${button}</td></tr></table>`);
+      return cell(
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${p.background}" style="border-collapse:separate;background:${p.background}${p.radius ? `;border-radius:${p.radius}px` : ""}"><tr><td align="${p.align}" style="padding:20px;font-family:${c.font};color:${color};text-align:${p.align}">${parts.join("")}</td></tr></table>`,
+        vpad(8, p),
+      );
+    }
     case "Code": {
       const p = b.props;
       const code = fill(p.code, c.person, false).trim();
@@ -239,10 +271,10 @@ type ButtonLook = {
   borderWidth: number;
 };
 
-/** A button's own table, placed by whoever holds it: '' without a label or a link. */
-function buttonHtml(p: ButtonLook, width: number, c: Ctx): string {
+/** A button's own table, placed by whoever holds it: '' without a label or a link. A link the app made itself (`own`: a calendar file, or '#' in the builder) is used as it is. */
+function buttonHtml(p: ButtonLook, width: number, c: Ctx, own?: string): string {
   const label = fill(p.label, c.person, false).trim();
-  const href = web(fill(p.href, c.person, "url"));
+  const href = own === "#" ? "#" : web(own ?? fill(p.href, c.person, "url"));
   if (!label || !href) return "";
   const size = BUTTON_SIZES[p.size];
   const outline = p.style === "outline";
@@ -363,7 +395,7 @@ function footerHtml(f: Footer, c: Ctx): string {
 }
 
 /** The plain-text version: each block in reading order, columns one after the other. */
-function plainText(doc: EmailDocument, person: Person): string[] {
+function plainText(doc: EmailDocument, person: Person, language?: string): string[] {
   const out: string[] = [];
   const add = (b: Block) => {
     if (b.type === "Text") out.push(fill(composerText(b.props.text), person, false).trim());
@@ -396,6 +428,9 @@ function plainText(doc: EmailDocument, person: Person): string[] {
     } else if (b.type === "Table") {
       const rows = b.props.cells.filter((r) => r.some((x) => x.trim())).map((r) => r.map((x) => fill(x, person, false).trim()).join(" | "));
       if (rows.length) out.push(rows.join("\n"));
+    } else if (b.type === "Event") {
+      const when = eventWhen(b.props, language);
+      out.push([fill(b.props.heading, person, false).trim(), when, fill(b.props.location, person, false).trim(), fill(b.props.details, person, false).trim()].filter(Boolean).join("\n"));
     } else if (b.type === "Code") {
       const code = fill(b.props.code, person, false).trim();
       const caption = fill(b.props.caption, person, false).trim();
@@ -431,6 +466,12 @@ export function renderDocumentEmail(e: DocumentEmail, person: Person, footer?: F
   // The preview text: shown by inboxes after the subject, hidden in the email itself.
   if (preview)
     parts.push(`<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapeHtml(preview)}${"&#847;&zwnj;&nbsp;".repeat(30)}</div>`);
+  // View in browser: a small line above the email, to this person's own web version.
+  const view = s.viewOnline && footer?.viewLabel ? (e.viewUrl === "#" ? "#" : web(e.viewUrl ?? "")) || (e.marks ? "#" : "") : "";
+  if (view)
+    parts.push(
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${s.background}" style="background:${s.background}"><tr><td align="center" style="padding:12px 12px 0;font-family:${c.font};font-size:12px;line-height:1.4;color:#6b6b6b"><a href="${escapeHtml(view)}" style="color:#6b6b6b;text-decoration:underline">${escapeHtml(footer!.viewLabel!)}</a></td></tr></table>`,
+    );
   const bleeds = e.document.content.some((it) => it.type === "Row" && it.props.bleed);
   // The content's card: the email's width, centred, on the page's colour. `top`/`bottom`: whether it starts or ends the
   // email (a full-bleed row between two cards splits the padding).
@@ -495,7 +536,8 @@ export function renderDocumentEmail(e: DocumentEmail, person: Person, footer?: F
     `<style>@media only screen and (max-width:${s.width}px){.gm-col{display:block!important;width:100%!important;max-width:100%!important;padding:0!important}.gm-col+.gm-col{padding-top:8px!important}${hideCss(!!e.marks)} }${e.marks ? ".gm-hide-computer{opacity:.35}" : ""}</style>`;
   const html = `<!DOCTYPE html><html><head>${head}</head><body style="margin:0;padding:0;background:${s.background}">${parts.join("")}</body></html>`;
 
-  const text = plainText(e.document, person);
+  const text = plainText(e.document, person, e.language);
+  if (view && view !== "#") text.unshift(`${footer!.viewLabel}: ${view}`);
   if (footer)
     text.push(["--", footer.reason, footer.sender, footer.address.trim(), `${footer.unsubscribeLabel}: ${footer.unsubscribeUrl}`].filter(Boolean).join("\n"));
   return { subject, html, text: text.join("\n\n") };

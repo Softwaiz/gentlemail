@@ -1,4 +1,4 @@
-import type { Block, ButtonBlock, CardBlock, CodeBlock, DividerBlock, EmailDocument, ImageBlock, Item, Layout, MenuBlock, QuoteBlock, RowBlock, SocialBlock, SpacerBlock, TableBlock, TextBlock, VideoBlock } from "@/lib/campaigns/document";
+import type { Block, ButtonBlock, CardBlock, CodeBlock, EventBlock, DividerBlock, EmailDocument, ImageBlock, Item, Layout, MenuBlock, QuoteBlock, RowBlock, SocialBlock, SpacerBlock, TableBlock, TextBlock, VideoBlock } from "@/lib/campaigns/document";
 // Relative, with its extension: the model test runs this file in Node, which knows no "@/".
 import { layoutSplit } from "../../../../lib/campaigns/document/index.ts";
 
@@ -25,6 +25,7 @@ export type CardSettings = CardBlock["props"];
 export type QuoteSettings = QuoteBlock["props"];
 export type TableSettings = TableBlock["props"];
 export type CodeSettings = CodeBlock["props"];
+export type EventSettings = EventBlock["props"];
 
 export const columnCount = (layout: Layout) => layout.split("-").length;
 

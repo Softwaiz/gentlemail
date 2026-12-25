@@ -1,13 +1,14 @@
 "use client";
 
-import { BadgePercent, Columns3, LoaderCircle, Heading1, Image as ImageIcon, LayoutPanelTop, Mail, Menu, Minus, MousePointerClick, MoveVertical, Quote, Search, Share2, Sparkle, Table2, Type, Video, X } from "lucide-react";
+import { BadgePercent, CalendarPlus, Columns3, LoaderCircle, Heading1, Image as ImageIcon, LayoutPanelTop, Mail, Menu, Minus, MousePointerClick, MoveVertical, Quote, Search, Share2, Sparkle, Table2, Type, Video, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/app/components/ui/alert-dialog";
 import { IconButton } from "@/app/components/ui/icon-button";
 import { Input } from "@/app/components/ui/input";
-import { ChoiceField, ColourField, NumberField } from "./fields";
+import { ChoiceField, ColourField, NumberField, ToggleField } from "./fields";
 import type { DocumentStyle, EmailDocument, Item, Layout } from "@/lib/campaigns/document";
+import { THEMES, type Theme } from "@/lib/campaigns/document/themes";
 import { t } from "@lingui/core/macro";
 
 /*
@@ -15,7 +16,7 @@ import { t } from "@lingui/core/macro";
  * the settings of what's selected. Our own components throughout (answer 20); they draw what they're given.
  */
 
-export type BlockKind = "Row" | "Heading" | "Text" | "Image" | "Logo" | "Button" | "Card" | "Video" | "Quote" | "Table" | "Code" | "Menu" | "Social" | "Divider" | "Spacer";
+export type BlockKind = "Row" | "Heading" | "Text" | "Image" | "Logo" | "Button" | "Card" | "Video" | "Quote" | "Table" | "Code" | "Event" | "Menu" | "Social" | "Divider" | "Spacer";
 
 const ICONS: Record<BlockKind, ReactNode> = {
   Row: <Columns3 />,
@@ -29,6 +30,7 @@ const ICONS: Record<BlockKind, ReactNode> = {
   Quote: <Quote />,
   Table: <Table2 />,
   Code: <BadgePercent />,
+  Event: <CalendarPlus />,
   Menu: <Menu />,
   Social: <Share2 />,
   Divider: <Minus />,
@@ -48,6 +50,7 @@ export const blockName = (kind: BlockKind) =>
     Quote: t({ id: "builder.block.quote", message: "Quote" }),
     Table: t({ id: "builder.block.table", message: "Table" }),
     Code: t({ id: "builder.block.code", message: "Code" }),
+    Event: t({ id: "builder.block.event", message: "Event" }),
     Menu: t({ id: "builder.block.menu", message: "Menu" }),
     Social: t({ id: "builder.block.social", message: "Social links" }),
     Divider: t({ id: "builder.block.divider", message: "Divider" }),
@@ -81,7 +84,7 @@ export function BlocksPanel({
   const groups: { title: string; kinds: BlockKind[] }[] = [
     { title: t({ id: "builder.group.layout", message: "Layout" }), kinds: ["Row"] },
     { title: t({ id: "builder.group.content", message: "Content" }), kinds: ["Heading", "Text", "Image", "Button"] },
-    { title: t({ id: "builder.group.media", message: "Pieces" }), kinds: ["Card", "Video", "Quote", "Table", "Code"] },
+    { title: t({ id: "builder.group.media", message: "Pieces" }), kinds: ["Card", "Video", "Quote", "Table", "Code", "Event"] },
     { title: t({ id: "builder.group.brand", message: "Header and footer" }), kinds: ["Logo", "Menu", "Social"] },
     { title: t({ id: "builder.group.spacing", message: "Spacing" }), kinds: ["Divider", "Spacer"] },
   ];
@@ -232,6 +235,8 @@ function describe(item: Item): { kind: BlockKind; detail: string } {
       return { kind: "Table", detail: (item.props.cells[0] ?? []).join(" · ") };
     case "Code":
       return { kind: "Code", detail: item.props.code };
+    case "Event":
+      return { kind: "Event", detail: item.props.heading };
   }
 }
 
@@ -313,12 +318,95 @@ export function SettingsGroup({ title, children }: { title: string; children: Re
   );
 }
 
+function themeName(id: string): string {
+  switch (id) {
+    case "paper":
+      return t({ id: "builder.theme.paper", message: "Paper" });
+    case "journal":
+      return t({ id: "builder.theme.journal", message: "Journal" });
+    case "mint":
+      return t({ id: "builder.theme.mint", message: "Mint" });
+    case "citrus":
+      return t({ id: "builder.theme.citrus", message: "Citrus" });
+    case "minimal":
+      return t({ id: "builder.theme.minimal", message: "Minimal" });
+    case "night":
+      return t({ id: "builder.theme.night", message: "Night" });
+    default:
+      return id;
+  }
+}
+
+/** A theme as a small email: its page, its email, a heading, a line of text, a link and a button. */
+function ThemeSample({ theme }: { theme: Theme }) {
+  const s = theme.style;
+  return (
+    <span aria-hidden className="block rounded-md p-2" style={{ background: s.background }}>
+      <span className="grid gap-1 rounded-sm px-2 py-2" style={{ background: s.content, fontFamily: s.font === "serif" ? "Georgia, serif" : "Arial, sans-serif" }}>
+        <span className="block h-1.5 w-3/5 rounded-full" style={{ background: s.text }} />
+        <span className="block h-1 w-full rounded-full opacity-40" style={{ background: s.text }} />
+        <span className="block h-1 w-2/5 rounded-full" style={{ background: s.link }} />
+        <span
+          className="mt-1 block h-3 w-10"
+          style={theme.button === "outline" ? { border: `1.5px solid ${theme.accent}`, borderRadius: Math.min(theme.radius, 6) } : { background: theme.accent, borderRadius: Math.min(theme.radius, 6) }}
+        />
+      </span>
+    </span>
+  );
+}
+
+/** Ready-made looks: one click dresses the whole email, words and images untouched. Undo takes it back. */
+export function ThemePicker({ current, onPick }: { current: string | null; onPick: (id: string) => void }) {
+  return (
+    <div role="group" aria-label={t({ id: "builder.themes", message: "Themes" })} className="grid grid-cols-3 gap-2">
+      {THEMES.map((theme) => {
+        const on = theme.id === current;
+        return (
+          <motion.button
+            key={theme.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onPick(theme.id)}
+            whileTap={{ scale: 0.96 }}
+            transition={{ type: "spring", duration: 0.28, bounce: 0.1 }}
+            className="relative grid gap-1.5 rounded-lg p-1.5 text-left text-xs text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-foreground"
+          >
+            {on && <motion.span layoutId="theme-picked" className="absolute inset-0 rounded-lg ring-2 ring-primary" transition={{ type: "spring", duration: 0.32, bounce: 0.12 }} />}
+            <ThemeSample theme={theme} />
+            <span className="relative px-0.5 font-medium">{themeName(theme.id)}</span>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** With nothing selected: the whole email's look. */
-export function EmailSettings({ style, onChange, swatches }: { style: DocumentStyle; onChange: (style: DocumentStyle) => void; swatches: string[] }) {
+export function EmailSettings({
+  style,
+  onChange,
+  swatches,
+  theme,
+  onTheme,
+}: {
+  style: DocumentStyle;
+  onChange: (style: DocumentStyle) => void;
+  swatches: string[];
+  theme?: string | null;
+  onTheme?: (id: string) => void;
+}) {
   const set = <K extends keyof DocumentStyle>(k: K, v: DocumentStyle[K]) => onChange({ ...style, [k]: v });
   return (
     <>
       <SettingsHeader icon={<Mail />} title={t({ id: "builder.whole_email", message: "The whole email" })} />
+      {onTheme && (
+        <SettingsGroup title={t({ id: "builder.themes", message: "Themes" })}>
+          <ThemePicker current={theme ?? null} onPick={onTheme} />
+          <p className="text-xs text-muted-foreground">
+            {t({ id: "builder.themes_hint", message: "Changes the colours, font and buttons of the whole email. Words and images stay; undo takes it back." })}
+          </p>
+        </SettingsGroup>
+      )}
       <SettingsGroup title={t({ id: "builder.colours", message: "Colours" })}>
         <ColourField label={t({ id: "builder.page_colour", message: "Page" })} value={style.background} onChange={(v) => set("background", v)} swatches={swatches} />
         <ColourField label={t({ id: "builder.email_colour", message: "Email" })} value={style.content} onChange={(v) => set("content", v)} swatches={swatches} />
@@ -338,6 +426,14 @@ export function EmailSettings({ style, onChange, swatches }: { style: DocumentSt
       </SettingsGroup>
       <SettingsGroup title={t({ id: "builder.size", message: "Size" })}>
         <NumberField label={t({ id: "builder.width", message: "Width" })} value={style.width} onChange={(v) => set("width", v)} min={480} max={720} step={10} />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.extras", message: "Extras" })}>
+        <ToggleField
+          label={t({ id: "builder.view_online", message: "View in browser" })}
+          checked={style.viewOnline}
+          onChange={(v) => set("viewOnline", v)}
+          note={t({ id: "builder.view_online_hint", message: "A small link above the email to each person's own copy on the web, for inboxes that show it badly." })}
+        />
       </SettingsGroup>
     </>
   );

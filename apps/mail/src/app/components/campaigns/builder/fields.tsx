@@ -11,6 +11,7 @@ import { PopoverSheet } from "@/app/components/ui/popover-sheet";
 import { Segmented, type SegmentedOption } from "@/app/components/ui/segmented";
 import { Slider } from "@/app/components/ui/slider";
 import { Switch } from "@/app/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
 import type { Align, Layout } from "@/lib/campaigns/document";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
@@ -774,5 +775,44 @@ export function TableField({ cells, onChange, header, fixed = false }: { cells: 
         </div>
       )}
     </div>
+  );
+}
+
+/** A date and time, as the wall time where something happens (`YYYY-MM-DDTHH:mm`). */
+export function DateTimeField({ label, value, onChange, warn }: { label: string; value: string; onChange: (v: string) => void; warn?: string }) {
+  const id = useId();
+  return (
+    <StackedField label={label} htmlFor={id} note={warn ? <Note key="warn" warn>{warn}</Note> : null}>
+      <Input id={id} type="datetime-local" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 [color-scheme:light_dark]" aria-invalid={warn ? true : undefined} />
+    </StackedField>
+  );
+}
+
+/** Every time zone the browser knows, by its IANA name; this browser's own first. */
+const zones = () => {
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [own, "UTC"];
+  return [own, ...all.filter((z) => z !== own)];
+};
+
+export function TimeZoneField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  const [list] = useState(zones);
+  const options = list.includes(value) ? list : [value, ...list];
+  return (
+    <StackedField label={label} htmlFor={id}>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id} className="h-9 w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-h-72">
+          {options.map((z) => (
+            <SelectItem key={z} value={z}>
+              {z.replace(/_/g, " ")}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </StackedField>
   );
 }

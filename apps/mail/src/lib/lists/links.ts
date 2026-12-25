@@ -9,6 +9,8 @@ import { env } from "cloudflare:workers";
  *   /l/confirm/<token>           confirm a subscription (track B)
  *   /u/<token>                   unsubscribe page, and POST for one-click unsubscribe (track B)
  *   /o/<token>                   a campaign email's image, when its campaign records opens (item 28)
+ *   /v/<token>                   one person's campaign email, in their browser (PRD 36)
+ *   /e/<token>                   an Event block's calendar file (PRD 36)
  *
  * The campaign engine (track C) puts unsubscribeUrl() in every footer and in List-Unsubscribe.
  */
@@ -86,3 +88,55 @@ export async function readOpen(token: string): Promise<OpenClaim | null> {
 }
 
 export const openUrl = async (base: string, c: OpenClaim) => `${base}/o/${await signOpen(c)}`;
+
+/*
+ * View in browser (PRD 36): one person's email at a link of its own. The token names the campaign and the person it
+ * was sent to ("test" for a test send, which shows it with no one's details), signed under its own purpose: it can't
+ * be made up, changed into someone else's, or used for anything else.
+ */
+export type ViewClaim = { campaignId: string; subscriberId: string };
+
+/** The subscriber id a test send's link names: no one's details are shown. */
+export const TEST_VIEWER = "test";
+
+/** Signs `parts` under `purpose`: the shape every token here has. */
+async function sign(parts: string[]): Promise<string> {
+  // A part may hold a dot (a block's id): escaped, so the parts always split back as they were.
+  const body = b64url(enc.encode(parts.map((x) => x.replace(/%/g, "%25").replace(/\./g, "%2E")).join(".")));
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await key(), enc.encode(body)));
+  return `${body}.${b64url(sig)}`;
+}
+
+/** The parts of a token signed under `purpose`, `count` of them, none empty; null when it was made up or changed. Never throws. */
+async function read(token: string, purpose: string, count: number): Promise<string[] | null> {
+  const [body, sig, extra] = String(token ?? "").split(".");
+  if (!body || !sig || extra !== undefined || token.length > 400) return null;
+  try {
+    if (!(await crypto.subtle.verify("HMAC", await key(), fromB64url(sig), enc.encode(body)))) return null;
+    const [p, ...parts] = new TextDecoder().decode(fromB64url(body)).split(".");
+    if (p !== purpose || parts.length !== count || parts.some((x) => !x)) return null;
+    return parts.map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+}
+
+export const signView = (c: ViewClaim) => sign(["view", c.campaignId, c.subscriberId]);
+export async function readView(token: string): Promise<ViewClaim | null> {
+  const parts = await read(token, "view", 2);
+  return parts ? { campaignId: parts[0], subscriberId: parts[1] } : null;
+}
+export const viewUrl = async (base: string, c: ViewClaim) => `${base}/v/${await signView(c)}`;
+
+/*
+ * An Event block's calendar file: the token names the campaign, the block and the version's language, so a link
+ * opens only its own event, in the words the person read.
+ */
+export type EventClaim = { campaignId: string; blockId: string; language: string };
+
+export const signEvent = (c: EventClaim) => sign(["event", c.campaignId, c.blockId, c.language]);
+export async function readEvent(token: string): Promise<EventClaim | null> {
+  const parts = await read(token, "event", 3);
+  return parts ? { campaignId: parts[0], blockId: parts[1], language: parts[2] } : null;
+}
+export const eventUrl = async (base: string, c: EventClaim) => `${base}/e/${await signEvent(c)}.ics`;

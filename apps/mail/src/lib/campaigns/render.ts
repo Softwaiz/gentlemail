@@ -116,6 +116,8 @@ export type Footer = {
   /** "Unsubscribe" */
   unsubscribeLabel: string;
   unsubscribeUrl: string;
+  /** "View it in your browser", above a designed email that shows its web version. */
+  viewLabel?: string;
 };
 
 /**

@@ -10,8 +10,8 @@ import { IconButton } from "@/app/components/ui/icon-button";
 import { type Align, type Layout, NETWORKS, type Network } from "@/lib/campaigns/document";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
 import { t } from "@lingui/core/macro";
-import { AlignField, AroundField, ChoiceField, ColourField, ImageField, LayoutField, LinkField, ListField, NumberField, TableField, TextAreaField, TextField, ToggleField } from "./fields";
-import type { ButtonSettings, CardSettings, CodeSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
+import { AlignField, AroundField, ChoiceField, ColourField, DateTimeField, ImageField, LayoutField, LinkField, ListField, NumberField, TableField, TextAreaField, TextField, TimeZoneField, ToggleField } from "./fields";
+import type { ButtonSettings, CardSettings, CodeSettings, EventSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
 import { BLOCK_ICONS, type BlockKind, SettingsGroup, SettingsHeader, blockName } from "./panels";
 
 /*
@@ -562,6 +562,52 @@ export function CodeFields({ s, on, swatches }: Common & { s: CodeSettings; on: 
         <NumberField label={t({ id: "builder.font_size", message: "Text size" })} value={s.size} onChange={(size) => on({ size })} min={16} max={40} step={2} />
       </SettingsGroup>
       {around(s, on)}
+    </>
+  );
+}
+
+/**
+ * An event: what, when (the wall time where it happens, in its zone), where, and the words of its Add to calendar
+ * button. In another language only the words change: the times are the same everywhere.
+ */
+export function EventFields({ s, on, swatches, local }: Common & { s: EventSettings; on: (p: Partial<EventSettings>) => void; local?: boolean }) {
+  const endsBefore = !!s.start && !!s.end && s.end <= s.start;
+  return (
+    <>
+      <SettingsGroup title={t({ id: "builder.event_what", message: "What and where" })}>
+        <TextField label={t({ id: "builder.event_title", message: "Title" })} value={s.heading} onChange={(heading) => on({ heading })} placeholder={t({ id: "builder.event_title_placeholder", message: "Winter open house" })} />
+        <TextField label={t({ id: "builder.event_place", message: "Place" })} value={s.location} onChange={(location) => on({ location })} placeholder={t({ id: "builder.event_place_placeholder", message: "12 rue des Copeaux, Lyon" })} />
+        <TextAreaField label={t({ id: "builder.event_details", message: "Details" })} value={s.details} onChange={(details) => on({ details })} />
+        <TextField label={t({ id: "builder.button_label", message: "Button" })} value={s.label} onChange={(label) => on({ label })} placeholder={t({ id: "builder.event_button_placeholder", message: "Add to calendar" })} />
+      </SettingsGroup>
+      {!local && (
+        <SettingsGroup title={t({ id: "builder.event_when", message: "When" })}>
+          <DateTimeField
+            label={t({ id: "builder.event_start", message: "Starts" })}
+            value={s.start}
+            onChange={(start) => on({ start })}
+            warn={!s.start ? t({ id: "builder.event_no_start", message: "Without a start, the event and its button aren't sent." }) : undefined}
+          />
+          <DateTimeField
+            label={t({ id: "builder.event_end", message: "Ends" })}
+            value={s.end}
+            onChange={(end) => on({ end })}
+            warn={endsBefore ? t({ id: "builder.event_end_before", message: "It ends before it starts: calendars will make it an hour long." }) : undefined}
+          />
+          <TimeZoneField label={t({ id: "builder.event_zone", message: "Time zone" })} value={s.timezone} onChange={(timezone) => on({ timezone })} />
+        </SettingsGroup>
+      )}
+      {!local && (
+        <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
+          {textColour(swatches, s.color, (color) => on({ color }))}
+          <ColourField label={t({ id: "builder.background", message: "Background" })} value={s.background} onChange={(background) => on({ background })} swatches={swatches} />
+          <ColourField label={t({ id: "builder.button_background", message: "Button" })} value={s.buttonBackground} onChange={(buttonBackground) => on({ buttonBackground })} swatches={swatches} />
+          <ColourField label={t({ id: "builder.button_text", message: "Button text" })} value={s.buttonColor} onChange={(buttonColor) => on({ buttonColor })} swatches={swatches} />
+          <NumberField label={t({ id: "builder.corners", message: "Corners" })} value={s.radius} onChange={(radius) => on({ radius })} min={0} max={32} />
+          <AlignField value={s.align} onChange={(align) => on({ align })} />
+        </SettingsGroup>
+      )}
+      {!local && around(s, on)}
     </>
   );
 }

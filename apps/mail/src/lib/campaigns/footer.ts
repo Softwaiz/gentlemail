@@ -9,6 +9,7 @@ import { createI18n, isLocale } from "../i18n";
 
 const reason = (list: string) => msg({ id: "campaign_mail.reason", message: `You're receiving this because you subscribed to ${list}.` });
 const UNSUBSCRIBE = msg({ id: "campaign_mail.unsubscribe", message: "Unsubscribe" });
+const VIEW_ONLINE = msg({ id: "campaign_mail.view_online", message: "View it in your browser" });
 
 export function campaignFooter(language: string | null | undefined, info: { listName: string; senderName: string; postalAddress: string; unsubscribeUrl: string }): Footer {
   const i18n = createI18n(isLocale(language) ? language : "en");
@@ -18,5 +19,6 @@ export function campaignFooter(language: string | null | undefined, info: { list
     address: info.postalAddress.trim(),
     unsubscribeLabel: i18n._(UNSUBSCRIBE),
     unsubscribeUrl: info.unsubscribeUrl,
+    viewLabel: i18n._(VIEW_ONLINE),
   };
 }

@@ -40,6 +40,7 @@ import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
 import { BuilderPreviewPage, CampaignDesignPage } from "@/app/pages/campaigns/builder";
 import { sesHookHandler } from "@/app/ses-hook";
+import { eventFileHandler, webVersionHandler } from "@/app/pages/campaign-links";
 import { attachmentHandler, bodyHandler, campaignImageHandler, openHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, MailLayout } from "@/app/pages/mailbox/layout";
 import { ThreadPage } from "@/app/pages/mailbox";
@@ -107,6 +108,8 @@ const app = defineApp([
   // Public images in campaign emails: answered before anyone is looked up, so they never read or set a cookie.
   route("/campaign-image/:campaignId/:fileId", { get: campaignImageHandler, head: campaignImageHandler }),
   route("/o/:token", { get: openHandler, head: openHandler }),
+  route("/v/:token", { get: webVersionHandler }),
+  route("/e/:token", { get: eventFileHandler }),
   checkOrigin,
   async ({ ctx, request, response }) => {
     ctx.user = await getUserFromRequest(request);

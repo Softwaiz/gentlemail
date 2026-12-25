@@ -20,6 +20,7 @@ export const footer = {
   address: "12 rue des Copeaux\n69001 Lyon",
   unsubscribeLabel: "Unsubscribe",
   unsubscribeUrl: "https://mail.example.test/u/abc",
+  viewLabel: "View it in your browser",
 };
 export const person = { email: "anna@example.com", first_name: "Anna" };
 
@@ -60,9 +61,9 @@ const parsed = parseDocument({
 if (!parsed.ok) throw new Error(parsed.error);
 export const NEWSLETTER = parsed.value;
 
-/** The newsletter with every other kind of block under it (phase 3): a menu, a card, a quote, a video, a table, code and the networks. */
+/** The newsletter with every other kind of block under it (phases 3 and 5): a menu, a card, a quote, a video, a table, code, an event and the networks, with View in browser on. */
 const pieces = parseDocument({
-  root: NEWSLETTER.root,
+  root: { ...NEWSLETTER.root, props: { ...NEWSLETTER.root.props, viewOnline: true } },
   content: [
     {
       type: "Menu",
@@ -89,6 +90,10 @@ const pieces = parseDocument({
       },
     },
     { type: "Code", props: { id: "code", code: "WINTER24", caption: "10% off until 31 December" } },
+    {
+      type: "Event",
+      props: { id: "event", heading: "Winter open house", start: "2027-01-15T18:00", end: "2027-01-15T20:00", timezone: "Europe/Paris", location: "12 rue des Copeaux, Lyon", details: "Mulled wine and the new chairs.", label: "Add to calendar" },
+    },
     {
       type: "Social",
       props: { id: "social", links: [{ network: "instagram", href: "https://example.com/ig" }, { network: "youtube", href: "https://example.com/yt" }, { network: "website", href: "https://example.com" }] },

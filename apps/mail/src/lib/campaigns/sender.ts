@@ -1,7 +1,7 @@
 import { DurableObject, env } from "cloudflare:workers";
 import { type EngineDeps, cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, testSend } from "./engine";
 import { campaignFooter } from "./footer";
-import { openUrl, unsubscribeUrl } from "../lists/links";
+import { eventUrl, openUrl, unsubscribeUrl, viewUrl } from "../lists/links";
 import { sendWithSes } from "../send";
 import { sesLimits } from "../ses";
 import { publicUrl } from "../webhooks";
@@ -24,6 +24,8 @@ export function engineDeps(): EngineDeps {
     base: publicUrl(),
     openUrl: (c) => openUrl(publicUrl(), c),
     unsubscribeUrl: (c) => unsubscribeUrl(publicUrl(), c),
+    viewUrl: (c) => viewUrl(publicUrl(), c),
+    eventUrl: (c) => eventUrl(publicUrl(), c),
     footer: campaignFooter,
     ses: async () => {
       // Asked fresh before each batch (falls back to the last answer when SES can't be reached).

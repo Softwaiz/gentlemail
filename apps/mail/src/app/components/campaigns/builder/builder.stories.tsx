@@ -146,6 +146,28 @@ export const TableSelected: Story = { args: { pieces: true, initialSelected: "ho
 export const QuoteSelected: Story = { args: { pieces: true, initialSelected: "quote" } };
 export const VideoSelected: Story = { args: { pieces: true, initialSelected: "video" } };
 export const CodeSelected: Story = { args: { pieces: true, initialSelected: "code" } };
+/** Themes, with nothing selected: one click dresses the whole email (here Night), and undo takes it back. */
+export const PickATheme: Story = {
+  args: { pieces: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const night = await c.findByRole("button", { name: "Night" });
+    await userEvent.click(night);
+    await expect(night).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(c.getByRole("button", { name: "Undo" }));
+    await expect(c.getByRole("button", { name: "Night" })).toHaveAttribute("aria-pressed", "false");
+  },
+};
+/** An event: what and where, when in its own time zone, and its look. The canvas shows the date as people will read it. */
+export const EventSelected: Story = {
+  args: { pieces: true, initialSelected: "event" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole("heading", { name: "Event" })).toBeVisible();
+    await expect(c.getByDisplayValue("Winter open house")).toBeVisible();
+    await expect(c.getByDisplayValue("2027-01-15T18:00")).toBeVisible();
+  },
+};
 
 /** Blocks saved from other campaigns are listed first; picking one drops it into the email and selects it. */
 export const SavedBlocks: Story = {

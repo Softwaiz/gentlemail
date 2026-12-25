@@ -68,6 +68,7 @@ The same JSON the builder saves. `root.props` is the whole email's look; `conten
 | `background`, `content`, `text`, `link` | Colours (`#rrggbb`): around the email, behind it, its text, its links |
 | `font` | `sans` or `serif` |
 | `width` | 480 to 720 pixels (600) |
+| `viewOnline` | `true` for a **View in browser** link above the email (`false`) |
 
 | Block | Its main settings |
 |---|---|
@@ -82,6 +83,7 @@ The same JSON the builder saves. `root.props` is the whole email's look; `conten
 | `Quote` | `text`, `name`, `role`, `src` (a round photo), `accent`, `color`, `size`, `align` |
 | `Table` | `cells` (rows of text, up to 30 × 6), `header`, `stripes`, `border`, `size`, `align` |
 | `Code` | `code`, `caption`, `color`, `background`, `border`, `size` |
+| `Event` | `heading`, `start` and `end` (`YYYY-MM-DDTHH:mm`, in its time zone; no end makes it an hour), `timezone` (`Europe/Paris`; unknown is `UTC`), `location`, `details`, `label` (its **Add to calendar** button), `align`, `background`, `color`, `buttonBackground`, `buttonColor`, `radius` |
 | `Menu` | `items` (`label`, `href`), `separator` (`dot`, `bar`, `none`), `color`, `size`, `bold`, `align` |
 | `Social` | `links` (`network`, `href`), `style` (`colour`, `dark`, `light`), `size`, `gap`, `align`. Networks: `facebook`, `instagram`, `x`, `linkedin`, `youtube`, `tiktok`, `threads`, `bluesky`, `mastodon`, `pinterest`, `github`, `website`, `email` |
 
@@ -91,7 +93,7 @@ Every block but `Spacer` also takes `above` and `below`, the space around it in 
 
 ### Other languages
 
-The layout is the same in every language. The default language's words are in the document; each other version has its own `words`, by block id: `text`, `label`, `href`, `alt`, `heading`, `name`, `role`, `caption`, `code`, a menu's `items` and a table's `cells`, in order. Where a version has no words of its own, the default's show. A `PATCH` that doesn't send a version's `words` keeps the ones it has.
+The layout is the same in every language. The default language's words are in the document; each other version has its own `words`, by block id: `text`, `label`, `href`, `alt`, `heading`, `name`, `role`, `caption`, `code`, an event's `location` and `details`, a menu's `items` and a table's `cells`, in order. Where a version has no words of its own, the default's show. A `PATCH` that doesn't send a version's `words` keeps the ones it has.
 
 ## Images
 

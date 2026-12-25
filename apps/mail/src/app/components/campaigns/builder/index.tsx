@@ -14,7 +14,8 @@ import { cropImage, withPlayMark } from "./crop";
 import { EmailPreview } from "./preview";
 import { Canvas, CanvasMenu } from "./canvas";
 import { type Drop, coloursOf, duplicate, findItem, insert, move, position, relocate, remove, settingsOf, update } from "./model";
-import type { ButtonSettings, CardSettings, CodeSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
+import type { ButtonSettings, CardSettings, CodeSettings, EventSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
+import { applyTheme, currentTheme, themeById } from "@/lib/campaigns/document/themes";
 import { type BlockKind, BlocksPanel, EmailSettings, LayersPanel, blockName, describeItem } from "./panels";
 import {
   ActionButtons,
@@ -23,6 +24,7 @@ import {
   ButtonFields,
   CardFields,
   CodeFields,
+  EventFields,
   DividerFields,
   HeadingFields,
   ImageFields,
@@ -106,6 +108,17 @@ function newItem(kind: BlockKind): Item {
       },
     },
     Code: { type: "Code", props: { id, code: "WELCOME10", caption: t({ id: "builder.new_code_caption", message: "Your code" }) } },
+    Event: {
+      type: "Event",
+      props: {
+        id,
+        heading: t({ id: "builder.new_event_title", message: "Our event" }),
+        start: nextEvening(),
+        end: "",
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        label: t({ id: "builder.new_event_button", message: "Add to calendar" }),
+      },
+    },
     Menu: {
       type: "Menu",
       props: {
@@ -138,6 +151,13 @@ export type Saver = (state: DesignState) => Promise<{ ok: true } | { ok: false; 
 export type Uploader = (file: File) => Promise<{ ok: true; image: string } | { ok: false; error: string }>;
 export type SavedBlock = { id: string; name: string; item: Item };
 
+/** A week from now at 18:00, as a wall time: where a new event starts until it's given its own. */
+function nextEvening(): string {
+  const d = new Date(Date.now() + 7 * 86_400_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T18:00`;
+}
+
 /** What a language changes of a block: its words. Everything else is the layout, shared. */
 const WORD_KEYS: Record<string, readonly string[]> = {
   Text: ["text"],
@@ -147,6 +167,7 @@ const WORD_KEYS: Record<string, readonly string[]> = {
   Card: ["alt", "heading", "text", "label", "href"],
   Quote: ["text", "name", "role"],
   Code: ["code", "caption"],
+  Event: ["heading", "location", "details", "label"],
   Menu: ["items"],
   Table: ["cells"],
 };
@@ -343,6 +364,7 @@ export function Builder(p: BuilderProps) {
         Quote: t({ id: "builder.empty_quote", message: "Write what they said" }),
         Table: t({ id: "builder.empty_table", message: "Type in the cells" }),
         Code: t({ id: "builder.empty_code", message: "Type the code" }),
+        Event: t({ id: "builder.empty_event", message: "Give the event a title and a start" }),
         column: t({ id: "builder.empty_column", message: "Drop a block here" }),
         email: t({
           id: "builder.empty_email",
@@ -357,13 +379,15 @@ export function Builder(p: BuilderProps) {
           preview: p.preview ?? "",
           document: view,
           imageUrl: p.imageUrl,
+          language,
+          eventUrl: () => "#",
           marks,
         },
         p.person,
         footer,
       ).html,
     );
-  }, [view, p.imageUrl, p.person, footer, p.subject, p.preview, draw]);
+  }, [view, p.imageUrl, p.person, footer, p.subject, p.preview, draw, language]);
   // The preview: drawn only while it's open, without the builder's marks.
   const [previewing, setPreviewing] = useState(false);
   const previewHtml = useMemo(
@@ -376,13 +400,16 @@ export function Builder(p: BuilderProps) {
                 preview: p.preview ?? "",
                 document: view,
                 imageUrl: p.imageUrl,
+                language,
+                eventUrl: () => "#",
+                viewUrl: "#",
               },
               p.person,
               footer,
             ).html,
           )
         : "",
-    [previewing, view, p.imageUrl, p.person, footer, p.subject, p.preview, draw],
+    [previewing, view, p.imageUrl, p.person, footer, p.subject, p.preview, draw, language],
   );
   const swatches = useMemo(() => coloursOf(doc), [doc]);
 
@@ -397,6 +424,10 @@ export function Builder(p: BuilderProps) {
     setPhonePanel(null);
   };
   const setStyle = (style: DocumentStyle) => changeDoc({ ...doc, root: { props: style } });
+  const setTheme = (id: string) => {
+    const theme = themeById(id);
+    if (theme) changeDoc(applyTheme(doc, theme));
+  };
 
   // Saved blocks: dropped in at the end (the server copies their images into this email), saved, deleted.
   const [kept, setKept] = useState<SavedBlock[]>(p.savedBlocks ?? []);
@@ -670,7 +701,7 @@ export function Builder(p: BuilderProps) {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
-  let settings: React.ReactNode = <EmailSettings style={doc.root.props} onChange={setStyle} swatches={swatches} />;
+  let settings: React.ReactNode = <EmailSettings style={doc.root.props} onChange={setStyle} swatches={swatches} theme={currentTheme(doc)} onTheme={setTheme} />;
   if (item && what && selected && actions) {
     const on = (patch: object) => onSettings(selected, item.type, patch as Record<string, unknown>);
     const s = settingsOf(item);
@@ -715,6 +746,7 @@ export function Builder(p: BuilderProps) {
       Quote: () => <QuoteFields s={s as unknown as QuoteSettings} on={on} {...common} photo={pictureOf(selected, "src", (s as unknown as QuoteSettings).src)} />,
       Table: () => <TableFields s={s as unknown as TableSettings} on={on} {...common} local={local} />,
       Code: () => <CodeFields s={s as unknown as CodeSettings} on={on} {...common} />,
+      Event: () => <EventFields s={s as unknown as EventSettings} on={on} {...common} local={local} />,
     }[what.kind];
     settings = (
       <>

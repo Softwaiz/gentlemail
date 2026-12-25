@@ -8,6 +8,7 @@ import { describe, test } from "node:test";
 import { blocksOf, inLanguage, parseDocument, parseWords } from "../src/lib/campaigns/document/index.ts";
 import { columnWidths, renderDocumentEmail } from "../src/lib/campaigns/document/render.ts";
 import { styleText } from "../src/lib/campaigns/document/text.ts";
+import { eventIcs, eventWhen, zonedToUtc } from "../src/lib/campaigns/document/event.ts";
 import { fromLegacy } from "../src/lib/campaigns/document/legacy.ts";
 import { renderCampaign } from "../src/lib/campaigns/render.ts";
 
@@ -57,7 +58,7 @@ const doc = () => {
 describe("the document", () => {
   test("a document is normalised: colours lowercased, numbers clamped, unknown properties dropped, defaults filled", () => {
     const d = doc();
-    assert.deepEqual(d.root.props, { background: "#f4f4f2", content: "#ffffff", text: "#222222", link: "#0055aa", font: "serif", width: 600 });
+    assert.deepEqual(d.root.props, { background: "#f4f4f2", content: "#ffffff", text: "#222222", link: "#0055aa", font: "serif", width: 600, viewOnline: false });
     const button = blocksOf(d).find((b) => b.props.id === "cta");
     assert.deepEqual(button.props, {
       id: "cta",
@@ -82,7 +83,7 @@ describe("the document", () => {
       content: [{ type: "Spacer", props: { id: "s", height: 9999, onclick: "x" } }, { type: "Image", props: { id: "i", width: -3 } }],
     });
     assert.equal(odd.ok, true);
-    assert.deepEqual(odd.value.root.props, { background: "#ffffff", content: "#ffffff", text: "#1a1a1a", link: "#1a56db", font: "sans", width: 720 });
+    assert.deepEqual(odd.value.root.props, { background: "#ffffff", content: "#ffffff", text: "#1a1a1a", link: "#1a56db", font: "sans", width: 720, viewOnline: false });
     assert.deepEqual(odd.value.content[0].props, { id: "s", height: 160 });
     assert.equal(odd.value.content[1].props.width, 10);
     // JSON as the database holds it.
@@ -504,5 +505,126 @@ describe("a video's picture", async () => {
     assert.equal(f.asked.length, 0);
     const html = fake({ "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg": new TextEncoder().encode("<html>").buffer });
     assert.equal((await videoThumbnail("https://youtu.be/dQw4w9WgXcQ", html)).ok, false);
+  });
+});
+
+describe("phase 5: events and the web version", () => {
+  const ev = (props = {}) => ({ type: "Event", props: { id: "e1", heading: "Open house", start: "2027-07-01T18:00", end: "", timezone: "Europe/Paris", label: "Add to calendar", ...props } });
+  const doc = (content, root = {}) => {
+    const r = parseDocument({ root: { props: root }, content });
+    assert.ok(r.ok, r.error);
+    return r.value;
+  };
+  const person = { email: "ana@example.com", first_name: "Ana" };
+  const footer = { reason: "You subscribed.", sender: "Alpha", address: "", unsubscribeLabel: "Unsubscribe", unsubscribeUrl: "https://m.test/u/x", viewLabel: "View it in your browser" };
+
+  test("an event's times are checked: a wall time or nothing, a zone the runtime knows or UTC", () => {
+    const [e] = blocksOf(doc([ev({ start: "2027-07-01T18:00:59Z", end: "tomorrow", timezone: "Mars/Olympus" })]));
+    assert.equal(e.props.start, "2027-07-01T18:00");
+    assert.equal(e.props.end, "");
+    assert.equal(e.props.timezone, "UTC");
+  });
+
+  test("a wall time becomes the right instant on either side of a change of hour", () => {
+    assert.equal(new Date(zonedToUtc("2027-07-01T18:00", "Europe/Paris")).toISOString(), "2027-07-01T16:00:00.000Z", "summer: UTC+2");
+    assert.equal(new Date(zonedToUtc("2027-01-15T18:00", "Europe/Paris")).toISOString(), "2027-01-15T17:00:00.000Z", "winter: UTC+1");
+    assert.equal(new Date(zonedToUtc("2027-03-14T09:30", "America/New_York")).toISOString(), "2027-03-14T13:30:00.000Z", "the day the clocks change");
+    assert.equal(zonedToUtc("", "UTC"), null);
+    assert.match(eventWhen({ start: "2027-07-01T18:00", end: "2027-07-02T10:00", timezone: "Europe/Paris" }), /1 July 2027, 18:00 – Friday, 2 July 2027, 10:00/);
+  });
+
+  test("the .ics escapes text, folds long lines and lasts an hour without an end", () => {
+    const [e] = blocksOf(doc([ev({ details: "Line one\nWith, commas; and \\ backslash " + "x".repeat(120) })]));
+    const ics = eventIcs(e.props, "uid-1", Date.UTC(2026, 11, 25));
+    assert.match(ics, /DTSTART:20270701T160000Z\r\nDTEND:20270701T170000Z/);
+    assert.ok(ics.includes(String.raw`DESCRIPTION:Line one\nWith\, commas\; and \\ backslash`), "escaped");
+    assert.ok(ics.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75), "folded");
+    assert.equal(eventIcs({ ...e.props, start: "" }, "u", 0), null);
+  });
+
+  test("without a calendar link (the builder, a preview) an event has no button; without a start it isn't drawn", () => {
+    const d = doc([ev()]);
+    const plain = renderDocumentEmail({ subject: "S", preview: "", document: d, imageUrl: (x) => x }, person).html;
+    assert.match(plain, /Open house/);
+    assert.doesNotMatch(plain, /Add to calendar/);
+    const linked = renderDocumentEmail({ subject: "S", preview: "", document: d, imageUrl: (x) => x, eventUrl: () => "https://m.test/e/x.ics" }, person).html;
+    assert.match(linked, /href="https:\/\/m\.test\/e\/x\.ics"[^>]*>Add to calendar/);
+    const none = renderDocumentEmail({ subject: "S", preview: "", document: doc([ev({ start: "", heading: "" })]), imageUrl: (x) => x }, person).html;
+    assert.doesNotMatch(none, /Add to calendar/);
+  });
+
+  test("an event's words change per language; its times don't", () => {
+    const d = inLanguage(doc([ev()]), parseWords({ e1: { heading: "Portes ouvertes", location: "Lyon", details: "Vin", start: "2030-01-01T00:00" } }).value);
+    const [e] = blocksOf(d);
+    assert.equal(e.props.heading, "Portes ouvertes");
+    assert.equal(e.props.location, "Lyon");
+    assert.equal(e.props.details, "Vin");
+    assert.equal(e.props.start, "2027-07-01T18:00");
+  });
+
+  test("View in browser shows only when the design asks for it, with a link and its words", () => {
+    const content = [{ type: "Text", props: { id: "t", text: "<p>Hi</p>" } }];
+    const on = renderDocumentEmail({ subject: "S", preview: "", document: doc(content, { viewOnline: true }), imageUrl: (x) => x, viewUrl: "https://m.test/v/abc" }, person, footer);
+    assert.match(on.html, /href="https:\/\/m\.test\/v\/abc"[^>]*>View it in your browser/);
+    assert.match(on.text, /^View it in your browser: https:\/\/m\.test\/v\/abc/);
+    const off = renderDocumentEmail({ subject: "S", preview: "", document: doc(content), imageUrl: (x) => x, viewUrl: "https://m.test/v/abc" }, person, footer);
+    assert.doesNotMatch(off.html, /View it in your browser/);
+    const noLink = renderDocumentEmail({ subject: "S", preview: "", document: doc(content, { viewOnline: true }), imageUrl: (x) => x }, person, footer);
+    assert.doesNotMatch(noLink.html, /View it in your browser/, "the web version itself has no link to itself");
+  });
+});
+
+describe("phase 7: themes", async () => {
+  const { THEMES, applyTheme, currentTheme, themeById } = await import("../src/lib/campaigns/document/themes.ts");
+  const parsed = parseDocument({
+    root: { props: { width: 640, viewOnline: true } },
+    content: [
+      { type: "Text", props: { id: "t", text: "<p>Hello <b>{{first_name}}</b></p>", color: "#ff0000" } },
+      { type: "Button", props: { id: "b", label: "Shop", href: "https://example.com/shop", background: "#123456" } },
+      {
+        type: "Row",
+        props: { id: "r", layout: "1-1", background: "#abcdef", one: [{ type: "Image", props: { id: "i", src: "https://example.com/a.png", alt: "A chair" } }], two: [{ type: "Divider", props: { id: "d" } }] },
+      },
+      { type: "Row", props: { id: "r2", layout: "1", one: [{ type: "Social", props: { id: "s", style: "dark", links: [{ network: "x", href: "https://example.com/x" }] } }] } },
+    ],
+  });
+  assert.ok(parsed.ok);
+  const doc = parsed.value;
+
+  test("every theme is a valid design: parsing it again changes nothing", () => {
+    for (const theme of THEMES) {
+      const themed = applyTheme(doc, theme);
+      const again = parseDocument(JSON.parse(JSON.stringify(themed)));
+      assert.ok(again.ok, theme.id);
+      assert.deepEqual(again.value, themed, theme.id);
+    }
+  });
+
+  test("a theme changes the look, never the words, links, images, layout, width or extras", () => {
+    const night = applyTheme(doc, themeById("night"));
+    const words = (d) => JSON.stringify(blocksOf(d).map((b) => [b.type, b.props.id, b.props.text, b.props.label, b.props.href, b.props.src, b.props.alt, b.props.links]));
+    assert.equal(words(night), words(doc));
+    assert.deepEqual(night.content.map((i) => [i.type, i.props.id, i.props.layout]), doc.content.map((i) => [i.type, i.props.id, i.props.layout]));
+    assert.equal(night.root.props.width, 640);
+    assert.equal(night.root.props.viewOnline, true);
+    assert.equal(night.root.props.background, "#0f1115");
+    const [text, button, , divider, social] = blocksOf(night);
+    assert.equal(text.props.color, "", "text follows the email's colour");
+    assert.equal(button.props.background, "#e8ff59");
+    assert.equal(divider.props.color, themeById("night").line);
+    assert.equal(social.props.style, "light", "single-colour icons turn light on a dark theme");
+    assert.equal(night.content[2].props.background, themeById("night").soft, "a coloured row takes the theme's");
+    assert.equal(night.content[3].props.background, "", "a see-through row stays so");
+  });
+
+  test("an outline theme draws outline buttons in its colour; the picked theme is recognised", () => {
+    const minimal = applyTheme(doc, themeById("minimal"));
+    const button = blocksOf(minimal).find((b) => b.type === "Button");
+    assert.equal(button.props.style, "outline");
+    assert.equal(button.props.color, "#111111");
+    assert.equal(currentTheme(minimal), "minimal");
+    assert.equal(currentTheme(doc), null);
+    const html = renderDocumentEmail({ subject: "S", preview: "", document: minimal, imageUrl: (x) => x }, { email: "a@example.com" }).html;
+    assert.match(html, /border:2px solid #111111/);
   });
 });

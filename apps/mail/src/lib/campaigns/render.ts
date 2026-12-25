@@ -7,12 +7,15 @@
  * someone typed into their own name can never become markup (values and defaults are escaped in HTML).
  */
 
-/** What a person's variables are filled from. `fields` holds their list fields, by key. */
+import { render as liquid } from "./liquid.ts";
+
+/** What a person's variables are filled from. `fields` holds their list fields, by key. `language`: the version they get. */
 export type Person = {
   email: string;
   first_name?: string | null;
   last_name?: string | null;
-  fields?: Record<string, string | number | null | undefined>;
+  language?: string | null;
+  fields?: Record<string, unknown>;
 };
 
 export type Rendered = { subject: string; html: string; text: string };
@@ -46,7 +49,7 @@ export function valueOf(person: Person, name: string): string {
   const fields = person.fields ?? {};
   if (!Object.hasOwn(fields, name)) return "";
   const v = fields[name];
-  return v === null || v === undefined ? "" : String(v);
+  return typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "";
 }
 
 /** Parses the inside of a {{…}}: null when it isn't a variable. */
@@ -56,34 +59,26 @@ export function parseVariable(inner: string): { name: string; fallback: string }
   return { name: m[1], fallback: m[2] ?? m[3] ?? m[4] ?? "" };
 }
 
-/** Tags left once those opened and closed inside the same variable are taken out: what keeps the HTML balanced. */
-function unpaired(tags: string): string {
-  let prev;
-  do {
-    prev = tags;
-    tags = tags.replace(/<([a-z][a-z0-9]*)\b[^>]*><\/\1>/gi, "");
-  } while (tags !== prev);
-  return tags;
+/** What a person's Liquid reads: their address, names and language, and their list fields (Data fields as lists and groups). */
+export function scopeOf(person: Person): Record<string, unknown> {
+  const scope: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(person.fields ?? {})) scope[k] = typeof v === "string" ? v.trim() : v;
+  scope.email = (person.email ?? "").trim();
+  scope.first_name = (person.first_name ?? "").trim();
+  scope.last_name = (person.last_name ?? "").trim();
+  if (person.language) scope.language = person.language;
+  return scope;
 }
 
 /**
- * Fills a template's variables for a person. `html`: the template is HTML (the editor's), so what's inside {{…}} is
- * read without its tags and entities, what's put in is escaped, and the tags that were inside stay (bold that began
- * inside a variable still ends). Something between {{ and }} that isn't a variable keeps its text, without the braces.
- * `"url"`: a link, values encoded so they stay part of it. Otherwise (a subject, the plain text) values go in as they are.
+ * Fills a template for a person, with the Liquid subset (`liquid.ts`): variables, conditions, loops. `html`: the
+ * template is HTML (the editor's), so what's inside {{…}} and {%…%} is read without its tags and entities, what's put
+ * in is escaped, and the tags that were inside stay (bold that began inside a variable still ends). `"url"`: a link,
+ * values encoded so they stay part of it. Otherwise (a subject, the plain text) values go in as they are. Something
+ * between {{ and }} that isn't an expression keeps its words, without the braces.
  */
 export function fill(template: string, person: Person, html: boolean | "url"): string {
-  const out = template.replace(TOKEN, (_, inner: string) => {
-    const tags = html === true ? unpaired((inner.match(/<[^>]*>/g) ?? []).join("")) : "";
-    const plain = html === true ? decode(inner.replace(/<[^>]*>/g, "")).replace(/\u00a0/g, " ") : inner;
-    const v = parseVariable(plain);
-    if (!v) return inner;
-    const value = valueOf(person, v.name).trim() || v.fallback;
-    if (html === "url") return encodeURIComponent(value);
-    return html ? escapeHtml(value) + tags : value;
-  });
-  // Whatever is left (a lone {{ or }}) goes too: nobody sees template syntax.
-  return out.replace(/\{\{|\}\}/g, "");
+  return liquid(template, scopeOf(person), html === "url" ? "url" : html ? "html" : "text", { language: person.language ?? undefined });
 }
 
 /** The variables a template uses, each once, in order. */

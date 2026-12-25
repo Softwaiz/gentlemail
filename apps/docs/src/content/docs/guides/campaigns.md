@@ -58,6 +58,22 @@ Give a default for people without the value: `{{first_name | "there"}}` writes "
 
 Typing `{{` in the subject, the message or the button opens a short list of the variables where you're typing: type to narrow it, pick one, then give what people without it get (or leave it empty). It's written in for you, such as `{{first_name | "there"}}`. **Variable** in the message's toolbar, and the **{ }** button next to the other fields, open the same list. **Preview** shows the campaign as one of the people on the chosen lists (or as someone with no details, to see the defaults), with the version they'd get (its tab opens if it isn't the one you're on) and their footer. Variables work in the button's link too, after the address (`https://example.com/r/{{email}}`), each value encoded so it stays part of the link.
 
+### Conditions, loops and filters (Liquid)
+
+Everywhere words go (the subject, the preview text, texts, headings, button labels, links and image descriptions), a campaign can change what each person reads, with a part of [Liquid](https://shopify.github.io/liquid/), the template language of Shopify, Klaviyo and Customer.io:
+
+```liquid
+{% if plan == "pro" %}Thanks for being Pro, {{ first_name | default: "friend" }}.{% else %}Try Pro for a month.{% endif %}
+{% for order in orders limit: 3 %}{{ order.id }}: {{ order.total | money: "EUR" }}{% unless forloop.last %}, {% endunless %}{% else %}No orders yet.{% endfor %}
+```
+
+- **Tags:** `if`, `elsif`, `else`, `unless`, `for` (with `limit:`, `offset:`, `reversed`, `forloop.index`, `forloop.first`, `forloop.last`, and `else` for an empty list), `break`, `continue`, `assign`, `capture`, `comment`, `raw`. Comparisons: `==`, `!=`, `<`, `>`, `<=`, `>=`, `contains`, `and`, `or`.
+- **Filters:** `default`, `upcase`, `downcase`, `capitalize`, `truncate`, `date` (`"%e %B %Y"`; month and day names in the version's language), `money` (two decimals, or `money: "EUR"` for a currency, written the version's way), `round`, `plus`, `minus`, `size`, `first`, `last`, `join`, `url_encode`.
+- **Missing data is quiet:** an empty value prints nothing (or its `default`), a condition on it is false, a loop over it has nothing. Numbers written as text compare as numbers, dates written `2026-12-01` in order.
+- **A value is never run:** someone whose first name holds `{{` or `<script>` gets it printed as text.
+- **Mistakes show once saved:** in the builder, a count beside **Saved** goes to the first block with one, outlined in red, and its settings say what's wrong (a tag left open, a filter emails don't have, a condition on a field nobody on these lists has). A campaign with a mistake can't be sent until it's fixed. `include`, `render` and other files aren't part of it.
+- **One person's email too big to send** (a long loop over a lot of data) skips that person, with the reason in the campaign's report; the others get theirs.
+
 ## Who gets it
 
 The people **subscribed** on any of the chosen lists, **each once** even when they're on several. Never:

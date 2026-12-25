@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@lingui/core/macro";
 import { toast } from "sonner";
 import type { EditorVariable } from "@/app/components/campaigns/variable-picker";
@@ -8,7 +8,7 @@ import { Segmented } from "@/app/components/ui/segmented";
 import { type DocumentStyle, type EmailDocument, type Item, type Words, inLanguage, newItem as makeItem } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { onlyHeading } from "@/lib/campaigns/document/text";
-import { NEWSLETTER, PIECES, SAVED_BLOCKS, footer as sampleFooter, imageUrl as sampleImageUrl, person as samplePerson, withDrawings } from "@/lib/campaigns/document/sample";
+import { NEWSLETTER, PIECES, SAVED_BLOCKS, WITH_MISTAKES, footer as sampleFooter, imageUrl as sampleImageUrl, person as samplePerson, withDrawings } from "@/lib/campaigns/document/sample";
 import { type Footer, type Person, escapeHtml } from "@/lib/campaigns/render";
 import { cropImage, withPlayMark } from "./crop";
 import { EmailPreview } from "./preview";
@@ -16,7 +16,10 @@ import { Canvas, CanvasMenu } from "./canvas";
 import { type Drop, coloursOf, duplicate, findItem, insert, move, position, relocate, remove, settingsOf, update } from "./model";
 import type { ButtonSettings, CardSettings, CodeSettings, EventSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
 import { applyTheme, currentTheme, themeById } from "@/lib/campaigns/document/themes";
-import { type BlockKind, BlocksPanel, EmailSettings, LayersPanel, blockName, describeItem } from "./panels";
+import { type TemplateProblem, templateProblems } from "@/lib/campaigns/problems";
+import { MistakesButton, MistakesNote } from "./mistakes";
+import { emailChecks } from "@/lib/campaigns/document/checks";
+import { type BlockKind, BlocksPanel, EmailChecksNote, EmailSettings, LayersPanel, blockName, describeItem } from "./panels";
 import {
   ActionButtons,
   type BlockActions,
@@ -235,6 +238,16 @@ export function Builder(p: BuilderProps) {
   };
   const { doc, words } = history.now;
 
+  // Mistakes in the Liquid of what was last saved (PRD 37): every language, against the lists' fields.
+  const findProblems = (state: DesignState): TemplateProblem[] =>
+    templateProblems({
+      document: state.doc,
+      versions: languages.map((l) => ({ language: l, subject: "", preview: "", words: l === defaultLanguage || !state.words[l] ? null : JSON.stringify(state.words[l]) })),
+      defaultLanguage,
+      fields: p.fields.map((f) => f.key),
+    });
+  const [problems, setProblems] = useState<TemplateProblem[]>(() => findProblems({ doc: p.document, words: p.words ?? {} }));
+
   // Saving: a moment after the last change. A late answer never marks a newer change saved; a failure tries again.
   const [saved, setSaved] = useState<SaveState>("saved");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -261,6 +274,7 @@ export function Builder(p: BuilderProps) {
     if (mine !== round.current) return r.ok;
     if (r.ok) {
       told.current = "";
+      setProblems(findProblems(state));
       setSaved(latest.current.now === state ? "saved" : "unsaved");
       return true;
     }
@@ -346,6 +360,16 @@ export function Builder(p: BuilderProps) {
   const [phonePanel, setPhonePanel] = useState<PhonePanel>(null);
 
   const footer = p.footers?.[language] ?? p.footer;
+  const errors = useMemo(() => [...new Set(problems.flatMap((x) => (x.block ? [x.block] : [])))], [problems]);
+  // The count's click: the first block with a mistake, selected and brought into view, in the language it's in.
+  const goToMistake = () => {
+    const first = problems.find((x) => x.block);
+    if (!first?.block) return;
+    if (languages.length > 1 && first.language !== language) setLanguage(first.language);
+    setSelected(first.block);
+    // On a phone, the settings open in their sheet to say what's wrong.
+    if (window.matchMedia("(max-width: 767px)").matches) setPhonePanel("settings");
+  };
   const html = useMemo(() => {
     const marks = {
       placeholders: {
@@ -381,13 +405,25 @@ export function Builder(p: BuilderProps) {
           imageUrl: p.imageUrl,
           language,
           eventUrl: () => "#",
-          marks,
+          marks: { ...marks, errors },
         },
         p.person,
         footer,
       ).html,
     );
-  }, [view, p.imageUrl, p.person, footer, p.subject, p.preview, draw, language]);
+  }, [view, p.imageUrl, p.person, footer, p.subject, p.preview, draw, language, errors]);
+  // Before sending (phase 6): the email as it goes out, measured for Gmail's cut and its pictures' descriptions.
+  // Deferred, so typing never waits for it.
+  const later = useDeferredValue(view);
+  const checks = useMemo(
+    () =>
+      emailChecks(
+        later,
+        renderDocumentEmail({ subject: p.subject ?? "", preview: p.preview ?? "", document: later, imageUrl: p.imageUrl, language, eventUrl: () => "#", viewUrl: "#" }, p.person, footer).html,
+      ),
+    [later, p.subject, p.preview, p.imageUrl, language, p.person, footer],
+  );
+
   // The preview: drawn only while it's open, without the builder's marks.
   const [previewing, setPreviewing] = useState(false);
   const previewHtml = useMemo(
@@ -701,7 +737,16 @@ export function Builder(p: BuilderProps) {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
-  let settings: React.ReactNode = <EmailSettings style={doc.root.props} onChange={setStyle} swatches={swatches} theme={currentTheme(doc)} onTheme={setTheme} />;
+  let settings: React.ReactNode = (
+    <EmailSettings
+      style={doc.root.props}
+      onChange={setStyle}
+      swatches={swatches}
+      theme={currentTheme(doc)}
+      onTheme={setTheme}
+      checks={<EmailChecksNote checks={checks} onAlt={() => checks.missingAlt[0] && setSelected(checks.missingAlt[0])} />}
+    />
+  );
   if (item && what && selected && actions) {
     const on = (patch: object) => onSettings(selected, item.type, patch as Record<string, unknown>);
     const s = settingsOf(item);
@@ -751,6 +796,7 @@ export function Builder(p: BuilderProps) {
     settings = (
       <>
         <BlockHeader kind={what.kind} onClose={() => setSelected(null)} actions={actions} />
+        <MistakesNote problems={problems.filter((x) => x.block === selected)} languages={languages.length} />
         {fields()}
       </>
     );
@@ -773,6 +819,7 @@ export function Builder(p: BuilderProps) {
         name={p.name}
         back={p.back}
         saved={saved}
+        mistakes={<MistakesButton count={problems.length} onGo={goToMistake} />}
         device={device}
         onDevice={setDevice}
         canUndo={history.past.length > 0}
@@ -850,6 +897,7 @@ export function BuilderPreview({
   initialSelected,
   empty = false,
   pieces = false,
+  mistakes = false,
   languages,
 }: {
   name: string;
@@ -860,6 +908,8 @@ export function BuilderPreview({
   empty?: boolean;
   /** Start from the newsletter with every other kind of block in it. */
   pieces?: boolean;
+  /** Start from the newsletter with Liquid mistakes in it. */
+  mistakes?: boolean;
   /** Languages to write it in (a French version's words start from the default's). */
   languages?: string[];
 }) {
@@ -880,7 +930,7 @@ export function BuilderPreview({
     <Builder
       name={name}
       back={back}
-      document={empty ? { ...NEWSLETTER, content: [] } : pieces ? PIECES : NEWSLETTER}
+      document={empty ? { ...NEWSLETTER, content: [] } : pieces ? PIECES : mistakes ? WITH_MISTAKES : NEWSLETTER}
       languages={languages}
       defaultLanguage={languages?.[0] ?? "en"}
       person={samplePerson}

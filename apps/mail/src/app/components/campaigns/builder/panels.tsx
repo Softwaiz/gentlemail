@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgePercent, CalendarPlus, Columns3, LoaderCircle, Heading1, Image as ImageIcon, LayoutPanelTop, Mail, Menu, Minus, MousePointerClick, MoveVertical, Quote, Search, Share2, Sparkle, Table2, Type, Video, X } from "lucide-react";
+import { BadgePercent, CalendarPlus, Columns3, LoaderCircle, Heading1, Image as ImageIcon, LayoutPanelTop, Mail, Menu, Minus, MousePointerClick, MoveVertical, Quote, Search, Share2, Sparkle, Table2, TriangleAlert, Type, Video, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/app/components/ui/alert-dialog";
@@ -9,7 +9,8 @@ import { Input } from "@/app/components/ui/input";
 import { ChoiceField, ColourField, NumberField, ToggleField } from "./fields";
 import type { DocumentStyle, EmailDocument, Item, Layout } from "@/lib/campaigns/document";
 import { THEMES, type Theme } from "@/lib/campaigns/document/themes";
-import { t } from "@lingui/core/macro";
+import type { EmailChecks } from "@/lib/campaigns/document/checks";
+import { plural, t } from "@lingui/core/macro";
 
 /*
  * What goes in the builder's columns (PRD 36, phase 2a): the blocks that can be added, the layers of the email, and
@@ -381,6 +382,35 @@ export function ThemePicker({ current, onPick }: { current: string | null; onPic
   );
 }
 
+/** Before sending: what inboxes would do with it. Nothing here stops a send. */
+export function EmailChecksNote({ checks, onAlt }: { checks: EmailChecks; onAlt: () => void }) {
+  const kb = Math.round(checks.bytes / 1024);
+  const missing = checks.missingAlt.length;
+  if (!checks.clipped && !missing) return null;
+  return (
+    <SettingsGroup title={t({ id: "builder.checks", message: "Before sending" })}>
+      <div className="grid gap-2 text-xs">
+        {checks.clipped && (
+          <p className="flex gap-1.5 rounded-lg bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-300">
+            <TriangleAlert className="mt-px size-3.5 shrink-0" />
+            {t({ id: "builder.check_clipped", message: `This email is ${kb} KB: Gmail cuts emails above 102 KB, hiding the rest and its unsubscribe link. Shorten it or split it.` })}
+          </p>
+        )}
+        {missing > 0 && (
+          <button
+            type="button"
+            onClick={onAlt}
+            className="flex gap-1.5 rounded-lg bg-amber-500/10 px-3 py-2 text-left text-amber-700 outline-none transition-colors hover:bg-amber-500/20 focus-visible:ring-2 focus-visible:ring-ring active:bg-amber-500/25 dark:text-amber-300"
+          >
+            <TriangleAlert className="mt-px size-3.5 shrink-0" />
+            {t({ id: "builder.check_alt", message: plural(missing, { one: "# picture has no alt text: people who can't see it, and inboxes that hide images, get nothing. Add it.", other: "# pictures have no alt text: people who can't see them, and inboxes that hide images, get nothing. Add it." }) })}
+          </button>
+        )}
+      </div>
+    </SettingsGroup>
+  );
+}
+
 /** With nothing selected: the whole email's look. */
 export function EmailSettings({
   style,
@@ -388,17 +418,21 @@ export function EmailSettings({
   swatches,
   theme,
   onTheme,
+  checks,
 }: {
   style: DocumentStyle;
   onChange: (style: DocumentStyle) => void;
   swatches: string[];
   theme?: string | null;
   onTheme?: (id: string) => void;
+  /** What inboxes would do with it, above the rest. */
+  checks?: ReactNode;
 }) {
   const set = <K extends keyof DocumentStyle>(k: K, v: DocumentStyle[K]) => onChange({ ...style, [k]: v });
   return (
     <>
       <SettingsHeader icon={<Mail />} title={t({ id: "builder.whole_email", message: "The whole email" })} />
+      {checks}
       {onTheme && (
         <SettingsGroup title={t({ id: "builder.themes", message: "Themes" })}>
           <ThemePicker current={theme ?? null} onPick={onTheme} />

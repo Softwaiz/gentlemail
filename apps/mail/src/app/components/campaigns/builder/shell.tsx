@@ -29,6 +29,8 @@ export type BuilderShellProps = {
   name: string;
   back: string;
   saved: SaveState;
+  /** Beside the save state: the mistakes count, once saved. */
+  mistakes?: ReactNode;
   device: Device;
   onDevice: (device: Device) => void;
   canUndo: boolean;
@@ -134,7 +136,12 @@ function TopBar(p: BuilderShellProps) {
       </IconButton>
       <div className="min-w-0 flex-1 md:flex-none md:max-w-[28ch]">
         <h1 className="truncate text-sm font-semibold">{p.name}</h1>
-        <Saved state={p.saved} />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <Saved state={p.saved} />
+          </div>
+          {p.mistakes}
+        </div>
       </div>
       <div className="hidden flex-1 items-center justify-center gap-2 md:flex">
         {devices}

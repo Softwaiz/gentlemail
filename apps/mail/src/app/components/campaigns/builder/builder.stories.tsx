@@ -146,6 +146,25 @@ export const TableSelected: Story = { args: { pieces: true, initialSelected: "ho
 export const QuoteSelected: Story = { args: { pieces: true, initialSelected: "quote" } };
 export const VideoSelected: Story = { args: { pieces: true, initialSelected: "video" } };
 export const CodeSelected: Story = { args: { pieces: true, initialSelected: "code" } };
+/** Mistakes in its Liquid: counted in the top bar, outlined in the email; the count goes to the first, which says what's wrong. */
+export const Mistakes: Story = {
+  args: { mistakes: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("button", { name: "2 mistakes" }));
+    await expect(await c.findByRole("alert")).toHaveTextContent("“if” is opened but never closed (endif).");
+  },
+};
+/** Before sending, with nothing selected: a picture without alt text is pointed out; its line selects it. */
+export const BeforeSending: Story = {
+  args: { mistakes: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const check = await c.findByRole("button", { name: /1 picture has no alt text/ });
+    await userEvent.click(check);
+    await expect(await c.findByRole("heading", { level: 2, name: "Image" })).toBeVisible();
+  },
+};
 /** Themes, with nothing selected: one click dresses the whole email (here Night), and undo takes it back. */
 export const PickATheme: Story = {
   args: { pieces: true },

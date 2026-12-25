@@ -144,6 +144,14 @@ export function Canvas({
   const doc = () => frame.current?.contentDocument ?? null;
   const find = useCallback((id: string) => doc()?.querySelector(`[data-block="${CSS.escape(id)}"]`) ?? null, []);
 
+  // A block selected from elsewhere (Layers, a mistake) is brought into view; one already in view doesn't move.
+  const reducedScroll = useReducedMotion();
+  useEffect(() => {
+    if (!selected) return;
+    const el = find(selected);
+    el?.scrollIntoView({ block: "nearest", behavior: reducedScroll ? "auto" : "smooth" });
+  }, [selected, find, reducedScroll]);
+
   // The selected block's outline follows it: after a change, a new email, or the frame's width moving.
   const measure = useCallback(() => {
     const d = doc();

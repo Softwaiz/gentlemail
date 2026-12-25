@@ -47,7 +47,8 @@ export type DocumentEmail = {
    * the builder knows what's under the pointer, and a block with nothing to send yet (an image without a picture, a
    * button without a label or link) is drawn as a placeholder that can be selected.
    */
-  marks?: { placeholders: Record<Block["type"] | "column" | "email", string> };
+  /** `errors`: blocks with a mistake in their Liquid, outlined in red. */
+  marks?: { placeholders: Record<Block["type"] | "column" | "email", string>; errors?: string[] };
 };
 
 const web = (url: string) => (/^https?:\/\/[^\s"<>]+$/i.test(url.trim()) ? url.trim() : "");
@@ -321,6 +322,12 @@ const marked = (html: string, id: string) => html.replace(/^<table/, `<table dat
 const placeholder = (label: string, c: Ctx) =>
   `<div style="border:1.5px dashed #b4b9b1;border-radius:8px;padding:20px 12px;text-align:center;font-family:${c.font};font-size:13px;line-height:1.4;color:#7b827c">${escapeHtml(label)}</div>`;
 
+/** The builder's red outline on blocks with a mistake (ids as the builder makes them; any other is left out). */
+const errorCss = (ids: string[] | undefined) => {
+  const safe = (ids ?? []).filter((id) => /^[\w-]{1,64}$/.test(id));
+  return safe.length ? `${safe.map((id) => `[data-block="${id}"]`).join(",")}{outline:2px dashed #e5484d;outline-offset:-2px}` : "";
+};
+
 /** One block as HTML; with marks, marked, and a placeholder where there's nothing to send yet. */
 function blockHtml(b: Block, width: number, c: Ctx): string {
   const html = drawBlock(b, width, c);
@@ -455,7 +462,8 @@ function hideCss(marks: boolean): string {
 }
 
 /** The whole email for one person, from a campaign's document. Without a footer (a preview of the design alone), none is drawn. */
-export function renderDocumentEmail(e: DocumentEmail, person: Person, footer?: Footer): Rendered {
+export function renderDocumentEmail(e: DocumentEmail, who: Person, footer?: Footer): Rendered {
+  const person: Person = e.language && !who.language ? { ...who, language: e.language } : who;
   const s = e.document.root.props;
   const c: Ctx = { person, e, font: FONTS[s.font], text: s.text, link: s.link, firstUpload: { used: false } };
   const subject = fill(e.subject, person, false).replace(/[\r\n]+/g, " ").trim();
@@ -533,7 +541,7 @@ export function renderDocumentEmail(e: DocumentEmail, person: Person, footer?: F
   const head =
     `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">` +
     // A space between the closing braces: "}}" never appears in an email, as no variable is left behind.
-    `<style>@media only screen and (max-width:${s.width}px){.gm-col{display:block!important;width:100%!important;max-width:100%!important;padding:0!important}.gm-col+.gm-col{padding-top:8px!important}${hideCss(!!e.marks)} }${e.marks ? ".gm-hide-computer{opacity:.35}" : ""}</style>`;
+    `<style>@media only screen and (max-width:${s.width}px){.gm-col{display:block!important;width:100%!important;max-width:100%!important;padding:0!important}.gm-col+.gm-col{padding-top:8px!important}${hideCss(!!e.marks)} }${e.marks ? ".gm-hide-computer{opacity:.35}" : ""}${errorCss(e.marks?.errors)}</style>`;
   const html = `<!DOCTYPE html><html><head>${head}</head><body style="margin:0;padding:0;background:${s.background}">${parts.join("")}</body></html>`;
 
   const text = plainText(e.document, person, e.language);

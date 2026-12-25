@@ -4,6 +4,7 @@ import { type Item, SLOTS, blocksOf, parseDocument } from "./document/index.ts";
 import { copyDesignImages, copyHeaderImage, deleteCampaignImages, deleteHeaderImage, isUploadedImage } from "./image";
 import { composerText } from "../compose/html";
 import { readyTemplate } from "./templates";
+import { type TemplateProblem, type VersionWords, templateProblems } from "./problems.ts";
 import { sesEvents } from "../senders";
 import { sesAccount } from "../ses";
 import { newId } from "../util";
@@ -232,6 +233,8 @@ export type SendProblem =
   | "no_reply"
   | "no_subject"
   | "no_content"
+  /** A mistake in its Liquid (an if without endif, an unknown filter, a condition on a field nobody has). */
+  | "template_error"
   | "no_postal_address"
   | "no_ses"
   /** The bounce reports are gone from SES: nothing is sent without them. */
@@ -246,6 +249,12 @@ export function designHasContent(json: string): boolean {
   );
 }
 
+/** The mistakes in a campaign's Liquid, in every language, against the fields of its lists. */
+export function campaignProblems(c: Pick<CampaignRow, "document" | "default_language">, versions: VersionWords[], fields: { key: string }[]): TemplateProblem[] {
+  const d = c.document ? parseDocument(c.document) : null;
+  return templateProblems({ document: d?.ok ? d.value : null, versions, defaultLanguage: c.default_language, fields: fields.map((f) => f.key) });
+}
+
 /** What stops this campaign from being sent, in the order to fix it. Empty when it's ready. */
 export async function sendProblems(c: CampaignRow, settings?: CampaignSettings): Promise<{ problems: SendProblem[]; recipients: number }> {
   const [listIds, conditions, versions, s, sender, reply] = await Promise.all([
@@ -257,7 +266,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
     c.reply_mailbox_id ? MailboxQuery.exists(c.reply_mailbox_id) : null,
   ]);
   const recipients = await CampaignQuery.countRecipients(listIds, conditions);
-  const fields = conditions.length ? await fieldsOf(env.DB, listIds) : [];
+  const fields = await fieldsOf(env.DB, listIds);
   const problems: SendProblem[] = [];
   if (!listIds.length) problems.push("no_lists");
   else if (!recipients) {
@@ -272,6 +281,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
   if (!reply) problems.push("no_reply");
   if (!versions.length || versions.some((v) => !v.subject.trim())) problems.push("no_subject");
   if (!versions.length || (c.document ? !designHasContent(c.document) : versions.some((v) => !v.text.trim() && !/<img\b/i.test(v.html)))) problems.push("no_content");
+  if (campaignProblems(c, versions, fields).length) problems.push("template_error");
   if (!s.postalAddress.trim()) problems.push("no_postal_address");
   const ses = await sesAccount();
   if (!ses || !ses.sendingEnabled) problems.push("no_ses");

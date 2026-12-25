@@ -89,7 +89,9 @@ async function eventLinks(deps: Pick<EngineDeps, "eventUrl">, id: string, design
  * One person's email. A designed campaign goes through the document's renderer, in the version's words; one written
  * before the builder goes out exactly as it always has. `own`: this person's open-counting address, or ''.
  */
-function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: string, own: string, person: Person, footer: Footer, links: MailLinks = {}): Rendered {
+function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: string, own: string, who: Person, footer: Footer, links: MailLinks = {}): Rendered {
+  // Liquid's dates and money, and {{ language }}, follow the version this person gets.
+  const person: Person = { ...who, language: v.language };
   if (!design)
     return renderCampaign(
       {

@@ -628,3 +628,23 @@ describe("phase 7: themes", async () => {
     assert.match(html, /border:2px solid #111111/);
   });
 });
+
+describe("phase 6: before sending", async () => {
+  const { GMAIL_CLIP, emailChecks } = await import("../src/lib/campaigns/document/checks.ts");
+  test("pictures without alt text are listed (not empty image blocks); Gmail's cut is measured in bytes", () => {
+    const d = parseDocument({
+      root: { props: {} },
+      content: [
+        { type: "Image", props: { id: "a", src: "https://example.com/a.png", alt: "" } },
+        { type: "Image", props: { id: "b", src: "", alt: "" } },
+        { type: "Image", props: { id: "c", src: "https://example.com/c.png", alt: "A chair" } },
+        { type: "Row", props: { id: "r", layout: "1", one: [{ type: "Card", props: { id: "d", src: "https://example.com/d.png", alt: " ", heading: "Lamp" } }] } },
+      ],
+    }).value;
+    const small = emailChecks(d, "<p>hi</p>");
+    assert.deepEqual(small.missingAlt, ["a", "d"]);
+    assert.equal(small.clipped, false);
+    assert.equal(emailChecks(d, "é".repeat(GMAIL_CLIP / 2 + 1)).clipped, true, "two bytes each");
+    assert.equal(emailChecks(d, "e".repeat(GMAIL_CLIP)).clipped, false);
+  });
+});

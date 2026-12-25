@@ -61,6 +61,20 @@ const parsed = parseDocument({
 if (!parsed.ok) throw new Error(parsed.error);
 export const NEWSLETTER = parsed.value;
 
+/** The newsletter with Liquid in it (PRD 37), and two mistakes: an if left open, and a filter emails don't have. Its hero has no alt text. */
+export const WITH_MISTAKES = {
+  ...NEWSLETTER,
+  content: NEWSLETTER.content.map((it) =>
+    it.props.id === "intro" && it.type === "Text"
+      ? { ...it, props: { ...it.props, text: "<h1>December at Atelier Brindille</h1><p>{% if company %}Hello {{ company }} team,{% else %}Hello {{ first_name | default: \"there\" }},</p>" } }
+      : it.props.id === "shop" && it.type === "Button"
+        ? { ...it, props: { ...it.props, label: "{{ favourite_piece | shout }}" } }
+        : it.props.id === "hero" && it.type === "Image"
+          ? { ...it, props: { ...it.props, alt: "" } }
+          : it,
+  ),
+};
+
 /** The newsletter with every other kind of block under it (phases 3 and 5): a menu, a card, a quote, a video, a table, code, an event and the networks, with View in browser on. */
 const pieces = parseDocument({
   root: { ...NEWSLETTER.root, props: { ...NEWSLETTER.root.props, viewOnline: true } },

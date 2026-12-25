@@ -87,7 +87,7 @@ The same JSON the builder saves. `root.props` is the whole email's look; `conten
 | `Menu` | `items` (`label`, `href`), `separator` (`dot`, `bar`, `none`), `color`, `size`, `bold`, `align` |
 | `Social` | `links` (`network`, `href`), `style` (`colour`, `dark`, `light`), `size`, `gap`, `align`. Networks: `facebook`, `instagram`, `x`, `linkedin`, `youtube`, `tiktok`, `threads`, `bluesky`, `mastodon`, `pinterest`, `github`, `website`, `email` |
 
-Every block but `Spacer` also takes `above` and `below`, the space around it in pixels. Text is cleaned as the editor's is: tags it doesn't know (a `<script>`, a `<style>`) are dropped. [Variables](/docs/guides/campaigns/#variables) work in texts, labels and links, as in the app.
+Every block but `Spacer` also takes `above` and `below`, the space around it in pixels. Text is cleaned as the editor's is: tags it doesn't know (a `<script>`, a `<style>`) are dropped. [Variables](/docs/guides/campaigns/#variables) and [Liquid](/docs/guides/campaigns/#conditions-loops-and-filters-liquid) (`{% if %}`, `{% for %}`, filters) work in texts, labels, links and the subject, as in the app. A design with a mistake in its Liquid is saved as it is, so it can be fixed in the builder, which marks it; the campaign can't be sent until it is.
 
 **Pictures** (`src`, a row's `image`) are an https address, or the `image` of one uploaded to that campaign (below). An id that isn't one of its images is refused (`unknown_image`). A new campaign has none yet: make it, upload, then `PATCH` its document.
 

@@ -763,3 +763,80 @@ describe("sending from the webmail", () => {
     await call("cancelCampaignAction", [id]);
   });
 });
+
+describe("Liquid in campaigns (PRD 37, phase 2)", () => {
+  beforeEach(() => setPace('{"pace":{"batchSize":50,"intervalMinutes":15},"limits":{"maxBatch":100,"minInterval":1}}'));
+  const t = Date.UTC(2026, 11, 1);
+  before(async () => {
+    const people = [
+      ["lq1", "pro@example.com", "Ines", "fr", { plan: "pro", city: "Lyon", total: "42.5" }],
+      ["lq2", "free@example.com", "", null, { plan: "free", city: "" }],
+      ["lq3", "huge@example.com", "Hugo", null, { plan: "free", blob: "x".repeat(200_000) }],
+    ];
+    await db.batch([
+      db.prepare("INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('liq', 'Liquid', '', 0, ?, ?)").bind(t, t),
+      ...["plan", "city", "total", "blob"].map((k, i) => db.prepare("INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('liq', ?, ?, 'text', ?)").bind(k, k, i)),
+      ...people.flatMap(([id, email, name, language, fields]) => [
+        db.prepare("INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at) VALUES (?, ?, ?, '', ?, ?, ?, ?)").bind(id, email, name, language, JSON.stringify(fields), t, t),
+        db.prepare("INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES ('liq', ?, 'subscribed', 'manual', ?, ?, ?)").bind(id, t, t, t),
+      ]),
+    ]);
+  });
+  const liquidDraft = async (html, { subject = "News", fr = "" } = {}) => {
+    const id = await draft({ lists: ["liq"], fr: !!fr });
+    await db.prepare("UPDATE campaign_versions SET subject = ?, html = ?, text = 'x' WHERE campaign_id = ? AND language = 'en'").bind(subject, html, id).run();
+    if (fr) await db.prepare("UPDATE campaign_versions SET subject = ?, html = ? WHERE campaign_id = ? AND language = 'fr'").bind(subject, fr, id).run();
+    return id;
+  };
+
+  test("each person gets their own version: conditions, filters and the version's language", async () => {
+    const id = await liquidDraft(
+      '<p>{% if plan == "pro" %}Thanks for being Pro, {{ first_name | upcase }}{% else %}Try Pro{% endif %}{% if city %} in {{ city }}{% endif %}.</p>',
+      { subject: '{% if plan == "pro" %}Your Pro news{% else %}News{% endif %}', fr: "<p>{{ total | money: 'EUR' }}</p>" },
+    );
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+    const pro = w.sent.find((m) => m.to === "pro@example.com");
+    const free = w.sent.find((m) => m.to === "free@example.com");
+    assert.equal(pro.subject, "Your Pro news");
+    assert.match(pro.html, /42,50\u00a0€/, "money in the French version's way");
+    assert.equal(free.subject, "News");
+    assert.match(free.html, /Try Pro\.<\/p>/, "an empty city is false: nothing about it");
+    for (const m of w.sent) assert.ok(!/\{[{%]|[%}]\}/.test(m.subject + m.html + m.text), m.to);
+  });
+
+  test("a person whose data would make too big an email is skipped with the reason; the others get theirs", async () => {
+    const id = await liquidDraft("<p>Hi {{ first_name }}{% for i in (1..60) %}{{ blob }}{% endfor %}</p>");
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    let failed = 0;
+    for (let next = T0; next !== null; ) {
+      const r = await runBatch(w.deps, id);
+      failed += r.failed;
+      next = r.next;
+    }
+    assert.equal(failed, 1);
+    assert.deepEqual(w.sent.map((m) => m.to).sort(), ["free@example.com", "pro@example.com"]);
+    const row = await db.prepare("SELECT status, error FROM campaign_sends WHERE campaign_id = ? AND subscriber_id = 'lq3'").bind(id).first();
+    assert.equal(row.status, "failed");
+    assert.match(row.error, /too_big/);
+  });
+
+  test("a mistake in its Liquid stops the send, and nothing changes until it's fixed", async () => {
+    await db
+      .prepare("INSERT INTO settings (key, value) VALUES ('ses_account', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(JSON.stringify({ region: "eu-west-1", keyEnd: "TEST", production: true, sendingEnabled: true, max24h: 50000, maxPerSecond: 14, sent24h: 0, checkedAt: T0 }))
+      .run();
+    for (const html of ["<p>{% if plan %}Pro</p>", "<p>{{ plan | shout }}</p>", "<p>{% if plna == 'pro' %}x{% endif %}</p>"]) {
+      const id = await liquidDraft(html);
+      const r = await call("startCampaignAction", [id, null]);
+      assert.equal(r.ok, false, html);
+      assert.equal((await campaign(id)).status, "draft", html);
+    }
+    const ok = await liquidDraft("<p>{% if plan == 'pro' %}Pro{% endif %}</p>");
+    const r = await call("startCampaignAction", [ok, null]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.notEqual((await campaign(ok)).status, "draft");
+  });
+});

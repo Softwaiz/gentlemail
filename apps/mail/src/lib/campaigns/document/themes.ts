@@ -4,7 +4,7 @@
  * colour): never a word, a link, an image or the layout. Applying one is a plain function of the document, so the
  * builder's undo takes it back in one step.
  */
-import type { Block, DocumentStyle, EmailDocument, Font, Item } from ".";
+import type { Block, DocumentStyle, EmailDocument, Font, Item } from "./index.ts";
 
 export type Theme = {
   id: string;

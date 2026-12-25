@@ -6,7 +6,7 @@ import { GentleMail, GentleMailError } from "../dist/index.js";
 function fake(...answers) {
   const calls = [];
   const fetch = async (url, init) => {
-    calls.push({ url, ...init, json: init.body ? JSON.parse(init.body) : undefined });
+    calls.push({ url, ...init, json: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
     const a = answers.shift() ?? { status: 200, body: {} };
     return new Response(typeof a.body === "string" ? a.body : JSON.stringify(a.body), {
       status: a.status ?? 200,
@@ -179,4 +179,37 @@ test("contacts.create: an address already there is an error with its code", asyn
   const f = fake({ status: 409, body: { error: { code: "address_taken", message: "ada@x.test is already in a contact of this mailbox." } } });
   const mail = new GentleMail({ url: "https://m.test", apiKey: "gm_key", fetch: f.fetch });
   await assert.rejects(mail.contacts.create({ mailbox: "support@x.test", emails: ["ada@x.test"] }), (e) => e instanceof GentleMailError && e.status === 409 && e.code === "address_taken");
+});
+
+test("campaigns: paths, methods, bodies; an image goes as multipart", async () => {
+  const c = { id: "c1", name: "News", status: "draft" };
+  const page = { data: [c], total: 1, page: 2, has_more: false };
+  const f = fake({ body: page }, { body: c }, { status: 201, body: c }, { body: c }, { body: { sent: ["a@x.test"] } }, { status: 201, body: { image: "i1", url: "https://m.test/campaign-image/c1/i1" } });
+  const mail = new GentleMail({ url: "https://m.test", apiKey: "gm_key", fetch: f.fetch });
+  assert.deepEqual(await mail.campaigns.list({ page: 2 }), page);
+  assert.deepEqual(await mail.campaigns.get("c 1"), c);
+  const document = { content: [{ type: "Text", props: { id: "t1", text: "<p>Hi</p>" } }] };
+  assert.deepEqual(await mail.campaigns.create({ name: "News", template: "products", document }), c);
+  assert.deepEqual(await mail.campaigns.update("c1", { from: null }), c);
+  assert.deepEqual(await mail.campaigns.test("c1", "a@x.test"), { sent: ["a@x.test"] });
+  assert.deepEqual(await mail.campaigns.uploadImage("c1", new Uint8Array([1, 2, 3]), "a.png"), { image: "i1", url: "https://m.test/campaign-image/c1/i1" });
+  assert.deepEqual(f.calls.slice(0, 5).map((x) => [x.method, x.url, x.json]), [
+    ["GET", "https://m.test/api/v1/campaigns?page=2", undefined],
+    ["GET", "https://m.test/api/v1/campaigns/c%201", undefined],
+    ["POST", "https://m.test/api/v1/campaigns", { name: "News", template: "products", document }],
+    ["PATCH", "https://m.test/api/v1/campaigns/c1", { from: null }],
+    ["POST", "https://m.test/api/v1/campaigns/c1/test", { to: "a@x.test" }],
+  ]);
+  const up = f.calls[5];
+  assert.equal(up.url, "https://m.test/api/v1/campaigns/images");
+  assert.equal(up.headers.Authorization, "Bearer gm_key");
+  assert.ok(up.body instanceof FormData);
+  assert.equal(up.body.get("campaign"), "c1");
+  assert.equal(up.body.get("image").name, "a.png");
+});
+
+test("campaigns.update: a campaign that started is an error with its code", async () => {
+  const f = fake({ status: 409, body: { error: { code: "not_draft", message: "This campaign has started." } } });
+  const mail = new GentleMail({ url: "https://m.test", apiKey: "gm_key", fetch: f.fetch });
+  await assert.rejects(mail.campaigns.update("c1", { name: "x" }), (e) => e instanceof GentleMailError && e.status === 409 && e.code === "not_draft");
 });

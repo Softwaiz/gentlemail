@@ -9,6 +9,7 @@ import {
   subscriberHandler,
   subscribersHandler,
 } from "@/app/api/lists";
+import { campaignApiHandler, campaignImageUploadHandler, campaignsHandler, createCampaignHandler, testCampaignHandler, updateCampaignHandler } from "@/app/api/campaigns";
 import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { layout, render, route } from "rwsdk/router";
@@ -138,6 +139,10 @@ const app = defineApp([
   route("/api/v1/attachments/:id", { get: attachmentApiHandler }),
   route("/api/v1/contacts", { get: contactsHandler, post: createContactHandler }),
   route("/api/v1/contacts/:id", { get: contactHandler, patch: updateContactHandler, delete: deleteContactHandler }),
+  route("/api/v1/campaigns", { get: campaignsHandler, post: createCampaignHandler }),
+  route("/api/v1/campaigns/images", { post: campaignImageUploadHandler }),
+  route("/api/v1/campaigns/:id", { get: campaignApiHandler, patch: updateCampaignHandler }),
+  route("/api/v1/campaigns/:id/test", { post: testCampaignHandler }),
   route("/api/v1/lists", { get: listsHandler }),
   route("/api/v1/lists/:id", { get: listApiHandler }),
   route("/api/v1/lists/:id/subscribers", { get: subscribersHandler, put: putSubscribersHandler }),

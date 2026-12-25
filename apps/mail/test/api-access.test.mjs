@@ -191,6 +191,11 @@ describe("API key access", () => {
       ["POST", `/api/v1/messages/${msgOf("mA1")}`, { action: "star" }],
       ["GET", `/api/v1/attachments/${attOf("mA1")}`],
       ["POST", "/api/v1/send", { from: "one@alpha.test", to: "a@b.test", text: "hi" }],
+      ["GET", "/api/v1/campaigns"],
+      ["POST", "/api/v1/campaigns", { name: "x" }],
+      ["GET", "/api/v1/campaigns/c1"],
+      ["PATCH", "/api/v1/campaigns/c1", { name: "x" }],
+      ["POST", "/api/v1/campaigns/c1/test", { to: "a@b.test" }],
     ];
     for (const [method, path, body] of paths) {
       assert.equal((await call(null, method, path, body)).status, 401, `no key: ${method} ${path}`);
@@ -198,6 +203,19 @@ describe("API key access", () => {
       const res = await request(path, { method, headers: { Authorization: "Bearer gm_not_a_real_key" }, body: body && JSON.stringify(body) });
       assert.equal(res.status, 401, `unknown key: ${method} ${path}`);
     }
+  });
+
+  test("mail keys, even with every permission on every mailbox, get nothing from campaigns", async () => {
+    for (const key of liveKeys)
+      for (const [method, path, body] of [
+        ["GET", "/api/v1/campaigns"],
+        ["POST", "/api/v1/campaigns", { name: "Not allowed" }],
+        ["POST", "/api/v1/campaigns/c1/test", { to: "a@b.test" }],
+      ]) {
+        const res = await call(key, method, path, body);
+        assert.equal(res.status, 403, `${key}: ${method} ${path}`);
+        assert.equal(res.data.error.code, "forbidden");
+      }
   });
 
   for (const key of liveKeys) {

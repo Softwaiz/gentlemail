@@ -81,3 +81,15 @@ export const NewKeyOnSmallPhone: Story = {
     await expect(create.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
   },
 };
+
+/** A key that writes draft campaigns: Campaigns is ticked, apart from the mailboxes and lists. */
+export const EditCampaignsKey: StoryObj<typeof EditKeyAccessDialog> = {
+  render: (args) => <EditKeyAccessDialog {...args} />,
+  args: { keyId: "k2", name: "Newsletter writer", targets, initial: {}, lists, listInitial: {}, campaignsInitial: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Edit access" }));
+    await expect(await page.findByRole("checkbox", { name: /Campaigns/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "All lists: Write" })).not.toBeChecked();
+  },
+};

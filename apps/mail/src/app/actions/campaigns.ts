@@ -10,8 +10,9 @@ import { checkCampaignPace, checkPaceSettings } from "@/lib/campaigns/pace";
 import { readConditions } from "@/lib/campaigns/conditions";
 import { type PreviewPerson, personOption } from "@/lib/campaigns/recipients";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
-import { type EmailDocument, type Item, type Words, blocksOf, parseDocument, parseWords, versionDocument } from "@/lib/campaigns/document";
+import { type Item, parseDocument, versionDocument } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
+import { DESIGN_LIMIT, cleanDesign, saveDraftDesign } from "@/lib/campaigns/document/save";
 import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaigns/render";
 import { campaignFooter } from "@/lib/campaigns/footer";
 import { videoThumbnail } from "@/lib/campaigns/video";
@@ -190,27 +191,6 @@ export const removeHeaderImageAction = serverAction([
 
 /* ---------- The builder (PRD 36) ---------- */
 
-/** At most this much JSON for one design and its words: far above what an inbox shows before it clips (102 KB). */
-const DESIGN_LIMIT = 2_000_000;
-
-/** A design's text blocks, cleaned as the editor's text is: only the composer's tags, with headings. */
-async function cleanDesign(doc: EmailDocument): Promise<EmailDocument> {
-  const cleaned = new Map<string, string>();
-  for (const b of blocksOf(doc)) if (b.type === "Text") cleaned.set(b.props.id, await cleanComposerHtml(b.props.text, { headings: true }));
-  const swap = <T extends { type: string; props: { id: string } }>(b: T): T => (b.type === "Text" && cleaned.has(b.props.id) ? { ...b, props: { ...b.props, text: cleaned.get(b.props.id) } } : b);
-  return {
-    root: doc.root,
-    content: doc.content.map((it) => (it.type === "Row" ? { ...it, props: { ...it.props, one: it.props.one.map(swap), two: it.props.two.map(swap), three: it.props.three.map(swap), four: it.props.four.map(swap) } } : swap(it))),
-  };
-}
-
-/** One language's words, their text cleaned the same way. */
-async function cleanWords(w: Words): Promise<Words> {
-  const out: Words = {};
-  for (const [id, entry] of Object.entries(w)) out[id] = entry.text === undefined ? entry : { ...entry, text: await cleanComposerHtml(entry.text, { headings: true }) };
-  return out;
-}
-
 export type DesignSaved = { ok: true; saved: number } | { ok: false; error: string };
 
 /**
@@ -226,22 +206,17 @@ export const saveCampaignDesignQuery = serverQuery(
       const c = await CampaignQuery.get(id);
       if (!c) return { ok: false, error: t({ id: "campaigns.gone", message: "This campaign no longer exists." }) };
       if (!isEditable(c.status)) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
-      const raw = JSON.stringify(input.document ?? null);
-      const rawWords = JSON.stringify(input.words ?? {});
-      if (raw.length + rawWords.length > DESIGN_LIMIT) return { ok: false, error: t({ id: "campaigns.too_long", message: "This campaign is too long. Make it shorter." }) };
-      const parsed = parseDocument(input.document);
-      if (!parsed.ok) return { ok: false, error: t({ id: "builder.design_invalid", message: "This design can't be saved. Reload the page and try again." }) };
-      const document = await cleanDesign(parsed.value);
-      // Only the languages this campaign is written in, other than its default (whose words are the document's).
-      const languages = (await CampaignQuery.versions(id)).map((v) => v.language).filter((l) => l !== c.default_language);
-      const words: Record<string, string> = {};
-      for (const language of languages) {
-        const w = parseWords(input.words?.[language] ?? null);
-        words[language] = JSON.stringify(w.ok ? await cleanWords(w.value) : {});
-      }
-      if (!(await CampaignMutation.saveDesign(id, JSON.stringify(document), words))) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
-      // Its look is the brand the next design starts with.
-      await SettingMutation.campaignBrand(document.root.props).run();
+      const r = await saveDraftDesign(c, input.document, input.words ?? {});
+      if (!r.ok)
+        return {
+          ok: false,
+          error:
+            r.reason === "too_long"
+              ? t({ id: "campaigns.too_long", message: "This campaign is too long. Make it shorter." })
+              : r.reason === "invalid"
+                ? t({ id: "builder.design_invalid", message: "This design can't be saved. Reload the page and try again." })
+                : t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }),
+        };
       return { ok: true, saved: Date.now() };
     },
   ],

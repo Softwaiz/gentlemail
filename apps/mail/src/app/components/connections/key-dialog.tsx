@@ -279,6 +279,25 @@ export function ListAccessEditor({ lists, initial }: { lists: ListTarget[]; init
   );
 }
 
+/**
+ * The Campaigns permission, apart from mailboxes and lists: list, read, write and test draft campaigns through the API.
+ * Sending to the lists stays in the app. Posts the checkbox "campaigns".
+ */
+export function CampaignAccess({ initial }: { initial: boolean }) {
+  const [on, setOn] = useState(initial);
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-field px-3 py-2.5 transition-colors hover:bg-foreground/[0.06]">
+      <Checkbox name="campaigns" checked={on} onCheckedChange={(c) => setOn(c === true)} className="mt-0.5" />
+      <span className="grid gap-0.5">
+        <span className="text-sm font-medium">{t({ id: "keys.campaigns", message: "Campaigns" })}</span>
+        <span className="text-xs text-muted-foreground">
+          {t({ id: "keys.campaigns_hint", message: "Write draft campaigns, upload their images and send tests. Sending to the lists stays in the app." })}
+        </span>
+      </span>
+    </label>
+  );
+}
+
 /** Create an API key; the key is shown once, inside the dialog, and never put in the page or a URL. */
 export function NewKeyDialog({ targets, lists }: { targets: AccessTargets; lists: ListTarget[] }) {
   const [open, setOpen] = useState(false);
@@ -348,6 +367,7 @@ export function NewKeyDialog({ targets, lists }: { targets: AccessTargets; lists
             </div>
             <AccessEditor targets={targets} initial={{}} />
             <ListAccessEditor lists={lists} initial={{}} />
+            <CampaignAccess initial={false} />
             <FormError error={error} />
             <DialogFooter>
               <DialogClose asChild>
@@ -374,6 +394,7 @@ export function EditKeyAccessDialog({
   initial,
   lists,
   listInitial,
+  campaignsInitial = false,
 }: {
   keyId: string;
   name: string;
@@ -381,6 +402,7 @@ export function EditKeyAccessDialog({
   initial: AccessValue;
   lists: ListTarget[];
   listInitial: ListAccessValue;
+  campaignsInitial?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { run, pending, error, setError } = useServerAction(updateKeyAccessAction, { onSuccess: () => setOpen(false) });
@@ -412,6 +434,7 @@ export function EditKeyAccessDialog({
           {/* Remount with fresh values each time the dialog opens. */}
           {open && <AccessEditor targets={targets} initial={initial} />}
           {open && <ListAccessEditor lists={lists} initial={listInitial} />}
+          {open && <CampaignAccess initial={campaignsInitial} />}
           <FormError error={error} />
           <DialogFooter>
             <DialogClose asChild>

@@ -29,11 +29,14 @@ export function AccessSummary({
   names,
   listGrants = [],
   lists,
+  campaigns = false,
 }: {
   grants: Grant[];
   names: Map<string, string>;
   listGrants?: ListGrant[];
   lists?: Map<string, string>;
+  /** The Campaigns permission (API keys). */
+  campaigns?: boolean;
 }) {
   const order = { all: 0, domain: 1, mailbox: 2 } as const;
   const name = (g: Grant) =>
@@ -68,6 +71,7 @@ export function AccessSummary({
         broad: !g.list_id,
         perms: [g.can_read && t({ id: "access.read", message: "read" }), g.can_write && t({ id: "access.write", message: "write" })],
       })),
+    ...(campaigns ? [{ key: "campaigns", name: t({ id: "access.campaigns", message: "Campaigns" }), broad: true, perms: [t({ id: "access.drafts_tests", message: "drafts and tests" })] }] : []),
   ];
   if (!lines.length) return <span className="text-muted-foreground">{t({ id: "access.none", message: "No access" })}</span>;
   const shown = lines.slice(0, 3);

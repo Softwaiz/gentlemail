@@ -70,7 +70,7 @@ export const isEditable = (s: CampaignStatus) => s === "draft";
  * A new draft, from nothing or from a template (GentleMail's or one saved). A template's design comes with its own copy
  * of the template's images; a ready design starts in the brand (the last design's look). Returns its id.
  */
-export async function createCampaign(input: { name: string; userId: string; language: string; template?: string | null }): Promise<string> {
+export async function createCampaign(input: { name: string; userId: string | null; language: string; template?: string | null }): Promise<string> {
   const tpl = input.template ? readyTemplate(input.template) : null;
   const saved = input.template && !tpl ? await CampaignQuery.template(input.template) : null;
   const id = await addCampaign(input, tpl, saved);
@@ -84,7 +84,7 @@ export async function createCampaign(input: { name: string; userId: string; lang
 }
 
 async function addCampaign(
-  input: { name: string; userId: string; language: string },
+  input: { name: string; userId: string | null; language: string },
   tpl: ReturnType<typeof readyTemplate>,
   saved: Awaited<ReturnType<typeof CampaignQuery.template>>,
 ): Promise<string> {

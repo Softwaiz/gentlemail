@@ -34,7 +34,7 @@ export type CampaignInput = {
 
 export class CampaignMutation {
   /** Adds a draft with its first version. Returns its id. */
-  static async add(c: { name: string; userId: string; language: string; content: CampaignTemplate }): Promise<string> {
+  static async add(c: { name: string; userId: string | null; language: string; content: CampaignTemplate }): Promise<string> {
     const id = newId();
     const t = now();
     const v = c.content;

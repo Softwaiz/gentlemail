@@ -89,3 +89,25 @@ export async function deleteCampaignImages(campaignId: string): Promise<void> {
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
 }
+
+/** The uploaded images a design points at: the ids in its pictures (`src`, a row's `image`, the uncropped `original`). */
+export function designImageIds(doc: unknown): string[] {
+  const found = new Set<string>();
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object")
+      for (const [k, x] of Object.entries(v)) {
+        if ((k === "src" || k === "image" || k === "original") && typeof x === "string" && ID.test(x.trim())) found.add(x.trim());
+        else walk(x);
+      }
+  };
+  walk(doc);
+  return [...found];
+}
+
+/** The ones of `ids` that aren't images of this campaign (never uploaded to it, or deleted). */
+export async function missingImages(campaignId: string, ids: string[]): Promise<string[]> {
+  if (!ID.test(campaignId)) return ids;
+  const heads = await Promise.all(ids.map((id) => env.MAIL_BUCKET.head(headerImageKey(campaignId, id))));
+  return ids.filter((_, i) => !heads[i]);
+}

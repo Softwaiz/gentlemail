@@ -137,7 +137,35 @@ await mail.subscribers.unsubscribe(LIST_ID, user.email);
 
 `verifyWebhook()` also types the `subscriber.subscribed` and `subscriber.unsubscribed` events, whose `data` is a `Subscriber`.
 
-Campaigns are written and sent in GentleMail, not through the SDK: there is no API to create or send one yet. The SDK keeps their lists up to date, and hears when someone replies to one.
+## Campaigns
+
+<p class="since">Since 0.3.0</p>
+
+With a key that has the **Campaigns** permission (GentleMail 0.15.0 and later), write draft campaigns with the same blocks as the [email builder](/docs/guides/campaigns/#designing-with-blocks), upload their images and send tests. Sending to the lists stays a decision taken in GentleMail.
+
+```ts
+const draft = await mail.campaigns.create({
+  name: "December newsletter",
+  template: "products", // or start empty and send a document
+  from: "news@example.com",
+  list_ids: [LIST_ID],
+  languages: [{ language: "en", subject: "Three new pieces", preview: "Made in the workshop" }],
+});
+
+const { image } = await mail.campaigns.uploadImage(draft.id, await file.arrayBuffer(), "chair.jpg");
+await mail.campaigns.update(draft.id, {
+  document: {
+    content: [
+      { type: "Image", props: { id: "hero", src: image, alt: "The oak chair" } },
+      { type: "Text", props: { id: "intro", text: "<p>Hello {{first_name | \"there\"}}</p>" } },
+      { type: "Button", props: { id: "shop", label: "Visit the shop", href: "https://example.com/shop" } },
+    ],
+  },
+});
+await mail.campaigns.test(draft.id, ["me@example.com"]);
+```
+
+`campaigns.get(id)` reads one, with its versions and design, and `campaigns.list({ page })` a page of them. Only drafts change: an update once it started throws a `GentleMailError` with code `not_draft`. A document GentleMail doesn't know throws `invalid_document`, saying where. See [Campaigns](/docs/api/campaigns/) for every block and field.
 
 ## Webhooks
 

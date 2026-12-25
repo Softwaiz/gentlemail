@@ -7,6 +7,7 @@ import { SendDialog, type SendDialogProps } from "@/app/components/campaigns/sen
 import { BottomBar, tableCard } from "@/app/components/bottom-bar";
 import { CampaignEditor, type CampaignEditorProps, EDITOR_FORM } from "@/app/components/campaigns/editor";
 import { CampaignMenu } from "@/app/components/campaigns/menu";
+import { TemplateDelete } from "@/app/components/campaigns/template-delete";
 import { EmptyState, NoCampaignArt } from "@/app/components/empty-state";
 import { Pager } from "@/app/components/pager";
 import { Field } from "@/app/components/section";
@@ -36,7 +37,8 @@ export type CampaignItem = {
 };
 
 /** A template to start from: GentleMail's own, then the ones people saved. */
-export type TemplateOption = { id: string; name: string; description: string };
+/** `saved`: one someone saved (it can be deleted), not GentleMail's own. */
+export type TemplateOption = { id: string; name: string; description: string; saved?: boolean };
 
 const num = (n: number) => n.toLocaleString(dateLocale());
 
@@ -105,10 +107,13 @@ function NewCampaignDialog({ templates, big }: { templates: TemplateOption[]; bi
               className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm transition-colors hover:bg-accent/40 has-[:checked]:border-foreground/40 has-[:checked]:bg-accent/50"
             >
               <input type="radio" name="template" value={tpl.id} defaultChecked={i === 0} className="mt-1 accent-[var(--color-foreground)]" />
-              <span className="grid gap-0.5">
+              <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="font-medium">{tpl.name}</span>
                 <span className="text-xs text-muted-foreground">{tpl.description}</span>
               </span>
+              {"saved" in tpl && tpl.saved && (
+                <TemplateDelete id={tpl.id} name={tpl.name} />
+              )}
             </label>
           ))}
         </div>

@@ -1,8 +1,9 @@
 "use client";
 
-import { Columns3, Heading1, Image as ImageIcon, Mail, Minus, MousePointerClick, MoveVertical, Search, Type, X } from "lucide-react";
-import { motion } from "motion/react";
+import { BadgePercent, Columns3, LoaderCircle, Heading1, Image as ImageIcon, LayoutPanelTop, Mail, Menu, Minus, MousePointerClick, MoveVertical, Quote, Search, Share2, Sparkle, Table2, Type, Video, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useState } from "react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/app/components/ui/alert-dialog";
 import { IconButton } from "@/app/components/ui/icon-button";
 import { Input } from "@/app/components/ui/input";
 import { ChoiceField, ColourField, NumberField } from "./fields";
@@ -14,14 +15,22 @@ import { t } from "@lingui/core/macro";
  * the settings of what's selected. Our own components throughout (answer 20); they draw what they're given.
  */
 
-export type BlockKind = "Row" | "Heading" | "Text" | "Image" | "Button" | "Divider" | "Spacer";
+export type BlockKind = "Row" | "Heading" | "Text" | "Image" | "Logo" | "Button" | "Card" | "Video" | "Quote" | "Table" | "Code" | "Menu" | "Social" | "Divider" | "Spacer";
 
 const ICONS: Record<BlockKind, ReactNode> = {
   Row: <Columns3 />,
   Heading: <Heading1 />,
   Text: <Type />,
   Image: <ImageIcon />,
+  Logo: <Sparkle />,
   Button: <MousePointerClick />,
+  Card: <LayoutPanelTop />,
+  Video: <Video />,
+  Quote: <Quote />,
+  Table: <Table2 />,
+  Code: <BadgePercent />,
+  Menu: <Menu />,
+  Social: <Share2 />,
   Divider: <Minus />,
   Spacer: <MoveVertical />,
 };
@@ -32,7 +41,15 @@ export const blockName = (kind: BlockKind) =>
     Heading: t({ id: "builder.block.heading", message: "Heading" }),
     Text: t({ id: "builder.block.text", message: "Text" }),
     Image: t({ id: "builder.block.image", message: "Image" }),
+    Logo: t({ id: "builder.block.logo", message: "Logo" }),
     Button: t({ id: "builder.block.button", message: "Button" }),
+    Card: t({ id: "builder.block.card", message: "Card" }),
+    Video: t({ id: "builder.block.video", message: "Video" }),
+    Quote: t({ id: "builder.block.quote", message: "Quote" }),
+    Table: t({ id: "builder.block.table", message: "Table" }),
+    Code: t({ id: "builder.block.code", message: "Code" }),
+    Menu: t({ id: "builder.block.menu", message: "Menu" }),
+    Social: t({ id: "builder.block.social", message: "Social links" }),
     Divider: t({ id: "builder.block.divider", message: "Divider" }),
     Spacer: t({ id: "builder.block.spacer", message: "Space" }),
   })[kind];
@@ -40,23 +57,76 @@ export const blockName = (kind: BlockKind) =>
 /* ---------- Blocks ---------- */
 
 /** What can be added, by group, with a search. A card is dragged into the email, or added at the end with a click. */
-export function BlocksPanel({ onAdd, onDrag }: { onAdd: (kind: BlockKind) => void; onDrag?: (kind: BlockKind | null) => void }) {
+/** A block someone saved, as the panel shows it. */
+export type SavedBlockCard = { id: string; name: string; kind: BlockKind };
+
+export function BlocksPanel({
+  onAdd,
+  onDrag,
+  saved = [],
+  placing,
+  onPlace,
+  onForget,
+}: {
+  onAdd: (kind: BlockKind) => void;
+  onDrag?: (kind: BlockKind | null) => void;
+  saved?: SavedBlockCard[];
+  /** The saved block being fetched for this email: a spinner on its card. */
+  placing?: string | null;
+  onPlace?: (id: string) => void;
+  onForget?: (id: string) => void;
+}) {
   const [q, setQ] = useState("");
   const [dragged, setDragged] = useState<BlockKind | null>(null);
   const groups: { title: string; kinds: BlockKind[] }[] = [
     { title: t({ id: "builder.group.layout", message: "Layout" }), kinds: ["Row"] },
     { title: t({ id: "builder.group.content", message: "Content" }), kinds: ["Heading", "Text", "Image", "Button"] },
+    { title: t({ id: "builder.group.media", message: "Pieces" }), kinds: ["Card", "Video", "Quote", "Table", "Code"] },
+    { title: t({ id: "builder.group.brand", message: "Header and footer" }), kinds: ["Logo", "Menu", "Social"] },
     { title: t({ id: "builder.group.spacing", message: "Spacing" }), kinds: ["Divider", "Spacer"] },
   ];
   const match = (k: BlockKind) => blockName(k).toLowerCase().includes(q.trim().toLowerCase());
   const shown = groups.map((g) => ({ ...g, kinds: g.kinds.filter(match) })).filter((g) => g.kinds.length);
+  const savedShown = saved.filter((b) => b.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <div className="grid gap-4">
       <label className="relative block">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t({ id: "builder.search", message: "Find a block" })} aria-label={t({ id: "builder.search", message: "Find a block" })} className="h-9 pl-8" />
       </label>
-      {shown.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t({ id: "builder.search_none", message: "No block by that name." })}</p>}
+      {onPlace && savedShown.length > 0 && (
+        <section className="grid gap-2">
+          <h3 className="px-1 text-xs font-medium text-muted-foreground">{t({ id: "builder.group.saved", message: "Saved" })}</h3>
+          <ul className="grid gap-1.5">
+            <AnimatePresence initial={false}>
+              {savedShown.map((b) => (
+                <motion.li
+                  key={b.id}
+                  layout
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0, transition: { duration: 0.15 } }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center gap-1 overflow-hidden"
+                >
+                  <motion.button
+                    type="button"
+                    onClick={() => onPlace(b.id)}
+                    disabled={placing === b.id}
+                    whileTap={{ scale: 0.98 }}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-foreground/[0.045] p-2 text-left text-sm font-medium transition-colors hover:bg-foreground/[0.08] focus-visible:outline-2 focus-visible:outline-violet disabled:opacity-60 [&_svg]:size-4"
+                  >
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-card shadow-[0_1px_2px_light-dark(#080b101f,#00000066)]">{placing === b.id ? <LoaderCircle className="animate-spin" /> : ICONS[b.kind]}</span>
+                    <span className="truncate">{b.name}</span>
+                  </motion.button>
+                  {onForget && <ForgetBlock name={b.name} onForget={() => onForget(b.id)} />}
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+        </section>
+      )}
+      {shown.length === 0 && savedShown.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t({ id: "builder.search_none", message: "No block by that name." })}</p>}
       {shown.map((g) => (
         <section key={g.title} className="grid gap-2">
           <h3 className="px-1 text-xs font-medium text-muted-foreground">{g.title}</h3>
@@ -99,6 +169,31 @@ export function BlocksPanel({ onAdd, onDrag }: { onAdd: (kind: BlockKind) => voi
   );
 }
 
+/** Deleting a saved block, asked first: campaigns it went into keep their copy. */
+function ForgetBlock({ name, onForget }: { name: string; onForget: () => void }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <IconButton size="sm" danger label={t({ id: "builder.forget_block", message: "Delete this saved block" })}>
+          <X />
+        </IconButton>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t({ id: "builder.forget_title", message: `Delete ${name}?` })}</AlertDialogTitle>
+          <AlertDialogDescription>{t({ id: "builder.forget_hint", message: "It goes from Saved for everyone. Campaigns it was dropped into keep their copy." })}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t({ id: "common.cancel", message: "Cancel" })}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onForget}>
+            {t({ id: "builder.forget", message: "Delete" })}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 /* ---------- Layers ---------- */
 
 const plain = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -123,6 +218,20 @@ function describe(item: Item): { kind: BlockKind; detail: string } {
       return { kind: "Divider", detail: "" };
     case "Spacer":
       return { kind: "Spacer", detail: `${item.props.height} px` };
+    case "Video":
+      return { kind: "Video", detail: item.props.alt || item.props.url };
+    case "Social":
+      return { kind: "Social", detail: item.props.links.map((l) => l.network).join(" · ") };
+    case "Menu":
+      return { kind: "Menu", detail: item.props.items.map((l) => l.label).join(" · ") };
+    case "Card":
+      return { kind: "Card", detail: item.props.heading };
+    case "Quote":
+      return { kind: "Quote", detail: item.props.name || item.props.text };
+    case "Table":
+      return { kind: "Table", detail: (item.props.cells[0] ?? []).join(" · ") };
+    case "Code":
+      return { kind: "Code", detail: item.props.code };
   }
 }
 

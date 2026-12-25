@@ -31,7 +31,7 @@ export async function CampaignsPage({ ctx, request }: RequestInfo) {
         campaigns={rows.map((c) => ({ id: c.id, name: c.name, subject: c.subject, status: c.status, lists: c.lists, sent: c.sent, total: c.total, date: formatDate(c.updated_at) }))}
         templates={[
           ...READY_TEMPLATES.map((tpl) => ({ id: tpl.id, name: i18n._(tpl.name), description: i18n._(tpl.description) })),
-          ...saved.map((s) => ({ id: s.id, name: s.name, description: "" })),
+          ...saved.map((s) => ({ id: s.id, name: s.name, description: t({ id: "campaigns.template_saved_hint", message: "Saved from a campaign." }), saved: true })),
         ]}
         page={page}
         pages={pages}

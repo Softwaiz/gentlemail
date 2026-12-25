@@ -12,9 +12,11 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ### Added
 - **The email builder**: a campaign can be designed with blocks (columns, headings, text, images, buttons, dividers and space), dragged into place in the email as people will get it, with text typed in the email itself, images uploaded and cropped, undo and redo, and a computer and phone view. It saves as you go; **Preview** and **Send a test** are in it. A campaign written before opens there as its message, header image and button. Every language shares the layout and has its own words. See [Designing with blocks](https://gentlemail.dev/docs/guides/campaigns/#designing-with-blocks).
+- **More blocks in the builder**: cards, videos (their picture is fetched from YouTube or Vimeo, with a play mark), quotes, tables, discount codes, a logo, a menu and social links; a row can have a background picture. Blocks and rows can be saved under a name and dropped into any campaign, and a campaign can be saved as a template from its ⋮ menu. The ready templates are now designs in your brand (the colours and font of the last design saved), with two new ones: **Product grid** and **Event programme**. See [Designing with blocks](https://gentlemail.dev/docs/guides/campaigns/#designing-with-blocks).
 
 ### Upgrading
 - Migration `0025_campaign_documents.sql` (where campaigns designed in the coming email builder keep their design, and each language its words). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` after deploying. Nothing changes until then, or after: campaigns are written and sent as before. ([#127](https://github.com/Softwaiz/gentlemail/pull/127))
+- Migration `0026_campaign_templates_blocks.sql` (saved templates keep a design, and the builder's saved blocks). Applied like the one above.
 
 ## 0.14.0 (2026-12-23)
 

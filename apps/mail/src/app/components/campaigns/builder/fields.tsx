@@ -1,9 +1,12 @@
 "use client";
 
-import { AlignCenter, AlignLeft, AlignRight, Ban, ImageUp, Link2, LoaderCircle, TriangleAlert } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Ban, ImageUp, Link2, LoaderCircle, Minus, Plus, TriangleAlert, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Button } from "@/app/components/ui/button";
+import { IconButton } from "@/app/components/ui/icon-button";
 import { Input } from "@/app/components/ui/input";
+import { Textarea } from "@/app/components/ui/textarea";
 import { PopoverSheet } from "@/app/components/ui/popover-sheet";
 import { Segmented, type SegmentedOption } from "@/app/components/ui/segmented";
 import { Slider } from "@/app/components/ui/slider";
@@ -523,6 +526,7 @@ export function ImageField({
   onReplace,
   busy = false,
   external = false,
+  onRemove,
 }: {
   /** An address the browser can show. Empty: no image yet. */
   src: string;
@@ -535,6 +539,8 @@ export function ImageField({
   busy?: boolean;
   /** An image from another site (written before uploads): it can't be cropped here. */
   external?: boolean;
+  /** Where an image is optional (a photo, a background): takes it away. */
+  onRemove?: () => void;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const cover = fit === "cover" && shape !== "original";
@@ -606,15 +612,22 @@ export function ImageField({
           e.target.value = "";
         }}
       />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => file.current?.click()}
-        className="flex h-9 items-center justify-center gap-2 rounded-md bg-foreground/[0.06] text-sm font-medium transition-colors hover:bg-foreground/[0.1] focus-visible:outline-2 focus-visible:outline-violet active:bg-foreground/[0.14] disabled:opacity-50 [&_svg]:size-4"
-      >
-        <ImageUp />
-        {src ? t({ id: "builder.image_replace", message: "Replace image" }) : t({ id: "builder.image_upload", message: "Upload an image" })}
-      </button>
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => file.current?.click()}
+          className="flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-foreground/[0.06] text-sm font-medium transition-colors hover:bg-foreground/[0.1] focus-visible:outline-2 focus-visible:outline-violet active:bg-foreground/[0.14] disabled:opacity-50 [&_svg]:size-4"
+        >
+          <ImageUp />
+          {src ? t({ id: "builder.image_replace", message: "Replace image" }) : t({ id: "builder.image_upload", message: "Upload an image" })}
+        </button>
+        {onRemove && src && (
+          <IconButton danger label={t({ id: "builder.image_remove", message: "Remove the image" })} onClick={onRemove} disabled={busy}>
+            <X />
+          </IconButton>
+        )}
+      </div>
       {cover && external && <Note warn>{t({ id: "builder.crop_external", message: "This image is on another site, so it's sent whole. Upload it here to crop it." })}</Note>}
       {cover && src && !external && <p className="text-xs text-muted-foreground">{t({ id: "builder.focus_note", message: "Tap or drag the picture to choose what stays in the crop." })}</p>}
     </div>
@@ -622,3 +635,144 @@ export function ImageField({
 }
 
 export { Note };
+
+/* ---------- Longer text, lists and tables ---------- */
+
+export function TextAreaField({ label, value, onChange, placeholder, rows = 3, warn }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; rows?: number; warn?: string }) {
+  const id = useId();
+  return (
+    <StackedField label={label} htmlFor={id} note={warn ? <Note key="warn" warn>{warn}</Note> : null}>
+      <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className="min-h-0 resize-y py-2 text-sm" aria-invalid={warn ? true : undefined} />
+    </StackedField>
+  );
+}
+
+const listMotion = { initial: { opacity: 0, height: 0 }, animate: { opacity: 1, height: "auto" }, exit: { opacity: 0, height: 0, transition: { duration: 0.15 } }, transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } } as const;
+
+/**
+ * A list of things edited in place (a menu's links, social icons): each row its own fields, moved up or down, removed,
+ * and one added at the end. `fixed`: the rows stay as they are (another language changes only their words).
+ */
+export function ListField<T>({
+  label,
+  items,
+  onChange,
+  make,
+  row,
+  addLabel,
+  max = 12,
+  fixed = false,
+}: {
+  label: string;
+  items: T[];
+  onChange: (items: T[]) => void;
+  make: () => T;
+  row: (item: T, set: (patch: Partial<T>) => void, index: number) => ReactNode;
+  addLabel: string;
+  max?: number;
+  fixed?: boolean;
+}) {
+  const reduce = useReducedMotion();
+  // Keys that stay with their row while rows move, are added and removed.
+  const keys = useRef<number[]>([]);
+  const next = useRef(0);
+  while (keys.current.length < items.length) keys.current.push(next.current++);
+  keys.current.length = items.length;
+  const move = (i: number, by: number) => {
+    const j = i + by;
+    if (j < 0 || j >= items.length) return;
+    const a = [...items];
+    [a[i], a[j]] = [a[j], a[i]];
+    const k = keys.current;
+    [k[i], k[j]] = [k[j], k[i]];
+    onChange(a);
+  };
+  return (
+    <div className="grid gap-2">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <ul className="grid">
+        <AnimatePresence initial={false}>
+          {items.map((it, i) => (
+            <motion.li key={keys.current[i]} layout={!reduce} {...(reduce ? {} : listMotion)} className="overflow-hidden">
+              <div className="mb-2 grid gap-2 rounded-lg bg-muted/50 p-2">
+                {row(it, (patch) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x))), i)}
+                {!fixed && (
+                  <div className="flex justify-end gap-0.5">
+                    <IconButton size="sm" label={t({ id: "builder.move_up", message: "Move up" })} onClick={() => move(i, -1)} disabled={i === 0} className="disabled:opacity-35">
+                      <ArrowUp />
+                    </IconButton>
+                    <IconButton size="sm" label={t({ id: "builder.move_down", message: "Move down" })} onClick={() => move(i, 1)} disabled={i === items.length - 1} className="disabled:opacity-35">
+                      <ArrowDown />
+                    </IconButton>
+                    <IconButton
+                      size="sm"
+                      danger
+                      label={t({ id: "builder.remove", message: "Remove" })}
+                      onClick={() => {
+                        keys.current.splice(i, 1);
+                        onChange(items.filter((_, j) => j !== i));
+                      }}
+                    >
+                      <X />
+                    </IconButton>
+                  </div>
+                )}
+              </div>
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ul>
+      {!fixed && items.length < max && (
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChange([...items, make()])}>
+          <Plus /> {addLabel}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** A table's cells, typed in a grid; rows and columns added or removed at the end. `fixed`: only the words change. */
+export function TableField({ cells, onChange, header, fixed = false }: { cells: string[][]; onChange: (cells: string[][]) => void; header: boolean; fixed?: boolean }) {
+  const cols = Math.max(1, ...cells.map((r) => r.length));
+  const set = (i: number, j: number, v: string) => onChange(cells.map((r, a) => (a === i ? r.map((c, b) => (b === j ? v : c)) : r)));
+  return (
+    <div className="grid gap-2">
+      <div className="scrollbar-thin -mx-1 overflow-x-auto px-1 pb-1">
+        <table className="w-full table-fixed border-separate border-spacing-1" style={{ minWidth: cols * 84 }}>
+          <tbody>
+            {cells.map((r, i) => (
+              <tr key={i}>
+                {r.map((c, j) => (
+                  <td key={j}>
+                    <Input
+                      value={c}
+                      onChange={(e) => set(i, j, e.target.value)}
+                      aria-label={t({ id: "builder.cell", message: `Row ${i + 1}, column ${j + 1}` })}
+                      className={cn("h-8 w-full px-2 text-xs", header && i === 0 && "font-semibold")}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!fixed && (
+        <div className="flex flex-wrap gap-1.5">
+          <Button type="button" variant="outline" size="sm" disabled={cells.length >= 30} onClick={() => onChange([...cells, Array(cols).fill("")])}>
+            <Plus /> {t({ id: "builder.add_row", message: "Row" })}
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={cols >= 6} onClick={() => onChange(cells.map((r) => [...r, ""]))}>
+            <Plus /> {t({ id: "builder.add_column", message: "Column" })}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" disabled={cells.length <= 1} onClick={() => onChange(cells.slice(0, -1))} className="hover:text-destructive">
+            <Minus /> {t({ id: "builder.remove_row", message: "Last row" })}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" disabled={cols <= 1} onClick={() => onChange(cells.map((r) => r.slice(0, -1)))} className="hover:text-destructive">
+            <Minus /> {t({ id: "builder.remove_column", message: "Last column" })}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

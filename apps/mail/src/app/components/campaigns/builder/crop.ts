@@ -46,3 +46,35 @@ export async function cropImage(url: string, shape: Shape, focus: { x: number; y
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("crop"))), "image/jpeg", 0.88));
   return new File([blob], "cropped.jpg", { type: "image/jpeg" });
 }
+
+/**
+ * A video's picture with a play mark in its middle, as a JPEG: email apps can't lay one image over another, so the mark
+ * is drawn into the file. A dark disc with a white triangle reads on any picture.
+ */
+export async function withPlayMark(url: string): Promise<File> {
+  const img = await load(url);
+  const outW = Math.min(img.naturalWidth, MAX_WIDTH);
+  const outH = Math.round((outW / img.naturalWidth) * img.naturalHeight);
+  const canvas = document.createElement("canvas");
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, outW, outH);
+  const r = Math.round(Math.min(outW, outH) * 0.11);
+  const cx = outW / 2;
+  const cy = outH / 2;
+  ctx.fillStyle = "rgba(0,0,0,0.62)";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.32, cy - r * 0.48);
+  ctx.lineTo(cx + r * 0.52, cy);
+  ctx.lineTo(cx - r * 0.32, cy + r * 0.48);
+  ctx.closePath();
+  ctx.fill();
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("video"))), "image/jpeg", 0.88));
+  return new File([blob], "video.jpg", { type: "image/jpeg" });
+}

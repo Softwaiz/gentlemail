@@ -136,3 +136,38 @@ export const Preview: Story = {
     await expect(within(dialog).getByRole("radio", { name: "Phone" })).toBeChecked();
   },
 };
+
+/** Every other kind of block (phase 3) in the newsletter: a menu, a card, a quote, a video, a table, a code and the networks. */
+export const Pieces: Story = { args: { pieces: true } };
+export const CardSelected: Story = { args: { pieces: true, initialSelected: "card" } };
+export const MenuSelected: Story = { args: { pieces: true, initialSelected: "menu" } };
+export const SocialSelected: Story = { args: { pieces: true, initialSelected: "social" } };
+export const TableSelected: Story = { args: { pieces: true, initialSelected: "hours" } };
+export const QuoteSelected: Story = { args: { pieces: true, initialSelected: "quote" } };
+export const VideoSelected: Story = { args: { pieces: true, initialSelected: "video" } };
+export const CodeSelected: Story = { args: { pieces: true, initialSelected: "code" } };
+
+/** Blocks saved from other campaigns are listed first; picking one drops it into the email and selects it. */
+export const SavedBlocks: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getByRole("heading", { name: "Saved" })).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: /Opening hours/ }));
+    await expect(await c.findByRole("heading", { name: "Table" })).toBeVisible();
+    await expect(c.getByRole("button", { name: "Undo" })).toBeEnabled();
+  },
+};
+
+/** A selected block can be kept, under a name, for any campaign: it joins Saved. */
+export const SaveABlock: Story = {
+  args: { initialSelected: "chair-button" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(c.getAllByRole("button", { name: "Save this block" })[0]);
+    const name = await body.findByRole("textbox", { name: "Name" });
+    await userEvent.type(name, "Chair button");
+    await userEvent.click(body.getByRole("button", { name: "Save" }));
+    await expect(await c.findByRole("button", { name: /Chair button/ })).toBeVisible();
+  },
+};

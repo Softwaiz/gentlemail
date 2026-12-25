@@ -1,4 +1,4 @@
-import { parseDocument } from "./index";
+import { type Item, parseDocument } from "./index";
 
 /*
  * A made-up newsletter for stories and the builder's preview (PRD 36): its images are drawn here and put in place of
@@ -59,3 +59,47 @@ const parsed = parseDocument({
 });
 if (!parsed.ok) throw new Error(parsed.error);
 export const NEWSLETTER = parsed.value;
+
+/** The newsletter with every other kind of block under it (phase 3): a menu, a card, a quote, a video, a table, code and the networks. */
+const pieces = parseDocument({
+  root: NEWSLETTER.root,
+  content: [
+    {
+      type: "Menu",
+      props: { id: "menu", items: [{ label: "Shop", href: "https://example.com/shop" }, { label: "Workshop", href: "https://example.com/workshop" }, { label: "Journal", href: "https://example.com/journal" }], separator: "dot" },
+    },
+    ...NEWSLETTER.content,
+    {
+      type: "Card",
+      props: { id: "card", src: ids.lamp, alt: "The brass lamp", heading: "The brass lamp", text: "<p>Turned by hand, wired in the workshop.</p>", label: "See the lamp", href: "https://example.com/lamp", background: "#f7efe2" },
+    },
+    { type: "Quote", props: { id: "quote", text: "The chair arrived wrapped like a present. It's the first thing guests sit on.", name: "Claire M.", role: "Customer since 2023", accent: "#e0a458" } },
+    { type: "Video", props: { id: "video", url: "https://www.youtube.com/watch?v=abc123", src: ids.hero, alt: "A day at the workshop" } },
+    {
+      type: "Table",
+      props: {
+        id: "hours",
+        header: true,
+        stripes: true,
+        cells: [
+          ["Day", "Opens", "Closes"],
+          ["Saturday", "10:00", "18:00"],
+          ["Sunday", "11:00", "16:00"],
+        ],
+      },
+    },
+    { type: "Code", props: { id: "code", code: "WINTER24", caption: "10% off until 31 December" } },
+    {
+      type: "Social",
+      props: { id: "social", links: [{ network: "instagram", href: "https://example.com/ig" }, { network: "youtube", href: "https://example.com/yt" }, { network: "website", href: "https://example.com" }] },
+    },
+  ],
+});
+if (!pieces.ok) throw new Error(pieces.error);
+export const PIECES = pieces.value;
+
+/** Blocks kept from other campaigns, for the builder's Saved section. */
+export const SAVED_BLOCKS: { id: string; name: string; item: Item }[] = [
+  { id: "saved-welcome", name: "Welcome", item: PIECES.content.find((b) => b.type === "Text")! },
+  { id: "saved-hours", name: "Opening hours", item: PIECES.content.find((b) => b.type === "Table")! },
+];

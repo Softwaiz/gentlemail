@@ -166,6 +166,20 @@ describe("a design's images", () => {
   });
 });
 
+describe("a video's picture", () => {
+  test("only with the Campaigns right, on a draft; a link that isn't YouTube or Vimeo is never fetched", async () => {
+    const id = await newCampaign();
+    assert.equal((await call("videoThumbnailQuery", [{ id, url: "https://youtu.be/dQw4w9WgXcQ" }], MEMBER)).status, 403);
+    assert.equal((await call("videoThumbnailQuery", [{ id, url: "https://youtu.be/dQw4w9WgXcQ" }], null)).status !== 200, true);
+    const other = await call("videoThumbnailQuery", [{ id, url: "http://169.254.169.254/latest/meta-data" }]);
+    assert.equal(other.ok, false);
+    assert.match(other.error, /YouTube and Vimeo/);
+    await db.prepare("UPDATE campaigns SET status = 'sending' WHERE id = ?").bind(id).run();
+    assert.equal((await call("videoThumbnailQuery", [{ id, url: "https://youtu.be/dQw4w9WgXcQ" }])).ok, false);
+    assert.equal((await (await mf.getR2Bucket("MAIL_BUCKET")).list({ prefix: `campaigns/${id}/` })).objects.length, 0, "nothing stored");
+  });
+});
+
 describe("the builder's page", () => {
   const page = (id, session = CAMPAIGNER) => request(`/campaigns/${id}/design`, { headers: session ? { Cookie: `kb_session=${session}` } : {}, redirect: "manual" });
 
@@ -211,5 +225,87 @@ describe("the builder's page", () => {
     assert.match(fr.html, /Bonjour/);
     assert.equal(fr.subject, "Salut");
     assert.equal((await call("previewCampaignQuery", [input("en")], MEMBER)).status, 403);
+  });
+});
+
+describe("templates", () => {
+  test("a ready template starts as a design in the brand last saved", async () => {
+    const id = await newCampaign();
+    assert.equal((await call("saveCampaignDesignQuery", [{ id, document: { ...design(), root: { props: { background: "#101820", accent: "#ff5a36" } } } }])).ok, true);
+    const r = await call("createCampaignAction", [form({ name: "News", template: "newsletter" })]);
+    const doc = JSON.parse((await row(r.redirect.split("/").pop().split("?")[0])).document);
+    assert.ok(doc.content.length > 2, "the newsletter's blocks");
+    assert.equal(doc.root.props.background, "#101820", "the brand's background");
+  });
+
+  test("Save as template keeps the design with its own images; a campaign from it gets copies; deleting it takes its images only", async () => {
+    const id = await newCampaign();
+    const image = (await call("uploadCampaignImageQuery", [form({ id, image: png() })])).image;
+    await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hi</p>", [{ type: "Image", props: { id: "i1", src: image, alt: "A chair" } }]) }]);
+    assert.equal((await call("saveAsTemplateAction", [id, "  "])).ok, false, "a name is needed");
+    assert.equal((await call("saveAsTemplateAction", [id, "Chairs"])).ok, true);
+    const tpl = await db.prepare("SELECT id, document FROM campaign_templates WHERE name = 'Chairs'").first();
+    const tplSrc = JSON.parse(tpl.document).content[2].props.src;
+    assert.notEqual(tplSrc, image, "the template's own copy");
+    const bucket = await mf.getR2Bucket("MAIL_BUCKET");
+    assert.equal((await bucket.list({ prefix: `campaigns/${tpl.id}/` })).objects.length, 1);
+
+    const r = await call("createCampaignAction", [form({ name: "From Chairs", template: tpl.id })]);
+    const made = r.redirect.split("/").pop().split("?")[0];
+    const src = JSON.parse((await row(made)).document).content[2].props.src;
+    assert.notEqual(src, tplSrc);
+    assert.equal((await request(`/campaign-image/${made}/${src}`)).status, 200);
+
+    assert.equal((await call("deleteTemplateAction", [tpl.id], MEMBER)).status, 403, "only with the Campaigns right");
+    assert.ok(await db.prepare("SELECT 1 FROM campaign_templates WHERE id = ?").bind(tpl.id).first());
+    assert.equal((await call("deleteTemplateAction", [tpl.id])).ok, true);
+    assert.equal(await db.prepare("SELECT 1 FROM campaign_templates WHERE id = ?").bind(tpl.id).first(), null);
+    assert.equal((await bucket.list({ prefix: `campaigns/${tpl.id}/` })).objects.length, 0);
+    assert.equal((await request(`/campaign-image/${made}/${src}`)).status, 200, "the campaign keeps its copy");
+  });
+});
+
+describe("saved blocks", () => {
+  const card = (src) => ({ type: "Card", props: { id: "c1", src, alt: "Lamp", heading: "Lamp", text: "<p>Warm</p>", label: "Buy", href: "https://example.com/lamp" } });
+
+  test("only with the Campaigns right; nothing is kept for a member, a key or a visitor", async () => {
+    const id = await newCampaign();
+    const before = (await db.prepare("SELECT COUNT(*) AS n FROM campaign_blocks").first()).n;
+    for (const session of [MEMBER, null]) {
+      const r = await call("saveBlockQuery", [{ campaignId: id, name: "Lamp", item: card("") }], session);
+      assert.notEqual(r.ok, true);
+    }
+    const key = await call("saveBlockQuery", [{ campaignId: id, name: "Lamp", item: card("") }], null, { Authorization: `Bearer ${API_KEY}` });
+    assert.notEqual(key.ok, true);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM campaign_blocks").first()).n, before);
+  });
+
+  test("saved with its own images, dropped in with new copies and new ids, then deleted with its images", async () => {
+    const id = await newCampaign();
+    const image = (await call("uploadCampaignImageQuery", [form({ id, image: png() })])).image;
+    assert.equal((await call("saveBlockQuery", [{ campaignId: id, name: "", item: card(image) }])).ok, false, "a name is needed");
+    assert.equal((await call("saveBlockQuery", [{ campaignId: id, name: "Lamp", item: { type: "Nope", props: {} } }])).ok, false, "a block it doesn't know");
+    const saved = await call("saveBlockQuery", [{ campaignId: id, name: "Lamp", item: card(image) }]);
+    assert.equal(saved.ok, true, JSON.stringify(saved));
+    const keptSrc = saved.block.item.props.src;
+    assert.notEqual(keptSrc, image, "the block's own copy");
+
+    const other = await newCampaign("Other");
+    assert.equal((await call("placeBlockQuery", [{ campaignId: other, blockId: saved.block.id }], MEMBER)).status, 403);
+    const placed = await call("placeBlockQuery", [{ campaignId: other, blockId: saved.block.id }]);
+    assert.equal(placed.ok, true);
+    assert.notEqual(placed.item.props.id, "c1", "a new id");
+    assert.notEqual(placed.item.props.src, keptSrc);
+    assert.equal((await request(`/campaign-image/${other}/${placed.item.props.src}`)).status, 200);
+
+    await db.prepare("UPDATE campaigns SET status = 'done' WHERE id = ?").bind(other).run();
+    assert.equal((await call("placeBlockQuery", [{ campaignId: other, blockId: saved.block.id }])).ok, false, "not into a campaign that started");
+
+    assert.equal((await call("deleteBlockQuery", [saved.block.id], MEMBER)).status, 403);
+    assert.equal((await call("deleteBlockQuery", [saved.block.id])).ok, true);
+    assert.equal(await db.prepare("SELECT 1 FROM campaign_blocks WHERE id = ?").bind(saved.block.id).first(), null);
+    const bucket = await mf.getR2Bucket("MAIL_BUCKET");
+    assert.equal((await bucket.list({ prefix: `campaigns/${saved.block.id}/` })).objects.length, 0);
+    assert.equal((await call("placeBlockQuery", [{ campaignId: id, blockId: saved.block.id }])).ok, false, "gone");
   });
 });

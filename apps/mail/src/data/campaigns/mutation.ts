@@ -50,6 +50,33 @@ export class CampaignMutation {
     return id;
   }
 
+  /** Keeps a campaign's content as a template to start others from, with its design (images already copied). */
+  static async addTemplate(t: { id: string; name: string; userId: string; content: CampaignTemplate }): Promise<void> {
+    const at = now();
+    const c = t.content;
+    await env.DB.prepare(
+      `INSERT INTO campaign_templates (id, name, subject, preview, html, text, button_label, button_url, header_image, document, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(t.id, t.name, c.subject, c.preview, c.html, c.text, c.button_label, c.button_url, c.header_image, c.document ?? null, t.userId, at, at)
+      .run();
+  }
+
+  /** False if there was none. */
+  static async deleteTemplate(id: string): Promise<boolean> {
+    return (await env.DB.prepare("DELETE FROM campaign_templates WHERE id = ?").bind(id).run()).meta.changes > 0;
+  }
+
+  /** Keeps a row or block to drop into any campaign (its images already copied). */
+  static async addBlock(b: { id: string; name: string; item: string; userId: string }): Promise<void> {
+    await env.DB.prepare("INSERT INTO campaign_blocks (id, name, item, created_by, created_at) VALUES (?, ?, ?, ?, ?)").bind(b.id, b.name, b.item, b.userId, now()).run();
+  }
+
+  /** False if there was none. */
+  static async deleteBlock(id: string): Promise<boolean> {
+    return (await env.DB.prepare("DELETE FROM campaign_blocks WHERE id = ?").bind(id).run()).meta.changes > 0;
+  }
+
   /**
    * Adds draft `copy` with the same content, lists and settings as campaign `id`, and its own header image (copied by
    * duplicateCampaign). False if the campaign was deleted meanwhile.

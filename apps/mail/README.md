@@ -222,7 +222,7 @@ To stop needing this, move to a clone: follow [Deploy](#1-deploy) with your own 
 **Lists and campaigns** (sent through [your Amazon SES account](https://gentlemail.dev/docs/guides/sending/))
 - [Lists](https://gentlemail.dev/docs/guides/lists/) with fields of their own, CSV import and export, and [public pages](https://gentlemail.dev/docs/guides/subscribe-pages/) to subscribe, confirm and unsubscribe
 - [Campaigns](https://gentlemail.dev/docs/guides/campaigns/) with templates, variables, segments, language versions and optional open tracking, sent a few at a time; replies come back to a mailbox
-- An [email builder](https://gentlemail.dev/docs/guides/campaigns/#designing-with-blocks) for campaigns: columns, text, images, buttons and more, dragged into place in the email as it will be sent, saved as you go
+- An [email builder](https://gentlemail.dev/docs/guides/campaigns/#designing-with-blocks) for campaigns: columns, text, images, buttons, cards, videos, tables, social links and more, dragged into place in the email as it will be sent, saved as you go; blocks and whole campaigns saved for reuse, ready templates in your brand
 - A do-not-send list, filled by bounces and complaints
 
 **Admin**

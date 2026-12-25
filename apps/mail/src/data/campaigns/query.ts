@@ -20,7 +20,9 @@ const PAGE_SIZE = 25;
 
 export type CampaignListItem = CampaignRow & { subject: string; lists: string; sent: number; total: number };
 /** What a campaign can start from. */
-export type CampaignTemplate = { subject: string; preview: string; html: string; text: string; button_label: string; button_url: string; header_image: string };
+export type CampaignTemplate = { subject: string; preview: string; html: string; text: string; button_label: string; button_url: string; header_image: string; document?: string | null };
+/** A row or block saved to drop into any campaign (PRD 36): `item` is its JSON. */
+export type SavedBlock = { id: string; name: string; item: string };
 export type CampaignReply = {
   id: string;
   mailbox_id: string;
@@ -128,6 +130,15 @@ export class CampaignQuery {
 
   static async template(id: string): Promise<CampaignTemplate | null> {
     return env.DB.prepare("SELECT * FROM campaign_templates WHERE id = ?").bind(id).first<CampaignTemplate>();
+  }
+
+  /** The rows and blocks people saved, newest first. */
+  static async blocks(): Promise<SavedBlock[]> {
+    return rows(env.DB.prepare("SELECT id, name, item FROM campaign_blocks ORDER BY created_at DESC, id LIMIT 200"));
+  }
+
+  static async block(id: string): Promise<SavedBlock | null> {
+    return env.DB.prepare("SELECT id, name, item FROM campaign_blocks WHERE id = ?").bind(id).first<SavedBlock>();
   }
 
   /** How fast it goes: its own pace within the admins' limits, or theirs. */

@@ -356,3 +356,153 @@ describe("campaigns written before the builder", () => {
     for (const r of [old, now]) assert.ok(r.html.includes(`src="${imageUrl(IMG)}"`) && r.html.includes('href="https://example.com/en"'));
   });
 });
+
+describe("phase 3 blocks", () => {
+  const VID = "f0000000-0000-4000-8000-000000000003";
+  const doc = (content) => {
+    const r = parseDocument({ root: { props: {} }, content });
+    assert.equal(r.ok, true, r.error);
+    return r.value;
+  };
+  const mail = (d, person = anna, extra = {}) => renderDocumentEmail({ subject: "S", preview: "", document: d, imageUrl, assetUrl: (p) => `https://mail.example.com${p}`, ...extra }, person, footer);
+
+  test("each keeps to its limits, with defaults, and a block it doesn't know is still refused", () => {
+    const d = doc([
+      { type: "Video", props: { id: "v", url: " https://youtu.be/abc ", src: VID, width: 500 } },
+      { type: "Social", props: { id: "s", links: [{ network: "nope", href: "https://a.example" }, ...Array(20).fill({ network: "x", href: "https://x.com/a" })], size: 99 } },
+      { type: "Menu", props: { id: "m", items: [{ label: "Shop", href: "https://example.com" }, "junk"], separator: "wave" } },
+      { type: "Table", props: { id: "t", cells: [["a", "b", "c", "d", "e", "f", "g"], ["x"]] } },
+      { type: "Code", props: { id: "c", code: "X".repeat(500) } },
+      { type: "Row", props: { id: "r", layout: "1", image: VID, one: [{ type: "Quote", props: { id: "q", text: "Hi", accent: "red" } }, { type: "Card", props: { id: "k", heading: "H" } }] } },
+    ]);
+    const [v, s, m, t, c, r] = d.content;
+    assert.deepEqual([v.props.url, v.props.width, v.props.original], ["https://youtu.be/abc", 100, VID]);
+    assert.equal(s.props.links.length, 12);
+    assert.equal(s.props.links[0].network, "website", "an unknown network becomes a website link");
+    assert.equal(s.props.size, 48);
+    assert.deepEqual(m.props.items, [{ label: "Shop", href: "https://example.com" }]);
+    assert.equal(m.props.separator, "dot");
+    assert.deepEqual(t.props.cells, [["a", "b", "c", "d", "e", "f"], ["x", "", "", "", "", ""]], "six columns at most, every row as wide as the widest");
+    assert.equal(c.props.code.length, 100);
+    assert.equal(r.props.image, VID);
+    assert.equal(r.props.one[0].props.accent, "#e5e5e5");
+    assert.equal(r.props.one[1].props.buttonBackground, "#1a1a1a");
+    assert.equal(parseDocument({ content: [{ type: "Carousel", props: { id: "z" } }] }).ok, false);
+  });
+
+  test("they reach the email: video linked, icons from the app, menu, card, quote, table, code, a row's picture", () => {
+    const d = doc([
+      { type: "Video", props: { id: "v", url: "https://youtu.be/abc", src: VID, alt: "Our film" } },
+      { type: "Social", props: { id: "s", style: "dark", links: [{ network: "instagram", href: "https://instagram.com/alpha" }, { network: "email", href: "hello@alpha.example" }, { network: "x", href: "javascript:alert(1)" }] } },
+      { type: "Menu", props: { id: "m", items: [{ label: "Shop", href: "https://example.com/shop" }, { label: "Blog <b>", href: "" }] } },
+      { type: "Card", props: { id: "k", src: IMG, heading: "Chair for {{first_name}}", text: "Oak\nHandmade", label: "Buy", href: "https://example.com/chair" } },
+      { type: "Quote", props: { id: "q", text: "Lovely", name: "Sam", role: "Buyer" } },
+      { type: "Table", props: { id: "t", cells: [["Item", "Price"], ["Chair", "€90"]], stripes: true } },
+      { type: "Code", props: { id: "c", code: "WELCOME10", caption: "Your code" } },
+      { type: "Row", props: { id: "r", layout: "1", background: "#000000", image: IMG2, one: [] } },
+    ]);
+    const { html, text } = mail(d);
+    assert.match(html, /<a href="https:\/\/youtu.be\/abc"[^>]*><img src="https:\/\/mail.example.com\/campaign-image\/c1\/f0000000-0000-4000-8000-000000000003" alt="Our film"/);
+    assert.match(html, /src="https:\/\/mail.example.com\/email\/social\/instagram-dark.png" alt="Instagram"/);
+    assert.match(html, /href="mailto:hello@alpha.example"/);
+    assert.doesNotMatch(html, /javascript:/, "a link that isn't a web address is left out");
+    assert.match(html, /<a href="https:\/\/example.com\/shop"[^>]*>Shop<\/a>/);
+    assert.match(html, /Blog &lt;b&gt;/);
+    assert.match(html, /Chair for Anna/);
+    assert.match(html, /Oak<br>Handmade/);
+    assert.match(html, /href="https:\/\/example.com\/chair"[^>]*>Buy</);
+    assert.match(html, /font-style:italic[^>]*>Lovely/);
+    assert.match(html, /<th[^>]*>Item<\/th>/);
+    assert.match(html, /<td[^>]*>€90<\/td>/);
+    assert.match(html, /dashed[\s\S]*Your code[\s\S]*WELCOME10/);
+    assert.match(html, /background="https:\/\/mail.example.com\/campaign-image\/c1\/f0000000-0000-4000-8000-000000000002"/);
+    assert.match(html, /bgcolor="#000000"/, "the colour stays for Outlook");
+    for (const line of ["Our film: https://youtu.be/abc", "Instagram: https://instagram.com/alpha", "Email: hello@alpha.example", "Shop: https://example.com/shop", "Chair for Anna\nOak\nHandmade\nBuy: https://example.com/chair", "“Lovely”\n— Sam, Buyer", "Item | Price\nChair | €90", "Your code: WELCOME10"])
+      assert.ok(text.includes(line), `plain text has ${JSON.stringify(line)}`);
+  });
+
+  test("only an Image block's first upload counts the open, whatever comes before it", () => {
+    const d = doc([
+      { type: "Video", props: { id: "v", url: "https://youtu.be/abc", src: VID } },
+      { type: "Card", props: { id: "k", src: IMG2, heading: "H" } },
+      { type: "Image", props: { id: "i", src: IMG } },
+    ]);
+    const { html } = mail(d, anna, { openImage: "https://mail.example.com/o/own" });
+    assert.match(html, /campaign-image\/c1\/f0000000-0000-4000-8000-000000000003/, "the video keeps its picture");
+    assert.match(html, /campaign-image\/c1\/f0000000-0000-4000-8000-000000000002/, "the card keeps its picture");
+    assert.match(html, /src="https:\/\/mail.example.com\/o\/own"/);
+    assert.doesNotMatch(html, /campaign-image\/c1\/f0000000-0000-4000-8000-000000000001/);
+  });
+
+  test("other languages change their words only: menu and table by position, the rest by name", () => {
+    const d = doc([
+      { type: "Menu", props: { id: "m", items: [{ label: "Shop", href: "https://example.com/shop" }, { label: "Blog", href: "https://example.com/blog" }] } },
+      { type: "Table", props: { id: "t", cells: [["Item", "Price"], ["Chair", "€90"]] } },
+      { type: "Card", props: { id: "k", heading: "Chair", text: "Oak", label: "Buy", href: "https://example.com/en" } },
+      { type: "Quote", props: { id: "q", text: "Lovely", name: "Sam", role: "Buyer" } },
+      { type: "Code", props: { id: "c", code: "HELLO", caption: "Your code" } },
+    ]);
+    const w = parseWords({ m: { items: [{ label: "Boutique" }] }, t: { cells: [["Article", "Prix"]] }, k: { heading: "Chaise", href: "https://example.com/fr" }, q: { role: "Client" }, c: { caption: "Votre code", code: "BONJOUR" } });
+    assert.equal(w.ok, true);
+    const { html } = mail(inLanguage(d, w.value));
+    assert.match(html, />Boutique</);
+    assert.match(html, />Blog</, "a link the language doesn't have keeps the default's");
+    assert.match(html, /href="https:\/\/example.com\/shop"/);
+    assert.match(html, />Article</);
+    assert.match(html, />Chair</, "a cell it doesn't have stays");
+    assert.match(html, /Chaise/);
+    assert.match(html, /href="https:\/\/example.com\/fr"/);
+    assert.match(html, /Client/);
+    assert.match(html, /Votre code[\s\S]*BONJOUR/);
+  });
+
+  test("empty, they send nothing; in the builder they show a placeholder", () => {
+    const d = doc(["Video", "Social", "Menu", "Card", "Quote", "Table", "Code"].map((type, i) => ({ type, props: { id: `b${i}` } })));
+    assert.doesNotMatch(renderDocumentEmail({ subject: "S", preview: "", document: d, imageUrl }, anna).html, /<a |<img /);
+    const marks = { placeholders: { Text: "", Image: "", Button: "", Divider: "", Spacer: "", Video: "VIDEO?", Social: "SOCIAL?", Menu: "MENU?", Card: "CARD?", Quote: "QUOTE?", Table: "TABLE?", Code: "CODE?", column: "", email: "" } };
+    const html = mail(d, anna, { marks }).html;
+    for (const p of ["VIDEO?", "SOCIAL?", "MENU?", "CARD?", "QUOTE?", "TABLE?", "CODE?"]) assert.ok(html.includes(p), p);
+  });
+});
+
+describe("a video's picture", async () => {
+  const { videoThumbnail } = await import("../src/lib/campaigns/video.ts");
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0]).buffer;
+  const fake = (routes) => {
+    const asked = [];
+    const f = async (url) => {
+      asked.push(String(url));
+      const r = routes[String(url)];
+      if (!r) return new Response("no", { status: 404 });
+      return typeof r === "string" ? new Response(r, { headers: { "content-type": "application/json" } }) : new Response(r);
+    };
+    f.asked = asked;
+    return { fetcher: f, asked, sniff: (b) => (new Uint8Array(b)[0] === 0xff ? "image/jpeg" : null), limit: 2 * 1024 * 1024 };
+  };
+
+  test("YouTube: its largest picture, else the one every video has; asked only of YouTube's picture host", async () => {
+    const f = fake({ "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg": JPEG });
+    const r = await videoThumbnail("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10", f);
+    assert.equal(r.ok, true);
+    assert.equal(r.type, "image/jpeg");
+    assert.deepEqual(f.asked, ["https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg"]);
+    assert.equal((await videoThumbnail("https://youtu.be/dQw4w9WgXcQ", fake({ "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg": JPEG }))).ok, true);
+  });
+
+  test("Vimeo: the picture its oEmbed names, only from Vimeo's picture host", async () => {
+    const ok = await videoThumbnail("https://vimeo.com/76979871", fake({ "https://vimeo.com/api/oembed.json?width=1280&url=https%3A%2F%2Fvimeo.com%2F76979871": JSON.stringify({ thumbnail_url: "https://i.vimeocdn.com/video/1.jpg" }), "https://i.vimeocdn.com/video/1.jpg": JPEG }));
+    assert.equal(ok.ok, true);
+    const elsewhere = fake({ "https://vimeo.com/api/oembed.json?width=1280&url=https%3A%2F%2Fvimeo.com%2F1": JSON.stringify({ thumbnail_url: "http://169.254.169.254/latest" }) });
+    assert.deepEqual(await videoThumbnail("https://vimeo.com/1", elsewhere), { ok: false, reason: "missing" });
+    assert.equal(elsewhere.asked.length, 1, "a picture elsewhere is never fetched");
+  });
+
+  test("any other link is never fetched; a page that isn't an image is refused", async () => {
+    const f = fake({});
+    assert.deepEqual(await videoThumbnail("https://example.com/video.mp4", f), { ok: false, reason: "link" });
+    assert.deepEqual(await videoThumbnail("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ", f), { ok: false, reason: "link" });
+    assert.equal(f.asked.length, 0);
+    const html = fake({ "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg": new TextEncoder().encode("<html>").buffer });
+    assert.equal((await videoThumbnail("https://youtu.be/dQw4w9WgXcQ", html)).ok, false);
+  });
+});

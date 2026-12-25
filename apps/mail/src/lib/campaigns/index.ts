@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { fieldsOf, kindOf, usable } from "./conditions";
-import { blocksOf, parseDocument } from "./document/index.ts";
+import { type Item, SLOTS, blocksOf, parseDocument } from "./document/index.ts";
 import { copyDesignImages, copyHeaderImage, deleteCampaignImages, deleteHeaderImage, isUploadedImage } from "./image";
 import { composerText } from "../compose/html";
 import { readyTemplate } from "./templates";
@@ -66,10 +66,28 @@ export const isEditable = (s: CampaignStatus) => s === "draft";
 
 /* ---------- Writing ---------- */
 
-/** A new draft, from nothing or from a ready template. Returns its id. */
+/**
+ * A new draft, from nothing or from a template (GentleMail's or one saved). A template's design comes with its own copy
+ * of the template's images; a ready design starts in the brand (the last design's look). Returns its id.
+ */
 export async function createCampaign(input: { name: string; userId: string; language: string; template?: string | null }): Promise<string> {
   const tpl = input.template ? readyTemplate(input.template) : null;
   const saved = input.template && !tpl ? await CampaignQuery.template(input.template) : null;
+  const id = await addCampaign(input, tpl, saved);
+  let design: string | null = null;
+  if (tpl?.document) {
+    const brand = await SettingQuery.campaignBrand();
+    design = JSON.stringify({ ...tpl.document, root: { props: { ...brand, ...tpl.look } } });
+  } else if (saved?.document && input.template) design = await copyDesignImages(input.template, id, saved.document);
+  if (design) await CampaignMutation.saveDesign(id, design, {});
+  return id;
+}
+
+async function addCampaign(
+  input: { name: string; userId: string; language: string },
+  tpl: ReturnType<typeof readyTemplate>,
+  saved: Awaited<ReturnType<typeof CampaignQuery.template>>,
+): Promise<string> {
   const v = tpl
     ? { subject: tpl.subject, preview: tpl.preview, html: tpl.html, text: "", button_label: tpl.buttonLabel, button_url: tpl.buttonUrl, header_image: "" }
     : saved ?? { subject: "", preview: "", html: "", text: "", button_label: "", button_url: "", header_image: "" };
@@ -84,6 +102,86 @@ export async function createCampaign(input: { name: string; userId: string; lang
       header_image: isUploadedImage(v.header_image) ? "" : v.header_image,
     },
   });
+}
+
+/**
+ * Keeps a campaign as a template to start others from: its default language's subject, preview, message and button,
+ * and its design with copies of its images (a template keeps them under its own id, as a campaign does). Null if the
+ * campaign is gone.
+ */
+export async function saveAsTemplate(campaignId: string, name: string, userId: string): Promise<string | null> {
+  const c = await CampaignQuery.get(campaignId);
+  if (!c) return null;
+  const v = (await CampaignQuery.versions(campaignId)).find((x) => x.language === c.default_language);
+  const id = newId();
+  const document = c.document ? await copyDesignImages(campaignId, id, c.document) : null;
+  try {
+    await CampaignMutation.addTemplate({
+      id,
+      name,
+      userId,
+      content: {
+        subject: v?.subject ?? "",
+        preview: v?.preview ?? "",
+        html: v?.html ?? "",
+        text: v?.text ?? "",
+        button_label: v?.button_label ?? "",
+        button_url: v?.button_url ?? "",
+        // An uploaded header image belongs to its campaign; an address written before uploads stays.
+        header_image: isUploadedImage(c.header_image) ? "" : c.header_image,
+        document,
+      },
+    });
+  } catch (e) {
+    await deleteCampaignImages(id);
+    throw e;
+  }
+  return id;
+}
+
+/** Deletes a saved template and its images. Campaigns started from it keep their own copies. */
+export async function deleteTemplate(id: string): Promise<boolean> {
+  const gone = await CampaignMutation.deleteTemplate(id);
+  if (gone) await deleteCampaignImages(id);
+  return gone;
+}
+
+/** Keeps a row or block of a campaign's design to drop into any campaign, with copies of its images. Returns its id. */
+export async function saveBlock(campaignId: string, item: Item, name: string, userId: string): Promise<string> {
+  const id = newId();
+  const json = await copyDesignImages(campaignId, id, JSON.stringify(item));
+  try {
+    await CampaignMutation.addBlock({ id, name, item: json, userId });
+  } catch (e) {
+    await deleteCampaignImages(id);
+    throw e;
+  }
+  return id;
+}
+
+/**
+ * A saved block, ready to drop into a campaign: its images copied into the campaign, and new ids for it and what it
+ * holds, so it can go in twice. Null if it was deleted or no longer reads as a block.
+ */
+export async function placeBlock(blockId: string, campaignId: string): Promise<Item | null> {
+  const saved = await CampaignQuery.block(blockId);
+  if (!saved) return null;
+  const json = await copyDesignImages(blockId, campaignId, saved.item);
+  const parsed = parseDocument({ content: [JSON.parse(json)] });
+  if (!parsed.ok) return null;
+  const fresh = (it: Item): Item => {
+    const props = { ...it.props, id: crypto.randomUUID() } as Record<string, unknown>;
+    if (it.type === "Row") for (const slot of SLOTS) props[slot] = (it.props[slot] as Item[]).map(fresh);
+    return { ...it, props } as Item;
+  };
+  return fresh(parsed.value.content[0]);
+}
+
+/** Deletes a saved block and its images. Campaigns it was dropped into keep their own copies. */
+export async function deleteBlock(id: string): Promise<boolean> {
+  const gone = await CampaignMutation.deleteBlock(id);
+  if (gone) await deleteCampaignImages(id);
+  return gone;
 }
 
 /** The plain text of a template's HTML before the composer has written it (paragraphs to lines, tags off). */

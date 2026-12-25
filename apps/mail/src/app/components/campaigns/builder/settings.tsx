@@ -1,13 +1,17 @@
 "use client";
 
-import { AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
+import { AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowDown, ArrowUp, BookmarkPlus, Copy, LoaderCircle, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { Button } from "@/app/components/ui/button";
+import { Input } from "@/app/components/ui/input";
+import { PopoverSheet } from "@/app/components/ui/popover-sheet";
 import { IconButton } from "@/app/components/ui/icon-button";
-import type { Layout } from "@/lib/campaigns/document";
+import { type Align, type Layout, NETWORKS, type Network } from "@/lib/campaigns/document";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
 import { t } from "@lingui/core/macro";
-import { AlignField, AroundField, ChoiceField, ColourField, ImageField, LayoutField, LinkField, NumberField, TextField, ToggleField } from "./fields";
-import type { ButtonSettings, DividerSettings, HeadingSettings, ImageSettings, RowSettings, SpacerSettings, TextSettings } from "./model";
+import { AlignField, AroundField, ChoiceField, ColourField, ImageField, LayoutField, LinkField, ListField, NumberField, TableField, TextAreaField, TextField, ToggleField } from "./fields";
+import type { ButtonSettings, CardSettings, CodeSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
 import { BLOCK_ICONS, type BlockKind, SettingsGroup, SettingsHeader, blockName } from "./panels";
 
 /*
@@ -15,7 +19,16 @@ import { BLOCK_ICONS, type BlockKind, SettingsGroup, SettingsHeader, blockName }
  * Each block's settings draw what they're given and say what changed; the builder applies it.
  */
 
-export type BlockActions = { canUp: boolean; canDown: boolean; onUp: () => void; onDown: () => void; onDuplicate: () => void; onRemove: () => void };
+export type BlockActions = {
+  canUp: boolean;
+  canDown: boolean;
+  onUp: () => void;
+  onDown: () => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
+  /** Keeps it to drop into any campaign, under a name. True once saved. */
+  onSave?: (name: string) => Promise<boolean>;
+};
 
 type Common = {
   /** The colours already in the email, offered first in every colour picker. */
@@ -56,6 +69,7 @@ export function ActionButtons({ a, compact }: { a: BlockActions; compact?: boole
       <IconButton size="sm" label={t({ id: "builder.duplicate", message: "Duplicate" })} onClick={a.onDuplicate}>
         <Copy />
       </IconButton>
+      {!compact && a.onSave && <SaveBlockButton onSave={a.onSave} />}
       {compact ? <span className="mx-0.5 h-4 w-px bg-border" /> : <span className="flex-1" />}
       <IconButton size="sm" label={t({ id: "builder.delete", message: "Delete" })} onClick={a.onRemove} className="hover:bg-destructive/10 hover:text-destructive focus-visible:text-destructive active:bg-destructive/20">
         <Trash2 />
@@ -246,7 +260,7 @@ export function SpacerFields({ s, on }: { s: SpacerSettings; on: (p: Partial<Spa
   );
 }
 
-export function RowFields({ s, on, swatches }: Common & { s: RowSettings; on: (p: Partial<RowSettings>) => void }) {
+export function RowFields({ s, on, swatches, image }: Common & { s: RowSettings; on: (p: Partial<RowSettings>) => void; image?: Picture }) {
   return (
     <>
       <SettingsGroup title={t({ id: "builder.layout", message: "Columns" })}>
@@ -270,6 +284,15 @@ export function RowFields({ s, on, swatches }: Common & { s: RowSettings; on: (p
       </SettingsGroup>
       <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
         <ColourField label={t({ id: "builder.background", message: "Background" })} value={s.background} onChange={(background) => on({ background })} swatches={swatches} allowNone />
+        {image && (
+          <>
+            <span className="text-xs font-medium text-muted-foreground">{t({ id: "builder.background_image", message: "Background picture" })}</span>
+            {picture(image)}
+            <When on={!!s.image}>
+              <p className="text-xs text-muted-foreground">{t({ id: "builder.background_image_note", message: "Some Outlook apps show the colour instead: choose one that the text reads well on too." })}</p>
+            </When>
+          </>
+        )}
         <ToggleField label={t({ id: "builder.bleed", message: "Full bleed" })} checked={s.bleed} onChange={(bleed) => on({ bleed })} note={t({ id: "builder.bleed_note", message: "The background runs across the whole window; the content stays centred." })} />
         <NumberField label={t({ id: "builder.padding", message: "Padding" })} value={s.padding} onChange={(padding) => on({ padding })} min={0} max={64} />
         <NumberField label={t({ id: "builder.corners", message: "Corners" })} value={s.radius} onChange={(radius) => on({ radius })} min={0} max={24} />
@@ -310,5 +333,279 @@ export function BlockHeader({ kind, actions, onClose }: { kind: BlockKind; actio
       <SettingsHeader icon={BLOCK_ICONS[kind]} title={blockName(kind)} onClose={onClose} />
       <ActionButtons a={actions} />
     </div>
+  );
+}
+
+/** An optional picture of a block (a card's, a quote's photo, a row's background): shown, replaced, taken away. */
+export type Picture = { preview: string; busy: boolean; onReplace: (f: File) => void; onRemove: () => void };
+
+const picture = (p: Picture) => <ImageField src={p.preview} fit="contain" shape="original" focus={{ x: 50, y: 50 }} onFocus={() => {}} onReplace={p.onReplace} onRemove={p.onRemove} busy={p.busy} />;
+
+const sizeAndPlace = (s: { width: number; align: Align; radius: number }, on: (p: object) => void) => (
+  <SettingsGroup title={t({ id: "builder.size", message: "Size" })}>
+    <NumberField label={t({ id: "builder.width", message: "Width" })} value={s.width} onChange={(width) => on({ width })} min={10} max={100} unit="%" />
+    <AlignField value={s.align} onChange={(align) => on({ align })} />
+    <NumberField label={t({ id: "builder.corners", message: "Corners" })} value={s.radius} onChange={(radius) => on({ radius })} min={0} max={48} />
+  </SettingsGroup>
+);
+
+export function VideoFields({ s, on, thumbnail, fetching }: { s: VideoSettings; on: (p: Partial<VideoSettings>) => void; thumbnail: Picture; fetching: boolean }) {
+  return (
+    <>
+      <SettingsGroup title={t({ id: "builder.block.video", message: "Video" })}>
+        <LinkField label={t({ id: "builder.video_link", message: "Link to the video" })} value={s.url} onChange={(url) => on({ url })} />
+        <p className="text-xs text-muted-foreground">
+          {t({ id: "builder.video_note", message: "Email apps don't play videos: the email shows its picture with a play mark, which opens the video. A YouTube or Vimeo link brings its picture." })}
+        </p>
+        {picture({ ...thumbnail, busy: thumbnail.busy || fetching })}
+        <TextField
+          label={t({ id: "builder.alt", message: "Alt text" })}
+          value={s.alt}
+          onChange={(alt) => on({ alt })}
+          placeholder={t({ id: "builder.video_alt_placeholder", message: "What the video is about" })}
+          warn={s.src && !s.alt.trim() ? t({ id: "builder.alt_empty", message: "Describe it for people who can't see images, and for inboxes that hide them." }) : undefined}
+        />
+      </SettingsGroup>
+      {sizeAndPlace(s, on)}
+      {around(s, on)}
+    </>
+  );
+}
+
+const NETWORK_LABELS: Record<Network, () => string> = {
+  facebook: () => "Facebook",
+  instagram: () => "Instagram",
+  x: () => "X",
+  linkedin: () => "LinkedIn",
+  youtube: () => "YouTube",
+  tiktok: () => "TikTok",
+  threads: () => "Threads",
+  bluesky: () => "Bluesky",
+  mastodon: () => "Mastodon",
+  pinterest: () => "Pinterest",
+  github: () => "GitHub",
+  website: () => t({ id: "builder.network_website", message: "Website" }),
+  email: () => t({ id: "builder.network_email", message: "Email" }),
+};
+
+export function SocialFields({ s, on }: { s: SocialSettings; on: (p: Partial<SocialSettings>) => void }) {
+  return (
+    <>
+      <SettingsGroup title={t({ id: "builder.links", message: "Links" })}>
+        <ListField
+          label={t({ id: "builder.social_links", message: "Icons, in order" })}
+          items={s.links}
+          onChange={(links) => on({ links })}
+          make={() => ({ network: NETWORKS.find((n) => !s.links.some((l) => l.network === n)) ?? "website", href: "" })}
+          addLabel={t({ id: "builder.add_icon", message: "Icon" })}
+          row={(l, set) => (
+            <>
+              <Select value={l.network} onValueChange={(network) => set({ network: network as Network })}>
+                <SelectTrigger className="h-9 w-full" aria-label={t({ id: "builder.network", message: "Network" })}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {NETWORKS.map((n) => (
+                    <SelectItem key={n} value={n}>
+                      {NETWORK_LABELS[n]()}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {l.network === "email" ? (
+                <TextField label={t({ id: "builder.email_address", message: "Email address" })} value={l.href} onChange={(href) => set({ href })} placeholder={t({ id: "builder.email_placeholder", message: "hello@example.com" })} />
+              ) : (
+                <LinkField label={t({ id: "builder.link", message: "Link" })} value={l.href} onChange={(href) => set({ href })} required />
+              )}
+            </>
+          )}
+        />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
+        <ChoiceField
+          label={t({ id: "builder.icon_style", message: "Icons" })}
+          value={s.style}
+          onChange={(style) => on({ style })}
+          options={[
+            { value: "colour", label: t({ id: "builder.icons_colour", message: "Colour" }) },
+            { value: "dark", label: t({ id: "builder.icons_dark", message: "Dark" }) },
+            { value: "light", label: t({ id: "builder.icons_light", message: "Light" }) },
+          ]}
+        />
+        <NumberField label={t({ id: "builder.icon_size", message: "Size" })} value={s.size} onChange={(size) => on({ size })} min={20} max={48} step={2} />
+        <NumberField label={t({ id: "builder.gap", message: "Space between" })} value={s.gap} onChange={(gap) => on({ gap })} min={0} max={32} />
+        <AlignField value={s.align} onChange={(align) => on({ align })} />
+      </SettingsGroup>
+      {around(s, on)}
+    </>
+  );
+}
+
+export function MenuFields({ s, on, swatches, local }: Common & { s: MenuSettings; on: (p: Partial<MenuSettings>) => void; local: boolean }) {
+  return (
+    <>
+      <SettingsGroup title={t({ id: "builder.links", message: "Links" })}>
+        <ListField
+          label={t({ id: "builder.menu_links", message: "Links, in order" })}
+          items={s.items}
+          onChange={(items) => on({ items })}
+          make={() => ({ label: "", href: "" })}
+          addLabel={t({ id: "builder.add_link", message: "Link" })}
+          fixed={local}
+          row={(it, set) => (
+            <>
+              <TextField label={t({ id: "builder.label", message: "Label" })} value={it.label} onChange={(label) => set({ label })} />
+              <LinkField label={t({ id: "builder.link", message: "Link" })} value={it.href} onChange={(href) => set({ href })} />
+            </>
+          )}
+        />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
+        <ColourField label={t({ id: "builder.colour", message: "Colour" })} value={s.color} onChange={(color) => on({ color })} swatches={swatches} allowNone noneLabel={t({ id: "builder.colour_links", message: "The links'" })} />
+        <ChoiceField
+          label={t({ id: "builder.separator", message: "Between" })}
+          value={s.separator}
+          onChange={(separator) => on({ separator })}
+          options={[
+            { value: "dot", label: "·" },
+            { value: "bar", label: "|" },
+            { value: "none", label: t({ id: "builder.separator_none", message: "Space" }) },
+          ]}
+        />
+        <ToggleField label={t({ id: "builder.bold", message: "Bold" })} checked={s.bold} onChange={(bold) => on({ bold })} />
+        <NumberField label={t({ id: "builder.font_size", message: "Text size" })} value={s.size} onChange={(size) => on({ size })} min={11} max={22} />
+        <AlignField value={s.align} onChange={(align) => on({ align })} />
+      </SettingsGroup>
+      {around(s, on)}
+    </>
+  );
+}
+
+export function CardFields({ s, on, swatches, image }: Common & { s: CardSettings; on: (p: Partial<CardSettings>) => void; image: Picture }) {
+  return (
+    <>
+      <SettingsGroup title={t({ id: "builder.image", message: "Image" })}>
+        {picture(image)}
+        <TextField label={t({ id: "builder.alt", message: "Alt text" })} value={s.alt} onChange={(alt) => on({ alt })} placeholder={t({ id: "builder.alt_placeholder", message: "What the image shows" })} />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.words", message: "Words and link" })}>
+        <TextField label={t({ id: "builder.card_heading", message: "Heading" })} value={s.heading} onChange={(heading) => on({ heading })} />
+        <TextAreaField label={t({ id: "builder.card_text", message: "Text" })} value={s.text} onChange={(text) => on({ text })} />
+        <TextField label={t({ id: "builder.button_label", message: "Button" })} value={s.label} onChange={(label) => on({ label })} placeholder={t({ id: "builder.card_button_placeholder", message: "Shop now" })} />
+        <LinkField label={t({ id: "builder.link", message: "Link" })} value={s.href} onChange={(href) => on({ href })} />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
+        <ColourField label={t({ id: "builder.background", message: "Background" })} value={s.background} onChange={(background) => on({ background })} swatches={swatches} allowNone />
+        {textColour(swatches, s.color, (color) => on({ color }))}
+        <ColourField label={t({ id: "builder.button_background", message: "Button" })} value={s.buttonBackground} onChange={(buttonBackground) => on({ buttonBackground })} swatches={swatches} />
+        <ColourField label={t({ id: "builder.button_text", message: "Button text" })} value={s.buttonColor} onChange={(buttonColor) => on({ buttonColor })} swatches={swatches} />
+        <NumberField label={t({ id: "builder.padding", message: "Padding" })} value={s.padding} onChange={(padding) => on({ padding })} min={0} max={48} />
+        <NumberField label={t({ id: "builder.corners", message: "Corners" })} value={s.radius} onChange={(radius) => on({ radius })} min={0} max={32} />
+        <AlignField value={s.align} onChange={(align) => on({ align })} />
+      </SettingsGroup>
+      {around(s, on)}
+    </>
+  );
+}
+
+export function QuoteFields({ s, on, swatches, photo }: Common & { s: QuoteSettings; on: (p: Partial<QuoteSettings>) => void; photo: Picture }) {
+  return (
+    <>
+      <SettingsGroup title={t({ id: "builder.words", message: "Words and link" })}>
+        <TextAreaField label={t({ id: "builder.quote_text", message: "What they said" })} value={s.text} onChange={(text) => on({ text })} rows={4} />
+        <TextField label={t({ id: "builder.quote_name", message: "Name" })} value={s.name} onChange={(name) => on({ name })} />
+        <TextField label={t({ id: "builder.quote_role", message: "Role or company" })} value={s.role} onChange={(role) => on({ role })} />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.photo", message: "Photo" })}>{picture(photo)}</SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
+        {textColour(swatches, s.color, (color) => on({ color }))}
+        <When on={s.align === "left"}>
+          <ColourField label={t({ id: "builder.accent", message: "Bar" })} value={s.accent} onChange={(accent) => on({ accent })} swatches={swatches} />
+        </When>
+        <NumberField label={t({ id: "builder.font_size", message: "Text size" })} value={s.size} onChange={(size) => on({ size })} min={14} max={28} />
+        <AlignField value={s.align} onChange={(align) => on({ align })} />
+      </SettingsGroup>
+      {around(s, on)}
+    </>
+  );
+}
+
+export function TableFields({ s, on, swatches, local }: Common & { s: TableSettings; on: (p: Partial<TableSettings>) => void; local: boolean }) {
+  return (
+    <>
+      <SettingsGroup title={t({ id: "builder.cells", message: "Cells" })}>
+        <TableField cells={s.cells} onChange={(cells) => on({ cells })} header={s.header} fixed={local} />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
+        <ToggleField label={t({ id: "builder.table_header", message: "First row is a header" })} checked={s.header} onChange={(header) => on({ header })} />
+        <ToggleField label={t({ id: "builder.table_stripes", message: "Stripes" })} checked={s.stripes} onChange={(stripes) => on({ stripes })} />
+        <ColourField label={t({ id: "builder.lines", message: "Lines" })} value={s.border} onChange={(border) => on({ border })} swatches={swatches} />
+        <NumberField label={t({ id: "builder.font_size", message: "Text size" })} value={s.size} onChange={(size) => on({ size })} min={12} max={18} />
+        <AlignField value={s.align} onChange={(align) => on({ align })} />
+      </SettingsGroup>
+      {around(s, on)}
+    </>
+  );
+}
+
+export function CodeFields({ s, on, swatches }: Common & { s: CodeSettings; on: (p: Partial<CodeSettings>) => void }) {
+  return (
+    <>
+      <SettingsGroup title={t({ id: "builder.words", message: "Words and link" })}>
+        <TextField label={t({ id: "builder.code", message: "Code" })} value={s.code} onChange={(code) => on({ code })} placeholder={t({ id: "builder.code_placeholder", message: "WELCOME10" })} />
+        <TextField label={t({ id: "builder.caption", message: "Line above it" })} value={s.caption} onChange={(caption) => on({ caption })} placeholder={t({ id: "builder.caption_placeholder", message: "Your code for 10% off" })} />
+      </SettingsGroup>
+      <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
+        {textColour(swatches, s.color, (color) => on({ color }))}
+        <ColourField label={t({ id: "builder.background", message: "Background" })} value={s.background} onChange={(background) => on({ background })} swatches={swatches} />
+        <ColourField label={t({ id: "builder.border_colour", message: "Border" })} value={s.border} onChange={(border) => on({ border })} swatches={swatches} />
+        <NumberField label={t({ id: "builder.font_size", message: "Text size" })} value={s.size} onChange={(size) => on({ size })} min={16} max={40} step={2} />
+      </SettingsGroup>
+      {around(s, on)}
+    </>
+  );
+}
+
+/** Saving a block for later: a name, next to the button, in a popover (a sheet on a phone). */
+function SaveBlockButton({ onSave }: { onSave: (name: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    const ok = await onSave(name.trim());
+    setBusy(false);
+    if (ok) {
+      setOpen(false);
+      setName("");
+    }
+  };
+  return (
+    <PopoverSheet
+      open={open}
+      onOpenChange={setOpen}
+      label={t({ id: "builder.save_block", message: "Save this block" })}
+      anchor={
+        <IconButton size="sm" label={t({ id: "builder.save_block", message: "Save this block" })} onClick={() => setOpen(true)}>
+          <BookmarkPlus />
+        </IconButton>
+      }
+    >
+      <form
+        className="grid gap-3 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <p className="text-sm font-medium">{t({ id: "builder.save_block", message: "Save this block" })}</p>
+        <p className="text-xs text-muted-foreground">{t({ id: "builder.save_block_hint", message: "It joins Saved in the blocks, to drop into any campaign, with its images." })}</p>
+        <Input variant="inset" value={name} onChange={(e) => setName(e.target.value)} placeholder={t({ id: "builder.save_block_name", message: "Footer band, signature…" })} aria-label={t({ id: "builder.block_name", message: "Name" })} autoFocus maxLength={120} />
+        <Button type="submit" variant="raised" size="sm" disabled={!name.trim() || busy} className="justify-self-end">
+          {busy ? <LoaderCircle className="animate-spin" /> : <BookmarkPlus />} {t({ id: "builder.save_block_button", message: "Save" })}
+        </Button>
+      </form>
+    </PopoverSheet>
   );
 }

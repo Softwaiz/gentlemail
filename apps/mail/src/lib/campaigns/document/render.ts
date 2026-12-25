@@ -1,6 +1,6 @@
 import { composerText } from "../../compose/html.ts";
 import { type Footer, type Person, type Rendered, escapeHtml, fill } from "../render.ts";
-import { type Block, type EmailDocument, type Item, type RowBlock, SLOTS, layoutSplit } from "./index.ts";
+import { type Block, type EmailDocument, type Item, type Network, type RowBlock, SLOTS, layoutSplit } from "./index.ts";
 import { onlyHeading, styleText } from "./text.ts";
 
 /*
@@ -29,6 +29,8 @@ export type DocumentEmail = {
   document: EmailDocument;
   /** Where an uploaded image (by its id) is loaded from: the app's public address for it. */
   imageUrl: (id: string) => string;
+  /** Where a file the app ships is loaded from (`/email/social/x-colour.png`): the app's public address. Relative when left out. */
+  assetUrl?: (path: string) => string;
   /** For a campaign that records opens: the person's own address for the first uploaded image, which then counts the open. */
   openImage?: string;
   /** Otherwise (no uploaded image), an invisible 1×1 image loaded from here. */
@@ -45,10 +47,13 @@ const web = (url: string) => (/^https?:\/\/[^\s"<>]+$/i.test(url.trim()) ? url.t
 
 type Ctx = { person: Person; e: DocumentEmail; font: string; text: string; link: string; firstUpload: { used: boolean } };
 
-/** Where an image's src points, for this person: '' for nothing we'd send. */
-function imageSrc(src: string, c: Ctx): string {
+/**
+ * Where an image's src points, for this person: '' for nothing we'd send. `opens`: an Image block, the only kind whose
+ * first uploaded file can count the open (the engine serves that file at the person's own address).
+ */
+function imageSrc(src: string, c: Ctx, opens = false): string {
   if (UUID.test(src)) {
-    if (c.e.openImage && !c.firstUpload.used) {
+    if (opens && c.e.openImage && !c.firstUpload.used) {
       c.firstUpload.used = true;
       return web(c.e.openImage);
     }
@@ -78,7 +83,7 @@ function drawBlock(b: Block, width: number, c: Ctx): string {
       return cell(html, `${vpad(8, p)};font-family:${c.font};font-size:${size}px;line-height:1.6;color:${color};text-align:${p.align}`);
     }
     case "Image": {
-      const src = imageSrc(b.props.src, c);
+      const src = imageSrc(b.props.src, c, true);
       if (!src) return "";
       const w = Math.max(1, Math.floor((width * b.props.width) / 100));
       const alt = escapeHtml(fill(b.props.alt, c.person, false));
@@ -97,24 +102,8 @@ function drawBlock(b: Block, width: number, c: Ctx): string {
       );
     }
     case "Button": {
-      const label = fill(b.props.label, c.person, false).trim();
-      const href = web(fill(b.props.href, c.person, "url"));
-      if (!label || !href) return "";
-      const p = b.props;
-      const size = BUTTON_SIZES[p.size];
-      const outline = p.style === "outline";
-      const fixed = p.width === "fixed" ? Math.min(p.fixed, width) : 0;
-      const wide = p.width === "full" || fixed > 0;
-      const tableWidth = p.width === "full" ? ' width="100%"' : fixed ? ` width="${fixed}"` : "";
-      const tableStyle = p.width === "full" ? ";width:100%" : fixed ? `;width:${fixed}px` : "";
-      // A coloured cell with the link inside: Outlook draws the colour even where it ignores the link's own. Outline: no
-      // colour, a border in it instead.
-      const button =
-        `<table role="presentation" cellpadding="0" cellspacing="0" border="0"${tableWidth} style="border-collapse:separate${tableStyle}"><tr>` +
-        `<td align="center"${outline ? "" : ` bgcolor="${p.background}"`} style="${outline ? `border:${p.borderWidth}px solid ${p.background};` : `background:${p.background};`}border-radius:${p.radius}px">` +
-        `<a href="${escapeHtml(href)}" style="display:${wide ? "block" : "inline-block"};padding:${size.pad};font-family:${c.font};font-size:${size.font}px;line-height:1.25;font-weight:600;color:${p.color};text-decoration:none;border-radius:${p.radius}px">${escapeHtml(label)}</a>` +
-        `</td></tr></table>`;
-      return cell(button, vpad(12, p), p.align);
+      const button = buttonHtml(b.props, width, c);
+      return button && cell(button, vpad(12, b.props), b.props.align);
     }
     case "Divider":
       return cell(
@@ -123,8 +112,175 @@ function drawBlock(b: Block, width: number, c: Ctx): string {
       );
     case "Spacer":
       return cell("&nbsp;", `height:${b.props.height}px;font-size:0;line-height:0`);
+    case "Video": {
+      const p = b.props;
+      const src = imageSrc(p.src, c);
+      if (!src) return "";
+      const w = Math.max(1, Math.floor((width * p.width) / 100));
+      const img = `<img src="${escapeHtml(src)}" alt="${escapeHtml(fill(p.alt, c.person, false))}" width="${w}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0;outline:none;text-decoration:none${p.radius ? `;border-radius:${p.radius}px` : ""}">`;
+      const href = web(fill(p.url, c.person, "url"));
+      const inner = href ? `<a href="${escapeHtml(href)}" style="display:block">${img}</a>` : img;
+      return cell(`<table role="presentation" width="${w}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${w}px"><tr><td>${inner}</td></tr></table>`, vpad(8, p), p.align);
+    }
+    case "Social": {
+      const p = b.props;
+      const asset = c.e.assetUrl ?? ((path: string) => path);
+      const icons = p.links
+        .map((l) => ({ ...l, href: l.network === "email" ? mailto(l.href) : web(fill(l.href, c.person, "url")) }))
+        .filter((l) => l.href)
+        .map(
+          (l, i, all) =>
+            `<td style="padding:0 ${i < all.length - 1 ? p.gap : 0}px 0 0"><a href="${escapeHtml(l.href)}" style="display:block"><img src="${escapeHtml(asset(`/email/social/${l.network}-${p.style}.png`))}" alt="${NETWORK_NAMES[l.network]}" width="${p.size}" height="${p.size}" style="display:block;width:${p.size}px;height:${p.size}px;border:0"></a></td>`,
+        );
+      if (!icons.length) return "";
+      return cell(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${icons.join("")}</tr></table>`, vpad(12, p), p.align);
+    }
+    case "Menu": {
+      const p = b.props;
+      const color = p.color || c.link;
+      const sep = { dot: "·", bar: "|", none: "" }[p.separator];
+      const links = p.items
+        .map((it) => ({ label: fill(it.label, c.person, false).trim(), href: web(fill(it.href, c.person, "url")) }))
+        .filter((it) => it.label)
+        .map((it) => {
+          const style = `color:${color};text-decoration:none${p.bold ? ";font-weight:600" : ""}`;
+          return it.href ? `<a href="${escapeHtml(it.href)}" style="${style}">${escapeHtml(it.label)}</a>` : `<span style="${style}">${escapeHtml(it.label)}</span>`;
+        });
+      if (!links.length) return "";
+      const between = sep ? `<span style="color:${color};opacity:.5;padding:0 8px">${sep}</span>` : `<span style="padding:0 10px"></span>`;
+      return cell(links.join(between), `${vpad(8, p)};font-family:${c.font};font-size:${p.size}px;line-height:1.6;text-align:${p.align}`);
+    }
+    case "Card": {
+      const p = b.props;
+      const color = p.color || c.text;
+      const inner = width - 2 * p.padding;
+      const parts: string[] = [];
+      const src = imageSrc(p.src, c);
+      if (src)
+        parts.push(
+          `<img src="${escapeHtml(src)}" alt="${escapeHtml(fill(p.alt, c.person, false))}" width="${inner}" style="display:block;width:100%;max-width:${inner}px;height:auto;border:0;outline:none${p.radius && !p.padding ? `;border-radius:${p.radius}px ${p.radius}px 0 0` : p.radius ? `;border-radius:${Math.max(0, p.radius - 4)}px` : ""}">`,
+        );
+      const heading = fill(p.heading, c.person, false).trim();
+      if (heading) parts.push(`<p style="margin:${src ? 16 : 0}px 0 0;font-size:20px;line-height:1.3;font-weight:700;color:${color}">${escapeHtml(heading)}</p>`);
+      const text = fill(p.text, c.person, false).trim();
+      if (text) parts.push(`<p style="margin:${src || heading ? 8 : 0}px 0 0;font-size:15px;line-height:1.6;color:${color}">${escapeHtml(text).replace(/\r?\n/g, "<br>")}</p>`);
+      const button = buttonHtml({ label: p.label, href: p.href, background: p.buttonBackground, color: p.buttonColor, radius: 6, size: "sm", style: "filled", width: "fit", fixed: 0, borderWidth: 0 }, inner, c);
+      if (button) parts.push(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${p.align === "center" ? "center" : p.align}" style="margin-top:16px"><tr><td>${button}</td></tr></table>`);
+      if (!parts.length) return "";
+      const bg = p.background ? ` bgcolor="${p.background}"` : "";
+      return cell(
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${bg} style="border-collapse:separate${p.background ? `;background:${p.background}` : ""}${p.radius ? `;border-radius:${p.radius}px;overflow:hidden` : ""}"><tr><td align="${p.align}" style="padding:${p.padding}px;font-family:${c.font};text-align:${p.align}">${parts.join("")}</td></tr></table>`,
+        vpad(8, p),
+      );
+    }
+    case "Quote": {
+      const p = b.props;
+      const text = fill(p.text, c.person, false).trim();
+      if (!text) return "";
+      const color = p.color || c.text;
+      const name = fill(p.name, c.person, false).trim();
+      const role = fill(p.role, c.person, false).trim();
+      const photo = imageSrc(p.src, c);
+      const who =
+        name || role
+          ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"${p.align === "center" ? ' align="center"' : ""} style="margin-top:12px;border-collapse:collapse"><tr>` +
+            (photo ? `<td style="padding-right:12px" valign="middle"><img src="${escapeHtml(photo)}" alt="" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:22px;border:0"></td>` : "") +
+            `<td valign="middle" style="font-family:${c.font};font-size:14px;line-height:1.4;color:${color};text-align:left">${name ? `<strong>${escapeHtml(name)}</strong>` : ""}${name && role ? "<br>" : ""}${role ? `<span style="opacity:.7">${escapeHtml(role)}</span>` : ""}</td></tr></table>`
+          : "";
+      const bar = p.align === "left" ? `border-left:4px solid ${p.accent};padding:4px 0 4px 20px;` : "";
+      return cell(
+        `<div style="${bar}text-align:${p.align}"><p style="margin:0;font-family:${c.font};font-size:${p.size}px;line-height:1.5;font-style:italic;color:${color}">${escapeHtml(text).replace(/\r?\n/g, "<br>")}</p>${who}</div>`,
+        vpad(12, p),
+      );
+    }
+    case "Table": {
+      const p = b.props;
+      const rows = p.cells.filter((r) => r.some((x) => x.trim()));
+      if (!rows.length) return "";
+      const trs = rows.map((r, i) => {
+        const head = p.header && i === 0;
+        const tag = head ? "th" : "td";
+        const stripe = p.stripes && !head && (p.header ? i : i + 1) % 2 === 0 ? ` bgcolor="#f6f6f4"` : "";
+        return `<tr${stripe}>${r
+          .map((x) => `<${tag} align="${p.align}" style="padding:8px 10px;border-bottom:1px solid ${p.border};text-align:${p.align};${head ? "font-weight:700;" : ""}${stripe ? "background:#f6f6f4;" : ""}">${escapeHtml(fill(x, c.person, false))}</${tag}>`)
+          .join("")}</tr>`;
+      });
+      return cell(
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:${c.font};font-size:${p.size}px;line-height:1.5;color:${c.text}">${trs.join("")}</table>`,
+        vpad(8, p),
+      );
+    }
+    case "Code": {
+      const p = b.props;
+      const code = fill(p.code, c.person, false).trim();
+      if (!code) return "";
+      const color = p.color || c.text;
+      const caption = fill(p.caption, c.person, false).trim();
+      return cell(
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${p.background}" style="border-collapse:separate;background:${p.background};border:2px dashed ${p.border};border-radius:10px"><tr><td align="center" style="padding:18px 16px;text-align:center;font-family:${c.font};color:${color}">` +
+          (caption ? `<p style="margin:0 0 6px;font-size:13px;line-height:1.4;opacity:.75">${escapeHtml(caption)}</p>` : "") +
+          `<p style="margin:0;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:${p.size}px;line-height:1.2;font-weight:700;letter-spacing:2px">${escapeHtml(code)}</p></td></tr></table>`,
+        vpad(12, p),
+      );
+    }
   }
 }
+
+type ButtonLook = {
+  label: string;
+  href: string;
+  background: string;
+  color: string;
+  radius: number;
+  size: "sm" | "md" | "lg";
+  style: "filled" | "outline";
+  width: "fit" | "full" | "fixed";
+  fixed: number;
+  borderWidth: number;
+};
+
+/** A button's own table, placed by whoever holds it: '' without a label or a link. */
+function buttonHtml(p: ButtonLook, width: number, c: Ctx): string {
+  const label = fill(p.label, c.person, false).trim();
+  const href = web(fill(p.href, c.person, "url"));
+  if (!label || !href) return "";
+  const size = BUTTON_SIZES[p.size];
+  const outline = p.style === "outline";
+  const fixed = p.width === "fixed" ? Math.min(p.fixed, width) : 0;
+  const wide = p.width === "full" || fixed > 0;
+  const tableWidth = p.width === "full" ? ' width="100%"' : fixed ? ` width="${fixed}"` : "";
+  const tableStyle = p.width === "full" ? ";width:100%" : fixed ? `;width:${fixed}px` : "";
+  // A coloured cell with the link inside: Outlook draws the colour even where it ignores the link's own. Outline: no
+  // colour, a border in it instead.
+  return (
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0"${tableWidth} style="border-collapse:separate${tableStyle}"><tr>` +
+    `<td align="center"${outline ? "" : ` bgcolor="${p.background}"`} style="${outline ? `border:${p.borderWidth}px solid ${p.background};` : `background:${p.background};`}border-radius:${p.radius}px">` +
+    `<a href="${escapeHtml(href)}" style="display:${wide ? "block" : "inline-block"};padding:${size.pad};font-family:${c.font};font-size:${size.font}px;line-height:1.25;font-weight:600;color:${p.color};text-decoration:none;border-radius:${p.radius}px">${escapeHtml(label)}</a>` +
+    `</td></tr></table>`
+  );
+}
+
+const mailto = (v: string) => {
+  const a = v.trim().replace(/^mailto:/i, "");
+  return /^[^\s@"<>]+@[^\s@"<>]+\.[^\s@"<>]+$/.test(a) ? `mailto:${a}` : "";
+};
+
+/** The icons' alt text: what a screen reader says (mail that goes out stays English). */
+const NETWORK_NAMES: Record<Network, string> = {
+  facebook: "Facebook",
+  instagram: "Instagram",
+  x: "X",
+  linkedin: "LinkedIn",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  threads: "Threads",
+  bluesky: "Bluesky",
+  mastodon: "Mastodon",
+  pinterest: "Pinterest",
+  github: "GitHub",
+  website: "Website",
+  email: "Email",
+};
 
 /** Puts `data-block` on the outer table of a row's or block's HTML, for the builder's canvas. */
 const marked = (html: string, id: string) => html.replace(/^<table/, `<table data-block="${escapeHtml(id)}"`);
@@ -175,14 +331,21 @@ function rowHtml(it: RowBlock, width: number, c: Ctx, bleed = false): string {
   });
   if (reverse) cells.reverse();
   const bgColour = bleed ? "" : p.background;
-  const bg = bgColour ? `;background:${bgColour}` : "";
+  const picture = bleed ? "" : rowImage(p.image, c);
+  const bg = (bgColour ? `;background:${bgColour}` : "") + (picture ? `;background-image:url('${picture}');background-size:cover;background-position:center` : "");
   const corners = p.radius && !bleed ? `;border-collapse:separate;border-radius:${p.radius}px;overflow:hidden` : ";border-collapse:collapse";
   const hide = bleed ? "" : hideClass(p.hide);
-  const table = `<table${c.e.marks && !bleed ? ` data-block="${escapeHtml(p.id)}"` : ""}${hide ? ` class="${hide}"` : ""} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${corners.slice(1)}${bg}${hide === "gm-hide-computer" && !c.e.marks ? ";display:none;mso-hide:all" : ""}"${bgColour ? ` bgcolor="${bgColour}"` : ""}><tr><td style="padding:${p.padding}px"><table role="presentation"${reverse ? ' dir="rtl"' : ""} width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${cells.join("")}</tr></table></td></tr></table>`;
+  const table = `<table${c.e.marks && !bleed ? ` data-block="${escapeHtml(p.id)}"` : ""}${hide ? ` class="${hide}"` : ""} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${corners.slice(1)}${bg}${hide === "gm-hide-computer" && !c.e.marks ? ";display:none;mso-hide:all" : ""}"${bgColour ? ` bgcolor="${bgColour}"` : ""}${picture ? ` background="${picture}"` : ""}><tr><td style="padding:${p.padding}px"><table role="presentation"${reverse ? ' dir="rtl"' : ""} width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${cells.join("")}</tr></table></td></tr></table>`;
   // Space above and below: around the row, outside its background.
   if (!p.above && !p.below) return table;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td style="padding:${p.above}px 0 ${p.below}px">${table}</td></tr></table>`;
 }
+
+/** A row's background picture, escaped for an attribute and a CSS url(): '' for none. Never the one that counts opens. */
+const rowImage = (image: string, c: Ctx) => {
+  const src = UUID.test(image) ? web(c.e.imageUrl(image)) : "";
+  return src && !/['()\\]/.test(src) ? escapeHtml(src) : "";
+};
 
 function itemHtml(it: Item, width: number, c: Ctx): string {
   return it.type === "Row" ? rowHtml(it, width, c) : blockHtml(it, width, c);
@@ -212,6 +375,31 @@ function plainText(doc: EmailDocument, person: Person): string[] {
       const href = web(fill(b.props.href, person, "url"));
       const alt = fill(b.props.alt, person, false).trim();
       if (href) out.push(alt ? `${alt}: ${href}` : href);
+    } else if (b.type === "Video") {
+      const href = web(fill(b.props.url, person, "url"));
+      const alt = fill(b.props.alt, person, false).trim();
+      if (href && b.props.src) out.push(alt ? `${alt}: ${href}` : href);
+    } else if (b.type === "Social") {
+      const lines = b.props.links.map((l) => [NETWORK_NAMES[l.network], l.network === "email" ? mailto(l.href).slice(7) : web(fill(l.href, person, "url"))]).filter(([, h]) => h);
+      if (lines.length) out.push(lines.map(([n, h]) => `${n}: ${h}`).join("\n"));
+    } else if (b.type === "Menu") {
+      const lines = b.props.items.map((it) => [fill(it.label, person, false).trim(), web(fill(it.href, person, "url"))]).filter(([l]) => l);
+      if (lines.length) out.push(lines.map(([l, h]) => (h ? `${l}: ${h}` : l)).join("\n"));
+    } else if (b.type === "Card") {
+      const label = fill(b.props.label, person, false).trim();
+      const href = web(fill(b.props.href, person, "url"));
+      out.push([fill(b.props.heading, person, false).trim(), fill(b.props.text, person, false).trim(), label && href ? `${label}: ${href}` : ""].filter(Boolean).join("\n"));
+    } else if (b.type === "Quote") {
+      const text = fill(b.props.text, person, false).trim();
+      const who = [fill(b.props.name, person, false).trim(), fill(b.props.role, person, false).trim()].filter(Boolean).join(", ");
+      if (text) out.push(`“${text}”${who ? `\n— ${who}` : ""}`);
+    } else if (b.type === "Table") {
+      const rows = b.props.cells.filter((r) => r.some((x) => x.trim())).map((r) => r.map((x) => fill(x, person, false).trim()).join(" | "));
+      if (rows.length) out.push(rows.join("\n"));
+    } else if (b.type === "Code") {
+      const code = fill(b.props.code, person, false).trim();
+      const caption = fill(b.props.caption, person, false).trim();
+      if (code) out.push(caption ? `${caption}: ${code}` : code);
     }
   };
   for (const it of doc.content) {
@@ -279,8 +467,9 @@ export function renderDocumentEmail(e: DocumentEmail, person: Person, footer?: F
         open = false;
         const p = it.props;
         const hide = hideClass(p.hide);
+        const picture = rowImage(p.image, c);
         parts.push(
-          `<table${c.e.marks ? ` data-block="${escapeHtml(p.id)}"` : ""}${hide ? ` class="${hide}"` : ""} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${p.background ? ` bgcolor="${p.background}"` : ""} style="border-collapse:collapse${p.background ? `;background:${p.background}` : ""}${hide === "gm-hide-computer" && !c.e.marks ? ";display:none;mso-hide:all" : ""}"><tr><td align="center" style="padding:0 12px">` +
+          `<table${c.e.marks ? ` data-block="${escapeHtml(p.id)}"` : ""}${hide ? ` class="${hide}"` : ""} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${p.background ? ` bgcolor="${p.background}"` : ""}${picture ? ` background="${picture}"` : ""} style="border-collapse:collapse${p.background ? `;background:${p.background}` : ""}${picture ? `;background-image:url('${picture}');background-size:cover;background-position:center` : ""}${hide === "gm-hide-computer" && !c.e.marks ? ";display:none;mso-hide:all" : ""}"><tr><td align="center" style="padding:0 12px">` +
             `<!--[if mso]><table role="presentation" width="${s.width}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->` +
             `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${s.width}px;border-collapse:collapse"><tr><td style="padding:0 ${PADDING}px;font-family:${c.font};font-size:16px;line-height:1.6;color:${s.text}">${rowHtml(it, inner, c, true)}</td></tr></table>` +
             `<!--[if mso]></td></tr></table><![endif]--></td></tr></table>`,

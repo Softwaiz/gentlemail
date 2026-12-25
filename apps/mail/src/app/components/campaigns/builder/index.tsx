@@ -8,25 +8,33 @@ import { Segmented } from "@/app/components/ui/segmented";
 import { type DocumentStyle, type EmailDocument, type Item, type Words, inLanguage, newItem as makeItem } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { onlyHeading } from "@/lib/campaigns/document/text";
-import { NEWSLETTER, footer as sampleFooter, imageUrl as sampleImageUrl, person as samplePerson, withDrawings } from "@/lib/campaigns/document/sample";
+import { NEWSLETTER, PIECES, SAVED_BLOCKS, footer as sampleFooter, imageUrl as sampleImageUrl, person as samplePerson, withDrawings } from "@/lib/campaigns/document/sample";
 import { type Footer, type Person, escapeHtml } from "@/lib/campaigns/render";
-import { cropImage } from "./crop";
+import { cropImage, withPlayMark } from "./crop";
 import { EmailPreview } from "./preview";
 import { Canvas, CanvasMenu } from "./canvas";
 import { type Drop, coloursOf, duplicate, findItem, insert, move, position, relocate, remove, settingsOf, update } from "./model";
-import type { ButtonSettings, DividerSettings, HeadingSettings, ImageSettings, RowSettings, SpacerSettings, TextSettings } from "./model";
+import type { ButtonSettings, CardSettings, CodeSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
 import { type BlockKind, BlocksPanel, EmailSettings, LayersPanel, blockName, describeItem } from "./panels";
 import {
   ActionButtons,
   type BlockActions,
   BlockHeader,
   ButtonFields,
+  CardFields,
+  CodeFields,
   DividerFields,
   HeadingFields,
   ImageFields,
+  MenuFields,
+  type Picture,
+  QuoteFields,
   RowFields,
+  SocialFields,
   SpacerFields,
+  TableFields,
   TextFields,
+  VideoFields,
 } from "./settings";
 import { BuilderShell, type Device, type PhonePanel, type SaveState } from "./shell";
 
@@ -68,6 +76,58 @@ function newItem(kind: BlockKind): Item {
     },
     Divider: { type: "Divider", props: { id } },
     Spacer: { type: "Spacer", props: { id } },
+    Logo: { type: "Image", props: { id, src: "", width: 30, align: "center" } },
+    Video: { type: "Video", props: { id, url: "" } },
+    Card: {
+      type: "Card",
+      props: {
+        id,
+        heading: t({ id: "builder.new_card_heading", message: "A product" }),
+        text: t({ id: "builder.new_card_text", message: "A few words about it." }),
+        label: t({ id: "builder.new_card_button", message: "Shop now" }),
+        href: "https://example.com",
+        background: "#f6f6f4",
+        padding: 16,
+        radius: 8,
+      },
+    },
+    Quote: {
+      type: "Quote",
+      props: { id, text: t({ id: "builder.new_quote", message: "It changed how we work." }), name: t({ id: "builder.new_quote_name", message: "Alex Martin" }), role: t({ id: "builder.new_quote_role", message: "Customer" }) },
+    },
+    Table: {
+      type: "Table",
+      props: {
+        id,
+        cells: [
+          [t({ id: "builder.new_table_item", message: "Item" }), t({ id: "builder.new_table_price", message: "Price" })],
+          ["", ""],
+        ],
+      },
+    },
+    Code: { type: "Code", props: { id, code: "WELCOME10", caption: t({ id: "builder.new_code_caption", message: "Your code" }) } },
+    Menu: {
+      type: "Menu",
+      props: {
+        id,
+        items: [
+          { label: t({ id: "builder.new_menu_shop", message: "Shop" }), href: "https://example.com" },
+          { label: t({ id: "builder.new_menu_blog", message: "Blog" }), href: "https://example.com/blog" },
+          { label: t({ id: "builder.new_menu_contact", message: "Contact" }), href: "https://example.com/contact" },
+        ],
+      },
+    },
+    Social: {
+      type: "Social",
+      props: {
+        id,
+        links: [
+          { network: "instagram", href: "https://instagram.com/" },
+          { network: "facebook", href: "https://facebook.com/" },
+          { network: "linkedin", href: "https://linkedin.com/" },
+        ],
+      },
+    },
   }[kind];
   return makeItem(raw);
 }
@@ -76,15 +136,24 @@ function newItem(kind: BlockKind): Item {
 export type DesignState = { doc: EmailDocument; words: Record<string, Words> };
 export type Saver = (state: DesignState) => Promise<{ ok: true } | { ok: false; error: string }>;
 export type Uploader = (file: File) => Promise<{ ok: true; image: string } | { ok: false; error: string }>;
+export type SavedBlock = { id: string; name: string; item: Item };
 
 /** What a language changes of a block: its words. Everything else is the layout, shared. */
 const WORD_KEYS: Record<string, readonly string[]> = {
   Text: ["text"],
   Button: ["label", "href"],
   Image: ["alt"],
+  Video: ["alt"],
+  Card: ["alt", "heading", "text", "label", "href"],
+  Quote: ["text", "name", "role"],
+  Code: ["code", "caption"],
+  Menu: ["items"],
+  Table: ["cells"],
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Links the app can bring a picture for. */
+const VIDEO_LINK = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch|shorts\/|live\/)|youtu\.be\/|vimeo\.com\/\d)/i;
 
 /** How long after the last change it's saved, and how long before a save that failed is tried again. */
 const SAVE_AFTER = 800;
@@ -110,6 +179,14 @@ export type BuilderProps = {
   fields: EditorVariable[];
   save: Saver;
   upload: Uploader;
+  /** Rows and blocks people saved, to drop in; with the three below, Saved shows in the Blocks panel and blocks can be saved. */
+  savedBlocks?: SavedBlock[];
+  saveBlock?: (item: Item, name: string) => Promise<{ ok: true; block: SavedBlock } | { ok: false; error: string }>;
+  /** A saved block for this email: its images copied, new ids. */
+  placeBlock?: (id: string) => Promise<{ ok: true; item: Item } | { ok: false; error: string }>;
+  deleteBlock?: (id: string) => Promise<{ ok: boolean }>;
+  /** A video link's picture (YouTube, Vimeo), kept by the app: an uploaded image's id. Without it, pictures are uploaded by hand. */
+  thumbnail?: (url: string) => Promise<{ ok: true; image: string } | { ok: false; error: string }>;
   /** Each language's footer, as its readers get it (else `footer`). */
   footers?: Record<string, Footer>;
   /** Send a test: `saveNow` saves what's on screen first and says whether it worked. Hidden without it. */
@@ -259,6 +336,13 @@ export function Builder(p: BuilderProps) {
         }),
         Divider: blockName("Divider"),
         Spacer: blockName("Spacer"),
+        Video: t({ id: "builder.empty_video", message: "Paste a link to the video" }),
+        Social: t({ id: "builder.empty_social", message: "Add icons and their links" }),
+        Menu: t({ id: "builder.empty_menu", message: "Add links" }),
+        Card: t({ id: "builder.empty_card", message: "Add an image, a heading or a text" }),
+        Quote: t({ id: "builder.empty_quote", message: "Write what they said" }),
+        Table: t({ id: "builder.empty_table", message: "Type in the cells" }),
+        Code: t({ id: "builder.empty_code", message: "Type the code" }),
         column: t({ id: "builder.empty_column", message: "Drop a block here" }),
         email: t({
           id: "builder.empty_email",
@@ -313,6 +397,41 @@ export function Builder(p: BuilderProps) {
     setPhonePanel(null);
   };
   const setStyle = (style: DocumentStyle) => changeDoc({ ...doc, root: { props: style } });
+
+  // Saved blocks: dropped in at the end (the server copies their images into this email), saved, deleted.
+  const [kept, setKept] = useState<SavedBlock[]>(p.savedBlocks ?? []);
+  const [placing, setPlacing] = useState<string | null>(null);
+  const place = async (id: string) => {
+    if (!p.placeBlock || placing) return;
+    setPlacing(id);
+    try {
+      const r = await p.placeBlock(id);
+      if (!r.ok) return void toast.error(r.error);
+      setContent([...latest.current.now.doc.content, r.item]);
+      setSelected(r.item.props.id);
+      setPhonePanel(null);
+    } catch {
+      toast.error(t({ id: "builder.save_offline", message: "The design couldn't be saved: check the connection." }));
+    } finally {
+      setPlacing(null);
+    }
+  };
+  const forget = async (id: string) => {
+    const before = kept;
+    setKept((all) => all.filter((b) => b.id !== id));
+    const r = await p.deleteBlock?.(id).catch(() => ({ ok: false }));
+    if (!r?.ok) setKept(before);
+  };
+  const keep = async (id: string, name: string): Promise<boolean> => {
+    // In the default language's words: the layout and words every campaign starts from.
+    const it = findItem(latest.current.now.doc.content, id);
+    if (!it || !p.saveBlock) return false;
+    const r = await p.saveBlock(it, name).catch(() => ({ ok: false as const, error: t({ id: "builder.save_offline", message: "The design couldn't be saved: check the connection." }) }));
+    if (!r.ok) return void toast.error(r.error), false;
+    setKept((all) => [r.block, ...all]);
+    toast.success(t({ id: "builder.block_saved", message: `${name} is in Saved, in the blocks.` }));
+    return true;
+  };
 
   // A block dragged from the Blocks panel, dropped into the email or a column.
   const [dragging, setDragging] = useState<BlockKind | null>(null);
@@ -445,6 +564,69 @@ export function Builder(p: BuilderProps) {
     return () => clearTimeout(wait);
   }, [cropKey]);
 
+  // Other pictures (a card's, a quote's photo, a row's background): uploaded into their property as they're picked.
+  const uploadInto = async (id: string, key: string, file: File) => {
+    setBusy(`${id}:${key}`);
+    const r = await p.upload(file);
+    setBusy(null);
+    if (!r.ok) return void toast.error(r.error);
+    setContent(update(latest.current.now.doc.content, id, { [key]: r.image }));
+  };
+  const pictureOf = (id: string, key: string, src: string): Picture => ({
+    preview: src ? draw(p.imageUrl(src)) : "",
+    busy: busy === `${id}:${key}`,
+    onReplace: (f) => uploadInto(id, key, f),
+    onRemove: () => setContent(update(latest.current.now.doc.content, id, { [key]: "" })),
+  });
+
+  // A video's picture: its thumbnail (fetched by the app from YouTube or Vimeo, or uploaded) with a play mark drawn in.
+  const videoPicture = async (id: string, original: string) => {
+    const file = await withPlayMark(p.imageUrl(original));
+    const r = await p.upload(file);
+    if (!r.ok) return void toast.error(r.error);
+    setContent(update(latest.current.now.doc.content, id, { original, src: r.image }));
+  };
+  const uploadVideoPicture = async (id: string, file: File) => {
+    setBusy(`${id}:src`);
+    try {
+      const r = await p.upload(file);
+      if (!r.ok) return void toast.error(r.error);
+      await videoPicture(id, r.image);
+    } catch {
+      toast.error(t({ id: "builder.video_picture_failed", message: "This picture couldn't be used. Try another one." }));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const [fetching, setFetching] = useState<string | null>(null);
+  const fetchedFor = useRef(new Map<string, string>());
+  const videoKey = (() => {
+    const it = item?.type === "Video" ? findItem(doc.content, item.props.id) : null;
+    return it?.type === "Video" ? JSON.stringify([it.props.id, it.props.url.trim(), it.props.original]) : "";
+  })();
+  useEffect(() => {
+    if (!videoKey || !p.thumbnail) return;
+    const [id, url, original] = JSON.parse(videoKey) as [string, string, string];
+    // A video opened with its picture already keeps it; a link that changes brings its own.
+    if (!fetchedFor.current.has(id)) fetchedFor.current.set(id, original ? url : "");
+    if (fetchedFor.current.get(id) === url || !VIDEO_LINK.test(url)) return;
+    const wait = setTimeout(async () => {
+      fetchedFor.current.set(id, url);
+      setFetching(id);
+      try {
+        const r = await p.thumbnail!(url);
+        if (!r.ok) return void toast.error(r.error);
+        const it = findItem(latest.current.now.doc.content, id);
+        if (it?.type === "Video" && it.props.url.trim() === url) await videoPicture(id, r.image);
+      } catch {
+        toast.error(t({ id: "builder.video_picture_failed", message: "This picture couldn't be used. Try another one." }));
+      } finally {
+        setFetching(null);
+      }
+    }, 700);
+    return () => clearTimeout(wait);
+  }, [videoKey]);
+
   const whole = t({ id: "builder.whole_email", message: "The whole email" });
 
   let actions: BlockActions | null = null;
@@ -464,6 +646,7 @@ export function Builder(p: BuilderProps) {
         setContent(remove(doc.content, selected));
         setSelected(null);
       },
+      ...(p.saveBlock && { onSave: (name: string) => keep(selected, name) }),
     };
   }
 
@@ -513,7 +696,25 @@ export function Builder(p: BuilderProps) {
       Button: () => <ButtonFields s={s as unknown as ButtonSettings} on={on} {...common} />,
       Divider: () => <DividerFields s={s as unknown as DividerSettings} on={on} {...common} />,
       Spacer: () => <SpacerFields s={s as unknown as SpacerSettings} on={on} />,
-      Row: () => <RowFields s={s as unknown as RowSettings} on={on} {...common} />,
+      Row: () => <RowFields s={s as unknown as RowSettings} on={on} {...common} image={pictureOf(selected, "image", (s as unknown as RowSettings).image)} />,
+      Logo: () => null,
+      Video: () => {
+        const v = s as unknown as VideoSettings;
+        return (
+          <VideoFields
+            s={v}
+            on={on}
+            fetching={fetching === selected}
+            thumbnail={{ ...pictureOf(selected, "src", v.src), onReplace: (f) => uploadVideoPicture(selected, f), onRemove: () => on({ src: "", original: "" }) }}
+          />
+        );
+      },
+      Social: () => <SocialFields s={s as unknown as SocialSettings} on={on} />,
+      Menu: () => <MenuFields s={s as unknown as MenuSettings} on={on} {...common} local={local} />,
+      Card: () => <CardFields s={s as unknown as CardSettings} on={on} {...common} image={pictureOf(selected, "src", (s as unknown as CardSettings).src)} />,
+      Quote: () => <QuoteFields s={s as unknown as QuoteSettings} on={on} {...common} photo={pictureOf(selected, "src", (s as unknown as QuoteSettings).src)} />,
+      Table: () => <TableFields s={s as unknown as TableSettings} on={on} {...common} local={local} />,
+      Code: () => <CodeFields s={s as unknown as CodeSettings} on={on} {...common} />,
     }[what.kind];
     settings = (
       <>
@@ -549,7 +750,16 @@ export function Builder(p: BuilderProps) {
         onPreview={() => setPreviewing(true)}
         onTestSend={p.onTestSend ? () => p.onTestSend!(saveNow) : undefined}
         languages={switcher}
-        blocks={<BlocksPanel onAdd={add} onDrag={setDragging} />}
+        blocks={
+          <BlocksPanel
+            onAdd={add}
+            onDrag={setDragging}
+            saved={kept.map((b) => ({ id: b.id, name: b.name, kind: describeItem(b.item).kind }))}
+            placing={placing}
+            onPlace={p.placeBlock ? place : undefined}
+            onForget={p.deleteBlock ? forget : undefined}
+          />
+        }
         layers={
           <LayersPanel
             document={view}
@@ -607,6 +817,7 @@ export function BuilderPreview({
   initialDevice,
   initialSelected,
   empty = false,
+  pieces = false,
   languages,
 }: {
   name: string;
@@ -615,6 +826,8 @@ export function BuilderPreview({
   initialSelected?: string | null;
   /** Start from an empty email instead of the newsletter. */
   empty?: boolean;
+  /** Start from the newsletter with every other kind of block in it. */
+  pieces?: boolean;
   /** Languages to write it in (a French version's words start from the default's). */
   languages?: string[];
 }) {
@@ -635,7 +848,7 @@ export function BuilderPreview({
     <Builder
       name={name}
       back={back}
-      document={empty ? { ...NEWSLETTER, content: [] } : NEWSLETTER}
+      document={empty ? { ...NEWSLETTER, content: [] } : pieces ? PIECES : NEWSLETTER}
       languages={languages}
       defaultLanguage={languages?.[0] ?? "en"}
       person={samplePerson}
@@ -649,6 +862,13 @@ export function BuilderPreview({
       upload={upload}
       initialDevice={initialDevice}
       initialSelected={initialSelected}
+      savedBlocks={SAVED_BLOCKS}
+      saveBlock={(item, name) => new Promise((resolve) => setTimeout(() => resolve({ ok: true, block: { id: `saved-${++counter}`, name, item } }), 300))}
+      placeBlock={(id) => {
+        const found = SAVED_BLOCKS.find((b) => b.id === id);
+        return Promise.resolve(found ? { ok: true as const, item: found.item } : { ok: false as const, error: "Gone" });
+      }}
+      deleteBlock={() => Promise.resolve({ ok: true })}
     />
   );
 }

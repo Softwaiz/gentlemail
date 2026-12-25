@@ -31,12 +31,13 @@ export async function CampaignDesignPage(ri: RequestInfo) {
   const c = await CampaignQuery.get(ri.params.id);
   if (!c) return missing(ri, "campaign");
   if (!isEditable(c.status)) return new Response(null, { status: 302, headers: { Location: `/campaigns/${encodeURIComponent(c.id)}` } });
-  const [versions, chosen, fieldRows, settings, lists] = await Promise.all([
+  const [versions, chosen, fieldRows, settings, lists, saved] = await Promise.all([
     CampaignQuery.versions(c.id),
     CampaignQuery.listIds(c.id),
     ListQuery.allFields(),
     SettingQuery.campaignSettings(),
     ListQuery.list(),
+    CampaignQuery.blocks(),
   ]);
 
   let document: EmailDocument;
@@ -49,7 +50,11 @@ export async function CampaignDesignPage(ri: RequestInfo) {
       const w = parseWords(JSON.parse(v.words));
       if (w.ok) words[v.language] = w.value;
     }
-  } else ({ document, words } = fromLegacy(c, versions));
+  } else {
+    ({ document, words } = fromLegacy(c, versions));
+    // Opened in the builder for the first time: in the brand, the look of the last design saved.
+    document = { ...document, root: { props: await SettingQuery.campaignBrand() } };
+  }
 
   // The canvas greets one of the people it goes to, else the person writing it.
   const [first] = await CampaignQuery.someRecipients(chosen, await CampaignQuery.conditions(c.id));
@@ -80,6 +85,7 @@ export async function CampaignDesignPage(ri: RequestInfo) {
       preview={main?.preview ?? ""}
       fields={fields}
       email={user.email}
+      savedBlocks={saved.map((b) => ({ id: b.id, name: b.name, item: JSON.parse(b.item) }))}
     />
   );
 }

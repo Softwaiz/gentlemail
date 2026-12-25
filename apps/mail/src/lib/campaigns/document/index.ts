@@ -73,7 +73,44 @@ export type ButtonBlock = {
 };
 export type DividerBlock = { type: "Divider"; props: { id: string; color: string; thickness: number } & Around };
 export type SpacerBlock = { type: "Spacer"; props: { id: string; height: number } };
-export type Block = TextBlock | ImageBlock | ButtonBlock | DividerBlock | SpacerBlock;
+/**
+ * A video: its picture (`src`, the thumbnail with a play mark, made in the browser from `original`, the thumbnail
+ * itself) linking to `url` (YouTube, Vimeo, any https page). Email apps don't play videos inside an email.
+ */
+export type VideoBlock = { type: "Video"; props: { id: string; url: string; src: string; original: string; alt: string; width: number; align: Align; radius: number } & Around };
+export const NETWORKS = ["facebook", "instagram", "x", "linkedin", "youtube", "tiktok", "threads", "bluesky", "mastodon", "pinterest", "github", "website", "email"] as const;
+export type Network = (typeof NETWORKS)[number];
+/** Icons we ship (`/email/social/<network>-<style>.png`), each linking to a page; `email` takes a mailto: address. */
+export type SocialBlock = { type: "Social"; props: { id: string; links: { network: Network; href: string }[]; size: number; gap: number; align: Align; style: "colour" | "dark" | "light" } & Around };
+/** A row of text links: Shop · Blog · Contact. */
+export type MenuBlock = { type: "Menu"; props: { id: string; items: { label: string; href: string }[]; align: Align; color: string; size: number; separator: "dot" | "bar" | "none"; bold: boolean } & Around };
+/** An image, a heading, a text and a button as one piece: what product grids and article lists are made of. `text` is plain, its line breaks kept. */
+export type CardBlock = {
+  type: "Card";
+  props: {
+    id: string;
+    src: string;
+    alt: string;
+    heading: string;
+    text: string;
+    label: string;
+    href: string;
+    align: Align;
+    background: string;
+    color: string;
+    padding: number;
+    radius: number;
+    buttonBackground: string;
+    buttonColor: string;
+  } & Around;
+};
+/** A testimonial: its words, who said them, and an optional round photo. */
+export type QuoteBlock = { type: "Quote"; props: { id: string; text: string; name: string; role: string; src: string; align: Align; color: string; accent: string; size: number } & Around };
+/** Rows and columns of text, the first row a header when `header`. Every row has as many cells as the first. */
+export type TableBlock = { type: "Table"; props: { id: string; cells: string[][]; header: boolean; stripes: boolean; border: string; size: number; align: Align } & Around };
+/** A code or coupon, large in a dashed box, with a line above it. */
+export type CodeBlock = { type: "Code"; props: { id: string; code: string; caption: string; color: string; background: string; border: string; size: number } & Around };
+export type Block = TextBlock | ImageBlock | ButtonBlock | DividerBlock | SpacerBlock | VideoBlock | SocialBlock | MenuBlock | CardBlock | QuoteBlock | TableBlock | CodeBlock;
 
 /**
  * `stack`: on a phone, its columns go one under the other (the default); off keeps them side by side. `split`: each
@@ -88,6 +125,8 @@ export type RowBlock = {
     layout: Layout;
     stack: boolean;
     background: string;
+    /** A background picture (an uploaded image's id), over `background`, which shows where it doesn't (Outlook). */
+    image: string;
     padding: number;
     split: number[];
     gap: number;
@@ -106,7 +145,23 @@ export type DocumentStyle = { background: string; content: string; text: string;
 export type EmailDocument = { root: { props: DocumentStyle }; content: Item[] };
 
 /** The words one language puts in place of the default's, by block id. Everything else is shared. */
-export type Words = Record<string, { text?: string; label?: string; href?: string; alt?: string }>;
+export type Words = Record<
+  string,
+  {
+    text?: string;
+    label?: string;
+    href?: string;
+    alt?: string;
+    heading?: string;
+    name?: string;
+    role?: string;
+    caption?: string;
+    code?: string;
+    /** A menu's links, in order. */
+    items?: { label?: string; href?: string }[];
+    cells?: string[][];
+  }
+>;
 
 export const DEFAULT_STYLE: DocumentStyle = { background: "#ffffff", content: "#ffffff", text: "#1a1a1a", link: "#1a56db", font: "sans", width: 600 };
 
@@ -115,6 +170,9 @@ export const MAX_BLOCKS = 300;
 const MAX_TEXT = 200_000;
 const MAX_SHORT = 2_000;
 const MAX_ID = 64;
+const MAX_LINKS = 12;
+const MAX_ROWS = 30;
+const MAX_COLS = 6;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -212,6 +270,93 @@ function leaf(raw: unknown, ids: Set<string>, where: string): Block {
       return { type: "Divider", props: { id, color: colour(p.color, "#e5e5e5"), thickness: num(p.thickness, 1, 8, 1), ...around(p) } };
     case "Spacer":
       return { type: "Spacer", props: { id, height: num(p.height, 4, 160, 24) } };
+    case "Video": {
+      const src = str(p.src).trim();
+      return {
+        type: "Video",
+        props: { id, url: str(p.url).trim(), src, original: str(p.original).trim() || src, alt: str(p.alt), width: num(p.width, 10, 100, 100), align: align(p.align, "center"), radius: num(p.radius, 0, 48, 0), ...around(p) },
+      };
+    }
+    case "Social": {
+      const links = (Array.isArray(p.links) ? p.links : [])
+        .filter(isObject)
+        .slice(0, MAX_LINKS)
+        .map((l) => ({ network: oneOf(l.network, NETWORKS, "website"), href: str(l.href).trim() }));
+      return {
+        type: "Social",
+        props: { id, links, size: num(p.size, 20, 48, 32), gap: num(p.gap, 0, 32, 12), align: align(p.align, "center"), style: oneOf(p.style, ["colour", "dark", "light"] as const, "colour"), ...around(p) },
+      };
+    }
+    case "Menu": {
+      const items = (Array.isArray(p.items) ? p.items : [])
+        .filter(isObject)
+        .slice(0, MAX_LINKS)
+        .map((l) => ({ label: str(l.label, 200), href: str(l.href).trim() }));
+      return {
+        type: "Menu",
+        props: { id, items, align: align(p.align, "center"), color: colour(p.color, ""), size: num(p.size, 11, 22, 14), separator: oneOf(p.separator, ["dot", "bar", "none"] as const, "dot"), bold: p.bold === true, ...around(p) },
+      };
+    }
+    case "Card":
+      return {
+        type: "Card",
+        props: {
+          id,
+          src: str(p.src).trim(),
+          alt: str(p.alt),
+          heading: str(p.heading, 500),
+          text: str(p.text, 5_000),
+          label: str(p.label, 200),
+          href: str(p.href).trim(),
+          align: align(p.align, "left"),
+          background: colour(p.background, ""),
+          color: colour(p.color, ""),
+          padding: num(p.padding, 0, 48, 0),
+          radius: num(p.radius, 0, 32, 0),
+          buttonBackground: colour(p.buttonBackground, "#1a1a1a"),
+          buttonColor: colour(p.buttonColor, "#ffffff"),
+          ...around(p),
+        },
+      };
+    case "Quote":
+      return {
+        type: "Quote",
+        props: {
+          id,
+          text: str(p.text, 5_000),
+          name: str(p.name, 200),
+          role: str(p.role, 200),
+          src: str(p.src).trim(),
+          align: align(p.align, "left"),
+          color: colour(p.color, ""),
+          accent: colour(p.accent, "#e5e5e5"),
+          size: num(p.size, 14, 28, 18),
+          ...around(p),
+        },
+      };
+    case "Table": {
+      const raw = (Array.isArray(p.cells) ? p.cells : []).filter(Array.isArray).slice(0, MAX_ROWS) as unknown[][];
+      const cols = Math.min(MAX_COLS, Math.max(1, ...raw.map((r) => r.length)));
+      const cells = raw.map((r) => Array.from({ length: cols }, (_, i) => str(r[i], 500)));
+      return {
+        type: "Table",
+        props: { id, cells, header: p.header !== false, stripes: p.stripes === true, border: colour(p.border, "#e5e5e5"), size: num(p.size, 12, 18, 14), align: align(p.align, "left"), ...around(p) },
+      };
+    }
+    case "Code":
+      return {
+        type: "Code",
+        props: {
+          id,
+          code: str(p.code, 100),
+          caption: str(p.caption, 300),
+          color: colour(p.color, ""),
+          background: colour(p.background, "#f6f6f4"),
+          border: colour(p.border, "#b4b9b1"),
+          size: num(p.size, 16, 40, 24),
+          ...around(p),
+        },
+      };
     case "Row":
       return fail(`${where}: a row can't go inside a column`);
     default:
@@ -243,6 +388,7 @@ function item(raw: unknown, ids: Set<string>, where: string): Item {
       layout,
       stack: p.stack !== false,
       background: colour(p.background, ""),
+      image: str(p.image, 200).trim(),
       padding: num(p.padding, 0, 64, 0),
       split: split(p.split, layout),
       gap: num(p.gap, 0, 48, 16),
@@ -311,7 +457,10 @@ export function parseWords(raw: unknown): Parsed<Words> {
     if (!isObject(w) || id.length > MAX_ID) continue;
     const entry: Words[string] = {};
     if (typeof w.text === "string") entry.text = w.text.slice(0, MAX_TEXT);
-    for (const k of ["label", "href", "alt"] as const) if (typeof w[k] === "string") entry[k] = (w[k] as string).slice(0, MAX_SHORT);
+    for (const k of ["label", "href", "alt", "heading", "name", "role", "caption", "code"] as const) if (typeof w[k] === "string") entry[k] = (w[k] as string).slice(0, MAX_SHORT);
+    if (Array.isArray(w.items))
+      entry.items = w.items.slice(0, MAX_LINKS).map((l) => (isObject(l) ? { ...(typeof l.label === "string" && { label: l.label.slice(0, 200) }), ...(typeof l.href === "string" && { href: l.href.slice(0, MAX_SHORT) }) } : {}));
+    if (Array.isArray(w.cells)) entry.cells = w.cells.slice(0, MAX_ROWS).map((r) => (Array.isArray(r) ? r.slice(0, MAX_COLS).map((c) => (typeof c === "string" ? c.slice(0, 500) : "")) : []));
     out[id] = entry;
   }
   return { ok: true, value: out };
@@ -329,7 +478,17 @@ export function inLanguage(doc: EmailDocument, words: Words): EmailDocument {
     if (!w) return b;
     if (b.type === "Text" && w.text !== undefined) return { ...b, props: { ...b.props, text: w.text } };
     if (b.type === "Button") return { ...b, props: { ...b.props, label: w.label ?? b.props.label, href: w.href ?? b.props.href } };
-    if (b.type === "Image" && w.alt !== undefined) return { ...b, props: { ...b.props, alt: w.alt } };
+    if ((b.type === "Image" || b.type === "Video") && w.alt !== undefined) return { ...b, props: { ...b.props, alt: w.alt } } as Block;
+    if (b.type === "Card") {
+      const q = b.props;
+      return { ...b, props: { ...q, alt: w.alt ?? q.alt, heading: w.heading ?? q.heading, text: w.text ?? q.text, label: w.label ?? q.label, href: w.href ?? q.href } };
+    }
+    if (b.type === "Quote") return { ...b, props: { ...b.props, text: w.text ?? b.props.text, name: w.name ?? b.props.name, role: w.role ?? b.props.role } };
+    if (b.type === "Code") return { ...b, props: { ...b.props, code: w.code ?? b.props.code, caption: w.caption ?? b.props.caption } };
+    // A menu's and a table's words go by position; one the language doesn't have keeps the default's.
+    if (b.type === "Menu" && w.items)
+      return { ...b, props: { ...b.props, items: b.props.items.map((it, i) => ({ label: w.items?.[i]?.label ?? it.label, href: w.items?.[i]?.href ?? it.href })) } };
+    if (b.type === "Table" && w.cells) return { ...b, props: { ...b.props, cells: b.props.cells.map((r, i) => r.map((c, j) => w.cells?.[i]?.[j] ?? c)) } };
     return b;
   };
   return {

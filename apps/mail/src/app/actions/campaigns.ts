@@ -10,11 +10,12 @@ import { checkCampaignPace, checkPaceSettings } from "@/lib/campaigns/pace";
 import { readConditions } from "@/lib/campaigns/conditions";
 import { type PreviewPerson, personOption } from "@/lib/campaigns/recipients";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
-import { type EmailDocument, type Words, blocksOf, parseDocument, parseWords, versionDocument } from "@/lib/campaigns/document";
+import { type EmailDocument, type Item, type Words, blocksOf, parseDocument, parseWords, versionDocument } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaigns/render";
 import { campaignFooter } from "@/lib/campaigns/footer";
-import { createCampaign, duplicateCampaign, isEditable } from "@/lib/campaigns";
+import { videoThumbnail } from "@/lib/campaigns/video";
+import { createCampaign, deleteBlock, deleteTemplate, duplicateCampaign, isEditable, placeBlock, saveAsTemplate, saveBlock } from "@/lib/campaigns";
 import { COMPOSER_RAW_LIMIT, cleanComposerHtml, composerText } from "@/lib/compose/html";
 import { senderNotYours } from "@/app/actions/campaign-sending-errors";
 import { LOCALES, isLocale } from "@/lib/i18n";
@@ -239,6 +240,8 @@ export const saveCampaignDesignQuery = serverQuery(
         words[language] = JSON.stringify(w.ok ? await cleanWords(w.value) : {});
       }
       if (!(await CampaignMutation.saveDesign(id, JSON.stringify(document), words))) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
+      // Its look is the brand the next design starts with.
+      await SettingMutation.campaignBrand(document.root.props).run();
       return { ok: true, saved: Date.now() };
     },
   ],
@@ -271,6 +274,30 @@ export const uploadCampaignImageQuery = serverQuery(
   { method: "POST" },
 );
 
+/** A video block's picture: the thumbnail of a YouTube or Vimeo link, fetched by the app and kept with the draft's images. */
+export const videoThumbnailQuery = serverQuery(
+  [
+    campaignsOnly,
+    async (input: { id: string; url: string }): Promise<ImageUploaded> => {
+      const id = String(input?.id ?? "");
+      const c = await CampaignQuery.get(id);
+      if (!c) return { ok: false, error: t({ id: "campaigns.gone", message: "This campaign no longer exists." }) };
+      if (!isEditable(c.status)) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
+      const r = await videoThumbnail(String(input?.url ?? "").slice(0, 2000), { fetcher: (url, init) => fetch(url, init), sniff: headerImageType, limit: HEADER_IMAGE_LIMIT });
+      if (!r.ok)
+        return {
+          ok: false,
+          error:
+            r.reason === "link"
+              ? t({ id: "builder.video_link_unknown", message: "The picture comes by itself for YouTube and Vimeo links. For another site, upload one." })
+              : t({ id: "builder.video_no_picture", message: "This video's picture couldn't be fetched. Check the link, or upload a picture." }),
+        };
+      return { ok: true, image: await storeHeaderImage(id, r.bytes, r.type) };
+    },
+  ],
+  { method: "POST" },
+);
+
 export const duplicateCampaignAction = serverAction([
   campaignsOnly,
   async (id: string): Promise<ActionResult> => {
@@ -293,6 +320,78 @@ export const deleteCampaignAction = serverAction([
     return ok(t({ id: "campaigns.deleted", message: `${c.name} deleted.` }), { redirect: "/campaigns" });
   },
 ]);
+
+/* ---------- Templates and saved blocks (PRD 36, phase 3) ---------- */
+
+const templateName = (v: unknown) => cleanName(String(v ?? "")).slice(0, 120);
+
+/** Keeps a campaign, sent or not, as a template to start others from: its content and design, with copies of its images. */
+export const saveAsTemplateAction = serverAction([
+  campaignsOnly,
+  async (id: string, name: string): Promise<ActionResult> => {
+    const clean = templateName(name);
+    if (!clean) return fail(t({ id: "campaigns.template_name_empty", message: "Give the template a name." }));
+    if (!(await saveAsTemplate(String(id), clean, user().id))) return gone();
+    return ok(t({ id: "campaigns.template_saved", message: `Saved as the template ${clean}: it's offered for every new campaign.` }));
+  },
+]);
+
+export const deleteTemplateAction = serverAction([
+  campaignsOnly,
+  async (id: string): Promise<ActionResult> => {
+    if (!(await deleteTemplate(String(id)))) return fail(t({ id: "campaigns.template_gone", message: "This template no longer exists." }));
+    return ok(t({ id: "campaigns.template_deleted", message: "Template deleted. Campaigns started from it keep their content." }));
+  },
+]);
+
+export type BlockSaved = { ok: true; block: { id: string; name: string; item: Item } } | { ok: false; error: string };
+
+/** Keeps a row or block of a draft's design, with copies of its images, to drop into any campaign. */
+export const saveBlockQuery = serverQuery(
+  [
+    campaignsOnly,
+    async (input: { campaignId: string; name: string; item: unknown }): Promise<BlockSaved> => {
+      const campaignId = String(input?.campaignId ?? "");
+      if (!(await CampaignQuery.get(campaignId))) return { ok: false, error: t({ id: "campaigns.gone", message: "This campaign no longer exists." }) };
+      const name = templateName(input?.name);
+      if (!name) return { ok: false, error: t({ id: "builder.block_name_empty", message: "Give it a name." }) };
+      if (JSON.stringify(input?.item ?? null).length > DESIGN_LIMIT) return { ok: false, error: t({ id: "campaigns.too_long", message: "This campaign is too long. Make it shorter." }) };
+      const parsed = parseDocument({ content: [input?.item] });
+      if (!parsed.ok) return { ok: false, error: t({ id: "builder.design_invalid", message: "This design can't be saved. Reload the page and try again." }) };
+      const [item] = (await cleanDesign(parsed.value)).content;
+      const id = await saveBlock(campaignId, item, name, user().id);
+      const saved = await CampaignQuery.block(id);
+      return { ok: true, block: { id, name, item: JSON.parse(saved!.item) } };
+    },
+  ],
+  { method: "POST" },
+);
+
+export type BlockPlaced = { ok: true; item: Item } | { ok: false; error: string };
+
+/** A saved block for a draft: its images copied into the campaign, with new ids. */
+export const placeBlockQuery = serverQuery(
+  [
+    campaignsOnly,
+    async (input: { campaignId: string; blockId: string }): Promise<BlockPlaced> => {
+      const campaignId = String(input?.campaignId ?? "");
+      const c = await CampaignQuery.get(campaignId);
+      if (!c) return { ok: false, error: t({ id: "campaigns.gone", message: "This campaign no longer exists." }) };
+      if (!isEditable(c.status)) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
+      const item = await placeBlock(String(input?.blockId ?? ""), campaignId);
+      return item ? { ok: true, item } : { ok: false, error: t({ id: "builder.block_gone", message: "This saved block no longer exists." }) };
+    },
+  ],
+  { method: "POST" },
+);
+
+export const deleteBlockQuery = serverQuery(
+  [
+    campaignsOnly,
+    async (id: string): Promise<{ ok: boolean }> => ({ ok: await deleteBlock(String(id ?? "")) }),
+  ],
+  { method: "POST" },
+);
 
 /**
  * While the lists and conditions are being chosen: how many people the campaign would reach, how many are on the
@@ -364,7 +463,7 @@ export const previewCampaignQuery = serverQuery(
       if (c && design?.ok) {
         const saved = (await CampaignQuery.versions(c.id)).find((x) => x.language === language);
         const document = versionDocument(design.value, saved?.words ?? null, language === c.default_language);
-        const rendered = renderDocumentEmail({ subject: str(v.subject, 300), preview: str(v.preview, 300), document, imageUrl: (image) => headerImageUrl(origin, c.id, image) }, person, footer);
+        const rendered = renderDocumentEmail({ subject: str(v.subject, 300), preview: str(v.preview, 300), document, imageUrl: (image) => headerImageUrl(origin, c.id, image), assetUrl: (path) => origin + path }, person, footer);
         return { ...rendered, language };
       }
       const html = await cleanComposerHtml(v.html, { headings: true });

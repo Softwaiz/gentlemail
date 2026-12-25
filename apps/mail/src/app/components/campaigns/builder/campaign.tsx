@@ -4,7 +4,7 @@ import { Send } from "lucide-react";
 import { useState } from "react";
 import { t } from "@lingui/core/macro";
 import { testSendAction } from "@/app/actions/campaign-sending";
-import { saveCampaignDesignQuery, uploadCampaignImageQuery } from "@/app/actions/campaigns";
+import { deleteBlockQuery, placeBlockQuery, saveBlockQuery, saveCampaignDesignQuery, uploadCampaignImageQuery, videoThumbnailQuery } from "@/app/actions/campaigns";
 import { FormError, useServerAction } from "@/app/components/action-form";
 import type { EditorVariable } from "@/app/components/campaigns/variable-picker";
 import { Field } from "@/app/components/section";
@@ -14,7 +14,7 @@ import { Input } from "@/app/components/ui/input";
 import type { EmailDocument, Words } from "@/lib/campaigns/document";
 import type { Footer, Person } from "@/lib/campaigns/render";
 import { headerImageUrl } from "@/lib/campaigns/render";
-import { Builder, type Saver, type Uploader } from ".";
+import { Builder, type SavedBlock, type Saver, type Uploader } from ".";
 
 /*
  * The builder on a campaign (PRD 36, phase 2b): its design and each language's words saved through
@@ -36,6 +36,7 @@ export type CampaignBuilderProps = {
   fields: EditorVariable[];
   /** The person's own address, to send a test to. */
   email: string;
+  savedBlocks: SavedBlock[];
 };
 
 export function CampaignBuilder(p: CampaignBuilderProps) {
@@ -68,6 +69,11 @@ export function CampaignBuilder(p: CampaignBuilderProps) {
         fields={p.fields}
         save={save}
         upload={upload}
+        thumbnail={(url) => videoThumbnailQuery({ id: p.campaignId, url })}
+        savedBlocks={p.savedBlocks}
+        saveBlock={(item, name) => saveBlockQuery({ campaignId: p.campaignId, item, name })}
+        placeBlock={(blockId) => placeBlockQuery({ campaignId: p.campaignId, blockId })}
+        deleteBlock={(id) => deleteBlockQuery(id)}
         onTestSend={(saveNow) => setTesting(() => saveNow)}
       />
       <TestSendDialog campaignId={p.campaignId} email={p.email} saveNow={testing} onClose={() => setTesting(null)} />

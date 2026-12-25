@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { CAMPAIGN_LANGUAGE, CAMPAIGN_PACE, CAMPAIGN_POSTAL, type CampaignSettings } from "./query";
+import type { DocumentStyle } from "@/lib/campaigns/document";
+import { CAMPAIGN_BRAND, CAMPAIGN_LANGUAGE, CAMPAIGN_PACE, CAMPAIGN_POSTAL, type CampaignSettings } from "./query";
 
 /*
  * Writes to the settings table (see query.ts). Statements are returned where a workflow saves a setting in the same batch
@@ -22,6 +23,11 @@ export class SettingMutation {
   /** Deletes these settings (a statement, to run or to batch). */
   static remove(...keys: string[]): D1PreparedStatement {
     return env.DB.prepare(`DELETE FROM settings WHERE key IN (${keys.map(() => "?").join(",")})`).bind(...keys);
+  }
+
+  /** Keeps a design's look as the brand the next one starts with (a statement, saved with the design). */
+  static campaignBrand(style: DocumentStyle): D1PreparedStatement {
+    return SettingMutation.put(CAMPAIGN_BRAND, JSON.stringify(style));
   }
 
   static async setMfaRequired(on: boolean): Promise<void> {

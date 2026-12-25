@@ -97,6 +97,7 @@ function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: str
       preview: v.preview,
       document: versionDocument(design, v.words, v.language === c.default_language),
       imageUrl: (image) => headerImageUrl(base, c.id, image),
+      assetUrl: (path) => base + path,
       ...(own ? (upload ? { openImage: own } : { pixel: own }) : {}),
     },
     person,

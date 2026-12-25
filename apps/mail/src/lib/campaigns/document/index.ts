@@ -339,3 +339,10 @@ export function inLanguage(doc: EmailDocument, words: Words): EmailDocument {
     ),
   };
 }
+
+/** A version's document: the default language's as it is, another's in its saved words (JSON, or null for none yet). */
+export function versionDocument(doc: EmailDocument, words: string | null, isDefault: boolean): EmailDocument {
+  if (isDefault) return doc;
+  const w = parseWords(words);
+  return w.ok ? inLanguage(doc, w.value) : doc;
+}

@@ -113,11 +113,18 @@ export function TextFields({ s, on, swatches }: Common & { s: TextSettings; on: 
   );
 }
 
-export function ImageFields({ s, on, swatches, preview, onReplace }: Common & { s: ImageSettings; on: (p: Partial<ImageSettings>) => void; preview: string; onReplace: (f: File) => void }) {
+export function ImageFields({
+  s,
+  on,
+  swatches,
+  preview,
+  onReplace,
+  busy,
+}: Common & { s: ImageSettings; on: (p: Partial<ImageSettings>) => void; preview: string; onReplace: (f: File) => void; busy?: boolean }) {
   return (
     <>
       <SettingsGroup title={t({ id: "builder.image", message: "Image" })}>
-        <ImageField src={preview} fit={s.fit} shape={s.shape} focus={s.focus} onFocus={(focus) => on({ focus })} onReplace={onReplace} />
+        <ImageField src={preview} fit={s.fit} shape={s.shape} focus={s.focus} onFocus={(focus) => on({ focus })} onReplace={onReplace} busy={busy} external={/^https?:\/\//i.test(s.original || s.src)} />
         <ChoiceField
           label={t({ id: "builder.fit", message: "Fit" })}
           value={s.fit}

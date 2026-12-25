@@ -10,7 +10,8 @@ import { checkCampaignPace, checkPaceSettings } from "@/lib/campaigns/pace";
 import { readConditions } from "@/lib/campaigns/conditions";
 import { type PreviewPerson, personOption } from "@/lib/campaigns/recipients";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
-import { type EmailDocument, type Words, blocksOf, parseDocument, parseWords } from "@/lib/campaigns/document";
+import { type EmailDocument, type Words, blocksOf, parseDocument, parseWords, versionDocument } from "@/lib/campaigns/document";
+import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaigns/render";
 import { campaignFooter } from "@/lib/campaigns/footer";
 import { createCampaign, duplicateCampaign, isEditable } from "@/lib/campaigns";
@@ -352,11 +353,21 @@ export const previewCampaignQuery = serverQuery(
       }
       const v = input.versions[language];
       if (!v || typeof v.html !== "string" || v.html.length > COMPOSER_RAW_LIMIT) return null;
-      const html = await cleanComposerHtml(v.html, { headings: true });
       // The image is the one recorded (uploads are saved at once), from this app, as the page loads it.
       const c = await CampaignQuery.get(String(input.campaignId));
       const settings = await SettingQuery.campaignSettings();
       const str = (v: unknown, max = 2000) => String(v ?? "").slice(0, max);
+      const origin = new URL(requestInfo.request.url).origin;
+      const footer = campaignFooter(footerLanguage, { listName: str(input.listName, 200), senderName: str(input.senderName, 200), postalAddress: settings.postalAddress, unsubscribeUrl: "#" });
+      // A designed campaign: its saved design, in this version's saved words (the builder saves as it goes).
+      const design = c?.document ? parseDocument(JSON.parse(c.document)) : null;
+      if (c && design?.ok) {
+        const saved = (await CampaignQuery.versions(c.id)).find((x) => x.language === language);
+        const document = versionDocument(design.value, saved?.words ?? null, language === c.default_language);
+        const rendered = renderDocumentEmail({ subject: str(v.subject, 300), preview: str(v.preview, 300), document, imageUrl: (image) => headerImageUrl(origin, c.id, image) }, person, footer);
+        return { ...rendered, language };
+      }
+      const html = await cleanComposerHtml(v.html, { headings: true });
       const rendered = renderCampaign(
         {
           subject: str(v.subject, 300),
@@ -365,10 +376,10 @@ export const previewCampaignQuery = serverQuery(
           text: composerText(html),
           buttonLabel: str(v.buttonLabel, 80),
           buttonUrl: cleanUrl(str(v.buttonUrl), true) ?? "",
-          headerImage: c ? headerImageUrl(new URL(requestInfo.request.url).origin, c.id, c.header_image) : "",
+          headerImage: c ? headerImageUrl(origin, c.id, c.header_image) : "",
         },
         person,
-        campaignFooter(footerLanguage, { listName: str(input.listName, 200), senderName: str(input.senderName, 200), postalAddress: settings.postalAddress, unsubscribeUrl: "#" }),
+        footer,
       );
       return { ...rendered, language };
     },

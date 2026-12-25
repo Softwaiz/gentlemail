@@ -2,7 +2,7 @@ import { type Pace, effectivePace, readPaceSettings } from "./pace.ts";
 import { conditionsOf } from "./conditions.ts";
 import { RECIPIENT_WHERE, recipientsWhere } from "./recipients.ts";
 import { type Footer, type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
-import { type EmailDocument, blocksOf, inLanguage, parseDocument, parseWords } from "./document/index.ts";
+import { type EmailDocument, blocksOf, parseDocument, versionDocument } from "./document/index.ts";
 import { renderDocumentEmail } from "./document/render.ts";
 import type { OutgoingMail, Send, SendResult } from "../send";
 
@@ -90,13 +90,12 @@ function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: str
       person,
       footer,
     );
-  const words = v.language === c.default_language ? null : parseWords(v.words);
   const upload = firstUpload(design);
   return renderDocumentEmail(
     {
       subject: v.subject,
       preview: v.preview,
-      document: words?.ok ? inLanguage(design, words.value) : design,
+      document: versionDocument(design, v.words, v.language === c.default_language),
       imageUrl: (image) => headerImageUrl(base, c.id, image),
       ...(own ? (upload ? { openImage: own } : { pixel: own }) : {}),
     },

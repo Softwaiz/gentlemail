@@ -24,6 +24,19 @@ A **campaign** is one email, written once and sent to one or more [lists](/docs/
 
 **⋮ → Duplicate** makes a new draft with the same content, lists and settings, from any campaign, sent or not. **⋮ → Delete** removes a campaign that isn't going out.
 
+### Designing with blocks
+
+**Open the builder**, under a draft's message, opens the email builder: the email in the middle, exactly as people will get it, the blocks on the left and the settings of what's selected on the right. The message, header image and button you wrote come along as blocks, and nothing changes until you change something there.
+
+- **Blocks**: **Columns** (one to four, with their widths, the space between them, a background that can run across the whole window, and on a phone the last column first or the row shown on phones or computers only), **Heading**, **Text**, **Image**, **Button**, **Divider** and **Space**. Click one to add it at the end, or drag it where it goes, into a column too. Drag a block in the email, or its name tag, to move it. **Layers** lists every row, column and block, to pick one that's hard to reach.
+- **Text** is typed in the email itself: click a text, then type. Its menu has bold, italic, underline, links, lists and variables (or type `{{`).
+- **Images** are uploaded from your computer (PNG, JPEG, GIF or WebP, up to 2 MB) and kept like the header image. **Cropped** cuts one to a shape, around the point you choose; **Whole** shows it uncropped, on a background of your choice. **Alt text** says what it shows, for people who can't see images.
+- **The whole email**: its colours, font and width, when nothing is selected.
+- **Undo** and **Redo** go back through every change. **Computer** and **Phone** show the email at each width.
+- The builder **saves as you go**, a moment after each change. The line under the campaign's name says when it's saved, and it tries again on its own if it couldn't. **Preview** shows the email without the builder's outlines, and **Send a test** saves first, then sends it to the addresses you give.
+
+Once a campaign is designed, its editor shows **Designed in the builder** with **Edit the design** in place of the message, header image and button, and its preview shows the design as last saved. Subject, preview text, lists and the rest stay in the editor. Every language has the same layout: in the builder, **Words in** switches to another language to change its texts, buttons and image descriptions only. A language added later starts with the default language's words. **Duplicate** copies the design with its own images.
+
 ### Languages
 
 A campaign can be written in several languages: **+ Language** adds a version (French, English), each with its own subject, preview text, message and button. The **Default language** version goes to people without a language, or in one you didn't write. Each subscriber gets the version in their language. The footer is always in the subscriber's language.

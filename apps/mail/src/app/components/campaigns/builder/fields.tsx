@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignCenter, AlignLeft, AlignRight, Ban, ImageUp, Link2, TriangleAlert } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Ban, ImageUp, Link2, LoaderCircle, TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Input } from "@/app/components/ui/input";
@@ -93,7 +93,7 @@ export function LinkField({ label, value, onChange, required }: { label: string;
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => setTouched(true)}
-          placeholder="https://"
+          placeholder={"https://"}
           spellCheck={false}
           inputMode="url"
           className="h-9 pl-8"
@@ -521,6 +521,8 @@ export function ImageField({
   focus,
   onFocus,
   onReplace,
+  busy = false,
+  external = false,
 }: {
   /** An address the browser can show. Empty: no image yet. */
   src: string;
@@ -529,6 +531,10 @@ export function ImageField({
   focus: { x: number; y: number };
   onFocus: (focus: { x: number; y: number }) => void;
   onReplace: (file: File) => void;
+  /** Uploading: a spinner over it, and Replace waits. */
+  busy?: boolean;
+  /** An image from another site (written before uploads): it can't be cropped here. */
+  external?: boolean;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const cover = fit === "cover" && shape !== "original";
@@ -572,6 +578,22 @@ export function ImageField({
             transition={{ type: "spring", duration: 0.28, bounce: 0.1 }}
           />
         )}
+        <AnimatePresence>
+          {busy && (
+            <motion.span
+              key="busy"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              transition={{ duration: 0.2 }}
+              role="status"
+              aria-label={t({ id: "builder.image_uploading", message: "Uploading the image…" })}
+              className="absolute inset-0 grid place-items-center bg-background/60 backdrop-blur-[2px]"
+            >
+              <LoaderCircle className="size-5 animate-spin text-foreground" />
+            </motion.span>
+          )}
+        </AnimatePresence>
       </motion.div>
       <input
         ref={file}
@@ -586,13 +608,15 @@ export function ImageField({
       />
       <button
         type="button"
+        disabled={busy}
         onClick={() => file.current?.click()}
-        className="flex h-9 items-center justify-center gap-2 rounded-md bg-foreground/[0.06] text-sm font-medium transition-colors hover:bg-foreground/[0.1] focus-visible:outline-2 focus-visible:outline-violet active:bg-foreground/[0.14] [&_svg]:size-4"
+        className="flex h-9 items-center justify-center gap-2 rounded-md bg-foreground/[0.06] text-sm font-medium transition-colors hover:bg-foreground/[0.1] focus-visible:outline-2 focus-visible:outline-violet active:bg-foreground/[0.14] disabled:opacity-50 [&_svg]:size-4"
       >
         <ImageUp />
         {src ? t({ id: "builder.image_replace", message: "Replace image" }) : t({ id: "builder.image_upload", message: "Upload an image" })}
       </button>
-      {cover && src && <p className="text-xs text-muted-foreground">{t({ id: "builder.focus_note", message: "Tap or drag the picture to choose what stays in the crop." })}</p>}
+      {cover && external && <Note warn>{t({ id: "builder.crop_external", message: "This image is on another site, so it's sent whole. Upload it here to crop it." })}</Note>}
+      {cover && src && !external && <p className="text-xs text-muted-foreground">{t({ id: "builder.focus_note", message: "Tap or drag the picture to choose what stays in the crop." })}</p>}
     </div>
   );
 }

@@ -1,5 +1,18 @@
+import type { RequestInfo } from "rwsdk/worker";
 import { BuilderPreview } from "@/app/components/campaigns/builder";
+import { CampaignBuilder } from "@/app/components/campaigns/builder/campaign";
+import { missing } from "@/app/pages/errors";
+import { isEditable } from "@/lib/campaigns";
+import { type EmailDocument, type Words, parseDocument, parseWords } from "@/lib/campaigns/document";
+import { fromLegacy } from "@/lib/campaigns/document/legacy";
+import { campaignFooter } from "@/lib/campaigns/footer";
+import type { Footer, Person } from "@/lib/campaigns/render";
+import { parseFields } from "@/lib/lists";
 import { t } from "@lingui/core/macro";
+import { CampaignQuery } from "@/data/campaigns/query";
+import { ListQuery } from "@/data/lists/query";
+import { SenderQuery } from "@/data/senders/query";
+import { SettingQuery } from "@/data/settings/query";
 
 /**
  * The email builder's interface on a made-up newsletter (PRD 36, phase 2a), to try it before it's wired to campaigns.
@@ -7,4 +20,66 @@ import { t } from "@lingui/core/macro";
  */
 export function BuilderPreviewPage() {
   return <BuilderPreview name={t({ id: "builder.sample_name", message: "December newsletter" })} back="/campaigns" />;
+}
+
+/**
+ * A draft's design in the builder (PRD 36, phase 2b), behind the Campaigns right (the route checks). A campaign written
+ * before the builder opens as blocks made from its message, header and button; nothing is saved until it's changed.
+ * Once a campaign has started it can't be changed: its page shows what was sent.
+ */
+export async function CampaignDesignPage(ri: RequestInfo) {
+  const c = await CampaignQuery.get(ri.params.id);
+  if (!c) return missing(ri, "campaign");
+  if (!isEditable(c.status)) return new Response(null, { status: 302, headers: { Location: `/campaigns/${encodeURIComponent(c.id)}` } });
+  const [versions, chosen, fieldRows, settings, lists] = await Promise.all([
+    CampaignQuery.versions(c.id),
+    CampaignQuery.listIds(c.id),
+    ListQuery.allFields(),
+    SettingQuery.campaignSettings(),
+    ListQuery.list(),
+  ]);
+
+  let document: EmailDocument;
+  let words: Record<string, Words> = {};
+  const parsed = c.document ? parseDocument(JSON.parse(c.document)) : null;
+  if (parsed?.ok) {
+    document = parsed.value;
+    for (const v of versions) {
+      if (v.language === c.default_language || !v.words) continue;
+      const w = parseWords(JSON.parse(v.words));
+      if (w.ok) words[v.language] = w.value;
+    }
+  } else ({ document, words } = fromLegacy(c, versions));
+
+  // The canvas greets one of the people it goes to, else the person writing it.
+  const [first] = await CampaignQuery.someRecipients(chosen, await CampaignQuery.conditions(c.id));
+  const user = ri.ctx.user!;
+  const person: Person = first
+    ? { email: first.email, first_name: first.first_name, last_name: first.last_name, fields: parseFields(first.fields) }
+    : { email: user.email, first_name: user.name?.split(" ")[0] ?? "", last_name: "", fields: {} };
+  const sender = c.sender_id ? await SenderQuery.get(c.sender_id) : null;
+  const listName = lists.find((l) => chosen.includes(l.id))?.name ?? "";
+  const footers: Record<string, Footer> = {};
+  for (const v of versions)
+    footers[v.language] = campaignFooter(v.language, { listName, senderName: sender?.name || sender?.email || "", postalAddress: settings.postalAddress, unsubscribeUrl: "#" });
+  const main = versions.find((v) => v.language === c.default_language) ?? versions[0];
+  // The fields of the lists it goes to, each key once.
+  const fields = [...new Map(fieldRows.filter((f) => chosen.includes(f.list_id)).map((f) => [f.key, { key: f.key, label: f.label }])).values()];
+
+  return (
+    <CampaignBuilder
+      campaignId={c.id}
+      name={c.name}
+      document={document}
+      words={words}
+      languages={versions.map((v) => v.language)}
+      defaultLanguage={c.default_language}
+      person={person}
+      footers={footers}
+      subject={main?.subject ?? ""}
+      preview={main?.preview ?? ""}
+      fields={fields}
+      email={user.email}
+    />
+  );
 }

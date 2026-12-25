@@ -165,3 +165,51 @@ describe("a design's images", () => {
     assert.equal((await request(`/campaign-image/${copy}/${src}`)).status, 200);
   });
 });
+
+describe("the builder's page", () => {
+  const page = (id, session = CAMPAIGNER) => request(`/campaigns/${id}/design`, { headers: session ? { Cookie: `kb_session=${session}` } : {}, redirect: "manual" });
+
+  test("only with the Campaigns right; a campaign that has started goes back to its page", async () => {
+    const id = await newCampaign();
+    const ok = await page(id);
+    assert.equal(ok.status, 200);
+    assert.equal((await page(id, MEMBER)).status, 403);
+    assert.equal((await page(id, null)).status, 303, "signed out: to sign in");
+    assert.equal((await page("nope")).status, 404);
+    await db.prepare("UPDATE campaigns SET status = 'sending' WHERE id = ?").bind(id).run();
+    const sent = await page(id);
+    assert.equal(sent.status, 302);
+    assert.equal(sent.headers.get("location"), `/campaigns/${id}`);
+  });
+
+  test("a campaign written before the builder opens as its blocks, and nothing is saved until it's changed", async () => {
+    const id = await newCampaign();
+    await db.prepare("UPDATE campaign_versions SET html = '<p>Written before</p>', button_label = 'Go', button_url = 'https://example.com/go' WHERE campaign_id = ? AND language = 'en'").bind(id).run();
+    const html = await (await page(id)).text();
+    assert.match(html, /Written before/);
+    assert.match(html, /https:\/\/example.com\/go/);
+    assert.equal((await row(id)).document, null);
+  });
+
+  test("the editor's preview draws the saved design, in the version's words", async () => {
+    const id = await newCampaign();
+    assert.equal((await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello</p>"), words: { fr: { t1: { text: "<p>Bonjour</p>" } } } }])).ok, true);
+    const input = (language) => ({
+      campaignId: id,
+      language,
+      defaultLanguage: "en",
+      subscriberId: null,
+      listName: "",
+      senderName: "",
+      versions: { en: { subject: "Hi", preview: "", html: "<p>Old message</p>", buttonLabel: "", buttonUrl: "" }, fr: { subject: "Salut", preview: "", html: "", buttonLabel: "", buttonUrl: "" } },
+    });
+    const en = await call("previewCampaignQuery", [input("en")]);
+    assert.match(en.html, /Hello/);
+    assert.match(en.html, /Shop/);
+    assert.doesNotMatch(en.html, /Old message/, "the design, not the message written before");
+    const fr = await call("previewCampaignQuery", [input("fr")]);
+    assert.match(fr.html, /Bonjour/);
+    assert.equal(fr.subject, "Salut");
+    assert.equal((await call("previewCampaignQuery", [input("en")], MEMBER)).status, 403);
+  });
+});

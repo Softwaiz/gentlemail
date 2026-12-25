@@ -2,7 +2,7 @@
 
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $createRangeSelection, $getNodeByKey, $getRoot, $getSelection, $isRangeSelection, $isTextNode, $setSelection, type BaseSelection } from "lexical";
-import { Braces, Eye, Plus, RefreshCw, X } from "lucide-react";
+import { Braces, Eye, LayoutTemplate, Plus, RefreshCw, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { countRecipientsQuery, previewCampaignQuery, saveCampaignAction } from "@/app/actions/campaigns";
@@ -12,7 +12,7 @@ import { CampaignHeaderImage } from "@/app/components/campaigns/header-image";
 import { FormSelect, type Option } from "@/app/components/form-select";
 import { Field } from "@/app/components/section";
 import { RichEditor } from "@/app/components/editor";
-import { Button } from "@/app/components/ui/button";
+import { Button, buttonVariants } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
 import { Switch } from "@/app/components/ui/switch";
@@ -51,6 +51,8 @@ export type CampaignEditorProps = {
     trackOpens: boolean;
     batchSize: number | null;
     intervalMinutes: number | null;
+    /** Designed in the builder (PRD 36): the design replaces the message, header image and button. */
+    designed: boolean;
   };
   versions: EditorVersion[];
   /** Every list, with how many are subscribed; `chosen` are the campaign's. */
@@ -415,29 +417,42 @@ export function CampaignEditor(p: CampaignEditorProps) {
                 <Field label={t({ id: "campaigns.preview_text", message: "Preview text" })} hint={t({ id: "campaigns.preview_text_hint", message: "Shown after the subject in most inboxes." })}>
                   <Input name={`preview_${v}`} defaultValue={init.preview} disabled={ro} maxLength={300} />
                 </Field>
-                <div className="grid gap-1.5">
-                  <span className="text-sm font-medium">{t({ id: "campaigns.body", message: "Message" })}</span>
-                  <div className={cn("overflow-hidden rounded-md border bg-background", ro && "pointer-events-none opacity-70")}>
-                    <RichEditor
-                      name={`html_${v}`}
-                      initialHtml={init.html}
-                      headings
-                      label={t({ id: "campaigns.body", message: "Message" })}
-                      bodyClassName="min-h-64"
-                      toolbarEnd={!ro && <ToolbarVariable fields={p.fields} />}
-                    >
-                      {!ro && <BracesInEditor fields={p.fields} />}
-                    </RichEditor>
-                  </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={t({ id: "campaigns.button_label", message: "Button" })} hint={t({ id: "campaigns.button_hint", message: "Optional: a button after the message." })}>
-                    <VariableInput name={`button_label_${v}`} defaultValue={init.buttonLabel} fields={p.fields} disabled={ro} maxLength={80} placeholder={t({ id: "campaigns.button_placeholder", message: "Read more" })} label={t({ id: "campaigns.button_label", message: "Button" })} />
-                  </Field>
-                  <Field label={t({ id: "campaigns.button_url", message: "Button link" })}>
-                    <VariableInput name={`button_url_${v}`} type="url" defaultValue={init.buttonUrl} fields={p.fields} disabled={ro} placeholder={"https://"} label={t({ id: "campaigns.button_url", message: "Button link" })} />
-                  </Field>
-                </div>
+                {p.campaign.designed ? (
+                  <>
+                    {/* Kept as they were, so Save doesn't change them: the design is what goes out. */}
+                    <input type="hidden" name={`html_${v}`} value={init.html} />
+                    <input type="hidden" name={`button_label_${v}`} value={init.buttonLabel} />
+                    <input type="hidden" name={`button_url_${v}`} value={init.buttonUrl} />
+                    <DesignCard campaignId={p.campaign.id} designed editable={!ro} />
+                  </>
+                ) : (
+                  <>
+                    <div className="grid gap-1.5">
+                      <span className="text-sm font-medium">{t({ id: "campaigns.body", message: "Message" })}</span>
+                      <div className={cn("overflow-hidden rounded-md border bg-background", ro && "pointer-events-none opacity-70")}>
+                        <RichEditor
+                          name={`html_${v}`}
+                          initialHtml={init.html}
+                          headings
+                          label={t({ id: "campaigns.body", message: "Message" })}
+                          bodyClassName="min-h-64"
+                          toolbarEnd={!ro && <ToolbarVariable fields={p.fields} />}
+                        >
+                          {!ro && <BracesInEditor fields={p.fields} />}
+                        </RichEditor>
+                      </div>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label={t({ id: "campaigns.button_label", message: "Button" })} hint={t({ id: "campaigns.button_hint", message: "Optional: a button after the message." })}>
+                        <VariableInput name={`button_label_${v}`} defaultValue={init.buttonLabel} fields={p.fields} disabled={ro} maxLength={80} placeholder={t({ id: "campaigns.button_placeholder", message: "Read more" })} label={t({ id: "campaigns.button_label", message: "Button" })} />
+                      </Field>
+                      <Field label={t({ id: "campaigns.button_url", message: "Button link" })}>
+                        <VariableInput name={`button_url_${v}`} type="url" defaultValue={init.buttonUrl} fields={p.fields} disabled={ro} placeholder={"https://"} label={t({ id: "campaigns.button_url", message: "Button link" })} />
+                      </Field>
+                    </div>
+                    {!ro && <DesignCard campaignId={p.campaign.id} designed={false} editable />}
+                  </>
+                )}
               </div>
             );
           })}
@@ -497,7 +512,7 @@ export function CampaignEditor(p: CampaignEditorProps) {
                   aria-label={t({ id: "campaigns.default_language", message: "Default language" })}
                 />
               </Field>
-              <CampaignHeaderImage campaignId={p.campaign.id} image={p.campaign.headerImage} src={p.campaign.headerImageSrc} editable={!ro} />
+              {!p.campaign.designed && <CampaignHeaderImage campaignId={p.campaign.id} image={p.campaign.headerImage} src={p.campaign.headerImageSrc} editable={!ro} />}
               <label className="flex items-start gap-3 text-sm">
                 <Switch name="track_opens" defaultChecked={p.campaign.trackOpens} disabled={ro} className="mt-0.5" />
                 <span>
@@ -571,5 +586,33 @@ export function CampaignEditor(p: CampaignEditorProps) {
         </div>
       </aside>
     </form>
+  );
+}
+
+/** The builder, from the editor: the design of a designed campaign, or the way to design one written here. */
+function DesignCard({ campaignId, designed, editable }: { campaignId: string; designed: boolean; editable: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-muted/50 px-4 py-3.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-background text-muted-foreground shadow-xs" aria-hidden="true">
+        <LayoutTemplate className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="text-sm font-medium">
+          {designed ? t({ id: "campaigns.design_title", message: "Designed in the builder" }) : t({ id: "campaigns.design_offer", message: "Design it with blocks" })}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {designed
+            ? editable
+              ? t({ id: "campaigns.design_hint", message: "Its images, text and buttons are changed in the builder. The preview shows the email as it was last saved there." })
+              : t({ id: "campaigns.design_sent_hint", message: "The preview shows the email as it went out." })
+            : t({ id: "campaigns.design_offer_hint", message: "Rows, columns, images and buttons, in one layout for every language. Your message, header image and button come along." })}
+        </p>
+      </div>
+      {editable && (
+        <a href={`/campaigns/${encodeURIComponent(campaignId)}/design`} className={buttonVariants({ variant: designed ? "raised" : "outline", size: "sm" })}>
+          {designed ? t({ id: "campaigns.design_edit", message: "Edit the design" }) : t({ id: "campaigns.design_open", message: "Open the builder" })}
+        </a>
+      )}
+    </div>
   );
 }

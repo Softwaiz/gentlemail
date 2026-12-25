@@ -123,3 +123,16 @@ export const SelectInTheEmail: Story = {
     await expect(await c.findByRole("heading", { name: "Button" })).toBeVisible();
   },
 };
+
+/** Preview: the email without the builder's marks, at a computer's width or a phone's. */
+export const Preview: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getAllByRole("button", { name: "Preview" })[0]);
+    const dialog = within(document.body).getByRole("dialog");
+    await expect(within(dialog).getByText("December")).toBeVisible();
+    await expect(within(dialog).getByRole("radio", { name: "Computer" })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Phone" }));
+    await expect(within(dialog).getByRole("radio", { name: "Phone" })).toBeChecked();
+  },
+};

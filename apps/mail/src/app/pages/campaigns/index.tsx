@@ -133,6 +133,7 @@ export async function CampaignPage(ri: RequestInfo) {
             trackOpens: !!c.track_opens,
             batchSize: c.batch_size,
             intervalMinutes: c.interval_minutes,
+            designed: !!c.document,
           },
           versions: versions.map((v) => ({ language: v.language, subject: v.subject, preview: v.preview, html: v.html, buttonLabel: v.button_label, buttonUrl: v.button_url })),
           lists: lists.map((l) => ({ id: l.id, name: l.name, subscribed: l.counts.subscribed })),

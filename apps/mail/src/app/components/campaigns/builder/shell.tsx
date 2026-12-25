@@ -20,7 +20,7 @@ import { t } from "@lingui/core/macro";
  */
 
 export type Device = "computer" | "phone";
-export type SaveState = "saved" | "saving" | "unsaved";
+export type SaveState = "saved" | "saving" | "unsaved" | "failed";
 /** The panel open in a sheet on a phone. */
 export type PhonePanel = "add" | "layers" | "settings" | null;
 
@@ -36,7 +36,10 @@ export type BuilderShellProps = {
   onUndo: () => void;
   onRedo: () => void;
   onPreview: () => void;
-  onTestSend: () => void;
+  /** Hidden without it (nowhere to send from). */
+  onTestSend?: () => void;
+  /** The language whose words are being written, when the campaign has more than one (beside the devices). */
+  languages?: ReactNode;
   /** The left column: Blocks and Layers. On a phone, Add and Layers open their halves in sheets. */
   blocks: ReactNode;
   layers: ReactNode;
@@ -133,7 +136,11 @@ function TopBar(p: BuilderShellProps) {
         <h1 className="truncate text-sm font-semibold">{p.name}</h1>
         <Saved state={p.saved} />
       </div>
-      <div className="hidden flex-1 justify-center md:flex">{devices}</div>
+      <div className="hidden flex-1 items-center justify-center gap-2 md:flex">
+        {devices}
+        {p.languages}
+      </div>
+      {p.languages && <div className="md:hidden">{p.languages}</div>}
       <div className="flex items-center gap-0.5">
         <IconButton label={t({ id: "builder.undo", message: "Undo" })} onClick={p.onUndo} disabled={!p.canUndo} className="disabled:pointer-events-none disabled:opacity-35">
           <Undo2 />
@@ -146,18 +153,22 @@ function TopBar(p: BuilderShellProps) {
         <Button variant="outline" size="sm" onClick={p.onPreview}>
           <Eye /> {t({ id: "builder.preview", message: "Preview" })}
         </Button>
-        <Button variant="outline" size="sm" onClick={p.onTestSend}>
-          <Send /> {t({ id: "builder.test_send", message: "Send a test" })}
-        </Button>
+        {p.onTestSend && (
+          <Button variant="outline" size="sm" onClick={p.onTestSend}>
+            <Send /> {t({ id: "builder.test_send", message: "Send a test" })}
+          </Button>
+        )}
       </div>
       <div className="md:hidden">
         <MoreMenu label={t({ id: "builder.more", message: "More" })}>
           <DropdownMenuItem onSelect={p.onPreview}>
             <Eye /> {t({ id: "builder.preview", message: "Preview" })}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={p.onTestSend}>
-            <Send /> {t({ id: "builder.test_send", message: "Send a test" })}
-          </DropdownMenuItem>
+          {p.onTestSend && (
+            <DropdownMenuItem onSelect={p.onTestSend}>
+              <Send /> {t({ id: "builder.test_send", message: "Send a test" })}
+            </DropdownMenuItem>
+          )}
         </MoreMenu>
       </div>
       <Button asChild variant="raised" size="sm" className="ml-1">
@@ -173,12 +184,19 @@ function Saved({ state }: { state: SaveState }) {
     saved: t({ id: "builder.saved", message: "Saved" }),
     saving: t({ id: "builder.saving", message: "Saving…" }),
     unsaved: t({ id: "builder.unsaved", message: "Not saved yet" }),
+    failed: t({ id: "builder.save_failed", message: "Couldn't save: trying again" }),
   }[state];
   return (
     <p role="status" className="relative h-4 text-xs text-muted-foreground">
       <AnimatePresence mode="wait" initial={false}>
         <motion.span key={state} className="absolute inset-0 flex items-center gap-1 whitespace-nowrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.18 }}>
-          {state === "saving" ? <LoaderCircle className="size-3 animate-spin" /> : state === "saved" ? <Check className="size-3" /> : <span className="size-1.5 rounded-full bg-amber-500" />}
+          {state === "saving" ? (
+            <LoaderCircle className="size-3 animate-spin" />
+          ) : state === "saved" ? (
+            <Check className="size-3" />
+          ) : (
+            <span className={cn("size-1.5 rounded-full", state === "failed" ? "bg-destructive" : "bg-amber-500")} />
+          )}
           {text}
         </motion.span>
       </AnimatePresence>

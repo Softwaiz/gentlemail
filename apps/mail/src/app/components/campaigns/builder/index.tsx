@@ -939,7 +939,7 @@ export function Builder(p: BuilderProps) {
           <UserRound className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">{p.people[who]?.first_name || p.people[who]?.email}</span>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent position="popper" align="start">
           {p.people.map((x, i) => (
             <SelectItem key={i} value={String(i)}>
               <span className="truncate">{[x.first_name, x.last_name].filter(Boolean).join(" ") || x.email}</span>

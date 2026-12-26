@@ -13,11 +13,13 @@ import { Segmented } from "@/app/components/ui/segmented";
 import { Textarea } from "@/app/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { type Shape, type TestValues, blankOf, checkValues, valueAt, withValue } from "@/lib/campaigns/test-values";
+import { useBuilder } from "./context";
+import { useTestValues } from "./hooks/test-values";
 
 /*
  * Test values (PRD 37, amendment 2): the values the email is drawn with, typed by hand. A form made from what the
- * email reads (lists get rows), or the same values as JSON; kept with the campaign as named sets. The builder owns the
- * values and redraws the email with them (deferred, so typing never waits); this only draws and says what changed.
+ * email reads (lists get rows), or the same values as JSON; kept with the campaign as named sets. hooks/test-values.ts
+ * says what they are and applies them (the email is redrawn a moment later, so typing never waits); the panel draws.
  */
 
 const appear = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
@@ -46,8 +48,9 @@ export type TestValuesProps = {
 };
 
 /** The top bar's button, and the panel it opens next to it (a sheet on a phone). Its own open state: the bar is drawn twice. */
-export function TestValuesButton(p: TestValuesProps) {
+export function TestValuesButton() {
   const [open, setOpen] = useState(false);
+  const active = useBuilder((s) => !!s.test);
   const label = t({ id: "builder.test_values", message: "Test values" });
   return (
     <PopoverSheet
@@ -61,18 +64,21 @@ export function TestValuesButton(p: TestValuesProps) {
           type="button"
           size="xs"
           variant="ghost"
-          aria-pressed={p.active}
+          aria-pressed={active}
           onClick={() => setOpen((o) => !o)}
-          className={cn("h-7 gap-1", p.active && "bg-violet/15 text-violet hover:bg-violet/20 hover:text-violet")}
+          className={cn("h-7 gap-1", active && "bg-violet/15 text-violet hover:bg-violet/20 hover:text-violet")}
         >
           <FlaskConical /> <span className="max-md:sr-only">{label}</span>
         </Button>
       }
     >
-      <TestValuesPanel {...p} />
+      <TestValues />
     </PopoverSheet>
   );
 }
+
+/** Only while the panel is open: what the email reads isn't worked out before. */
+const TestValues = () => <TestValuesPanel {...useTestValues()} />;
 
 const ownLabels = () => ({
   ...Object.fromEntries(builtInVariables().map((v) => [v.key, v.label])),

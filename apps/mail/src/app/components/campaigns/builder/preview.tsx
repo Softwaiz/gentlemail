@@ -6,7 +6,9 @@ import { useState } from "react";
 import { t } from "@lingui/core/macro";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/app/components/ui/dialog";
 import { Segmented } from "@/app/components/ui/segmented";
-import type { Device } from "./shell";
+import { useBuilder, useBuilderActions, useBuilderProps } from "./context";
+import { usePreviewHtml } from "./hooks/email";
+import type { Device } from "./store";
 
 /*
  * The email as people get it (PRD 36): no marks, no outlines, links that don't open, in a frame as wide as a computer's
@@ -15,22 +17,15 @@ import type { Device } from "./shell";
 
 const WIDTH: Record<Device, number> = { computer: 680, phone: 375 };
 
-export function EmailPreview({
-  open,
-  onOpenChange,
-  html,
-  subject,
-  initialDevice = "computer",
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  html: string;
-  subject: string;
-  initialDevice?: Device;
-}) {
+export function EmailPreview() {
+  const { subject, initialDevice = "computer" } = useBuilderProps();
+  const open = useBuilder((s) => s.previewing);
+  const { setPreviewing } = useBuilderActions();
+  const html = usePreviewHtml(open);
+  // Its own device: looking at it on a phone leaves the canvas as it was.
   const [device, setDevice] = useState<Device>(initialDevice);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={setPreviewing}>
       <DialogContent className="grid-rows-[auto_minmax(0,1fr)] gap-3 p-4 sm:max-w-[760px] md:h-[calc(100dvh-4rem)] md:p-5">
         <DialogHeader className="flex-row flex-wrap items-center justify-between gap-3 pr-8 text-left">
           <div className="min-w-0">

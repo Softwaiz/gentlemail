@@ -1,18 +1,25 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@lingui/core/macro";
 import type { Editor } from "@tiptap/core";
 import { Eye, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { EditorVariable } from "@/app/components/campaigns/variable-picker";
-import type { TextStyle } from "@/lib/campaigns/document/text";
+import { type Condition, everyItem } from "@/lib/campaigns/document";
+import { type TextStyle, onlyHeading } from "@/lib/campaigns/document/text";
+import { useBuilder, useBuilderActions, useBuilderProps, useBuilderStore } from "./context";
+import { useBlockActions } from "./hooks/block-actions";
+import { useCanvasHtml } from "./hooks/email";
 import { EDITING, createInlineEditor, editorCss } from "./inline-text";
-import type { Drop } from "./model";
+import { conditionText } from "./logic";
+import { type Drop, findItem } from "./model";
+import { newItem } from "./new-block";
+import { blockName, describeItem } from "./panels";
+import { ActionButtons } from "./settings/blocks";
 import { TextMenu } from "./text-menu";
-import type { Device } from "./shell";
+import { type Device, selectedItem } from "./store";
 
 /*
  * The email in the builder's middle column (PRD 36): the same HTML people get, drawn with the builder's marks
@@ -92,57 +99,42 @@ function scrollerOf(el: Element | null): HTMLElement | null {
   return null;
 }
 
-export function Canvas({
-  html,
-  device,
-  selected,
-  onSelect,
-  nameOf,
-  menu,
-  dragging,
-  onDrop,
-  onMove,
-  isRow,
-  editable,
-  onText,
-  textStyle,
-  fields,
-  onTab,
-  onAddBranch,
-  onAddElse,
-  conditional = [],
-}: {
-  html: string;
-  device: Device;
-  selected: string | null;
-  onSelect: (id: string | null) => void;
+export function Canvas() {
+  const store = useBuilderStore();
+  const { fields } = useBuilderProps();
+  const { select: onSelect, drop, moveTo: onMove, typeText: onText, selectBranch: onTab, addBranch: onAddBranch, addElse: onAddElse } = useBuilderActions();
+  const html = useCanvasHtml();
+  const view = useBuilder((s) => s.view);
+  const device = useBuilder((s) => s.device);
+  const selected = useBuilder((s) => selectedItem(s)?.props.id ?? null);
+  const actions = useBlockActions(selected);
+  // A block being dragged from the Blocks panel. A row goes only where rows can.
+  const dragging = useBuilder((s) => s.dragging);
   /** The name shown on a block's outline. */
-  nameOf: (id: string) => string;
-  /** The selected block's menu (Move, Duplicate, Delete), drawn above it. */
-  menu: ReactNode;
-  /** A block being dragged from the Blocks panel, and whether it's a row (which goes only where rows can). */
-  dragging: { row: boolean } | null;
-  onDrop: (drop: Drop) => void;
-  /** A block already in the email dropped somewhere else in it. */
-  onMove: (id: string, drop: Drop) => void;
-  /** Whether an item of the email is a row (it never goes into a column, nor a branch inside one). */
-  isRow: (id: string) => boolean;
+  const nameOf = (id: string) => {
+    const it = findItem(view.content, id);
+    return it ? blockName(describeItem(it).kind) : "";
+  };
+  /** Whether an item is a row (it never goes into a column, nor a branch inside one). */
+  const isRow = (id: string) => findItem(store.get().view.content, id)?.type === "Row";
   /** A text's words as written (variables unfilled), and whether it's a heading; null for a block that isn't typed into. */
-  editable: (id: string) => { html: string; heading: boolean } | null;
-  /** The words of a text typed into, after each change. */
-  onText: (id: string, html: string) => void;
-  /** The whole email's text colours, for the words while they're typed. */
-  textStyle: TextStyle;
-  /** The lists' fields, offered as variables beside the built-in ones. */
-  fields: EditorVariable[];
-  /** A logic block's tab clicked: that branch opens. */
-  onTab?: (block: string, branch: string) => void;
-  /** A logic block's "+" clicked: a new Else if or case, or its Else or Default. */
-  onAddBranch?: (block: string) => void;
-  onAddElse?: (block: string) => void;
-  /** Blocks with a "Show if" of their own: a small mark on them saying so (`label`: the condition, in words). */
-  conditional?: { id: string; label: string }[];
-}) {
+  const editable = (id: string) => {
+    const it = findItem(store.get().view.content, id);
+    return it?.type === "Text" ? { html: it.props.text, heading: onlyHeading(it.props.text) } : null;
+  };
+  // The whole email's text colours, for the words while they're typed.
+  const root = view.root.props;
+  const textStyle: TextStyle = { color: root.text, link: root.link, font: "inherit" };
+  // Blocks with a "Show if" of their own: a small mark on them saying so.
+  const conditional = useMemo(
+    () =>
+      everyItem(view.content).flatMap((it) => {
+        const when = (it.props as { when?: Condition }).when;
+        return when ? [{ id: it.props.id, label: conditionText(when) }] : [];
+      }),
+    [view],
+  );
+
   const frame = useRef<HTMLIFrameElement>(null);
   const reduced = useReducedMotion();
   const [height, setHeight] = useState(640);
@@ -206,9 +198,9 @@ export function Canvas({
         if (typing.current?.mount.contains(e.target as Node)) return;
         // A logic block's tab opens its branch; its "+" adds one. Both select the logic block.
         const tab = (e.target as Element).closest?.("[data-tab]");
-        if (tab) return live.current.onTab?.(tab.getAttribute("data-of")!, tab.getAttribute("data-tab")!);
+        if (tab) return live.current.onTab(tab.getAttribute("data-of")!, tab.getAttribute("data-tab")!);
         const add = (e.target as Element).closest?.("[data-add],[data-add-else]");
-        if (add) return add.hasAttribute("data-add") ? live.current.onAddBranch?.(add.getAttribute("data-add")!) : live.current.onAddElse?.(add.getAttribute("data-add-else")!);
+        if (add) return add.hasAttribute("data-add") ? live.current.onAddBranch(add.getAttribute("data-add")!) : live.current.onAddElse(add.getAttribute("data-add-else")!);
         const hit = (e.target as Element).closest?.("[data-block]");
         const id = hit ? hit.getAttribute("data-block") : null;
         // A text already selected: the click starts typing, the caret where it was.
@@ -453,7 +445,7 @@ export function Canvas({
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
     const p = toFrame(e.clientX, e.clientY);
-    setLine(target(p.x, p.y, dragging.row));
+    setLine(target(p.x, p.y, dragging === "Row"));
   };
 
   // A block of the email being moved.
@@ -608,7 +600,7 @@ export function Canvas({
           onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setLine(null)}
           onDrop={(e) => {
             e.preventDefault();
-            if (line) onDrop(line.drop);
+            if (line && dragging) drop(newItem(dragging, fields[0]?.key), line.drop);
             setLine(null);
           }}
         >
@@ -662,7 +654,11 @@ export function Canvas({
                       <TextMenu editor={typed.editor} heading={typed.heading} fields={fields} braces={braces} onBracesClose={() => setBraces(null)} />
                     </CanvasMenu>
                   ) : (
-                    menu
+                    actions && (
+                      <CanvasMenu>
+                        <ActionButtons a={actions} compact />
+                      </CanvasMenu>
+                    )
                   )}
                 </div>
               </motion.div>

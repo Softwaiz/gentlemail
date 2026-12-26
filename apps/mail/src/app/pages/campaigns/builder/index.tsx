@@ -1,5 +1,5 @@
 import type { RequestInfo } from "rwsdk/worker";
-import { BuilderPreview } from "@/app/components/campaigns/builder";
+import { BuilderPreview } from "@/app/components/campaigns/builder/demo";
 import { CampaignBuilder } from "@/app/components/campaigns/builder/campaign";
 import { missing } from "@/app/pages/errors";
 import { isEditable } from "@/lib/campaigns";

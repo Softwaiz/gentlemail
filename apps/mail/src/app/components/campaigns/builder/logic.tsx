@@ -15,7 +15,7 @@ import { toLiquid } from "@/lib/campaigns/document/logic";
 import { cn } from "@/lib/utils";
 import { AroundField, NumberField, TextField } from "./fields";
 import { emptyCondition } from "./model";
-import { SettingsGroup } from "./panels";
+import { SettingsGroup } from "./settings/group";
 
 /*
  * Logic as blocks (PRD 37, amended): how a condition is built (field, comparison, value; all or any; or written in

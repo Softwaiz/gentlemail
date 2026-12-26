@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { BuilderPreview } from ".";
+import { BuilderPreview } from "./demo";
 
 /** The email builder's interface (PRD 36, phase 2a) on the made-up newsletter. */
 const meta = {

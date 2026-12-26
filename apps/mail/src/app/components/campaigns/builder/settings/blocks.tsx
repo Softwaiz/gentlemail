@@ -10,9 +10,11 @@ import { IconButton } from "@/app/components/ui/icon-button";
 import { type Align, type Layout, NETWORKS, type Network } from "@/lib/campaigns/document";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
 import { t } from "@lingui/core/macro";
-import { AlignField, AroundField, ChoiceField, ColourField, DateTimeField, ImageField, LayoutField, LinkField, ListField, NumberField, TableField, TextAreaField, TextField, TimeZoneField, ToggleField } from "./fields";
-import type { ButtonSettings, CardSettings, CodeSettings, EventSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
-import { BLOCK_ICONS, type BlockKind, SettingsGroup, SettingsHeader, blockName } from "./panels";
+import { AlignField, AroundField, ChoiceField, ColourField, DateTimeField, ImageField, LayoutField, LinkField, ListField, NumberField, TableField, TextAreaField, TextField, TimeZoneField, ToggleField } from "../fields";
+import type { ButtonSettings, CardSettings, CodeSettings, EventSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "../model";
+import type { BlockKind } from "../new-block";
+import { BLOCK_ICONS, blockName } from "../panels";
+import { SettingsGroup, SettingsHeader } from "./group";
 
 /*
  * The right column with a block selected (PRD 36): its actions, then its settings grouped as the app's settings are.

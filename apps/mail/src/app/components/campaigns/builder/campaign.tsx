@@ -16,7 +16,8 @@ import type { Footer, Person } from "@/lib/campaigns/render";
 import { headerImageUrl } from "@/lib/campaigns/render";
 import { deleteTestSetQuery, saveTestSetQuery } from "@/app/actions/campaign-test-sets";
 import type { TestSet } from "@/lib/campaigns/test-values";
-import { Builder, type SavedBlock, type Saver, type TestChoice, type Uploader } from ".";
+import { Builder } from ".";
+import type { SavedBlock, Saver, TestChoice, Uploader } from "./types";
 
 /*
  * The builder on a campaign (PRD 36, phase 2b): its design and each language's words saved through

@@ -5,15 +5,19 @@ import { t } from "@lingui/core/macro";
 import { toast } from "sonner";
 import type { EditorVariable } from "@/app/components/campaigns/variable-picker";
 import { Segmented } from "@/app/components/ui/segmented";
-import { type DocumentStyle, type EmailDocument, type Item, type Words, inLanguage, newItem as makeItem } from "@/lib/campaigns/document";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/app/components/ui/select";
+import { UserRound } from "lucide-react";
+import { type Condition, type DocumentStyle, type EmailDocument, type Item, type Logic, type Words, everyItem, inLanguage, isLogic, newItem as makeItem } from "@/lib/campaigns/document";
+import { openFor } from "@/lib/campaigns/document/logic";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { onlyHeading } from "@/lib/campaigns/document/text";
-import { NEWSLETTER, PIECES, SAVED_BLOCKS, WITH_MISTAKES, footer as sampleFooter, imageUrl as sampleImageUrl, person as samplePerson, withDrawings } from "@/lib/campaigns/document/sample";
+import { LOGIC_FIELDS, NEWSLETTER, PEOPLE, PIECES, SAVED_BLOCKS, WITH_LOGIC, WITH_MISTAKES, footer as sampleFooter, imageUrl as sampleImageUrl, person as samplePerson, withDrawings } from "@/lib/campaigns/document/sample";
 import { type Footer, type Person, escapeHtml } from "@/lib/campaigns/render";
 import { cropImage, withPlayMark } from "./crop";
 import { EmailPreview } from "./preview";
 import { Canvas, CanvasMenu } from "./canvas";
-import { type Drop, coloursOf, duplicate, findItem, insert, move, position, relocate, remove, settingsOf, update } from "./model";
+import { type Drop, addBranch, addElse, coloursOf, duplicate, emptyCondition, findItem, insert, move, moveBranch, position, relocate, remove, removeBranch, settingsOf, update, updateBranch } from "./model";
+import { type FieldChoice, LogicFields, ShowIfGroup, branchLabel, conditionText } from "./logic";
 import type { ButtonSettings, CardSettings, CodeSettings, EventSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "./model";
 import { applyTheme, currentTheme, themeById } from "@/lib/campaigns/document/themes";
 import { type TemplateProblem, templateProblems } from "@/lib/campaigns/problems";
@@ -62,8 +66,8 @@ let counter = 0;
 // Random, so a block added after a reload never takes the id of one saved before it.
 const newId = () => crypto.randomUUID();
 
-/** A new block of a kind, with its settings' defaults. */
-function newItem(kind: BlockKind): Item {
+/** A new block of a kind, with its settings' defaults. A Switch starts on the lists' first field. */
+function newItem(kind: BlockKind, firstField = ""): Item {
   const id = newId();
   const raw = {
     Row: { type: "Row", props: { id, layout: "1-1" } },
@@ -144,6 +148,9 @@ function newItem(kind: BlockKind): Item {
         ],
       },
     },
+    If: { type: "If", props: { id, branches: [{ id: newId(), when: emptyCondition(), content: [] }] } },
+    Switch: { type: "Switch", props: { id, field: firstField, branches: [{ id: newId(), values: [], content: [] }, { id: newId(), else: true, content: [] }] } },
+    Repeat: { type: "Repeat", props: { id, list: "", as: "item", branches: [{ id: newId(), content: [] }, { id: newId(), else: true, content: [] }] } },
   }[kind];
   return makeItem(raw);
 }
@@ -193,6 +200,8 @@ export type BuilderProps = {
   defaultLanguage?: string;
   /** Whose details fill the variables in the canvas. */
   person: Person;
+  /** People it goes to, to see it as each of them gets it ("Preview as"); the first is shown first. */
+  people?: Person[];
   footer?: Footer;
   subject?: string;
   preview?: string;
@@ -223,6 +232,9 @@ export function Builder(p: BuilderProps) {
   const defaultLanguage = p.defaultLanguage ?? "en";
   const languages = p.languages?.length ? p.languages : [defaultLanguage];
   const draw = p.draw ?? ((h: string) => h);
+  // Who the canvas shows it as: one of the people it goes to, picked in the top bar.
+  const [who, setWho] = useState(0);
+  const person = p.people?.[who] ?? p.person;
 
   // The design and its history. A ref keeps the latest, so changes made one after the other build on each other.
   type History = { past: DesignState[]; now: DesignState; next: DesignState[] };
@@ -370,6 +382,48 @@ export function Builder(p: BuilderProps) {
     // On a phone, the settings open in their sheet to say what's wrong.
     if (window.matchMedia("(max-width: 767px)").matches) setPhonePanel("settings");
   };
+  // Which branch each logic block shows on the canvas: the one picked (a tab, a card, Layers), else the one the person
+  // gets. Picking another person goes back to theirs.
+  const [opened, setOpened] = useState<Record<string, string>>({});
+  useEffect(() => setOpened({}), [who]);
+  const logicBlocks = useMemo(() => everyItem(view.content).filter(isLogic), [view]);
+  const openOf = (l: Logic) => (l.props.branches.some((b) => b.id === opened[l.props.id]) ? opened[l.props.id] : openFor(l, person).id);
+  const logicMarks = useMemo(() => {
+    const tabs: Record<string, string> = {};
+    const open: Record<string, string> = {};
+    for (const l of logicBlocks) {
+      l.props.branches.forEach((b, i) => (tabs[b.id] = branchLabel(l, b, i)));
+      open[l.props.id] = openOf(l);
+    }
+    return {
+      tabs,
+      open,
+      add: { If: t({ id: "builder.logic.add_else_if", message: "Else if" }), Switch: t({ id: "builder.logic.add_case", message: "Case" }) },
+      addElse: { If: t({ id: "builder.logic.add_else", message: "Else" }), Switch: t({ id: "builder.logic.add_default", message: "Default" }) },
+      gets: t({ id: "builder.logic.gets", message: `What ${person.first_name || person.email} gets` }),
+    };
+  }, [logicBlocks, opened, person]);
+  const openBranch = (logic: string, branch: string) => setOpened((o) => ({ ...o, [logic]: branch }));
+  // A block selected inside a branch (from Layers, a mistake): the branches around it open, so it's on the canvas.
+  useEffect(() => {
+    if (!selected) return;
+    const around: Record<string, string> = {};
+    const visit = (list: Item[]): boolean =>
+      list.some((it) => {
+        if (it.props.id === selected) return true;
+        if (it.type === "Row") return [it.props.one, it.props.two, it.props.three, it.props.four].some(visit);
+        if (isLogic(it))
+          for (const b of it.props.branches)
+            if (visit(b.content)) {
+              around[it.props.id] = b.id;
+              return true;
+            }
+        return false;
+      });
+    visit(latest.current.now.doc.content);
+    if (Object.keys(around).length) setOpened((o) => (Object.entries(around).every(([k, v]) => o[k] === v) ? o : { ...o, ...around }));
+  }, [selected]);
+
   const html = useMemo(() => {
     const marks = {
       placeholders: {
@@ -390,6 +444,7 @@ export function Builder(p: BuilderProps) {
         Code: t({ id: "builder.empty_code", message: "Type the code" }),
         Event: t({ id: "builder.empty_event", message: "Give the event a title and a start" }),
         column: t({ id: "builder.empty_column", message: "Drop a block here" }),
+        branch: t({ id: "builder.empty_branch", message: "Drop blocks here: they're shown only in this branch" }),
         email: t({
           id: "builder.empty_email",
           message: "Your email is empty. Drag a block here, or pick one on the left.",
@@ -405,13 +460,13 @@ export function Builder(p: BuilderProps) {
           imageUrl: p.imageUrl,
           language,
           eventUrl: () => "#",
-          marks: { ...marks, errors },
+          marks: { ...marks, errors, logic: logicMarks },
         },
-        p.person,
+        person,
         footer,
       ).html,
     );
-  }, [view, p.imageUrl, p.person, footer, p.subject, p.preview, draw, language, errors]);
+  }, [view, p.imageUrl, person, footer, p.subject, p.preview, draw, language, errors, logicMarks]);
   // Before sending (phase 6): the email as it goes out, measured for Gmail's cut and its pictures' descriptions.
   // Deferred, so typing never waits for it.
   const later = useDeferredValue(view);
@@ -419,9 +474,9 @@ export function Builder(p: BuilderProps) {
     () =>
       emailChecks(
         later,
-        renderDocumentEmail({ subject: p.subject ?? "", preview: p.preview ?? "", document: later, imageUrl: p.imageUrl, language, eventUrl: () => "#", viewUrl: "#" }, p.person, footer).html,
+        renderDocumentEmail({ subject: p.subject ?? "", preview: p.preview ?? "", document: later, imageUrl: p.imageUrl, language, eventUrl: () => "#", viewUrl: "#" }, person, footer).html,
       ),
-    [later, p.subject, p.preview, p.imageUrl, language, p.person, footer],
+    [later, p.subject, p.preview, p.imageUrl, language, person, footer],
   );
 
   // The preview: drawn only while it's open, without the builder's marks.
@@ -440,12 +495,12 @@ export function Builder(p: BuilderProps) {
                 eventUrl: () => "#",
                 viewUrl: "#",
               },
-              p.person,
+              person,
               footer,
             ).html,
           )
         : "",
-    [previewing, view, p.imageUrl, p.person, footer, p.subject, p.preview, draw, language],
+    [previewing, view, p.imageUrl, person, footer, p.subject, p.preview, draw, language],
   );
   const swatches = useMemo(() => coloursOf(doc), [doc]);
 
@@ -453,8 +508,9 @@ export function Builder(p: BuilderProps) {
   const what = item ? describeItem(item) : null;
 
   const setContent = (content: Item[], merge?: string) => changeDoc({ ...latest.current.now.doc, content }, merge);
+  const firstField = p.fields[0]?.key ?? "";
   const add = (kind: BlockKind) => {
-    const it = newItem(kind);
+    const it = newItem(kind, firstField);
     setContent([...doc.content, it]);
     setSelected(it.props.id);
     setPhonePanel(null);
@@ -504,7 +560,7 @@ export function Builder(p: BuilderProps) {
   const [dragging, setDragging] = useState<BlockKind | null>(null);
   const drop = (d: Drop) => {
     if (!dragging) return;
-    const it = newItem(dragging);
+    const it = newItem(dragging, firstField);
     setContent(insert(doc.content, d, it));
     setSelected(it.props.id);
     setDragging(null);
@@ -515,7 +571,26 @@ export function Builder(p: BuilderProps) {
     if (next !== doc.content) setContent(next);
     setSelected(id);
   };
-  const canGoInColumn = (id: string) => findItem(doc.content, id)?.type !== "Row";
+  const isRow = (id: string) => findItem(doc.content, id)?.type === "Row";
+
+  // Branches of logic blocks, changed from the canvas or the panel: a new one opens, and the block stays selected.
+  const branchActions = (id: string) => ({
+    onBranch: (branch: string, patch: { when?: Condition; values?: string[] }) => setContent(updateBranch(latest.current.now.doc.content, id, branch, patch), `branch:${branch}`),
+    onAdd: () => {
+      const r = addBranch(latest.current.now.doc.content, id, newId);
+      setContent(r.content);
+      openBranch(id, r.branch);
+      setSelected(id);
+    },
+    onAddElse: () => {
+      const r = addElse(latest.current.now.doc.content, id, newId);
+      setContent(r.content);
+      openBranch(id, r.branch);
+      setSelected(id);
+    },
+    onRemove: (branch: string) => setContent(removeBranch(latest.current.now.doc.content, id, branch)),
+    onMove: (branch: string, by: -1 | 1) => setContent(moveBranch(latest.current.now.doc.content, id, branch, by)),
+  });
 
   // Texts and headings are typed into on the canvas: their words as written in this language, variables unfilled.
   const editable = (id: string) => {
@@ -696,6 +771,31 @@ export function Builder(p: BuilderProps) {
 
   const whole = t({ id: "builder.whole_email", message: "The whole email" });
 
+  // What a condition can be about: each person's own details, the lists' fields, and inside a Repeat, its item.
+  const conditionFields = (id: string): FieldChoice[] => {
+    const own: FieldChoice[] = [
+      { key: "first_name", label: t({ id: "builder.field.first_name", message: "First name" }) },
+      { key: "last_name", label: t({ id: "builder.field.last_name", message: "Last name" }) },
+      { key: "email", label: t({ id: "builder.field.email", message: "Email address" }) },
+      { key: "language", label: t({ id: "builder.field.language", message: "Language" }) },
+    ];
+    const items: FieldChoice[] = [];
+    const visit = (list: Item[]): boolean =>
+      list.some((it) => {
+        if (it.props.id === id) return true;
+        if (it.type === "Row") return [it.props.one, it.props.two, it.props.three, it.props.four].some(visit);
+        if (isLogic(it))
+          return it.props.branches.some((b, i) => {
+            const inside = visit(b.content);
+            if (inside && it.type === "Repeat" && i === 0) items.push({ key: it.props.as, label: it.props.as }, { key: "forloop.index", label: "forloop.index" });
+            return inside;
+          });
+        return false;
+      });
+    visit(doc.content);
+    return [...items, ...p.fields.map((f) => ({ key: f.key, label: f.label })), ...own];
+  };
+
   let actions: BlockActions | null = null;
   if (item && selected) {
     const at = position(doc.content, selected)!;
@@ -792,16 +892,63 @@ export function Builder(p: BuilderProps) {
       Table: () => <TableFields s={s as unknown as TableSettings} on={on} {...common} local={local} />,
       Code: () => <CodeFields s={s as unknown as CodeSettings} on={on} {...common} />,
       Event: () => <EventFields s={s as unknown as EventSettings} on={on} {...common} local={local} />,
+      If: () => null,
+      Switch: () => null,
+      Repeat: () => null,
     }[what.kind];
+    const logicBlock = isLogic(item) ? item : null;
     settings = (
       <>
         <BlockHeader kind={what.kind} onClose={() => setSelected(null)} actions={actions} />
         <MistakesNote problems={problems.filter((x) => x.block === selected)} languages={languages.length} />
-        {fields()}
+        {logicBlock ? (
+          local ? (
+            <p className="px-4 py-4 text-xs text-muted-foreground">{t({ id: "builder.logic.same_everywhere", message: "Conditions are the same in every language: change them in the default one." })}</p>
+          ) : (
+            <LogicFields block={logicBlock} fields={conditionFields(selected)} a={{ ...branchActions(selected), open: openOf(logicBlock), onOpen: (b) => openBranch(selected, b), onProps: (patch) => setContent(update(latest.current.now.doc.content, selected, patch), `logic:${selected}`) }} />
+          )
+        ) : (
+          <>
+            {fields()}
+            {!local && (
+              <ShowIfGroup
+                when={(item.props as { when?: Condition }).when}
+                onChange={(when) => setContent(update(latest.current.now.doc.content, selected, { when }), `when:${selected}`)}
+                fields={conditionFields(selected)}
+              />
+            )}
+          </>
+        )}
       </>
     );
   }
 
+  const peoplePicker =
+    p.people && p.people.length > 1 ? (
+      <Select
+        value={String(who)}
+        onValueChange={(v) => {
+          const i = Number(v);
+          setWho(i);
+          // As they get it: in their language, when the campaign is written in it.
+          const theirs = p.people?.[i]?.language;
+          if (theirs && languages.includes(theirs)) setLanguage(theirs);
+        }}
+      >
+        <SelectTrigger size="sm" className="h-7 max-w-44 gap-1 text-xs" aria-label={t({ id: "builder.preview_as", message: "See it as" })}>
+          <UserRound className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate">{p.people[who]?.first_name || p.people[who]?.email}</span>
+        </SelectTrigger>
+        <SelectContent>
+          {p.people.map((x, i) => (
+            <SelectItem key={i} value={String(i)}>
+              <span className="truncate">{[x.first_name, x.last_name].filter(Boolean).join(" ") || x.email}</span>
+              <span className="ml-1.5 text-xs text-muted-foreground">{x.email}</span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
   const switcher =
     languages.length > 1 ? (
       <Segmented
@@ -828,7 +975,14 @@ export function Builder(p: BuilderProps) {
         onRedo={redo}
         onPreview={() => setPreviewing(true)}
         onTestSend={p.onTestSend ? () => p.onTestSend!(saveNow) : undefined}
-        languages={switcher}
+        languages={
+          switcher || peoplePicker ? (
+            <span className="flex items-center gap-2">
+              {peoplePicker}
+              {switcher}
+            </span>
+          ) : undefined
+        }
         blocks={
           <BlocksPanel
             onAdd={add}
@@ -842,6 +996,11 @@ export function Builder(p: BuilderProps) {
         layers={
           <LayersPanel
             document={view}
+            branchName={(l, b) => branchLabel(l, l.props.branches.find((x) => x.id === b)!, l.props.branches.findIndex((x) => x.id === b))}
+            onBranch={(l, b) => {
+              openBranch(l.props.id, b);
+              setSelected(l.props.id);
+            }}
             selected={item ? selected : null}
             onSelect={(id) => {
               setSelected(id);
@@ -868,10 +1027,20 @@ export function Builder(p: BuilderProps) {
                 </CanvasMenu>
               )
             }
-            dragging={dragging ? { intoColumns: dragging !== "Row" } : null}
+            dragging={dragging ? { row: dragging === "Row" } : null}
             onDrop={drop}
             onMove={moveTo}
-            canGoInColumn={canGoInColumn}
+            isRow={isRow}
+            onTab={(l, b) => {
+              openBranch(l, b);
+              setSelected(l);
+            }}
+            onAddBranch={(l) => branchActions(l).onAdd()}
+            onAddElse={(l) => branchActions(l).onAddElse()}
+            conditional={everyItem(view.content).flatMap((it) => {
+              const when = (it.props as { when?: Condition }).when;
+              return when ? [{ id: it.props.id, label: conditionText(when) }] : [];
+            })}
             editable={editable}
             onText={onText}
             textStyle={textStyle}
@@ -898,6 +1067,7 @@ export function BuilderPreview({
   empty = false,
   pieces = false,
   mistakes = false,
+  logic = false,
   languages,
 }: {
   name: string;
@@ -910,6 +1080,8 @@ export function BuilderPreview({
   pieces?: boolean;
   /** Start from the newsletter with Liquid mistakes in it. */
   mistakes?: boolean;
+  /** Start from the newsletter with logic blocks in it, seen as made-up people with a plan, a city and favourites. */
+  logic?: boolean;
   /** Languages to write it in (a French version's words start from the default's). */
   languages?: string[];
 }) {
@@ -930,16 +1102,17 @@ export function BuilderPreview({
     <Builder
       name={name}
       back={back}
-      document={empty ? { ...NEWSLETTER, content: [] } : pieces ? PIECES : mistakes ? WITH_MISTAKES : NEWSLETTER}
+      document={empty ? { ...NEWSLETTER, content: [] } : pieces ? PIECES : mistakes ? WITH_MISTAKES : logic ? WITH_LOGIC : NEWSLETTER}
       languages={languages}
       defaultLanguage={languages?.[0] ?? "en"}
       person={samplePerson}
+      people={logic ? PEOPLE : undefined}
       footer={sampleFooter}
       subject="December"
       preview="Three new pieces"
       imageUrl={imageUrl}
       draw={withDrawings}
-      fields={SAMPLE_FIELDS}
+      fields={logic ? LOGIC_FIELDS : SAMPLE_FIELDS}
       save={save}
       upload={upload}
       initialDevice={initialDevice}

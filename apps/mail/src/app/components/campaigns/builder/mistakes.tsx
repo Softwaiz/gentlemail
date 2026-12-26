@@ -2,18 +2,17 @@
 
 import { CircleAlert } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { Problem } from "@/lib/campaigns/liquid";
-import type { TemplateProblem } from "@/lib/campaigns/problems";
+import type { AnyProblem, TemplateProblem } from "@/lib/campaigns/problems";
 import { plural, t } from "@lingui/core/macro";
 
 /*
- * Mistakes in a design's Liquid (PRD 37, phase 2), once it's saved: a count in the top bar that goes to the first,
+ * Mistakes in a design's Liquid and logic blocks (PRD 37), once it's saved: a count in the top bar that goes to the first,
  * a red outline on each block in the canvas, and what's wrong in the selected block's settings. Each appears with
  * what it's about and leaves once fixed.
  */
 
 /** What's wrong, as people read it. The tag, filter or field it's about is written as it was. */
-export function problemText(p: Problem): string {
+export function problemText(p: AnyProblem): string {
   const what = p.detail;
   switch (p.code) {
     case "unclosed":
@@ -28,6 +27,10 @@ export function problemText(p: Problem): string {
       return t({ id: "builder.liquid_bad_expression", message: `This can't be read: “${what}”.` });
     case "unknown_field":
       return t({ id: "builder.liquid_unknown_field", message: `Nobody on these lists has “${what}”: this condition would always be false.` });
+    case "incomplete_condition":
+      return t({ id: "builder.logic_incomplete", message: "A condition isn't finished: pick a field and give it a value. Until then nobody gets what it holds." });
+    case "duplicate_case":
+      return t({ id: "builder.logic_duplicate_case", message: `“${what}” is in two cases: only the first one would ever be used.` });
   }
 }
 

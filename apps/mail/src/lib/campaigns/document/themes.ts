@@ -4,7 +4,7 @@
  * colour): never a word, a link, an image or the layout. Applying one is a plain function of the document, so the
  * builder's undo takes it back in one step.
  */
-import type { Block, DocumentStyle, EmailDocument, Font, Item } from "./index.ts";
+import { type Block, type DocumentStyle, type EmailDocument, type Font, type Item, isLogic, mapItems } from "./index.ts";
 
 export type Theme = {
   id: string;
@@ -77,20 +77,7 @@ function dress(b: Block, t: Theme): Block {
 
 /** The document in a theme: the same blocks, words, links and images, in its colours, font and buttons. */
 export function applyTheme(doc: EmailDocument, t: Theme): EmailDocument {
-  const item = (it: Item): Item =>
-    it.type === "Row"
-      ? {
-          ...it,
-          props: {
-            ...it.props,
-            // A row with its own colour takes the theme's; a row without one stays see-through.
-            background: it.props.background ? t.soft : "",
-            one: it.props.one.map((b) => dress(b, t)),
-            two: it.props.two.map((b) => dress(b, t)),
-            three: it.props.three.map((b) => dress(b, t)),
-            four: it.props.four.map((b) => dress(b, t)),
-          },
-        }
-      : dress(it, t);
-  return { root: { props: { ...doc.root.props, ...t.style } }, content: doc.content.map(item) };
+  // A row with its own colour takes the theme's; a row without one stays see-through. Blocks inside logic blocks too.
+  const item = (it: Item): Item => (it.type === "Row" ? { ...it, props: { ...it.props, background: it.props.background ? t.soft : "" } } : isLogic(it) ? it : dress(it, t));
+  return { root: { props: { ...doc.root.props, ...t.style } }, content: mapItems(doc.content, item) };
 }

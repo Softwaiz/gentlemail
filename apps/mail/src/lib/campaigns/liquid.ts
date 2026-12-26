@@ -835,6 +835,29 @@ function cached(src: string, mode: Mode): Template {
   return t;
 }
 
+/** Empty is false (nil, false, "", only spaces, an empty list or group): the truth `{% if %}` uses. */
+export const isTruthy = truthy;
+/** A number, if the value is one (a number, or a string that reads as one). */
+export const asNumber = numeric;
+
+/** The value at a path in the person's data (`plan`, `address.city`, `orders.0.total`, `orders.size`), as Liquid reads it. */
+export function valueAt(scope: Scope, path: string): unknown {
+  const [head, ...rest] = path.split(".");
+  let v = Object.hasOwn(scope, head) ? scope[head] : undefined;
+  for (const k of rest) v = step(v, k);
+  return v;
+}
+
+/** Whether a condition written in Liquid (what goes after `if`) holds. One with a mistake never does. */
+export function holds(expr: string, scope: Scope, opts: Options = {}): boolean {
+  const t = cached(`{% if ${expr} %}1{% endif %}`, "text");
+  if ("problem" in t) return false;
+  const ctx: Ctx = { scope, locals: [new Map()], opts, steps: 0, size: 0 };
+  const out: string[] = [];
+  run(ctx, t.nodes, "text", out);
+  return out.join("") === "1";
+}
+
 /** Whether a text uses anything of Liquid beyond the variables of before. */
 export const hasLogic = (src: string) => src.includes("{%");
 

@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { t } from "@lingui/core/macro";
 import type { Editor } from "@tiptap/core";
-import { GripVertical } from "lucide-react";
+import { Eye, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { EditorVariable } from "@/app/components/campaigns/variable-picker";
 import type { TextStyle } from "@/lib/campaigns/document/text";
@@ -59,8 +59,13 @@ function withoutWords(d: Document, id: string): string {
   return out;
 }
 
-/** Rows and blocks straight in the email (not inside a column), in order. */
+/** Rows and blocks straight in the email (not inside a column or a branch), in order. */
 const topLevel = (doc: Document) => [...doc.querySelectorAll("[data-block]")].filter((el) => !el.parentElement?.closest("[data-block]"));
+
+/** What holds blocks: a row's column, or a logic block's open branch. */
+const HOLDER = "[data-slot],[data-branch]";
+/** The rows and blocks straight in a column or branch, in order (not those inside them). */
+const childrenOf = (holder: Element) => [...holder.querySelectorAll("[data-block]")].filter((el) => el.parentElement?.closest(`[data-block],${HOLDER}`) === holder);
 
 /** How far the pointer goes before a press on a block becomes a drag (a shorter one is a click). */
 const SLOP = 5;
@@ -97,11 +102,15 @@ export function Canvas({
   dragging,
   onDrop,
   onMove,
-  canGoInColumn,
+  isRow,
   editable,
   onText,
   textStyle,
   fields,
+  onTab,
+  onAddBranch,
+  onAddElse,
+  conditional = [],
 }: {
   html: string;
   device: Device;
@@ -111,13 +120,13 @@ export function Canvas({
   nameOf: (id: string) => string;
   /** The selected block's menu (Move, Duplicate, Delete), drawn above it. */
   menu: ReactNode;
-  /** A block being dragged from the Blocks panel, and whether it can go into a column (a row can't). */
-  dragging: { intoColumns: boolean } | null;
+  /** A block being dragged from the Blocks panel, and whether it's a row (which goes only where rows can). */
+  dragging: { row: boolean } | null;
   onDrop: (drop: Drop) => void;
   /** A block already in the email dropped somewhere else in it. */
   onMove: (id: string, drop: Drop) => void;
-  /** Whether a block can go into a column (a row can't). */
-  canGoInColumn: (id: string) => boolean;
+  /** Whether an item of the email is a row (it never goes into a column, nor a branch inside one). */
+  isRow: (id: string) => boolean;
   /** A text's words as written (variables unfilled), and whether it's a heading; null for a block that isn't typed into. */
   editable: (id: string) => { html: string; heading: boolean } | null;
   /** The words of a text typed into, after each change. */
@@ -126,6 +135,13 @@ export function Canvas({
   textStyle: TextStyle;
   /** The lists' fields, offered as variables beside the built-in ones. */
   fields: EditorVariable[];
+  /** A logic block's tab clicked: that branch opens. */
+  onTab?: (block: string, branch: string) => void;
+  /** A logic block's "+" clicked: a new Else if or case, or its Else or Default. */
+  onAddBranch?: (block: string) => void;
+  onAddElse?: (block: string) => void;
+  /** Blocks with a "Show if" of their own: a small mark on them saying so (`label`: the condition, in words). */
+  conditional?: { id: string; label: string }[];
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const reduced = useReducedMotion();
@@ -137,8 +153,8 @@ export function Canvas({
   select.current = onSelect;
   // A block of the email being moved, and where the pointer is (in the builder's window).
   const [moving, setMoving] = useState<{ id: string; x: number; y: number } | null>(null);
-  const live = useRef({ selected, moving, onMove, canGoInColumn, line, editable, onText, textStyle });
-  live.current = { selected, moving, onMove, canGoInColumn, line, editable, onText, textStyle };
+  const live = useRef({ selected, moving, onMove, isRow, line, editable, onText, textStyle, onTab, onAddBranch, onAddElse });
+  live.current = { selected, moving, onMove, isRow, line, editable, onText, textStyle, onTab, onAddBranch, onAddElse };
   const css = () => editorCss(live.current.textStyle);
 
   const doc = () => frame.current?.contentDocument ?? null;
@@ -153,13 +169,25 @@ export function Canvas({
   }, [selected, find, reducedScroll]);
 
   // The selected block's outline follows it: after a change, a new email, or the frame's width moving.
+  const [marks, setMarks] = useState<{ id: string; label: string; box: Box }[]>([]);
+  const conditionalRef = useRef(conditional);
+  conditionalRef.current = conditional;
   const measure = useCallback(() => {
     const d = doc();
     if (!d?.body) return;
     setHeight(Math.max(320, d.body.scrollHeight));
     const el = selected ? find(selected) : null;
     setPicked(el ? boxOf(el) : null);
+    // Show if marks: where their blocks are drawn now (one in a branch that isn't open has none).
+    setMarks(
+      conditionalRef.current.flatMap((c) => {
+        const at = find(c.id);
+        return at ? [{ ...c, box: boxOf(at) }] : [];
+      }),
+    );
   }, [selected, find]);
+  const conditionalKey = conditional.map((c) => c.id + c.label).join("|");
+  useEffect(() => measureRef.current(), [conditionalKey]);
 
   useEffect(() => {
     const el = frame.current;
@@ -176,6 +204,11 @@ export function Canvas({
         if (justMoved.current) return void (justMoved.current = false);
         // Inside the text being typed into, a click only moves the caret.
         if (typing.current?.mount.contains(e.target as Node)) return;
+        // A logic block's tab opens its branch; its "+" adds one. Both select the logic block.
+        const tab = (e.target as Element).closest?.("[data-tab]");
+        if (tab) return live.current.onTab?.(tab.getAttribute("data-of")!, tab.getAttribute("data-tab")!);
+        const add = (e.target as Element).closest?.("[data-add],[data-add-else]");
+        if (add) return add.hasAttribute("data-add") ? live.current.onAddBranch?.(add.getAttribute("data-add")!) : live.current.onAddElse?.(add.getAttribute("data-add-else")!);
         const hit = (e.target as Element).closest?.("[data-block]");
         const id = hit ? hit.getAttribute("data-block") : null;
         // A text already selected: the click starts typing, the caret where it was.
@@ -379,22 +412,26 @@ export function Canvas({
     if (selected) find(selected)?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
   }, [selected, find, reduced]);
 
-  // Where a block would land with the pointer at (x, y) in the email: the email's placeholder when it's empty; in a
-  // column (filled or not) when the block can go there; otherwise the gap between the email's rows and blocks.
-  const target = (x: number, y: number, intoColumns: boolean, moving?: string): { drop: Drop; box: Box } | null => {
+  // Where a block would land with the pointer at (x, y) in the email: the email's placeholder when it's empty; in the
+  // column or branch under the pointer (filled or not) when it can go there, else the one around it; otherwise the gap
+  // between the email's rows and blocks. A row goes only where rows can; nothing goes inside the block being moved.
+  const target = (x: number, y: number, row: boolean, moving?: string): { drop: Drop; box: Box } | null => {
     const d = doc();
     if (!d) return null;
     const el = d.elementFromPoint(x, y);
     const email = el?.closest('[data-column="email"]');
     if (email) return { drop: { at: 0 }, box: boxOf(email) };
-    const slot = intoColumns ? el?.closest("[data-slot]") : null;
-    if (slot) {
-      const row = slot.closest("[data-block]")!.getAttribute("data-block")!;
-      const name = slot.getAttribute("data-slot")!;
-      const empty = slot.querySelector(":scope > [data-column]");
-      if (empty) return { drop: { row, slot: name, at: 0 }, box: boxOf(empty) };
-      const blocks = [...slot.children].filter((c) => c.hasAttribute("data-block"));
-      return gap(blocks, y, moving, (at) => ({ row, slot: name, at }), boxOf(slot));
+    const self = moving ? find(moving) : null;
+    let holder = el?.closest(HOLDER) ?? null;
+    while (holder && ((row && !holder.hasAttribute("data-rows")) || self?.contains(holder))) holder = holder.parentElement?.closest(HOLDER) ?? null;
+    if (holder) {
+      const h = holder;
+      const make = h.hasAttribute("data-slot")
+        ? (at: number): Drop => ({ row: h.closest("[data-block]")!.getAttribute("data-block")!, slot: h.getAttribute("data-slot")!, at })
+        : (at: number): Drop => ({ branch: h.getAttribute("data-branch")!, at });
+      const empty = h.querySelector(":scope > [data-column]");
+      if (empty) return { drop: make(0), box: boxOf(empty) };
+      return gap(childrenOf(h), y, moving, make, boxOf(h));
     }
     const all = topLevel(d);
     return gap(all, y, moving, (at) => ({ at }), { top: 0, left: 0, width: frame.current!.clientWidth, height: 0 });
@@ -416,7 +453,7 @@ export function Canvas({
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
     const p = toFrame(e.clientX, e.clientY);
-    setLine(target(p.x, p.y, dragging.intoColumns));
+    setLine(target(p.x, p.y, dragging.row));
   };
 
   // A block of the email being moved.
@@ -428,7 +465,7 @@ export function Canvas({
     if (!m) return;
     setMoving({ ...m, x, y });
     const p = toFrame(x, y);
-    setLine(target(p.x, p.y, live.current.canGoInColumn(m.id), m.id));
+    setLine(target(p.x, p.y, live.current.isRow(m.id), m.id));
   };
   const start = (id: string, x: number, y: number) => {
     const el = find(id) as HTMLElement | null;
@@ -575,6 +612,25 @@ export function Canvas({
             setLine(null);
           }}
         >
+          {/* Blocks with a Show if of their own wear a small mark saying so. */}
+          <AnimatePresence initial={false}>
+            {!moving &&
+              marks.map((m) => (
+                <motion.span
+                  key={m.id}
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1, top: m.box.top + 4, left: m.box.left + m.box.width - 4 }}
+                  exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.1 } }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  title={m.label}
+                  className="absolute flex h-5 max-w-[60%] -translate-x-full items-center gap-1 rounded-full bg-violet/90 px-1.5 text-[11px] font-medium text-white shadow-sm"
+                >
+                  <Eye className="size-3 shrink-0" aria-hidden />
+                  <span className="truncate">{m.label}</span>
+                </motion.span>
+              ))}
+          </AnimatePresence>
+
           {showHover && (
             <div className="absolute rounded-[3px] outline-[1.5px] outline-violet/70 outline-dashed" style={hover.box}>
               <span className="absolute -top-5 left-0 rounded-[4px] bg-violet/80 px-1.5 text-[11px] leading-[18px] font-medium text-white">{nameOf(hover.id)}</span>

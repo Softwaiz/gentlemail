@@ -264,8 +264,9 @@ export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "don
 
 /**
  * A block of a campaign's design, as the email builder saves it: its `type` (Text, Image, Button, Divider, Spacer,
- * Card, Video, Quote, Table, Code, Menu, Social, or Row with its columns in `one` to `four`) and its settings. See
- * https://gentlemail.dev/docs/api/campaigns/#the-document for each one.
+ * Card, Video, Quote, Table, Code, Event, Menu, Social, Row with its columns in `one` to `four`, or If, Switch and
+ * Repeat with their blocks in `branches`) and its settings. See https://gentlemail.dev/docs/api/campaigns/#the-document
+ * for each one.
  */
 export type CampaignBlock = { type: string; props: { id: string; [setting: string]: unknown } };
 

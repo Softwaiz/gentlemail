@@ -117,6 +117,59 @@ const pieces = parseDocument({
 if (!pieces.ok) throw new Error(pieces.error);
 export const PIECES = pieces.value;
 
+/** Made-up people to see the logic as (PRD 37): their plan, city and favourite pieces decide what they get. */
+export const PEOPLE = [
+  { email: "anna@example.com", first_name: "Anna", fields: { plan: "pro", city: "Lyon", favourites: [{ name: "The oak chair", price: 240 }, { name: "The brass lamp", price: 120 }] } },
+  { email: "bruno@example.com", first_name: "Bruno", fields: { plan: "team", city: "Paris", favourites: [] } },
+  { email: "chloe@example.com", first_name: "Chloé", language: "fr", fields: { plan: "free", city: "Paris", favourites: [{ name: "The turned bowl", price: 45 }] } },
+];
+export const LOGIC_FIELDS = [
+  { key: "plan", label: "Plan" },
+  { key: "city", label: "City" },
+  { key: "favourites", label: "Favourite pieces" },
+];
+
+/**
+ * The newsletter with logic as blocks (PRD 37, amended): an If on the plan (Pro, Team, else everyone), a Repeat over
+ * each person's favourite pieces with its empty branch, a block shown only in Paris, and an unfinished condition.
+ */
+const logic = parseDocument({
+  root: NEWSLETTER.root,
+  content: [
+    NEWSLETTER.content[0],
+    NEWSLETTER.content[1],
+    {
+      type: "If",
+      props: {
+        id: "plan",
+        branches: [
+          { id: "plan-pro", when: { match: "all", rules: [{ field: "plan", op: "is", value: "pro" }] }, content: [text("pro-thanks", "<p><strong>Thank you for being Pro.</strong> Your 15% is already in your basket.</p>")] },
+          { id: "plan-team", when: { match: "all", rules: [{ field: "plan", op: "is", value: "team" }] }, content: [text("team-note", "<p>Furnishing an office? Your team gets free delivery all month.</p>")] },
+          { id: "plan-else", else: true, content: [text("free-note", "<p>Go Pro for 15% off every piece.</p>"), button("go-pro", "See Pro")] },
+        ],
+      },
+    },
+    {
+      type: "Repeat",
+      props: {
+        id: "favs",
+        list: "favourites",
+        as: "piece",
+        limit: 3,
+        branches: [
+          { id: "favs-each", content: [text("fav-line", "<p>{{ forloop.index }}. {{ piece.name }}: {{ piece.price | money: \"EUR\" }}</p>")] },
+          { id: "favs-none", else: true, content: [text("favs-empty", "<p>Pick a few favourites in the shop and we'll tell you when they're back.</p>")] },
+        ],
+      },
+    },
+    { type: "Text", props: { id: "paris", text: "<p>Paris: come and see us at the Marché des Créateurs on Saturday.</p>", when: { match: "all", rules: [{ field: "city", op: "is", value: "Paris" }] } } },
+    { type: "Switch", props: { id: "unfinished", field: "city", branches: [{ id: "unfinished-lyon", values: [], content: [] }, { id: "unfinished-else", else: true, content: [] }] } },
+    ...NEWSLETTER.content.slice(2),
+  ],
+});
+if (!logic.ok) throw new Error(logic.error);
+export const WITH_LOGIC = logic.value;
+
 /** Blocks kept from other campaigns, for the builder's Saved section. */
 export const SAVED_BLOCKS: { id: string; name: string; item: Item }[] = [
   { id: "saved-welcome", name: "Welcome", item: PIECES.content.find((b) => b.type === "Text")! },

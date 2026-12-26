@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { BuilderPreview } from ".";
 
 /** The email builder's interface (PRD 36, phase 2a) on the made-up newsletter. */
@@ -26,7 +26,8 @@ export const PickALayer: Story = {
     await userEvent.click(c.getByRole("radio", { name: "Layers" }));
     await userEvent.click(await c.findByRole("button", { name: /See the chair/ }));
     await expect(c.getByRole("button", { name: /See the chair/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(await c.findByRole("heading", { name: "Button" })).toBeVisible();
+    const heading = await c.findByRole("heading", { name: "Button" });
+    await waitFor(() => expect(heading).toBeVisible());
   },
 };
 
@@ -66,7 +67,7 @@ export const FewerColumns: Story = {
     const c = within(canvasElement);
     await userEvent.click(c.getByRole("radio", { name: "Layers" }));
     await userEvent.click(c.getByRole("radio", { name: "50% · 50%" }));
-    await expect(c.getByRole("button", { name: /^Columns 1 · 1$/ })).toBeVisible();
+    await expect(c.getAllByRole("button", { name: /^Columns 1 · 1$/ })[0]).toBeVisible();
     await expect(c.getByRole("button", { name: /Stool €180/ })).toBeVisible();
   },
 };
@@ -100,9 +101,10 @@ export const DuplicateDeleteUndo: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await userEvent.click(c.getByRole("radio", { name: "Layers" }));
-    await userEvent.click(c.getByRole("button", { name: "Duplicate" }));
+    // The same buttons sit on the selected block in the email and atop its settings.
+    await userEvent.click(c.getAllByRole("button", { name: "Duplicate" })[0]);
     await expect(c.getAllByRole("button", { name: /^Divider$/ })).toHaveLength(2);
-    await userEvent.click(c.getByRole("button", { name: "Delete" }));
+    await userEvent.click(c.getAllByRole("button", { name: "Delete" })[0]);
     await expect(c.getAllByRole("button", { name: /^Divider$/ })).toHaveLength(1);
     await userEvent.click(c.getByRole("button", { name: "Undo" }));
     await expect(c.getAllByRole("button", { name: /^Divider$/ })).toHaveLength(2);
@@ -120,7 +122,8 @@ export const SelectInTheEmail: Story = {
     await new Promise((r) => setTimeout(r, 300));
     const button = [...frame.contentDocument!.querySelectorAll("a")].find((a) => a.textContent === "See the chair")!;
     button.click();
-    await expect(await c.findByRole("heading", { name: "Button" })).toBeVisible();
+    const heading = await c.findByRole("heading", { name: "Button" });
+    await waitFor(() => expect(heading).toBeVisible());
   },
 };
 
@@ -210,5 +213,74 @@ export const SaveABlock: Story = {
     await userEvent.type(name, "Chair button");
     await userEvent.click(body.getByRole("button", { name: "Save" }));
     await expect(await c.findByRole("button", { name: /Chair button/ })).toBeVisible();
+  },
+};
+
+/* ---------- Logic as blocks (PRD 37, amended) ---------- */
+
+const frame = (el: HTMLElement) => el.querySelector("iframe")!.contentDocument!;
+
+/** An If on the plan: its branches in the panel, each with its condition; Else if added before the Else, undo takes it back. */
+export const LogicIf: Story = {
+  args: { logic: true, initialSelected: "plan" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole("heading", { level: 2, name: "If" })).toBeVisible();
+    await expect(c.getByRole("button", { name: "If plan is pro" })).toHaveAttribute("aria-pressed", "true");
+    await expect(c.getByRole("button", { name: "Else if plan is team" })).toBeVisible();
+    await userEvent.click(c.getAllByRole("button", { name: "Else if" })[0]);
+    await expect(await c.findByRole("button", { name: "Else if …" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(c.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(c.queryByRole("button", { name: "Else if …" })).toBeNull());
+  },
+};
+
+/** Seen as each person: Anna (Pro) gets the Pro branch and her favourites; Bruno (Team) his, and the empty list's words. */
+export const LogicSeenAs: Story = {
+  args: { logic: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await c.findByRole("combobox", { name: "See it as" })).toHaveTextContent("Anna");
+    await expect(frame(canvasElement).body).toHaveTextContent("Thank you for being Pro.");
+    await expect(frame(canvasElement).body).toHaveTextContent("1. The oak chair");
+    await userEvent.click(c.getByRole("combobox", { name: "See it as" }));
+    await userEvent.click(await body.findByRole("option", { name: /Bruno/ }));
+    await expect(frame(canvasElement).body).toHaveTextContent("Your team gets free delivery");
+    await expect(frame(canvasElement).body).toHaveTextContent("Pick a few favourites");
+  },
+};
+
+/** A Repeat: the list it goes through, the item's name, and its two branches. */
+export const LogicRepeat: Story = {
+  args: { logic: true, initialSelected: "favs" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole("heading", { level: 2, name: "Repeat" })).toBeVisible();
+    await expect(c.getByDisplayValue("favourites")).toBeVisible();
+    await expect(c.getByRole("button", { name: "Each piece" })).toBeVisible();
+    await expect(c.getByRole("button", { name: "If the list is empty" })).toBeVisible();
+  },
+};
+
+/** Show if on a single block: its condition in its settings, and a way back to everyone. */
+export const ShowIf: Story = {
+  args: { logic: true, initialSelected: "paris" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole("heading", { name: "Show if" })).toBeVisible();
+    await expect(c.getByDisplayValue("Paris")).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: "Show it to everyone" }));
+    await expect(await c.findByRole("button", { name: "Condition" })).toBeVisible();
+  },
+};
+
+/** An unfinished Switch case is a mistake: counted beside Saved, said in its settings. */
+export const LogicMistake: Story = {
+  args: { logic: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("button", { name: "1 mistake" }));
+    await expect(await c.findByRole("alert")).toHaveTextContent("A condition isn't finished");
   },
 };

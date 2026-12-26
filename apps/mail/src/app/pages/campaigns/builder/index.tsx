@@ -57,11 +57,11 @@ export async function CampaignDesignPage(ri: RequestInfo) {
   }
 
   // The canvas greets one of the people it goes to, else the person writing it.
-  const [first] = await CampaignQuery.someRecipients(chosen, await CampaignQuery.conditions(c.id));
+  // Each of them can be picked, to see the email as they get it (its conditions and loops on their data).
+  const some = await CampaignQuery.someRecipients(chosen, await CampaignQuery.conditions(c.id));
+  const people: Person[] = some.map((r) => ({ email: r.email, first_name: r.first_name, last_name: r.last_name, language: r.language ?? undefined, fields: parseFields(r.fields) }));
   const user = ri.ctx.user!;
-  const person: Person = first
-    ? { email: first.email, first_name: first.first_name, last_name: first.last_name, fields: parseFields(first.fields) }
-    : { email: user.email, first_name: user.name?.split(" ")[0] ?? "", last_name: "", fields: {} };
+  const person: Person = people[0] ?? { email: user.email, first_name: user.name?.split(" ")[0] ?? "", last_name: "", fields: {} };
   const sender = c.sender_id ? await SenderQuery.get(c.sender_id) : null;
   const listName = lists.find((l) => chosen.includes(l.id))?.name ?? "";
   const footers: Record<string, Footer> = {};
@@ -80,6 +80,7 @@ export async function CampaignDesignPage(ri: RequestInfo) {
       languages={versions.map((v) => v.language)}
       defaultLanguage={c.default_language}
       person={person}
+      people={people}
       footers={footers}
       subject={main?.subject ?? ""}
       preview={main?.preview ?? ""}

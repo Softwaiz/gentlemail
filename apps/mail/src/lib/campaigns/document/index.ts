@@ -4,6 +4,10 @@
  * row has one to four columns (Puck slots: `one`, `two`, `three`, `four`), each a list of blocks; rows don't go in
  * columns.
  *
+ * Logic (PRD 37, amended): If, Switch and Repeat are blocks that hold blocks, in branches. They go anywhere a block
+ * goes; a branch holds what the list around them can hold (rows too between rows, only blocks in a column), and other
+ * logic blocks, nested up to MAX_DEPTH. Any block or row can also carry `when`, a condition of its own ("Show if").
+ *
  * The layout is shared by every language. The document holds the words of the campaign's default language; each other
  * version holds only its own words (`Words`), by block, and a block without them shows the default's.
  *
@@ -136,6 +140,37 @@ export type EventBlock = {
 };
 export type Block = TextBlock | ImageBlock | ButtonBlock | DividerBlock | SpacerBlock | VideoBlock | SocialBlock | MenuBlock | CardBlock | QuoteBlock | TableBlock | CodeBlock | EventBlock;
 
+/* ---------- Logic (PRD 37) ---------- */
+
+/** How a rule compares a field with its value. `empty` and `not_empty` take no value. */
+export const OPS = ["is", "is_not", "contains", "empty", "not_empty", "gt", "lt", "gte", "lte"] as const;
+export type Op = (typeof OPS)[number];
+export const NO_VALUE: readonly Op[] = ["empty", "not_empty"];
+/** `field` is a path in the person's data (`plan`, `address.city`, `item.price` inside a Repeat). */
+export type Rule = { field: string; op: Op; value: string };
+/** The rules, all or any of them true; or, when `liquid` isn't empty, that Liquid expression instead (written by hand). */
+export type Condition = { match: "all" | "any"; rules: Rule[]; liquid: string };
+/**
+ * A branch of a logic block and what it holds. An If's branches have `when` (If, then Else if), a Switch's cases have
+ * `values`; the branch with `else` is the If's Else, the Switch's Default or the Repeat's "If the list is empty", and
+ * is always last.
+ */
+export type Branch = { id: string; else?: true; when?: Condition; values?: string[]; content: Item[] };
+/** Each person gets the first branch whose condition holds, else the Else, else nothing. */
+export type IfBlock = { type: "If"; props: { id: string; branches: Branch[] } & Around };
+/** Each person gets the case whose values hold `field`'s value, else the Default, else nothing. */
+export type SwitchBlock = { type: "Switch"; props: { id: string; field: string; branches: Branch[] } & Around };
+/**
+ * The first branch drawn once for each item of the list at `list` (at most `limit`, 0 for all), the item named `as`
+ * inside it, with `forloop`; the second (else) when the list is empty.
+ */
+export type RepeatBlock = { type: "Repeat"; props: { id: string; list: string; as: string; limit: number; branches: Branch[] } & Around };
+export type Logic = IfBlock | SwitchBlock | RepeatBlock;
+export const LOGIC_TYPES = ["If", "Switch", "Repeat"] as const;
+export const isLogic = (it: { type: string }): it is Logic => (LOGIC_TYPES as readonly string[]).includes(it.type);
+/** What a column holds: blocks, and logic blocks. */
+export type Piece = Block | Logic;
+
 /**
  * `stack`: on a phone, its columns go one under the other (the default); off keeps them side by side. `split`: each
  * column's share in percent (adding up to 100, one per column of `layout`). `bleed`: the background runs the window's
@@ -160,9 +195,9 @@ export type RowBlock = {
     hide: "none" | "phone" | "computer";
     radius: number;
   } & Around &
-    Record<Slot, Block[]>;
+    Record<Slot, Piece[]>;
 };
-export type Item = RowBlock | Block;
+export type Item = RowBlock | Piece;
 
 export type Font = "sans" | "serif";
 /** `viewOnline`: a "View it in your browser" link above the email, to each person's own web version. */
@@ -201,6 +236,14 @@ const MAX_ID = 64;
 const MAX_LINKS = 12;
 const MAX_ROWS = 30;
 const MAX_COLS = 6;
+/** Logic blocks inside logic blocks: as deep as anyone can still follow. */
+export const MAX_DEPTH = 6;
+const MAX_BRANCHES = 20;
+const MAX_RULES = 10;
+const MAX_VALUES = 20;
+/** A path in a person's data: names joined by dots, a number for a list's item. */
+const PATH = /^[A-Za-z_][\w]*(\.[\w]+)*$/;
+const NAME = /^[A-Za-z_]\w*$/;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -253,7 +296,30 @@ const fail = (message: string): never => {
   throw new Invalid(message);
 };
 
+/** A condition as written, its rules kept even unfinished (the builder shows what's missing). */
+function condition(v: unknown): Condition {
+  const c = isObject(v) ? v : {};
+  const rules = (Array.isArray(c.rules) ? c.rules : [])
+    .filter(isObject)
+    .slice(0, MAX_RULES)
+    .map((r) => ({ field: str(r.field, MAX_ID).trim(), op: oneOf(r.op, OPS, "is"), value: str(r.value, 200) }));
+  return { match: c.match === "any" ? "any" : "all", rules, liquid: str(c.liquid, 1_000).trim() };
+}
+/** A block's or row's own "Show if": kept only when it says something. */
+function showIf(p: Record<string, unknown>): { when?: Condition } {
+  if (!isObject(p.when)) return {};
+  const when = condition(p.when);
+  return when.rules.length || when.liquid ? { when } : {};
+}
+
 function leaf(raw: unknown, ids: Set<string>, where: string): Block {
+  const b = leafBody(raw, ids, where);
+  const given = (raw as { props?: unknown }).props;
+  const when = showIf(isObject(given) ? given : {});
+  return when.when ? ({ ...b, props: { ...b.props, ...when } } as Block) : b;
+}
+
+function leafBody(raw: unknown, ids: Set<string>, where: string): Block {
   if (!isObject(raw)) return fail(`${where}: a block must be an object`);
   const p = isObject(raw.props) ? raw.props : {};
   const id = typeof p.id === "string" ? p.id.trim() : "";
@@ -429,7 +495,71 @@ function leaf(raw: unknown, ids: Set<string>, where: string): Block {
   }
 }
 
-function item(raw: unknown, ids: Set<string>, where: string): Item {
+/** A new id for a branch written without one (the API's), never one already taken. */
+function branchId(owner: string, i: number, ids: Set<string>): string {
+  let id = `${owner}-${i + 1}`.slice(0, MAX_ID);
+  for (let n = 2; ids.has(id); n++) id = `${owner}-${i + 1}-${n}`.slice(-MAX_ID);
+  return id;
+}
+
+/**
+ * A logic block. `rows`: whether its branches can hold rows (it's between rows, not in a column). `depth`: how many
+ * logic blocks it's inside.
+ */
+function logic(raw: Record<string, unknown>, ids: Set<string>, where: string, rows: boolean, depth: number): Logic {
+  if (depth >= MAX_DEPTH) return fail(`${where}: logic blocks go at most ${MAX_DEPTH} inside each other`);
+  const p = isObject(raw.props) ? raw.props : {};
+  const id = typeof p.id === "string" ? p.id.trim() : "";
+  if (!id || id.length > MAX_ID) return fail(`${where}: every block needs an id (at most ${MAX_ID} characters)`);
+  if (ids.has(id)) return fail(`${where}: the id "${id}" is used twice`);
+  ids.add(id);
+  const given = (Array.isArray(p.branches) ? p.branches : []).filter(isObject).slice(0, MAX_BRANCHES);
+  const branch = (b: Record<string, unknown> | undefined, i: number, extra: Omit<Branch, "id" | "content">): Branch => {
+    const own = b && typeof b.id === "string" ? b.id.trim() : "";
+    if (own.length > MAX_ID) return fail(`${where}, branch ${i + 1}: a branch's id is at most ${MAX_ID} characters`);
+    if (own && ids.has(own)) return fail(`${where}, branch ${i + 1}: the id "${own}" is used twice`);
+    const bid = own || branchId(id, i, ids);
+    ids.add(bid);
+    const list = b && Array.isArray(b.content) ? b.content : [];
+    const content = list.map((x, j) => {
+      const w = `${where}, branch ${i + 1}, block ${j + 1}`;
+      return rows ? item(x, ids, w, depth + 1) : piece(x, ids, w, depth + 1);
+    });
+    return { id: bid, ...extra, content };
+  };
+  const rest = given.filter((b) => b.else !== true);
+  const otherwise = given.find((b) => b.else === true);
+  const type = raw.type as Logic["type"];
+  if (type === "If") {
+    const branches = (rest.length ? rest : [undefined]).map((b, i) => branch(b, i, { when: condition(b?.when) }));
+    if (otherwise) branches.push(branch(otherwise, branches.length, { else: true }));
+    return { type, props: { id, branches, ...around(p) } };
+  }
+  if (type === "Switch") {
+    const values = (b: Record<string, unknown> | undefined) =>
+      (b && Array.isArray(b.values) ? b.values : [])
+        .map((v) => (typeof v === "number" ? String(v) : str(v, 200).trim()))
+        .filter(Boolean)
+        .slice(0, MAX_VALUES);
+    const branches = (rest.length ? rest : [undefined]).map((b, i) => branch(b, i, { values: values(b) }));
+    if (otherwise) branches.push(branch(otherwise, branches.length, { else: true }));
+    return { type, props: { id, field: str(p.field, MAX_ID).trim(), branches, ...around(p) } };
+  }
+  const name = typeof p.as === "string" && NAME.test(p.as.trim()) && !RESERVED.includes(p.as.trim()) ? p.as.trim().slice(0, 32) : "item";
+  const branches = [branch(rest[0], 0, {}), branch(otherwise, 1, { else: true })];
+  return { type: "Repeat", props: { id, list: str(p.list, MAX_ID).trim(), as: name, limit: num(p.limit, 0, 1_000, 0), branches, ...around(p) } };
+}
+/** Names a Repeat's item can't take: they're each person's own. */
+const RESERVED = ["email", "first_name", "last_name", "language", "forloop"];
+
+/** What a column holds: a block, or a logic block holding blocks. */
+function piece(raw: unknown, ids: Set<string>, where: string, depth: number): Piece {
+  if (isObject(raw) && isLogic(raw as { type: string })) return logic(raw, ids, where, false, depth);
+  return leaf(raw, ids, where);
+}
+
+function item(raw: unknown, ids: Set<string>, where: string, depth = 0): Item {
+  if (isObject(raw) && isLogic(raw as { type: string })) return logic(raw, ids, where, true, depth);
   if (!isObject(raw) || raw.type !== "Row") return leaf(raw, ids, where);
   const p = isObject(raw.props) ? raw.props : {};
   const id = typeof p.id === "string" ? p.id.trim() : "";
@@ -438,13 +568,13 @@ function item(raw: unknown, ids: Set<string>, where: string): Item {
   ids.add(id);
   const layout = (LAYOUTS as readonly unknown[]).includes(p.layout) ? (p.layout as Layout) : "1";
   const count = layout.split("-").length;
-  const slot = (name: Slot, i: number): Block[] => {
+  const slot = (name: Slot, i: number): Piece[] => {
     const list = p[name];
     if (list === undefined || list === null) return [];
     if (!Array.isArray(list)) return fail(`${where}: column ${name} must be a list`);
     // Columns past the layout's (left by switching ½ ½ to one column) keep their blocks out of the email.
     if (i >= count && list.length) return fail(`${where}: a ${layout} row has no column ${name}`);
-    return list.map((b, j) => leaf(b, ids, `${where}, column ${i + 1}, block ${j + 1}`));
+    return list.map((b, j) => piece(b, ids, `${where}, column ${i + 1}, block ${j + 1}`, depth));
   };
   return {
     type: "Row",
@@ -463,6 +593,7 @@ function item(raw: unknown, ids: Set<string>, where: string): Item {
       hide: oneOf(p.hide, ["none", "phone", "computer"] as const, "none"),
       radius: num(p.radius, 0, 32, 0),
       ...around(p),
+      ...showIf(p),
       one: slot("one", 0),
       two: slot("two", 1),
       three: slot("three", 2),
@@ -532,9 +663,43 @@ export function parseWords(raw: unknown): Parsed<Words> {
   return { ok: true, value: out };
 }
 
-/** Every block, rows' columns included, in reading order. */
+/** A row's columns that its layout shows (switching to fewer columns empties the others). */
+export const columnsOf = (row: RowBlock): Piece[][] => SLOTS.slice(0, row.props.layout.split("-").length).map((s) => row.props[s]);
+
+/** Every row, block and logic block, in reading order: inside rows' columns and every branch. */
+export function everyItem(content: Item[]): Item[] {
+  return content.flatMap((it): Item[] => [
+    it,
+    ...(it.type === "Row" ? columnsOf(it).flatMap((c) => everyItem(c)) : isLogic(it) ? it.props.branches.flatMap((b) => everyItem(b.content)) : []),
+  ]);
+}
+
+/** Every block (not rows or logic blocks), rows' columns and every branch included, in reading order. */
 export function blocksOf(doc: EmailDocument): Block[] {
-  return doc.content.flatMap((it) => (it.type === "Row" ? SLOTS.slice(0, it.props.layout.split("-").length).flatMap((s) => it.props[s]) : [it]));
+  return everyItem(doc.content).filter((it): it is Block => it.type !== "Row" && !isLogic(it));
+}
+
+/**
+ * The content with `fn` applied to every item, deepest first: a row or logic block reaches `fn` with what it holds
+ * already changed. What `fn` gives back for a row or logic block replaces it whole.
+ */
+export function mapItems(content: Item[], fn: (it: Item) => Item): Item[] {
+  return content.map((it) => {
+    if (it.type === "Row") {
+      const q = it.props;
+      return fn({ ...it, props: { ...q, one: mapItems(q.one, fn) as Piece[], two: mapItems(q.two, fn) as Piece[], three: mapItems(q.three, fn) as Piece[], four: mapItems(q.four, fn) as Piece[] } });
+    }
+    if (isLogic(it)) return fn({ ...it, props: { ...it.props, branches: it.props.branches.map((b) => ({ ...b, content: mapItems(b.content, fn) })) } } as Logic);
+    return fn(it);
+  });
+}
+
+/** A copy of an item with new ids throughout: its own, its columns' and branches' blocks, and its branches'. */
+export function withNewIds<T extends Item>(it: T, newId: () => string): T {
+  const props = { ...it.props, id: newId() } as Record<string, unknown>;
+  if (it.type === "Row") for (const s of SLOTS) props[s] = (it.props as RowBlock["props"])[s].map((x) => withNewIds(x, newId));
+  if (isLogic(it)) props.branches = it.props.branches.map((b) => ({ ...b, id: newId(), content: b.content.map((x) => withNewIds(x, newId)) }));
+  return { ...it, props } as T;
 }
 
 /** The document in one language: its words in place of the default's, where it has them. */
@@ -561,12 +726,7 @@ export function inLanguage(doc: EmailDocument, words: Words): EmailDocument {
     if (b.type === "Table" && w.cells) return { ...b, props: { ...b.props, cells: b.props.cells.map((r, i) => r.map((c, j) => w.cells?.[i]?.[j] ?? c)) } };
     return b;
   };
-  return {
-    root: doc.root,
-    content: doc.content.map((it) =>
-      it.type === "Row" ? { ...it, props: { ...it.props, one: it.props.one.map(swap), two: it.props.two.map(swap), three: it.props.three.map(swap), four: it.props.four.map(swap) } } : swap(it),
-    ),
-  };
+  return { root: doc.root, content: mapItems(doc.content, (it) => (it.type === "Row" || isLogic(it) ? it : swap(it))) };
 }
 
 /** A version's document: the default language's as it is, another's in its saved words (JSON, or null for none yet). */

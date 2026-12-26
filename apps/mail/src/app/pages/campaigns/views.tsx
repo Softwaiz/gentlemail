@@ -201,7 +201,7 @@ export const problemText = (p: SendProblem) =>
     no_reply: t({ id: "campaigns.problem_reply", message: "Choose the mailbox replies go to." }),
     no_subject: t({ id: "campaigns.problem_subject", message: "Give every language version a subject." }),
     no_content: t({ id: "campaigns.problem_content", message: "Write the message of every language version." }),
-    template_error: t({ id: "campaigns.problem_template", message: "Fix the mistakes in its Liquid: a tag left open, an unknown filter, or a condition on a field these lists don't have." }),
+    template_error: t({ id: "campaigns.problem_template", message: "Fix the mistakes in its design: Liquid left open, an unknown filter, or a condition that isn't finished or is on a field these lists don't have." }),
     no_postal_address: t({ id: "campaigns.problem_address", message: "An admin adds your postal address in Campaigns → Settings → Sending: every campaign shows it." }),
     no_ses: t({ id: "campaigns.problem_ses", message: "An admin connects Amazon SES in Campaigns → Settings: campaigns are sent through it." }),
     no_reports: t({ id: "campaigns.problem_reports", message: "Bounce reports are missing in Amazon SES: an admin sets them up again in Campaigns → Settings." }),

@@ -839,4 +839,50 @@ describe("Liquid in campaigns (PRD 37, phase 2)", () => {
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.notEqual((await campaign(ok)).status, "draft");
   });
+
+  // Logic as blocks (PRD 37, amended): the engine sends each person the blocks their branch, their items and their
+  // Show if give them, and an unfinished condition stops the send like a Liquid mistake.
+  const designDraft = async (content) => {
+    const id = await liquidDraft("<p>x</p>");
+    await db.prepare("UPDATE campaigns SET document = ? WHERE id = ?").bind(JSON.stringify({ root: { props: {} }, content }), id).run();
+    return id;
+  };
+  const para = (id, text) => ({ type: "Text", props: { id, text: `<p>${text}</p>` } });
+
+  test("logic blocks: each person gets their branch, their items and the blocks shown to them", async () => {
+    const id = await designDraft([
+      {
+        type: "If",
+        props: {
+          id: "by-plan",
+          branches: [
+            { id: "pro", when: { match: "all", rules: [{ field: "plan", op: "is", value: "pro" }] }, content: [para("pro-t", "PRO BRANCH for {{ first_name }}")] },
+            { id: "rest", else: true, content: [para("rest-t", "FREE BRANCH")] },
+          ],
+        },
+      },
+      { type: "Repeat", props: { id: "rep", list: "tags", as: "tag", branches: [{ id: "each", content: [para("tag-t", "TAG {{ forloop.index }}={{ tag }}")] }, { id: "none", else: true, content: [para("none-t", "NO TAGS")] }] } },
+      { type: "Text", props: { id: "lyon", text: "<p>LYON ONLY</p>", when: { match: "all", rules: [{ field: "city", op: "is", value: "Lyon" }] } } },
+    ]);
+    await db.prepare("UPDATE subscribers SET fields = json_set(fields, '$.tags', json('[\"a\",\"b<\"]')) WHERE id = 'lq1'").run();
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+    const pro = w.sent.find((m) => m.to === "pro@example.com");
+    const free = w.sent.find((m) => m.to === "free@example.com");
+    assert.ok(pro.html.includes("PRO BRANCH for Ines") && !pro.html.includes("FREE BRANCH"));
+    assert.ok(pro.html.includes("TAG 1=a") && pro.html.includes("TAG 2=b&lt;"), "each item, escaped");
+    assert.ok(pro.html.includes("LYON ONLY") && pro.text.includes("TAG 2=b<"));
+    assert.ok(free.html.includes("FREE BRANCH") && free.html.includes("NO TAGS") && !free.html.includes("LYON ONLY"));
+    for (const m of w.sent) assert.ok(!m.html.includes("data-branch"), "no builder marks in mail");
+  });
+
+  test("logic blocks: an unfinished condition or a field nobody has stops the send", async () => {
+    for (const when of [{ match: "all", rules: [{ field: "plan", op: "is", value: "" }] }, { match: "all", rules: [{ field: "shoe", op: "not_empty" }] }]) {
+      const id = await designDraft([{ type: "If", props: { id: "i", branches: [{ id: "b", when, content: [para("t", "x")] }] } }]);
+      const r = await call("startCampaignAction", [id, null]);
+      assert.equal(r.ok, false, JSON.stringify(when));
+      assert.equal((await campaign(id)).status, "draft");
+    }
+  });
 });

@@ -1,13 +1,13 @@
 "use client";
 
-import { BadgePercent, CalendarPlus, Columns3, LoaderCircle, Heading1, Image as ImageIcon, LayoutPanelTop, Mail, Menu, Minus, MousePointerClick, MoveVertical, Quote, Search, Share2, Sparkle, Table2, TriangleAlert, Type, Video, X } from "lucide-react";
+import { BadgePercent, CalendarPlus, Columns3, LoaderCircle, Heading1, Image as ImageIcon, LayoutPanelTop, Mail, Menu, Minus, MousePointerClick, MoveVertical, Quote, Repeat, Search, Share2, Signpost, Sparkle, Split, Table2, TriangleAlert, Type, Video, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/app/components/ui/alert-dialog";
 import { IconButton } from "@/app/components/ui/icon-button";
 import { Input } from "@/app/components/ui/input";
 import { ChoiceField, ColourField, NumberField, ToggleField } from "./fields";
-import type { DocumentStyle, EmailDocument, Item, Layout } from "@/lib/campaigns/document";
+import { type DocumentStyle, type EmailDocument, type Item, type Layout, type Logic, isLogic } from "@/lib/campaigns/document";
 import { THEMES, type Theme } from "@/lib/campaigns/document/themes";
 import type { EmailChecks } from "@/lib/campaigns/document/checks";
 import { plural, t } from "@lingui/core/macro";
@@ -17,7 +17,7 @@ import { plural, t } from "@lingui/core/macro";
  * the settings of what's selected. Our own components throughout (answer 20); they draw what they're given.
  */
 
-export type BlockKind = "Row" | "Heading" | "Text" | "Image" | "Logo" | "Button" | "Card" | "Video" | "Quote" | "Table" | "Code" | "Event" | "Menu" | "Social" | "Divider" | "Spacer";
+export type BlockKind = "Row" | "Heading" | "Text" | "Image" | "Logo" | "Button" | "Card" | "Video" | "Quote" | "Table" | "Code" | "Event" | "Menu" | "Social" | "Divider" | "Spacer" | "If" | "Switch" | "Repeat";
 
 const ICONS: Record<BlockKind, ReactNode> = {
   Row: <Columns3 />,
@@ -36,6 +36,9 @@ const ICONS: Record<BlockKind, ReactNode> = {
   Social: <Share2 />,
   Divider: <Minus />,
   Spacer: <MoveVertical />,
+  If: <Split />,
+  Switch: <Signpost />,
+  Repeat: <Repeat />,
 };
 
 export const blockName = (kind: BlockKind) =>
@@ -56,6 +59,9 @@ export const blockName = (kind: BlockKind) =>
     Social: t({ id: "builder.block.social", message: "Social links" }),
     Divider: t({ id: "builder.block.divider", message: "Divider" }),
     Spacer: t({ id: "builder.block.spacer", message: "Space" }),
+    If: t({ id: "builder.block.if", message: "If" }),
+    Switch: t({ id: "builder.block.switch", message: "Switch" }),
+    Repeat: t({ id: "builder.block.repeat", message: "Repeat" }),
   })[kind];
 
 /* ---------- Blocks ---------- */
@@ -88,6 +94,7 @@ export function BlocksPanel({
     { title: t({ id: "builder.group.media", message: "Pieces" }), kinds: ["Card", "Video", "Quote", "Table", "Code", "Event"] },
     { title: t({ id: "builder.group.brand", message: "Header and footer" }), kinds: ["Logo", "Menu", "Social"] },
     { title: t({ id: "builder.group.spacing", message: "Spacing" }), kinds: ["Divider", "Spacer"] },
+    { title: t({ id: "builder.group.logic", message: "Logic" }), kinds: ["If", "Switch", "Repeat"] },
   ];
   const match = (k: BlockKind) => blockName(k).toLowerCase().includes(q.trim().toLowerCase());
   const shown = groups.map((g) => ({ ...g, kinds: g.kinds.filter(match) })).filter((g) => g.kinds.length);
@@ -238,11 +245,32 @@ function describe(item: Item): { kind: BlockKind; detail: string } {
       return { kind: "Code", detail: item.props.code };
     case "Event":
       return { kind: "Event", detail: item.props.heading };
+    case "If":
+      return { kind: "If", detail: t({ id: "builder.layer_branches", message: plural(item.props.branches.length, { one: "# branch", other: "# branches" }) }) };
+    case "Switch":
+      return { kind: "Switch", detail: item.props.field };
+    case "Repeat":
+      return { kind: "Repeat", detail: item.props.list };
   }
 }
 
-/** The email as a tree: rows, their columns, and the blocks in them. Picking one selects it. */
-export function LayersPanel({ document, selected, onSelect }: { document: EmailDocument; selected: string | null; onSelect: (id: string | null) => void }) {
+/**
+ * The email as a tree: rows, their columns, logic blocks and their branches, and the blocks in them. Picking one selects
+ * it; picking a branch opens it on the canvas (`onBranch`), named as its tab is (`branchName`).
+ */
+export function LayersPanel({
+  document,
+  selected,
+  onSelect,
+  branchName,
+  onBranch,
+}: {
+  document: EmailDocument;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  branchName?: (l: Logic, branch: string) => string;
+  onBranch?: (l: Logic, branch: string) => void;
+}) {
   const row = (item: Item, depth: number) => {
     const { kind, detail } = describe(item);
     const on = selected === item.props.id;
@@ -268,6 +296,23 @@ export function LayersPanel({ document, selected, onSelect }: { document: EmailD
                   {t({ id: "builder.column", message: `Column ${i + 1}` })}
                 </p>
                 <ul>{item.props[slot].map((child) => row(child, depth + 2))}</ul>
+              </li>
+            ))}
+          </ul>
+        )}
+        {isLogic(item) && (
+          <ul>
+            {item.props.branches.map((b) => (
+              <li key={b.id}>
+                <button
+                  type="button"
+                  onClick={() => onBranch?.(item, b.id)}
+                  style={{ paddingLeft: 8 + (depth + 1) * 16 }}
+                  className="flex h-7 w-full items-center truncate rounded-md pr-2 text-left text-xs text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-violet active:bg-foreground/[0.08]"
+                >
+                  <span className="truncate">{branchName?.(item, b.id) ?? b.id}</span>
+                </button>
+                <ul>{b.content.map((child) => row(child, depth + 2))}</ul>
               </li>
             ))}
           </ul>

@@ -2,7 +2,7 @@ import { CampaignMutation } from "@/data/campaigns/mutation";
 import { CampaignQuery } from "@/data/campaigns/query";
 import { SettingMutation } from "@/data/settings/mutation";
 import { cleanComposerHtml } from "@/lib/compose/html";
-import { type EmailDocument, type Words, blocksOf, parseDocument, parseWords } from "./index";
+import { type EmailDocument, type Item, type Words, blocksOf, mapItems, parseDocument, parseWords } from "./index";
 
 /*
  * Saving a draft's design (PRD 36), the same way from the builder and from the API: checked against the blocks
@@ -17,11 +17,8 @@ export const DESIGN_LIMIT = 2_000_000;
 export async function cleanDesign(doc: EmailDocument): Promise<EmailDocument> {
   const cleaned = new Map<string, string>();
   for (const b of blocksOf(doc)) if (b.type === "Text") cleaned.set(b.props.id, await cleanComposerHtml(b.props.text, { headings: true }));
-  const swap = <T extends { type: string; props: { id: string } }>(b: T): T => (b.type === "Text" && cleaned.has(b.props.id) ? { ...b, props: { ...b.props, text: cleaned.get(b.props.id) } } : b);
-  return {
-    root: doc.root,
-    content: doc.content.map((it) => (it.type === "Row" ? { ...it, props: { ...it.props, one: it.props.one.map(swap), two: it.props.two.map(swap), three: it.props.three.map(swap), four: it.props.four.map(swap) } } : swap(it))),
-  };
+  const swap = (b: Item): Item => (b.type === "Text" && cleaned.has(b.props.id) ? { ...b, props: { ...b.props, text: cleaned.get(b.props.id)! } } : b);
+  return { root: doc.root, content: mapItems(doc.content, swap) };
 }
 
 /** One language's words, their text cleaned the same way. */

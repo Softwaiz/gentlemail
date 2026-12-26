@@ -1,6 +1,7 @@
 import { composerText } from "../../compose/html.ts";
 import { type Footer, type Person, type Rendered, escapeHtml, fill } from "../render.ts";
-import { type Block, type EmailDocument, type Item, type Network, type RowBlock, SLOTS, layoutSplit } from "./index.ts";
+import { type Block, type Branch, type Condition, type EmailDocument, type Item, type Logic, type Network, type Piece, type RowBlock, SLOTS, isLogic, layoutSplit } from "./index.ts";
+import { conditionHolds, openFor, repeatItems, resolve, withItem } from "./logic.ts";
 import { eventWhen } from "./event.ts";
 import { onlyHeading, styleText } from "./text.ts";
 
@@ -48,12 +49,27 @@ export type DocumentEmail = {
    * button without a label or link) is drawn as a placeholder that can be selected.
    */
   /** `errors`: blocks with a mistake in their Liquid, outlined in red. */
-  marks?: { placeholders: Record<Block["type"] | "column" | "email", string>; errors?: string[] };
+  marks?: {
+    placeholders: Record<Block["type"] | "column" | "email" | "branch", string>;
+    errors?: string[];
+    /**
+     * Logic blocks, drawn as a frame with a tab per branch and the open branch's blocks: each branch's tab (by branch
+     * id), which branch is open (by block id, else the one the person gets), and the buttons that add a branch.
+     */
+    logic?: { tabs: Record<string, string>; open: Record<string, string>; add: { If: string; Switch: string }; addElse: { If: string; Switch: string }; gets?: string };
+  };
 };
 
 const web = (url: string) => (/^https?:\/\/[^\s"<>]+$/i.test(url.trim()) ? url.trim() : "");
 
-type Ctx = { person: Person; e: DocumentEmail; font: string; text: string; link: string; firstUpload: { used: boolean } };
+/** `people`: who each block copy is filled for, once Repeats are drawn (resolve). */
+type Ctx = { person: Person; e: DocumentEmail; font: string; text: string; link: string; firstUpload: { used: boolean }; people?: WeakMap<object, Person> };
+
+/** The context for one block: filled for the person its copy was drawn for (a Repeat's item), else the email's. */
+const forBlock = (b: object, c: Ctx): Ctx => {
+  const who = c.people?.get(b);
+  return who && who !== c.person ? { ...c, person: who } : c;
+};
 
 /**
  * Where an image's src points, for this person: '' for nothing we'd send. `opens`: an Image block, the only kind whose
@@ -322,18 +338,79 @@ const marked = (html: string, id: string) => html.replace(/^<table/, `<table dat
 const placeholder = (label: string, c: Ctx) =>
   `<div style="border:1.5px dashed #b4b9b1;border-radius:8px;padding:20px 12px;text-align:center;font-family:${c.font};font-size:13px;line-height:1.4;color:#7b827c">${escapeHtml(label)}</div>`;
 
+/** In the builder, blocks whose own "Show if" doesn't hold for the person shown: dimmed, still there to pick. */
+function hiddenCss(doc: EmailDocument, person: Person): string {
+  const ids: string[] = [];
+  const visit = (list: Item[]) => {
+    for (const it of list) {
+      const when = (it.props as { when?: Condition }).when;
+      if (when && /^[\w-]{1,64}$/.test(it.props.id) && !conditionHolds(when, person)) ids.push(it.props.id);
+      if (it.type === "Row") SLOTS.forEach((sl) => visit(it.props[sl]));
+      else if (isLogic(it)) it.props.branches.forEach((b) => visit(b.content));
+    }
+  };
+  visit(doc.content);
+  return ids.length ? `${ids.map((id) => `[data-block="${id}"]`).join(",")}{opacity:.4}` : "";
+}
+
 /** The builder's red outline on blocks with a mistake (ids as the builder makes them; any other is left out). */
 const errorCss = (ids: string[] | undefined) => {
   const safe = (ids ?? []).filter((id) => /^[\w-]{1,64}$/.test(id));
   return safe.length ? `${safe.map((id) => `[data-block="${id}"]`).join(",")}{outline:2px dashed #e5484d;outline-offset:-2px}` : "";
 };
 
-/** One block as HTML; with marks, marked, and a placeholder where there's nothing to send yet. */
-function blockHtml(b: Block, width: number, c: Ctx): string {
+/**
+ * One block as HTML; with marks, marked, and a placeholder where there's nothing to send yet. A logic block is only
+ * ever drawn in the builder (mail is resolved first). `rows`: whether what's around it can hold rows.
+ */
+function blockHtml(piece: Piece, width: number, c0: Ctx, rows = false): string {
+  if (isLogic(piece)) return c0.e.marks ? logicHtml(piece, width, c0, rows) : "";
+  const b = piece;
+  const c = forBlock(b, c0);
   const html = drawBlock(b, width, c);
   if (!c.e.marks) return html;
   if (html) return marked(html, b.props.id);
   return marked(cell(placeholder(c.e.marks.placeholders[b.type], c), "padding:8px 0"), b.props.id);
+}
+
+/** The builder's look for logic: a dashed frame in the builder's violet, tabs as pills. */
+const LOGIC = { line: "#b9a5f8", ink: "#5b3fd1", soft: "#f3effe", active: "#8155f6" };
+
+/**
+ * A logic block in the builder: a frame, a tab for each branch (the open one filled), a button to add a branch, and the
+ * open branch's blocks in a cell that says which branch it is (`data-branch`) and whether it takes rows.
+ */
+function logicHtml(l: Logic, width: number, c: Ctx, rows: boolean): string {
+  const m = c.e.marks!;
+  const words = m.logic;
+  const branches = l.props.branches;
+  const openId = words?.open[l.props.id];
+  const open = branches.find((b) => b.id === openId) ?? branches[0];
+  const pill = (active: boolean) =>
+    `display:inline-block;margin:0 4px 4px 0;padding:3px 10px;border-radius:999px;font-family:${c.font};font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;cursor:pointer;` +
+    (active ? `background:${LOGIC.active};color:#ffffff` : `background:${LOGIC.soft};color:${LOGIC.ink}`);
+  // The branch the person shown gets wears a dot, whichever is open.
+  const theirs = openFor(l, c.person);
+  const dot = (b: Branch) => (b === theirs ? `<span title="${escapeHtml(words?.gets ?? "")}" style="display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:3px;background:${b === open ? "#ffffff" : LOGIC.active}"></span>` : "");
+  const tabs = branches.map((b) => `<span data-tab="${escapeHtml(b.id)}" data-of="${escapeHtml(l.props.id)}" style="${pill(b === open)}">${dot(b)}${escapeHtml(words?.tabs[b.id] ?? l.type)}</span>`);
+  if (words && l.type !== "Repeat") {
+    tabs.push(`<span data-add="${escapeHtml(l.props.id)}" style="${pill(false)};background:transparent;border:1px dashed ${LOGIC.line}">+ ${escapeHtml(words.add[l.type])}</span>`);
+    if (!branches.some((b) => b.else)) tabs.push(`<span data-add-else="${escapeHtml(l.props.id)}" style="${pill(false)};background:transparent;border:1px dashed ${LOGIC.line}">+ ${escapeHtml(words.addElse[l.type])}</span>`);
+  }
+  // Inside a Repeat's items, the blocks are filled with the person's first item.
+  let who = c;
+  if (l.type === "Repeat" && open === branches[0]) {
+    const items = repeatItems(l, c.person);
+    if (items.length) who = { ...c, person: withItem(c.person, l.props.as, items[0], 0, items.length) };
+  }
+  const inner = width - 16;
+  let blocks = open.content.map((it) => (it.type === "Row" ? rowHtml(it, inner, who) : blockHtml(it, inner, who, rows))).join("");
+  if (!blocks) blocks = `<div data-column="branch" style="padding:8px 0">${placeholder(m.placeholders.branch, c)}</div>`;
+  return (
+    `<table data-block="${escapeHtml(l.props.id)}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border:1.5px dashed ${LOGIC.line};border-radius:10px;margin:${8 + l.props.above}px 0 ${8 + l.props.below}px">` +
+    `<tr><td style="padding:8px 8px 4px">${tabs.join("")}</td></tr>` +
+    `<tr><td data-branch="${escapeHtml(open.id)}"${rows ? ' data-rows="1"' : ""} style="padding:0 8px 8px">${blocks}</td></tr></table>`
+  );
 }
 
 /** How wide each of a row's columns is, in px, for a content width: by its shares, less the gaps between them. */
@@ -353,7 +430,8 @@ const hideClass = (hide: RowBlock["props"]["hide"]) => (hide === "phone" ? "gm-h
  * A row. `bleed`: drawn without its background, which the email puts across the whole window around it (and the
  * builder's mark goes there too).
  */
-function rowHtml(it: RowBlock, width: number, c: Ctx, bleed = false): string {
+function rowHtml(it: RowBlock, width: number, c0: Ctx, bleed = false): string {
+  const c = forBlock(it, c0);
   const p = it.props;
   const inner = width - 2 * p.padding;
   const gap = p.gap;
@@ -387,7 +465,7 @@ const rowImage = (image: string, c: Ctx) => {
 };
 
 function itemHtml(it: Item, width: number, c: Ctx): string {
-  return it.type === "Row" ? rowHtml(it, width, c) : blockHtml(it, width, c);
+  return it.type === "Row" ? rowHtml(it, width, c) : blockHtml(it, width, c, true);
 }
 
 function footerHtml(f: Footer, c: Ctx): string {
@@ -402,9 +480,12 @@ function footerHtml(f: Footer, c: Ctx): string {
 }
 
 /** The plain-text version: each block in reading order, columns one after the other. */
-function plainText(doc: EmailDocument, person: Person, language?: string): string[] {
+function plainText(doc: EmailDocument, email: Person, language?: string, people?: WeakMap<object, Person>): string[] {
   const out: string[] = [];
-  const add = (b: Block) => {
+  const add = (piece: Piece) => {
+    if (isLogic(piece)) return;
+    const b = piece;
+    const person = people?.get(b) ?? email;
     if (b.type === "Text") out.push(fill(composerText(b.props.text), person, false).trim());
     else if (b.type === "Button") {
       const label = fill(b.props.label, person, false).trim();
@@ -464,8 +545,15 @@ function hideCss(marks: boolean): string {
 /** The whole email for one person, from a campaign's document. Without a footer (a preview of the design alone), none is drawn. */
 export function renderDocumentEmail(e: DocumentEmail, who: Person, footer?: Footer): Rendered {
   const person: Person = e.language && !who.language ? { ...who, language: e.language } : who;
+  // Mail (and the preview) gets each person's own version: logic resolved, Show if applied. The builder draws it all.
+  let people: WeakMap<object, Person> | undefined;
+  if (!e.marks) {
+    const r = resolve(e.document, person);
+    e = { ...e, document: r.document };
+    people = r.people;
+  }
   const s = e.document.root.props;
-  const c: Ctx = { person, e, font: FONTS[s.font], text: s.text, link: s.link, firstUpload: { used: false } };
+  const c: Ctx = { person, e, font: FONTS[s.font], text: s.text, link: s.link, firstUpload: { used: false }, people };
   const subject = fill(e.subject, person, false).replace(/[\r\n]+/g, " ").trim();
   const preview = fill(e.preview, person, false).trim();
   const inner = s.width - 2 * PADDING;
@@ -541,10 +629,10 @@ export function renderDocumentEmail(e: DocumentEmail, who: Person, footer?: Foot
   const head =
     `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">` +
     // A space between the closing braces: "}}" never appears in an email, as no variable is left behind.
-    `<style>@media only screen and (max-width:${s.width}px){.gm-col{display:block!important;width:100%!important;max-width:100%!important;padding:0!important}.gm-col+.gm-col{padding-top:8px!important}${hideCss(!!e.marks)} }${e.marks ? ".gm-hide-computer{opacity:.35}" : ""}${errorCss(e.marks?.errors)}</style>`;
+    `<style>@media only screen and (max-width:${s.width}px){.gm-col{display:block!important;width:100%!important;max-width:100%!important;padding:0!important}.gm-col+.gm-col{padding-top:8px!important}${hideCss(!!e.marks)} }${e.marks ? ".gm-hide-computer{opacity:.35}" : ""}${e.marks ? hiddenCss(e.document, person) : ""}${errorCss(e.marks?.errors)}</style>`;
   const html = `<!DOCTYPE html><html><head>${head}</head><body style="margin:0;padding:0;background:${s.background}">${parts.join("")}</body></html>`;
 
-  const text = plainText(e.document, person, e.language);
+  const text = plainText(e.document, person, e.language, people);
   if (view && view !== "#") text.unshift(`${footer!.viewLabel}: ${view}`);
   if (footer)
     text.push(["--", footer.reason, footer.sender, footer.address.trim(), `${footer.unsubscribeLabel}: ${footer.unsubscribeUrl}`].filter(Boolean).join("\n"));

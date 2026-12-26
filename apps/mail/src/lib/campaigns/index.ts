@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { fieldsOf, kindOf, usable } from "./conditions";
-import { type Item, SLOTS, blocksOf, parseDocument } from "./document/index.ts";
+import { type Item, blocksOf, parseDocument, withNewIds } from "./document/index.ts";
 import { copyDesignImages, copyHeaderImage, deleteCampaignImages, deleteHeaderImage, isUploadedImage } from "./image";
 import { composerText } from "../compose/html";
 import { readyTemplate } from "./templates";
@@ -170,12 +170,7 @@ export async function placeBlock(blockId: string, campaignId: string): Promise<I
   const json = await copyDesignImages(blockId, campaignId, saved.item);
   const parsed = parseDocument({ content: [JSON.parse(json)] });
   if (!parsed.ok) return null;
-  const fresh = (it: Item): Item => {
-    const props = { ...it.props, id: crypto.randomUUID() } as Record<string, unknown>;
-    if (it.type === "Row") for (const slot of SLOTS) props[slot] = (it.props[slot] as Item[]).map(fresh);
-    return { ...it, props } as Item;
-  };
-  return fresh(parsed.value.content[0]);
+  return withNewIds(parsed.value.content[0], () => crypto.randomUUID());
 }
 
 /** Deletes a saved block and its images. Campaigns it was dropped into keep their own copies. */

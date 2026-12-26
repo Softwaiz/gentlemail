@@ -30,6 +30,8 @@ export type CampaignBuilderProps = {
   languages: string[];
   defaultLanguage: string;
   person: Person;
+  /** People it goes to, to see it as each of them gets it. */
+  people?: Person[];
   footers: Record<string, Footer>;
   subject: string;
   preview: string;
@@ -61,6 +63,7 @@ export function CampaignBuilder(p: CampaignBuilderProps) {
         languages={p.languages}
         defaultLanguage={p.defaultLanguage}
         person={p.person}
+        people={p.people}
         footer={p.footers[p.defaultLanguage]}
         footers={p.footers}
         subject={p.subject}

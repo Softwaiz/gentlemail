@@ -62,7 +62,7 @@ export const Heading: Story = { args: { html: "<h2>Three new pieces</h2>", headi
 export const BoldFollowsTheCaret: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await userEvent.click(c.getByText("this month"));
+    await userEvent.click(await c.findByText("this month"));
     const bold = c.getByRole("button", { name: "Bold" });
     await expect(bold).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(c.getByText("Hello", { exact: false }), { offset: { x: 4, y: 4 } } as never);

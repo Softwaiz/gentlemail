@@ -101,6 +101,8 @@ export const DuplicateDeleteUndo: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await userEvent.click(c.getByRole("radio", { name: "Layers" }));
+    // The Blocks panel, which has a Divider too, has gone.
+    await waitFor(() => expect(c.queryByRole("textbox", { name: "Find a block" })).toBeNull());
     // The same buttons sit on the selected block in the email and atop its settings.
     await userEvent.click(c.getAllByRole("button", { name: "Duplicate" })[0]);
     await expect(c.getAllByRole("button", { name: /^Divider$/ })).toHaveLength(2);
@@ -242,11 +244,11 @@ export const LogicSeenAs: Story = {
     const c = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
     await expect(await c.findByRole("combobox", { name: "See it as" })).toHaveTextContent("Anna");
-    await expect(frame(canvasElement).body).toHaveTextContent("Thank you for being Pro.");
+    await waitFor(() => expect(frame(canvasElement).body).toHaveTextContent("Thank you for being Pro."));
     await expect(frame(canvasElement).body).toHaveTextContent("1. The oak chair");
     await userEvent.click(c.getByRole("combobox", { name: "See it as" }));
     await userEvent.click(await body.findByRole("option", { name: /Bruno/ }));
-    await expect(frame(canvasElement).body).toHaveTextContent("Your team gets free delivery");
+    await waitFor(() => expect(frame(canvasElement).body).toHaveTextContent("Your team gets free delivery"));
     await expect(frame(canvasElement).body).toHaveTextContent("Pick a few favourites");
   },
 };
@@ -344,5 +346,77 @@ export const LogicMistake: Story = {
     const c = within(canvasElement);
     await userEvent.click(await c.findByRole("button", { name: "1 mistake" }));
     await expect(await c.findByRole("alert")).toHaveTextContent("A condition isn't finished");
+  },
+};
+
+/* ---------- Undo, saving, languages ---------- */
+
+/** Types into the text selected in the email, a letter at a time, as a keyboard would. */
+async function typeInEmail(el: HTMLElement, block: string, words: string) {
+  const d = frame(el);
+  const target = () => d.querySelector(`[data-block="${block}"] td`) as HTMLElement;
+  // The first click selects it, the second starts typing.
+  target().click();
+  await waitFor(() => expect(within(el).getByTitle("Drag to move")).toBeVisible());
+  target().click();
+  await waitFor(() => expect(d.querySelector("[contenteditable=true]")).not.toBeNull());
+  for (const letter of words) d.execCommand("insertText", false, letter);
+}
+
+/** Words typed in the email without a pause are one step: one Undo takes them all back, Redo brings them all again. */
+export const TypingIsOneStep: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await waitFor(() => expect(frame(canvasElement).querySelector('[data-block="chair-text"]')).not.toBeNull());
+    await typeInEmail(canvasElement, "chair-text", "Waxed");
+    const email = () => frame(canvasElement).body;
+    await waitFor(() => expect(email()).toHaveTextContent("Waxed"));
+    await userEvent.click(c.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(email()).not.toHaveTextContent("Wax"));
+    await expect(c.getByRole("button", { name: "Undo" })).toBeDisabled();
+    await userEvent.click(c.getByRole("button", { name: "Redo" }));
+    await waitFor(() => expect(email()).toHaveTextContent("Waxed"));
+  },
+};
+
+/** Words written in French stay in French: the English email keeps its own, and what isn't words is shared. */
+export const WordsPerLanguage: Story = {
+  args: { languages: ["en", "fr"], initialSelected: "chair-button" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const email = () => frame(canvasElement).body;
+    await userEvent.click(c.getAllByRole("radio", { name: "FR" })[0]);
+    const label = await c.findByDisplayValue("See the chair");
+    await userEvent.clear(label);
+    await userEvent.type(label, "Voir la chaise");
+    await waitFor(() => expect(email()).toHaveTextContent("Voir la chaise"));
+    await userEvent.click(c.getAllByRole("radio", { name: "EN" })[0]);
+    await waitFor(() => expect(email()).toHaveTextContent("See the chair"));
+    await expect(email()).not.toHaveTextContent("Voir la chaise");
+  },
+};
+
+/** The panel fading out after another block is picked still shows the block it was about, never the new one twice. */
+export const PanelsSwap: Story = {
+  args: { initialSelected: "chair-button" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("radio", { name: "Layers" }));
+    const divider = await c.findByRole("button", { name: /^Divider/ });
+    divider.click();
+    await c.findByRole("heading", { level: 2, name: "Divider" });
+    await expect(c.getAllByRole("heading", { level: 2, name: "Divider" })).toHaveLength(1);
+    await waitFor(() => expect(c.queryByRole("heading", { level: 2, name: "Button" })).toBeNull());
+  },
+};
+
+/** A change is saved a moment later, without a click: the top bar says so. */
+export const SavedAfterAChange: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getByRole("status")).toHaveTextContent("Saved");
+    await userEvent.click(c.getByRole("button", { name: "Space" }));
+    await waitFor(() => expect(c.getByRole("status")).toHaveTextContent("Not saved yet"));
+    await waitFor(() => expect(c.getByRole("status")).toHaveTextContent(/^Saved$/), { timeout: 4000 });
   },
 };

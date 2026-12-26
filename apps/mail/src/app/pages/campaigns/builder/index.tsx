@@ -31,13 +31,14 @@ export async function CampaignDesignPage(ri: RequestInfo) {
   const c = await CampaignQuery.get(ri.params.id);
   if (!c) return missing(ri, "campaign");
   if (!isEditable(c.status)) return new Response(null, { status: 302, headers: { Location: `/campaigns/${encodeURIComponent(c.id)}` } });
-  const [versions, chosen, fieldRows, settings, lists, saved] = await Promise.all([
+  const [versions, chosen, fieldRows, settings, lists, saved, testSets] = await Promise.all([
     CampaignQuery.versions(c.id),
     CampaignQuery.listIds(c.id),
     ListQuery.allFields(),
     SettingQuery.campaignSettings(),
     ListQuery.list(),
     CampaignQuery.blocks(),
+    CampaignQuery.testSets(c.id),
   ]);
 
   let document: EmailDocument;
@@ -87,6 +88,7 @@ export async function CampaignDesignPage(ri: RequestInfo) {
       fields={fields}
       email={user.email}
       savedBlocks={saved.map((b) => ({ id: b.id, name: b.name, item: JSON.parse(b.item) }))}
+      testSets={testSets}
     />
   );
 }

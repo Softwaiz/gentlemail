@@ -123,6 +123,11 @@ export const PEOPLE = [
   { email: "bruno@example.com", first_name: "Bruno", fields: { plan: "team", city: "Paris", favourites: [] } },
   { email: "chloe@example.com", first_name: "Chloé", language: "fr", fields: { plan: "free", city: "Paris", favourites: [{ name: "The turned bowl", price: 45 }] } },
 ];
+/** Test value sets kept with the made-up campaign (PRD 37, amendment 2). */
+export const TEST_SETS = [
+  { id: "set-team-paris", name: "Team in Paris", values: { first_name: "Dana", plan: "team", city: "Paris", favourites: [] } },
+  { id: "set-long", name: "Pro, five favourites", values: { first_name: "Maximilienne-Alexandra", plan: "pro", city: "Lyon", favourites: [1, 2, 3, 4, 5].map((n) => ({ name: `Piece ${n}`, price: n * 50 })) } },
+];
 export const LOGIC_FIELDS = [
   { key: "plan", label: "Plan" },
   { key: "city", label: "City" },

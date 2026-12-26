@@ -3,6 +3,7 @@ import type { Condition } from "@/lib/campaigns/conditions";
 import { recordOpen } from "@/lib/campaigns/opens";
 import type { Pace } from "@/lib/campaigns/pace";
 import type { OpenClaim } from "@/lib/lists/links";
+import { MAX_TEST_SETS } from "@/lib/campaigns/test-values";
 import { newId, now } from "@/lib/util";
 import type { CampaignTemplate } from "./query";
 
@@ -78,6 +79,34 @@ export class CampaignMutation {
   }
 
   /**
+   * Adds a test value set to a campaign, unless it has 20 already or is gone: its id, or null. `data`: checked JSON.
+   */
+  static async addTestSet(t: { campaignId: string; name: string; data: string; userId: string }): Promise<string | null> {
+    const id = newId();
+    const at = now();
+    const r = await env.DB.prepare(
+      `INSERT INTO campaign_test_sets (id, campaign_id, name, data, created_by, created_at, updated_at)
+       SELECT ?, id, ?, ?, ?, ?, ? FROM campaigns WHERE id = ? AND (SELECT COUNT(*) FROM campaign_test_sets WHERE campaign_id = ?) < ?`,
+    )
+      .bind(id, t.name, t.data, t.userId, at, at, t.campaignId, t.campaignId, MAX_TEST_SETS)
+      .run();
+    return r.meta.changes > 0 ? id : null;
+  }
+
+  /** Changes one of a campaign's sets. False if it has none by that id. */
+  static async updateTestSet(campaignId: string, id: string, t: { name: string; data: string }): Promise<boolean> {
+    return (
+      (await env.DB.prepare("UPDATE campaign_test_sets SET name = ?, data = ?, updated_at = ? WHERE campaign_id = ? AND id = ?").bind(t.name, t.data, now(), campaignId, id).run()).meta
+        .changes > 0
+    );
+  }
+
+  /** False if the campaign had none by that id. */
+  static async deleteTestSet(campaignId: string, id: string): Promise<boolean> {
+    return (await env.DB.prepare("DELETE FROM campaign_test_sets WHERE campaign_id = ? AND id = ?").bind(campaignId, id).run()).meta.changes > 0;
+  }
+
+  /**
    * Adds draft `copy` with the same content, lists and settings as campaign `id`, and its own header image (copied by
    * duplicateCampaign). False if the campaign was deleted meanwhile.
    */
@@ -102,6 +131,11 @@ export class CampaignMutation {
       env.DB.prepare(
         "INSERT INTO campaign_conditions (campaign_id, position, field, operator, value) SELECT ?, position, field, operator, value FROM campaign_conditions WHERE campaign_id = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?)",
       ).bind(copy, id, copy),
+      // Its test value sets, with ids of their own, in the same order.
+      env.DB.prepare(
+        `INSERT INTO campaign_test_sets (id, campaign_id, name, data, created_by, created_at, updated_at)
+         SELECT lower(hex(randomblob(16))), ?, name, data, ?, created_at, ? FROM campaign_test_sets WHERE campaign_id = ? AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?)`,
+      ).bind(copy, c.userId, t, id, copy),
     ]);
     return made.meta.changes > 0;
   }

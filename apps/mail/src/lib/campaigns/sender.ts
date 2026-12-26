@@ -1,6 +1,7 @@
 import { DurableObject, env } from "cloudflare:workers";
 import { type EngineDeps, cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, testSend } from "./engine";
 import { campaignFooter } from "./footer";
+import type { TestValues } from "./test-values";
 import { eventUrl, openUrl, unsubscribeUrl, viewUrl } from "../lists/links";
 import { sendWithSes } from "../send";
 import { sesLimits } from "../ses";
@@ -114,7 +115,7 @@ export async function cancelSending(id: string): Promise<boolean> {
 }
 
 /** Sends a campaign to a few addresses, to see it in a mailbox. */
-export const sendTest = (id: string, to: string[]) => testSend(engineDeps(), id, to, `${publicUrl()}/campaigns/${id}`);
+export const sendTest = (id: string, to: string[], values?: TestValues) => testSend(engineDeps(), id, to, `${publicUrl()}/campaigns/${id}`, values);
 
 /* ---------- Cron ---------- */
 

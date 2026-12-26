@@ -5,7 +5,17 @@ import { paceOf } from "@/lib/campaigns/engine";
 import { campaignImageOf, openedCount } from "@/lib/campaigns/opens";
 import type { Pace } from "@/lib/campaigns/pace";
 import { countRecipients, someRecipients } from "@/lib/campaigns/recipients";
+import { type TestSet, type TestValues, checkValues } from "@/lib/campaigns/test-values";
 import { exists, rows } from "../rows";
+
+const readValues = (data: string): TestValues => {
+  try {
+    const c = checkValues(JSON.parse(data));
+    return c.ok ? c.values : {};
+  } catch {
+    return {};
+  }
+};
 
 /*
  * Campaigns: what's written, who they reach and how far they got. Writes are in mutation.ts. Sending them is one piece
@@ -139,6 +149,20 @@ export class CampaignQuery {
 
   static async block(id: string): Promise<SavedBlock | null> {
     return env.DB.prepare("SELECT id, name, item FROM campaign_blocks WHERE id = ?").bind(id).first<SavedBlock>();
+  }
+
+  /** A campaign's test value sets (PRD 37), oldest first; a set whose data can't be read comes with none. */
+  static async testSets(campaignId: string): Promise<TestSet[]> {
+    const list = await rows<{ id: string; name: string; data: string }>(
+      env.DB.prepare("SELECT id, name, data FROM campaign_test_sets WHERE campaign_id = ? ORDER BY created_at, id LIMIT 50").bind(campaignId),
+    );
+    return list.map((r) => ({ id: r.id, name: r.name, values: readValues(r.data) }));
+  }
+
+  /** One of a campaign's sets, null if it has none by that id. */
+  static async testSet(campaignId: string, id: string): Promise<TestSet | null> {
+    const r = await env.DB.prepare("SELECT id, name, data FROM campaign_test_sets WHERE campaign_id = ? AND id = ?").bind(campaignId, id).first<{ id: string; name: string; data: string }>();
+    return r ? { id: r.id, name: r.name, values: readValues(r.data) } : null;
   }
 
   /** How fast it goes: its own pace within the admins' limits, or theirs. */

@@ -87,6 +87,16 @@ Rather than typing tags, conditions can be built in the builder, around blocks: 
 - **The logic is the same in every language**; the words inside each branch are each language's own.
 - **Mistakes block the send**, as Liquid's do: a rule left unfinished, a condition on a field nobody on these lists has, a value in two cases, a Repeat without its list. They're counted beside **Saved** and said in the block's settings.
 
+### Test values
+
+To see the email with values nobody on your lists has yet (a plan that doesn't exist, an empty city, five orders, a very long name), type them yourself.
+
+- **Test values**, next to **See it as** in the top bar, opens a form made from what the email uses: each person's own details it reads, the fields in its conditions and words, and a list of items for each Repeat (**+ Item** adds one, with a box for each thing an item has, such as `order.item` and `order.price`). A field the email doesn't use isn't there. The values start from the person picked in **See it as**, so you only change what you want to try.
+- **The email follows as you type**, on the canvas and in **Preview**: the branches open for the values, and a Repeat shows every item (the first one to change, the others faded after it). A campaign in more than one language also gets a choice of the language the values are in.
+- **JSON** shows the same values as a JSON object, for anything the form can't hold (lists inside lists, nested groups). While what you type isn't JSON yet, the email keeps the last values that were.
+- **Keep as a set** keeps them with the campaign under a name ("Pro in Paris", "No orders"). Everyone who can open the campaign sees its sets under **Test values** in **See it as**. Change a set and **Save** it, or **Delete set**. **Reset** goes back to where you started, **Stop** back to the person. A campaign keeps up to 20 sets of up to 64 KB each, copied when the campaign is duplicated. They're never sent to anyone.
+- **Send a test** while test values are on makes the test email with them, in their language's version when the campaign is written in it: the button says **Send a test as** and the set's name.
+
 ## Who gets it
 
 The people **subscribed** on any of the chosen lists, **each once** even when they're on several. Never:

@@ -251,6 +251,68 @@ export const LogicSeenAs: Story = {
   },
 };
 
+/** Test values: typed in a form made from what the email reads; the email follows as you type. */
+export const TestValuesForm: Story = {
+  args: { logic: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await c.findByRole("button", { name: "Test values" }));
+    const plan = await body.findByRole("textbox", { name: /^Plan/ });
+    await userEvent.clear(plan);
+    await userEvent.type(plan, "team");
+    await waitFor(() => expect(frame(canvasElement).body).toHaveTextContent("Your team gets free delivery"));
+    await expect(c.getByRole("combobox", { name: "See it as" })).toHaveTextContent("Test values");
+  },
+};
+
+/** A list in the test values: a new item slides in and the Repeat shows it. */
+export const TestValuesList: Story = {
+  args: { logic: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await c.findByRole("button", { name: "Test values" }));
+    await userEvent.click(await body.findByRole("button", { name: "Item" }));
+    const names = await body.findAllByRole("textbox", { name: /^name/ });
+    await userEvent.type(names[names.length - 1], "The walnut desk");
+    await waitFor(() => expect(frame(canvasElement).body).toHaveTextContent("3. The walnut desk"));
+  },
+};
+
+/** The same values as JSON: a mistake is said in place and the email keeps the last good values. */
+export const TestValuesJson: Story = {
+  args: { logic: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await c.findByRole("button", { name: "Test values" }));
+    await userEvent.click(await body.findByRole("radio", { name: "JSON" }));
+    const json = await body.findByRole("textbox", { name: "Test values as JSON" });
+    await userEvent.clear(json);
+    await userEvent.type(json, '{{"plan": ');
+    await expect(await body.findByRole("alert")).toHaveTextContent("This isn't JSON yet");
+    await expect(frame(canvasElement).body).toHaveTextContent("Thank you for being Pro.");
+    await userEvent.type(json, '"team"}');
+    await waitFor(() => expect(frame(canvasElement).body).toHaveTextContent("Your team gets free delivery"));
+    await expect(body.queryByRole("alert")).toBeNull();
+  },
+};
+
+/** Kept sets are in "See it as": picking one shows the email with its values. */
+export const TestValuesSets: Story = {
+  args: { logic: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await c.findByRole("combobox", { name: "See it as" }));
+    await userEvent.click(await body.findByRole("option", { name: "Team in Paris" }));
+    await waitFor(() => expect(c.getByRole("combobox", { name: "See it as" })).toHaveTextContent("Team in Paris"));
+    await waitFor(() => expect(frame(canvasElement).body).toHaveTextContent("Hello Dana"));
+    await expect(frame(canvasElement).body).toHaveTextContent("Your team gets free delivery");
+  },
+};
+
 /** A Repeat: the list it goes through, the item's name, and its two branches. */
 export const LogicRepeat: Story = {
   args: { logic: true, initialSelected: "favs" },

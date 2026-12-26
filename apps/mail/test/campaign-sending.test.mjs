@@ -520,6 +520,23 @@ describe("fixes from review: the engine", () => {
   });
 });
 
+describe("test values in a test send (PRD 37)", () => {
+  test("the email is made with the values given, in their language's version when the campaign has it", async () => {
+    const id = await draft({ lists: ["small"] });
+    const got = [];
+    const deps = { db, base: BASE, footer: world().deps.footer, send: async (m) => (got.push(m), { ok: true, providerId: "x" }) };
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`);
+    assert.equal(got[0].subject, "[Test] Hello there", "without values, nobody's details");
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`, { first_name: "Dana", plan: "team" });
+    assert.equal(got[1].subject, "[Test] Hello Dana");
+    assert.equal(got[1].to, "me@example.com", "it still goes to the address given");
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`, { first_name: "Dana", language: "fr" });
+    assert.equal(got[2].subject, "[Test] Bonjour Dana");
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`, { first_name: "Dana", language: "de" });
+    assert.equal(got[3].subject, "[Test] Hello Dana", "a language it isn't written in: the default's");
+  });
+});
+
 describe("fixes from review: replies", () => {
   test("a Reply-To mailbox with a + in its address still gets its replies", () => {
     assert.equal(taggedReplyTo("support+news@alpha.test", 7), "support+news+c7@alpha.test");

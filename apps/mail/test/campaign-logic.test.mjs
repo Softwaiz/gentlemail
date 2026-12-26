@@ -238,6 +238,17 @@ describe("logic blocks: the email each person gets", () => {
     assert.ok(html.includes("Drop blocks here"), "an empty branch is a drop zone");
   });
 
+  test("a Repeat in the builder: the first item to change, then the person's other items as they get them, not pickable", () => {
+    const d = doc([{ type: "Repeat", props: { id: "r", list: "orders", as: "o", branches: [{ id: "each", content: [text("line", "<p>{{ forloop.index }}. {{ o }}</p>")] }, { id: "none", else: true, content: [] }] } }]);
+    const marks = { placeholders: { branch: "Drop" }, logic: { tabs: {}, open: {}, add: { If: "", Switch: "" }, addElse: { If: "", Switch: "" } } };
+    const html = renderDocumentEmail({ subject: "", preview: "", document: d, imageUrl, marks }, person({ orders: ["Chair", "Lamp", "Desk"] })).html;
+    for (const s of ["1. Chair", "2. Lamp", "3. Desk"]) assert.ok(html.includes(s), s);
+    assert.equal(html.match(/data-block="line"/g).length, 1, "only the first item is the block itself");
+    assert.ok(html.indexOf('data-repeat-more="r"') < html.indexOf("2. Lamp"));
+    const one = renderDocumentEmail({ subject: "", preview: "", document: d, imageUrl, marks }, person({ orders: ["Chair"] })).html;
+    assert.ok(!one.includes("data-repeat-more"), "one item: nothing more");
+  });
+
   test("Show if in the builder: the block stays, dimmed, for a person it doesn't hold for", () => {
     const d = doc([{ type: "Text", props: { id: "a", text: "<p>Paris only</p>", when: all(rule("city", "is", "Paris")) } }]);
     const marks = { placeholders: {} };

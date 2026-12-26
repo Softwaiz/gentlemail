@@ -373,6 +373,9 @@ function blockHtml(piece: Piece, width: number, c0: Ctx, rows = false): string {
   return marked(cell(placeholder(c.e.marks.placeholders[b.type], c), "padding:8px 0"), b.props.id);
 }
 
+/** A Repeat's items the canvas draws after the first one (the rest are left out there, not in the email). */
+const MORE_ITEMS = 50;
+
 /** The builder's look for logic: a dashed frame in the builder's violet, tabs as pills. */
 const LOGIC = { line: "#b9a5f8", ink: "#5b3fd1", soft: "#f3effe", active: "#8155f6" };
 
@@ -399,13 +402,25 @@ function logicHtml(l: Logic, width: number, c: Ctx, rows: boolean): string {
   }
   // Inside a Repeat's items, the blocks are filled with the person's first item.
   let who = c;
-  if (l.type === "Repeat" && open === branches[0]) {
-    const items = repeatItems(l, c.person);
-    if (items.length) who = { ...c, person: withItem(c.person, l.props.as, items[0], 0, items.length) };
-  }
+  const repeat = l.type === "Repeat" && open === branches[0] ? l : null;
+  const items = repeat ? repeatItems(repeat, c.person) : [];
+  if (repeat && items.length) who = { ...c, person: withItem(c.person, repeat.props.as, items[0], 0, items.length) };
   const inner = width - 16;
   let blocks = open.content.map((it) => (it.type === "Row" ? rowHtml(it, inner, who) : blockHtml(it, inner, who, rows))).join("");
   if (!blocks) blocks = `<div data-column="branch" style="padding:8px 0">${placeholder(m.placeholders.branch, c)}</div>`;
+  // Their other items (PRD 37, test values): drawn after the first as they get them, to see the list whole. Without
+  // the builder's marks, so they can't be picked: the first is the one to change. At most 50 on the canvas.
+  else if (repeat && items.length > 1) {
+    const plain: Ctx = { ...c, e: { ...c.e, marks: undefined } };
+    let more = "";
+    for (let i = 1; i < Math.min(items.length, MORE_ITEMS + 1); i++) {
+      const item = withItem(c.person, repeat.props.as, items[i], i, items.length);
+      const r = resolve({ ...c.e.document, content: open.content }, item);
+      const at: Ctx = { ...plain, person: item, people: r.people };
+      more += r.document.content.map((it) => (it.type === "Row" ? rowHtml(it, inner, at) : blockHtml(it, inner, at, false))).join("");
+    }
+    blocks += `<div data-repeat-more="${escapeHtml(l.props.id)}" style="opacity:.65;pointer-events:none">${more}</div>`;
+  }
   return (
     `<table data-block="${escapeHtml(l.props.id)}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border:1.5px dashed ${LOGIC.line};border-radius:10px;margin:${8 + l.props.above}px 0 ${8 + l.props.below}px">` +
     `<tr><td style="padding:8px 8px 4px">${tabs.join("")}</td></tr>` +

@@ -554,13 +554,25 @@ function toDate(v: unknown, now: number): Date | null {
   }
   return null;
 }
+// Making a formatter costs far more than using one: each is made once per language and options, then kept.
+const formats = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat | null>();
+function kept<T extends Intl.NumberFormat | Intl.DateTimeFormat>(key: string, make: () => T): T | null {
+  if (formats.has(key)) return formats.get(key) as T | null;
+  let f: T | null;
+  try {
+    f = make();
+  } catch {
+    f = null;
+  }
+  if (formats.size > 200) formats.delete(formats.keys().next().value!);
+  formats.set(key, f);
+  return f;
+}
 function strftime(d: Date, f: string, language: string): string {
   const name = (opts: Intl.DateTimeFormatOptions) => {
-    try {
-      return new Intl.DateTimeFormat(language, { ...opts, timeZone: "UTC" }).format(d);
-    } catch {
-      return new Intl.DateTimeFormat("en", { ...opts, timeZone: "UTC" }).format(d);
-    }
+    const key = `d|${language}|${JSON.stringify(opts)}`;
+    const format = kept(key, () => new Intl.DateTimeFormat(language, { ...opts, timeZone: "UTC" })) ?? kept(`d|en|${JSON.stringify(opts)}`, () => new Intl.DateTimeFormat("en", { ...opts, timeZone: "UTC" }))!;
+    return format.format(d);
   };
   const h = d.getUTCHours();
   return f.replace(/%([aAbBdejHImMpSyYZ%])/g, (_, c: string) => {
@@ -635,11 +647,8 @@ function applyFilter(ctx: Ctx, v: unknown, f: Filter): unknown {
       const n = numeric(v);
       if (n === null) return v;
       const currency = args[0] === undefined ? "" : show(args[0]).toUpperCase();
-      try {
-        return new Intl.NumberFormat(language, currency ? { style: "currency", currency } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
-      } catch {
-        return n.toFixed(2);
-      }
+      const format = kept(`n|${language}|${currency}`, () => new Intl.NumberFormat(language, currency ? { style: "currency", currency } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+      return format ? format.format(n) : n.toFixed(2);
     }
     case "round": {
       const n = numeric(v);
@@ -946,4 +955,80 @@ export function check(src: string, mode: Mode, known?: Iterable<string>): Proble
   namesInConditions(t.nodes, new Set(), names);
   const k = new Set(known);
   return [...names].filter((n) => !k.has(n)).map((n) => ({ code: "unknown_field" as const, detail: n }));
+}
+
+/**
+ * Every path a template reads from the person's data, outputs included (PRD 37, test values): `["orders", "[]",
+ * "item"]` for `{{ o.item }}` inside `{% for o in orders %}`, "[]" standing for any item of a list (`first`, `last`, a
+ * number in brackets). Its own assigns are followed to what they read, `forloop` and ranges left out, a path cut where an
+ * index is itself a variable. `loops`: names something around the template already binds (a Repeat's item), to their
+ * path. Nothing for a template with a mistake.
+ */
+export function pathsIn(src: string, mode: Mode, loops: ReadonlyMap<string, string[]> = new Map()): string[][] {
+  if (!src.includes("{")) return [];
+  const t = cached(src, mode);
+  if ("problem" in t) return [];
+  const out: string[][] = [];
+  const operand = (o: Operand | undefined, names: Map<string, string[] | null>): string[] | null => {
+    if (!o) return null;
+    if ("range" in o) {
+      o.range.forEach((r) => operand(r, names));
+      return null;
+    }
+    if (!("path" in o)) return null;
+    const head = o.path[0] as string;
+    if (head === "forloop") return null;
+    const bound = names.get(head);
+    if (bound === null) return null;
+    const path = [...(bound ?? [head])];
+    for (const seg of o.path.slice(1)) {
+      if (typeof seg === "string") {
+        if (seg === "size") break;
+        path.push(seg === "first" || seg === "last" ? "[]" : seg);
+      } else if ("lit" in seg && typeof seg.lit === "number") path.push("[]");
+      else {
+        operand(seg, names);
+        break;
+      }
+    }
+    out.push(path);
+    return path;
+  };
+  const expr = (e: Expr | null, names: Map<string, string[] | null>) => {
+    if (!e) return null;
+    for (const f of e.filters) f.args.forEach((a) => operand(a, names));
+    return operand(e.base, names);
+  };
+  const cond = (c: Cond, names: Map<string, string[] | null>) => {
+    const cmp = c.cmp ?? c.and?.[0] ?? c.or?.[0];
+    if (cmp) {
+      operand(cmp.left, names);
+      operand(cmp.right, names);
+    }
+    if (c.and) cond(c.and[1], names);
+    if (c.or) cond(c.or[1], names);
+  };
+  const nodes = (list: Node[], names: Map<string, string[] | null>) => {
+    for (const n of list) {
+      if (n.t === "out") expr(n.expr, names);
+      else if (n.t === "assign") names.set(n.name, expr(n.expr, names));
+      else if (n.t === "capture") {
+        nodes(n.body, names);
+        names.set(n.name, null);
+      } else if (n.t === "if")
+        for (const b of n.branches) {
+          if (b.cond) cond(b.cond, names);
+          nodes(b.body, names);
+        }
+      else if (n.t === "for") {
+        const list = operand(n.list, names);
+        operand(n.limit, names);
+        operand(n.offset, names);
+        nodes(n.body, new Map(names).set(n.name, list ? [...list, "[]"] : null));
+        nodes(n.empty, names);
+      }
+    }
+  };
+  nodes(t.nodes, new Map(loops));
+  return out;
 }

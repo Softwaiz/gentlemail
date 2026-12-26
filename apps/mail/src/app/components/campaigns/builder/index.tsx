@@ -2,16 +2,17 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@lingui/core/macro";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { EditorVariable } from "@/app/components/campaigns/variable-picker";
 import { Segmented } from "@/app/components/ui/segmented";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/app/components/ui/select";
-import { UserRound } from "lucide-react";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from "@/app/components/ui/select";
+import { FlaskConical, UserRound } from "lucide-react";
 import { type Condition, type DocumentStyle, type EmailDocument, type Item, type Logic, type Words, everyItem, inLanguage, isLogic, newItem as makeItem } from "@/lib/campaigns/document";
 import { openFor } from "@/lib/campaigns/document/logic";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { onlyHeading } from "@/lib/campaigns/document/text";
-import { LOGIC_FIELDS, NEWSLETTER, PEOPLE, PIECES, SAVED_BLOCKS, WITH_LOGIC, WITH_MISTAKES, footer as sampleFooter, imageUrl as sampleImageUrl, person as samplePerson, withDrawings } from "@/lib/campaigns/document/sample";
+import { LOGIC_FIELDS, NEWSLETTER, PEOPLE, PIECES, SAVED_BLOCKS, TEST_SETS, WITH_LOGIC, WITH_MISTAKES, footer as sampleFooter, imageUrl as sampleImageUrl, person as samplePerson, withDrawings } from "@/lib/campaigns/document/sample";
 import { type Footer, type Person, escapeHtml } from "@/lib/campaigns/render";
 import { cropImage, withPlayMark } from "./crop";
 import { EmailPreview } from "./preview";
@@ -22,6 +23,9 @@ import type { ButtonSettings, CardSettings, CodeSettings, EventSettings, Divider
 import { applyTheme, currentTheme, themeById } from "@/lib/campaigns/document/themes";
 import { type TemplateProblem, templateProblems } from "@/lib/campaigns/problems";
 import { MistakesButton, MistakesNote } from "./mistakes";
+import { TestValuesButton } from "./test-values";
+import { type TestSet, type TestValues, personOf, shapeOf, valuesOf } from "@/lib/campaigns/test-values";
+import type { TestSetSaved } from "@/app/actions/campaign-test-sets";
 import { emailChecks } from "@/lib/campaigns/document/checks";
 import { type BlockKind, BlocksPanel, EmailChecksNote, EmailSettings, LayersPanel, blockName, describeItem } from "./panels";
 import {
@@ -222,11 +226,21 @@ export type BuilderProps = {
   thumbnail?: (url: string) => Promise<{ ok: true; image: string } | { ok: false; error: string }>;
   /** Each language's footer, as its readers get it (else `footer`). */
   footers?: Record<string, Footer>;
-  /** Send a test: `saveNow` saves what's on screen first and says whether it worked. Hidden without it. */
-  onTestSend?: (saveNow: () => Promise<boolean>) => void;
+  /**
+   * Send a test: `saveNow` saves what's on screen first and says whether it worked; `test`, the test values in use (a
+   * kept set by id when unchanged, else the values) and the name to show. Hidden without it.
+   */
+  onTestSend?: (saveNow: () => Promise<boolean>, test?: TestChoice) => void;
+  /** The campaign's kept test value sets (PRD 37); with the two below, sets can be kept, changed and deleted. */
+  testSets?: TestSet[];
+  saveTestSet?: (input: { id?: string; name: string; values: TestValues }) => Promise<TestSetSaved>;
+  deleteTestSet?: (id: string) => Promise<{ ok: boolean }>;
   initialDevice?: Device;
   initialSelected?: string | null;
 };
+
+/** What Send a test uses when test values are on. */
+export type TestChoice = { set?: string; values?: TestValues; name: string };
 
 export function Builder(p: BuilderProps) {
   const defaultLanguage = p.defaultLanguage ?? "en";
@@ -234,7 +248,13 @@ export function Builder(p: BuilderProps) {
   const draw = p.draw ?? ((h: string) => h);
   // Who the canvas shows it as: one of the people it goes to, picked in the top bar.
   const [who, setWho] = useState(0);
-  const person = p.people?.[who] ?? p.person;
+  const picked = p.people?.[who] ?? p.person;
+  // Or test values (PRD 37, amendment 2): typed by hand, or a kept set, perhaps changed since.
+  const [sets, setSets] = useState<TestSet[]>(p.testSets ?? []);
+  const [test, setTest] = useState<{ set: string | null; values: TestValues } | null>(null);
+  const live = useMemo(() => (test ? personOf(test.values, picked.email) : picked), [test, picked]);
+  // The email is drawn for this one a moment later: typing a value never waits for the redraw.
+  const person = useDeferredValue(live);
 
   // The design and its history. A ref keeps the latest, so changes made one after the other build on each other.
   type History = { past: DesignState[]; now: DesignState; next: DesignState[] };
@@ -385,7 +405,7 @@ export function Builder(p: BuilderProps) {
   // Which branch each logic block shows on the canvas: the one picked (a tab, a card, Layers), else the one the person
   // gets. Picking another person goes back to theirs.
   const [opened, setOpened] = useState<Record<string, string>>({});
-  useEffect(() => setOpened({}), [who]);
+  useEffect(() => setOpened({}), [who, test]);
   const logicBlocks = useMemo(() => everyItem(view.content).filter(isLogic), [view]);
   const openOf = (l: Logic) => (l.props.branches.some((b) => b.id === opened[l.props.id]) ? opened[l.props.id] : openFor(l, person).id);
   const logicMarks = useMemo(() => {
@@ -923,29 +943,113 @@ export function Builder(p: BuilderProps) {
     );
   }
 
+  // What the email reads from a person, for the test values' form: from the design a moment after it changes.
+  const shape = useMemo(() => shapeOf(later, [{ language, subject: p.subject ?? "", preview: p.preview ?? "", words: null }], language), [later, language, p.subject, p.preview]);
+  const chosenSet = test?.set ? (sets.find((x) => x.id === test.set) ?? null) : null;
+  const dirty = !!test && (!chosenSet || JSON.stringify(chosenSet.values) !== JSON.stringify(test.values));
+  // Values in a language the campaign is written in show its words, as a person's would.
+  const applyValues = (values: TestValues, set: string | null) => {
+    setTest({ set, values });
+    if (typeof values.language === "string" && languages.includes(values.language) && values.language !== language) setLanguage(values.language);
+  };
+  const testValues = (
+    <TestValuesButton
+      shape={shape}
+      values={test?.values ?? valuesOf(picked)}
+      labels={Object.fromEntries(p.fields.map((f) => [f.key, f.label]))}
+      languages={languages}
+      active={!!test}
+      set={chosenSet}
+      dirty={dirty}
+      onChange={(values) => applyValues(values, test?.set ?? null)}
+      onReset={() => (chosenSet ? applyValues(chosenSet.values, chosenSet.id) : setTest(null))}
+      onStop={() => setTest(null)}
+      onSave={
+        p.saveTestSet && chosenSet && test
+          ? async () => {
+              const r = await p.saveTestSet!({ id: chosenSet.id, name: chosenSet.name, values: test.values });
+              if (!r.ok) return r.error;
+              setSets((all) => all.map((x) => (x.id === r.set.id ? r.set : x)));
+              return null;
+            }
+          : undefined
+      }
+      onSaveAs={
+        p.saveTestSet && test
+          ? async (name) => {
+              const r = await p.saveTestSet!({ name, values: test.values });
+              if (!r.ok) return r.error;
+              setSets((all) => [...all, r.set]);
+              setTest({ set: r.set.id, values: r.set.values });
+              return null;
+            }
+          : undefined
+      }
+      onDelete={
+        p.deleteTestSet && chosenSet
+          ? async () => {
+              const r = await p.deleteTestSet!(chosenSet.id);
+              if (!r.ok) return t({ id: "builder.test_values.set_gone", message: "This set no longer exists." });
+              setSets((all) => all.filter((x) => x.id !== chosenSet.id));
+              setTest(null);
+              return null;
+            }
+          : undefined
+      }
+    />
+  );
+  const people = p.people ?? [];
   const peoplePicker =
-    p.people && p.people.length > 1 ? (
+    people.length > 1 || sets.length || test ? (
       <Select
-        value={String(who)}
+        value={test ? (test.set ? `s:${test.set}` : "typed") : `p:${who}`}
         onValueChange={(v) => {
-          const i = Number(v);
+          if (v.startsWith("s:")) {
+            const set = sets.find((x) => x.id === v.slice(2));
+            if (set) applyValues(set.values, set.id);
+            return;
+          }
+          if (!v.startsWith("p:")) return;
+          const i = Number(v.slice(2));
+          setTest(null);
           setWho(i);
           // As they get it: in their language, when the campaign is written in it.
-          const theirs = p.people?.[i]?.language;
+          const theirs = people[i]?.language;
           if (theirs && languages.includes(theirs)) setLanguage(theirs);
         }}
       >
-        <SelectTrigger size="sm" className="h-7 max-w-44 gap-1 text-xs" aria-label={t({ id: "builder.preview_as", message: "See it as" })}>
-          <UserRound className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate">{p.people[who]?.first_name || p.people[who]?.email}</span>
+        <SelectTrigger size="sm" className={cn("h-7 max-w-44 gap-1 text-xs", test && "text-violet")} aria-label={t({ id: "builder.preview_as", message: "See it as" })}>
+          {test ? <FlaskConical className="size-3.5 shrink-0" /> : <UserRound className="size-3.5 shrink-0 text-muted-foreground" />}
+          <span className="truncate">
+            {test ? (chosenSet?.name ?? t({ id: "builder.test_values", message: "Test values" })) : picked.first_name || picked.email}
+          </span>
         </SelectTrigger>
         <SelectContent position="popper" align="start">
-          {p.people.map((x, i) => (
-            <SelectItem key={i} value={String(i)}>
-              <span className="truncate">{[x.first_name, x.last_name].filter(Boolean).join(" ") || x.email}</span>
-              <span className="ml-1.5 text-xs text-muted-foreground">{x.email}</span>
-            </SelectItem>
-          ))}
+          {people.length > 0 && (
+            <SelectGroup>
+              <SelectLabel>{t({ id: "builder.preview_people", message: "People it goes to" })}</SelectLabel>
+              {people.map((x, i) => (
+                <SelectItem key={i} value={`p:${i}`}>
+                  <span className="truncate">{[x.first_name, x.last_name].filter(Boolean).join(" ") || x.email}</span>
+                  {(x.first_name || x.last_name) && <span className="ml-1.5 text-xs text-muted-foreground">{x.email}</span>}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          )}
+          {(sets.length > 0 || (test && !test.set)) && (
+            <>
+              {people.length > 0 && <SelectSeparator />}
+              <SelectGroup>
+                <SelectLabel>{t({ id: "builder.test_values", message: "Test values" })}</SelectLabel>
+                {test && !test.set && <SelectItem value="typed">{t({ id: "builder.test_values.typed_short", message: "Typed by hand" })}</SelectItem>}
+                {sets.map((x) => (
+                  <SelectItem key={x.id} value={`s:${x.id}`}>
+                    {x.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </>
+          )}
         </SelectContent>
       </Select>
     ) : null;
@@ -974,14 +1078,26 @@ export function Builder(p: BuilderProps) {
         onUndo={undo}
         onRedo={redo}
         onPreview={() => setPreviewing(true)}
-        onTestSend={p.onTestSend ? () => p.onTestSend!(saveNow) : undefined}
+        onTestSend={
+          p.onTestSend
+            ? () =>
+                p.onTestSend!(
+                  saveNow,
+                  test
+                    ? {
+                        ...(chosenSet && !dirty ? { set: chosenSet.id } : { values: test.values }),
+                        name: chosenSet && !dirty ? chosenSet.name : t({ id: "builder.test_values", message: "Test values" }),
+                      }
+                    : undefined,
+                )
+            : undefined
+        }
         languages={
-          switcher || peoplePicker ? (
-            <span className="flex items-center gap-2">
-              {peoplePicker}
-              {switcher}
-            </span>
-          ) : undefined
+          <span className="flex items-center gap-2">
+            {peoplePicker}
+            {testValues}
+            {switcher}
+          </span>
         }
         blocks={
           <BlocksPanel
@@ -1124,6 +1240,9 @@ export function BuilderPreview({
         return Promise.resolve(found ? { ok: true as const, item: found.item } : { ok: false as const, error: "Gone" });
       }}
       deleteBlock={() => Promise.resolve({ ok: true })}
+      testSets={logic ? TEST_SETS : undefined}
+      saveTestSet={({ id, name, values }) => new Promise((resolve) => setTimeout(() => resolve({ ok: true, set: { id: id ?? `set-${++counter}`, name, values } }), 300))}
+      deleteTestSet={() => Promise.resolve({ ok: true })}
     />
   );
 }

@@ -14,7 +14,9 @@ import { Input } from "@/app/components/ui/input";
 import type { EmailDocument, Words } from "@/lib/campaigns/document";
 import type { Footer, Person } from "@/lib/campaigns/render";
 import { headerImageUrl } from "@/lib/campaigns/render";
-import { Builder, type SavedBlock, type Saver, type Uploader } from ".";
+import { deleteTestSetQuery, saveTestSetQuery } from "@/app/actions/campaign-test-sets";
+import type { TestSet } from "@/lib/campaigns/test-values";
+import { Builder, type SavedBlock, type Saver, type TestChoice, type Uploader } from ".";
 
 /*
  * The builder on a campaign (PRD 36, phase 2b): its design and each language's words saved through
@@ -39,10 +41,12 @@ export type CampaignBuilderProps = {
   /** The person's own address, to send a test to. */
   email: string;
   savedBlocks: SavedBlock[];
+  /** Its kept test value sets (PRD 37). */
+  testSets?: TestSet[];
 };
 
 export function CampaignBuilder(p: CampaignBuilderProps) {
-  const [testing, setTesting] = useState<null | (() => Promise<boolean>)>(null);
+  const [testing, setTesting] = useState<null | { saveNow: () => Promise<boolean>; test?: TestChoice }>(null);
   const save: Saver = async ({ doc, words }) => {
     const r = await saveCampaignDesignQuery({ id: p.campaignId, document: doc, words });
     return r.ok ? { ok: true } : r;
@@ -77,9 +81,12 @@ export function CampaignBuilder(p: CampaignBuilderProps) {
         saveBlock={(item, name) => saveBlockQuery({ campaignId: p.campaignId, item, name })}
         placeBlock={(blockId) => placeBlockQuery({ campaignId: p.campaignId, blockId })}
         deleteBlock={(id) => deleteBlockQuery(id)}
-        onTestSend={(saveNow) => setTesting(() => saveNow)}
+        onTestSend={(saveNow, test) => setTesting({ saveNow, test })}
+        testSets={p.testSets}
+        saveTestSet={(input) => saveTestSetQuery({ campaignId: p.campaignId, ...input })}
+        deleteTestSet={(id) => deleteTestSetQuery({ campaignId: p.campaignId, id })}
       />
-      <TestSendDialog campaignId={p.campaignId} email={p.email} saveNow={testing} onClose={() => setTesting(null)} />
+      <TestSendDialog campaignId={p.campaignId} email={p.email} saveNow={testing?.saveNow ?? null} test={testing?.test} onClose={() => setTesting(null)} />
     </>
   );
 }
@@ -89,12 +96,15 @@ export function TestSendDialog({
   campaignId,
   email,
   saveNow,
+  test,
   onClose,
 }: {
   campaignId: string;
   email: string;
   /** Open while set. */
   saveNow: null | (() => Promise<boolean>);
+  /** Test values to make it with (PRD 37): a kept set, or values typed in the builder. */
+  test?: TestChoice;
   onClose: () => void;
 }) {
   const [to, setTo] = useState(email);
@@ -102,7 +112,7 @@ export function TestSendDialog({
     async (addresses: string) => {
       if (saveNow && !(await saveNow()))
         return { ok: false as const, error: t({ id: "builder.test_not_saved", message: "The design couldn't be saved, so no test was sent. Try again in a moment." }) };
-      return testSendAction(campaignId, addresses);
+      return testSendAction(campaignId, addresses, test ? (test.set ? { set: test.set } : { values: test.values }) : undefined);
     },
     { onSuccess: onClose },
   );
@@ -125,7 +135,11 @@ export function TestSendDialog({
         >
           <DialogHeader>
             <DialogTitle>{t({ id: "builder.test_title", message: "Send a test" })}</DialogTitle>
-            <DialogDescription>{t({ id: "builder.test_hint", message: "The email as it is now, to see it in a real inbox before anyone gets it." })}</DialogDescription>
+            <DialogDescription>
+              {test
+                ? t({ id: "builder.test_hint_values", message: `The email as it is now, made with the test values ${test.name}, to see it in a real inbox before anyone gets it.` })
+                : t({ id: "builder.test_hint", message: "The email as it is now, to see it in a real inbox before anyone gets it." })}
+            </DialogDescription>
           </DialogHeader>
           <Field label={t({ id: "campaigns.test_to", message: "Send a test to" })} hint={t({ id: "campaigns.test_to_hint", message: "Up to 5 addresses, separated by commas." })}>
             <Input variant="inset" value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" autoFocus />
@@ -133,7 +147,12 @@ export function TestSendDialog({
           <FormError error={send.error} />
           <DialogFooter>
             <Button type="submit" variant="raised" disabled={send.pending || !to.trim()}>
-              <Send /> {send.pending ? t({ id: "common.working", message: "Working…" }) : t({ id: "campaigns.test_send", message: "Send test" })}
+              <Send />{" "}
+              {send.pending
+                ? t({ id: "common.working", message: "Working…" })
+                : test
+                  ? t({ id: "builder.test_send_as", message: `Send a test as ${test.name}` })
+                  : t({ id: "campaigns.test_send", message: "Send test" })}
             </Button>
           </DialogFooter>
         </form>

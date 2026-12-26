@@ -4,6 +4,7 @@ import { RECIPIENT_WHERE, recipientsWhere } from "./recipients.ts";
 import { type Footer, type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
 import { type EmailDocument, blocksOf, parseDocument, versionDocument } from "./document/index.ts";
 import { renderDocumentEmail } from "./document/render.ts";
+import { type TestValues, personOf } from "./test-values.ts";
 import { eventIcs } from "./document/event.ts";
 import type { OutgoingMail, Send, SendResult } from "../send";
 
@@ -441,16 +442,27 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
 }
 
 /** A test send to a few addresses (item 21): the default version, with no one's details, marked as a test. */
-export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" | "base"> & Partial<Pick<EngineDeps, "viewUrl" | "eventUrl">>, id: string, to: string[], unsubscribeUrl: string): Promise<
+export async function testSend(
+  deps: Pick<EngineDeps, "db" | "send" | "footer" | "base"> & Partial<Pick<EngineDeps, "viewUrl" | "eventUrl">>,
+  id: string,
+  to: string[],
+  unsubscribeUrl: string,
+  /** Test values (PRD 37): the email is made with them, in their language's version when the campaign has it. Checked. */
+  values?: TestValues,
+): Promise<
   { ok: false; reason: "missing" | "no_sender" | "no_content" } | { ok: true; results: SendResult[] }
 > {
   const { db } = deps;
   const c = await db.prepare("SELECT * FROM campaigns WHERE id = ?").bind(id).first<Campaign>();
   if (!c) return { ok: false as const, reason: "missing" as const };
+  const wanted = (values && typeof values.language === "string" && values.language) || c.default_language;
   const [sender, mailbox, v, postal, list] = await Promise.all([
     c.sender_id ? db.prepare("SELECT email, name FROM senders WHERE id = ? AND status = 'verified'").bind(c.sender_id).first<{ email: string; name: string }>() : null,
     c.reply_mailbox_id ? db.prepare("SELECT address FROM mailboxes WHERE id = ?").bind(c.reply_mailbox_id).first<{ address: string }>() : null,
-    db.prepare("SELECT * FROM campaign_versions WHERE campaign_id = ? AND language = ?").bind(id, c.default_language).first<Version>(),
+    db
+      .prepare("SELECT * FROM campaign_versions WHERE campaign_id = ? AND language IN (?, ?) ORDER BY language = ? DESC LIMIT 1")
+      .bind(id, wanted, c.default_language, wanted)
+      .first<Version>(),
     setting(db, "campaign_postal_address"),
     db.prepare("SELECT l.name FROM campaign_lists cl JOIN lists l ON l.id = cl.list_id WHERE cl.campaign_id = ? ORDER BY l.name LIMIT 1").bind(id).first<{ name: string }>(),
   ]);
@@ -467,7 +479,7 @@ export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" |
   for (const address of to) {
     try {
     const footer = deps.footer(c.default_language, { listName: list?.name ?? "", senderName: sender.name || sender.email, postalAddress: postal ?? "", unsubscribeUrl });
-    const mail = mailOf(c, design, v, deps.base, "", { email: address }, footer, links);
+    const mail = mailOf(c, design, v, deps.base, "", values ? personOf(values, address) : { email: address }, footer, links);
     results.push(
       await deps.send({
         from: { address: sender.email, ...(sender.name ? { name: sender.name } : {}) },

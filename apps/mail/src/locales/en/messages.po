@@ -644,7 +644,7 @@ msgid "keys.list_perms_help"
 msgstr "<0>Read</0>: see lists and their subscribers. <1>Write</1>: add, change and unsubscribe people, for example from your product's sign-up."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:581
+#: src/app/components/campaigns/builder/settings/blocks.tsx:582
 msgid "builder.event_place_placeholder"
 msgstr "12 rue des Copeaux, Lyon"
 
@@ -659,7 +659,7 @@ msgid "builder.new_button"
 msgstr "A button"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:67
+#: src/app/components/campaigns/builder/hooks/email.ts:92
 msgid "builder.empty_button"
 msgstr "A button needs a label and a link"
 
@@ -890,7 +890,7 @@ msgid "admin.no_mailboxes_need_domain"
 msgstr "Add an active domain in the Domains tab first, then create mailboxes on it here."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:73
+#: src/app/components/campaigns/builder/hooks/email.ts:98
 msgid "builder.empty_card"
 msgstr "Add an image, a heading or a text"
 
@@ -923,7 +923,7 @@ msgid "lists.add_field"
 msgstr "Add field"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:71
+#: src/app/components/campaigns/builder/hooks/email.ts:96
 msgid "builder.empty_social"
 msgstr "Add icons and their links"
 
@@ -939,7 +939,7 @@ msgid "editor.add_link"
 msgstr "Add link"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:72
+#: src/app/components/campaigns/builder/hooks/email.ts:97
 msgid "builder.empty_menu"
 msgstr "Add links"
 
@@ -1018,7 +1018,7 @@ msgid "builder.new_event_button"
 msgstr "Add to calendar"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:583
+#: src/app/components/campaigns/builder/settings/blocks.tsx:584
 msgid "builder.event_button_placeholder"
 msgstr "Add to calendar"
 
@@ -1267,8 +1267,8 @@ msgstr "Also: {0}."
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:169
-#: src/app/components/campaigns/builder/settings/blocks.tsx:364
-#: src/app/components/campaigns/builder/settings/blocks.tsx:491
+#: src/app/components/campaigns/builder/settings/blocks.tsx:365
+#: src/app/components/campaigns/builder/settings/blocks.tsx:492
 msgid "builder.alt"
 msgstr "Alt text"
 
@@ -1623,9 +1623,9 @@ msgstr "Back to your mail"
 #: src/app/components/campaigns/builder/settings/blocks.tsx:163
 #: src/app/components/campaigns/builder/settings/blocks.tsx:205
 #: src/app/components/campaigns/builder/settings/blocks.tsx:288
-#: src/app/components/campaigns/builder/settings/blocks.tsx:500
-#: src/app/components/campaigns/builder/settings/blocks.tsx:562
-#: src/app/components/campaigns/builder/settings/blocks.tsx:605
+#: src/app/components/campaigns/builder/settings/blocks.tsx:501
+#: src/app/components/campaigns/builder/settings/blocks.tsx:563
+#: src/app/components/campaigns/builder/settings/blocks.tsx:606
 msgid "builder.background"
 msgstr "Background"
 
@@ -1635,7 +1635,7 @@ msgid "builder.background_image"
 msgstr "Background picture"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:525
+#: src/app/components/campaigns/builder/settings/blocks.tsx:526
 msgid "builder.accent"
 msgstr "Bar"
 
@@ -1686,7 +1686,7 @@ msgid "builder.hide_note"
 msgstr "Best effort: some Gmail apps show every row."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:468
+#: src/app/components/campaigns/builder/settings/blocks.tsx:469
 msgid "builder.separator"
 msgstr "Between"
 
@@ -1722,14 +1722,14 @@ msgid "editor.bold"
 msgstr "Bold"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:477
+#: src/app/components/campaigns/builder/settings/blocks.tsx:478
 #: src/app/components/campaigns/builder/text-menu.tsx:68
 msgid "builder.bold"
 msgstr "Bold"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:205
-#: src/app/components/campaigns/builder/settings/blocks.tsx:563
+#: src/app/components/campaigns/builder/settings/blocks.tsx:564
 msgid "builder.border_colour"
 msgstr "Border"
 
@@ -1816,14 +1816,14 @@ msgid "builder.block.button"
 msgstr "Button"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:496
-#: src/app/components/campaigns/builder/settings/blocks.tsx:583
+#: src/app/components/campaigns/builder/settings/blocks.tsx:497
+#: src/app/components/campaigns/builder/settings/blocks.tsx:584
 msgid "builder.button_label"
 msgstr "Button"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:502
-#: src/app/components/campaigns/builder/settings/blocks.tsx:606
+#: src/app/components/campaigns/builder/settings/blocks.tsx:503
+#: src/app/components/campaigns/builder/settings/blocks.tsx:607
 msgid "builder.button_background"
 msgstr "Button"
 
@@ -1834,8 +1834,8 @@ msgid "campaigns.button_url"
 msgstr "Button link"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:503
-#: src/app/components/campaigns/builder/settings/blocks.tsx:607
+#: src/app/components/campaigns/builder/settings/blocks.tsx:504
+#: src/app/components/campaigns/builder/settings/blocks.tsx:608
 msgid "builder.button_text"
 msgstr "Button text"
 
@@ -1999,7 +1999,7 @@ msgid "builder.block.card"
 msgstr "Card"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:58
+#: src/app/components/campaigns/builder/hooks/email.ts:83
 #: src/app/components/campaigns/builder/logic.tsx:412
 msgid "builder.logic.add_case"
 msgstr "Case"
@@ -2026,7 +2026,7 @@ msgid "composer.cc_bcc"
 msgstr "Cc Bcc"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:538
+#: src/app/components/campaigns/builder/settings/blocks.tsx:539
 msgid "builder.cells"
 msgstr "Cells"
 
@@ -2323,7 +2323,7 @@ msgid "builder.block.code"
 msgstr "Code"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:557
+#: src/app/components/campaigns/builder/settings/blocks.tsx:558
 msgid "builder.code"
 msgstr "Code"
 
@@ -2345,12 +2345,12 @@ msgstr "Collapse"
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:90
 #: src/app/components/campaigns/builder/settings/blocks.tsx:249
-#: src/app/components/campaigns/builder/settings/blocks.tsx:466
+#: src/app/components/campaigns/builder/settings/blocks.tsx:467
 msgid "builder.colour"
 msgstr "Colour"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:432
+#: src/app/components/campaigns/builder/settings/blocks.tsx:433
 msgid "builder.icons_colour"
 msgstr "Colour"
 
@@ -2472,7 +2472,7 @@ msgid "builder.show_if_add"
 msgstr "Condition"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/index.tsx:71
+#: src/app/components/campaigns/builder/settings/index.tsx:72
 msgid "builder.logic.same_everywhere"
 msgstr "Conditions are the same in every language: change them in the default one."
 
@@ -2673,9 +2673,9 @@ msgstr "Copy your key"
 #: src/app/components/campaigns/builder/settings/blocks.tsx:180
 #: src/app/components/campaigns/builder/settings/blocks.tsx:210
 #: src/app/components/campaigns/builder/settings/blocks.tsx:300
-#: src/app/components/campaigns/builder/settings/blocks.tsx:350
-#: src/app/components/campaigns/builder/settings/blocks.tsx:505
-#: src/app/components/campaigns/builder/settings/blocks.tsx:608
+#: src/app/components/campaigns/builder/settings/blocks.tsx:351
+#: src/app/components/campaigns/builder/settings/blocks.tsx:506
+#: src/app/components/campaigns/builder/settings/blocks.tsx:609
 msgid "builder.corners"
 msgstr "Corners"
 
@@ -2795,7 +2795,7 @@ msgid "menu.theme_dark"
 msgstr "Dark"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:433
+#: src/app/components/campaigns/builder/settings/blocks.tsx:434
 msgid "builder.icons_dark"
 msgstr "Dark"
 
@@ -2830,7 +2830,7 @@ msgid "builder.branch.default"
 msgstr "Default"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:59
+#: src/app/components/campaigns/builder/hooks/email.ts:84
 #: src/app/components/campaigns/builder/logic.tsx:412
 msgid "builder.logic.add_default"
 msgstr "Default"
@@ -3017,7 +3017,7 @@ msgstr "Depending on"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:173
-#: src/app/components/campaigns/builder/settings/blocks.tsx:368
+#: src/app/components/campaigns/builder/settings/blocks.tsx:369
 msgid "builder.alt_empty"
 msgstr "Describe it for people who can't see images, and for inboxes that hide them."
 
@@ -3048,7 +3048,7 @@ msgid "admin.details"
 msgstr "Details"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:582
+#: src/app/components/campaigns/builder/settings/blocks.tsx:583
 msgid "builder.event_details"
 msgstr "Details"
 
@@ -3250,17 +3250,17 @@ msgid "access.drafts_tests"
 msgstr "drafts and tests"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/canvas.tsx:644
+#: src/app/components/campaigns/builder/canvas.tsx:660
 msgid "builder.drag_to_move"
 msgstr "Drag to move"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:78
+#: src/app/components/campaigns/builder/hooks/email.ts:103
 msgid "builder.empty_column"
 msgstr "Drop a block here"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:79
+#: src/app/components/campaigns/builder/hooks/email.ts:104
 msgid "builder.empty_branch"
 msgstr "Drop blocks here: they're shown only in this branch"
 
@@ -3368,13 +3368,13 @@ msgid "builder.branch.else"
 msgstr "Else"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:59
+#: src/app/components/campaigns/builder/hooks/email.ts:84
 #: src/app/components/campaigns/builder/logic.tsx:395
 msgid "builder.logic.add_else"
 msgstr "Else"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:58
+#: src/app/components/campaigns/builder/hooks/email.ts:83
 #: src/app/components/campaigns/builder/logic.tsx:395
 msgid "builder.logic.add_else_if"
 msgstr "Else if"
@@ -3418,7 +3418,7 @@ msgid "campaigns.var_email"
 msgstr "Email"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:390
+#: src/app/components/campaigns/builder/settings/blocks.tsx:391
 msgid "builder.network_email"
 msgstr "Email"
 
@@ -3438,12 +3438,12 @@ msgid "contacts.address"
 msgstr "Email address"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:418
+#: src/app/components/campaigns/builder/settings/blocks.tsx:419
 msgid "builder.email_address"
 msgstr "Email address"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/index.tsx:161
+#: src/app/components/campaigns/builder/settings/index.tsx:162
 msgid "builder.field.email"
 msgstr "Email address"
 
@@ -3453,7 +3453,7 @@ msgid "contacts.addresses"
 msgstr "Email addresses"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:360
+#: src/app/components/campaigns/builder/settings/blocks.tsx:361
 msgid "builder.video_note"
 msgstr "Email apps don't play videos: the email shows its picture with a play mark, which opens the video. A YouTube or Vimeo link brings its picture."
 
@@ -3476,7 +3476,7 @@ msgid "campaigns.sub"
 msgstr "Emails written once and sent to your lists, a few at a time. Replies come back to a mailbox you choose."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:65
+#: src/app/components/campaigns/builder/hooks/email.ts:90
 msgid "builder.empty_text"
 msgstr "Empty text"
 
@@ -3490,7 +3490,7 @@ msgid "campaigns.pace_hint"
 msgstr "Empty: the default, {0} every {1} minutes. At most {2} a batch and at least {3} minutes apart, as admins set."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:594
+#: src/app/components/campaigns/builder/settings/blocks.tsx:595
 msgid "builder.event_end"
 msgstr "Ends"
 
@@ -3801,7 +3801,7 @@ msgid "campaigns.var_first_name"
 msgstr "First name"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/index.tsx:159
+#: src/app/components/campaigns/builder/settings/index.tsx:160
 msgid "builder.field.first_name"
 msgstr "First name"
 
@@ -3811,7 +3811,7 @@ msgid "csv.example"
 msgstr "First row"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:542
+#: src/app/components/campaigns/builder/settings/blocks.tsx:543
 msgid "builder.table_header"
 msgstr "First row is a header"
 
@@ -3856,7 +3856,7 @@ msgid "builder.font"
 msgstr "Font"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:652
+#: src/app/components/campaigns/builder/settings/blocks.tsx:653
 msgid "builder.save_block_name"
 msgstr "Footer band, signature…"
 
@@ -4094,7 +4094,7 @@ msgid "campaigns.enter_name"
 msgstr "Give the campaign a name, such as December newsletter."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:77
+#: src/app/components/campaigns/builder/hooks/email.ts:102
 msgid "builder.empty_event"
 msgstr "Give the event a title and a start"
 
@@ -4168,7 +4168,7 @@ msgid "builder.level_2"
 msgstr "Heading"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:494
+#: src/app/components/campaigns/builder/settings/blocks.tsx:495
 msgid "builder.card_heading"
 msgstr "Heading"
 
@@ -4203,7 +4203,7 @@ msgid "list_mail.hello"
 msgstr "Hello,"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:418
+#: src/app/components/campaigns/builder/settings/blocks.tsx:419
 msgid "builder.email_placeholder"
 msgstr "hello@example.com"
 
@@ -4274,17 +4274,17 @@ msgid "mfa.saved"
 msgstr "I've saved them"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:402
+#: src/app/components/campaigns/builder/settings/blocks.tsx:403
 msgid "builder.add_icon"
 msgstr "Icon"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:428
+#: src/app/components/campaigns/builder/settings/blocks.tsx:429
 msgid "builder.icon_style"
 msgstr "Icons"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:398
+#: src/app/components/campaigns/builder/settings/blocks.tsx:399
 msgid "builder.social_links"
 msgstr "Icons, in order"
 
@@ -4330,7 +4330,7 @@ msgstr "Image"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:142
-#: src/app/components/campaigns/builder/settings/blocks.tsx:489
+#: src/app/components/campaigns/builder/settings/blocks.tsx:490
 msgid "builder.image"
 msgstr "Image"
 
@@ -4579,7 +4579,7 @@ msgid "builder.new_quote"
 msgstr "It changed how we work."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:597
+#: src/app/components/campaigns/builder/settings/blocks.tsx:598
 msgid "builder.event_end_before"
 msgstr "It ends before it starts: calendars will make it an hour long."
 
@@ -4594,7 +4594,7 @@ msgid "connections.disconnect_body"
 msgstr "It is refused from its next request. To use it again, connect it again and sign in."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:651
+#: src/app/components/campaigns/builder/settings/blocks.tsx:652
 msgid "builder.save_block_hint"
 msgstr "It joins Saved in the blocks, to drop into any campaign, with its images."
 
@@ -4736,7 +4736,7 @@ msgstr "L"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:192
-#: src/app/components/campaigns/builder/settings/blocks.tsx:459
+#: src/app/components/campaigns/builder/settings/blocks.tsx:460
 msgid "builder.label"
 msgstr "Label"
 
@@ -4769,7 +4769,7 @@ msgid "builder.test_values.language"
 msgstr "Language"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/index.tsx:162
+#: src/app/components/campaigns/builder/settings/index.tsx:163
 msgid "builder.field.language"
 msgstr "Language"
 
@@ -4810,7 +4810,7 @@ msgid "campaigns.var_last_name"
 msgstr "Last name"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/index.tsx:160
+#: src/app/components/campaigns/builder/settings/index.tsx:161
 msgid "builder.field.last_name"
 msgstr "Last name"
 
@@ -4925,7 +4925,7 @@ msgid "menu.theme_light"
 msgstr "Light"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:434
+#: src/app/components/campaigns/builder/settings/blocks.tsx:435
 msgid "builder.icons_light"
 msgstr "Light"
 
@@ -4935,7 +4935,7 @@ msgid "ses.quota"
 msgstr "Limits"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:558
+#: src/app/components/campaigns/builder/settings/blocks.tsx:559
 msgid "builder.caption"
 msgstr "Line above it"
 
@@ -4945,7 +4945,7 @@ msgid "signature.line"
 msgstr "Line above the signature"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:544
+#: src/app/components/campaigns/builder/settings/blocks.tsx:545
 msgid "builder.lines"
 msgstr "Lines"
 
@@ -4956,18 +4956,16 @@ msgid "lists.page_link"
 msgstr "Link"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:175
 #: src/app/components/campaigns/builder/settings/blocks.tsx:193
-#: src/app/components/campaigns/builder/settings/blocks.tsx:420
-#: src/app/components/campaigns/builder/settings/blocks.tsx:460
-#: src/app/components/campaigns/builder/settings/blocks.tsx:497
+#: src/app/components/campaigns/builder/settings/blocks.tsx:421
+#: src/app/components/campaigns/builder/settings/blocks.tsx:461
 #: src/app/components/campaigns/builder/text-menu.tsx:157
 #: src/app/components/campaigns/builder/text-menu.tsx:162
 msgid "builder.link"
 msgstr "Link"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:455
+#: src/app/components/campaigns/builder/settings/blocks.tsx:456
 msgid "builder.add_link"
 msgstr "Link"
 
@@ -4977,13 +4975,19 @@ msgid "editor.link_address"
 msgstr "Link address"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:358
+#: src/app/components/campaigns/builder/settings/blocks.tsx:359
 msgid "builder.video_link"
 msgstr "Link to the video"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:396
-#: src/app/components/campaigns/builder/settings/blocks.tsx:449
+#: src/app/components/campaigns/builder/settings/blocks.tsx:175
+#: src/app/components/campaigns/builder/settings/blocks.tsx:498
+msgid "builder.link_on_click"
+msgstr "Link when clicked (optional)"
+
+#. js-lingui-explicit-id
+#: src/app/components/campaigns/builder/settings/blocks.tsx:397
+#: src/app/components/campaigns/builder/settings/blocks.tsx:450
 msgid "builder.links"
 msgstr "Links"
 
@@ -4993,7 +4997,7 @@ msgid "builder.link_colour"
 msgstr "Links"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:451
+#: src/app/components/campaigns/builder/settings/blocks.tsx:452
 msgid "builder.menu_links"
 msgstr "Links, in order"
 
@@ -5107,13 +5111,13 @@ msgstr "Logo link (optional)"
 #: src/app/components/campaigns/builder/settings/blocks.tsx:195
 #: src/app/components/campaigns/builder/settings/blocks.tsx:248
 #: src/app/components/campaigns/builder/settings/blocks.tsx:287
-#: src/app/components/campaigns/builder/settings/blocks.tsx:426
-#: src/app/components/campaigns/builder/settings/blocks.tsx:465
-#: src/app/components/campaigns/builder/settings/blocks.tsx:499
-#: src/app/components/campaigns/builder/settings/blocks.tsx:522
-#: src/app/components/campaigns/builder/settings/blocks.tsx:541
-#: src/app/components/campaigns/builder/settings/blocks.tsx:560
-#: src/app/components/campaigns/builder/settings/blocks.tsx:603
+#: src/app/components/campaigns/builder/settings/blocks.tsx:427
+#: src/app/components/campaigns/builder/settings/blocks.tsx:466
+#: src/app/components/campaigns/builder/settings/blocks.tsx:500
+#: src/app/components/campaigns/builder/settings/blocks.tsx:523
+#: src/app/components/campaigns/builder/settings/blocks.tsx:542
+#: src/app/components/campaigns/builder/settings/blocks.tsx:561
+#: src/app/components/campaigns/builder/settings/blocks.tsx:604
 msgid "builder.look"
 msgstr "Look"
 
@@ -5508,12 +5512,12 @@ msgid "keys.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:518
+#: src/app/components/campaigns/builder/settings/blocks.tsx:519
 msgid "builder.quote_name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:652
+#: src/app/components/campaigns/builder/settings/blocks.tsx:653
 msgid "builder.block_name"
 msgstr "Name"
 
@@ -5554,7 +5558,7 @@ msgid "composer.to_placeholder"
 msgstr "name@example.com, …"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:406
+#: src/app/components/campaigns/builder/settings/blocks.tsx:407
 msgid "builder.network"
 msgstr "Network"
 
@@ -5831,7 +5835,7 @@ msgid "builder.image_none"
 msgstr "No image yet"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:66
+#: src/app/components/campaigns/builder/hooks/email.ts:91
 msgid "builder.empty_image"
 msgstr "No image yet"
 
@@ -6619,7 +6623,7 @@ msgstr "Pace"
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:164
 #: src/app/components/campaigns/builder/settings/blocks.tsx:299
-#: src/app/components/campaigns/builder/settings/blocks.tsx:504
+#: src/app/components/campaigns/builder/settings/blocks.tsx:505
 msgid "builder.padding"
 msgstr "Padding"
 
@@ -6674,7 +6678,7 @@ msgid "setup.password_short"
 msgstr "Password too short: use 10 characters or more."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:70
+#: src/app/components/campaigns/builder/hooks/email.ts:95
 msgid "builder.empty_video"
 msgstr "Paste a link to the video"
 
@@ -6782,7 +6786,7 @@ msgid "builder.show_phone"
 msgstr "Phones"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:521
+#: src/app/components/campaigns/builder/settings/blocks.tsx:522
 msgid "builder.photo"
 msgstr "Photo"
 
@@ -6823,7 +6827,7 @@ msgid "builder.group.media"
 msgstr "Pieces"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:581
+#: src/app/components/campaigns/builder/settings/blocks.tsx:582
 msgid "builder.event_place"
 msgstr "Place"
 
@@ -7485,7 +7489,7 @@ msgid "admin.role"
 msgstr "Role"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:519
+#: src/app/components/campaigns/builder/settings/blocks.tsx:520
 msgid "builder.quote_role"
 msgstr "Role or company"
 
@@ -7612,7 +7616,7 @@ msgid "campaign_settings.save"
 msgstr "Save"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:654
+#: src/app/components/campaigns/builder/settings/blocks.tsx:655
 msgid "builder.save_block_button"
 msgstr "Save"
 
@@ -7673,9 +7677,9 @@ msgid "csv.encoding"
 msgstr "Save the CSV as UTF-8, then upload it again."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:636
-#: src/app/components/campaigns/builder/settings/blocks.tsx:638
-#: src/app/components/campaigns/builder/settings/blocks.tsx:650
+#: src/app/components/campaigns/builder/settings/blocks.tsx:637
+#: src/app/components/campaigns/builder/settings/blocks.tsx:639
+#: src/app/components/campaigns/builder/settings/blocks.tsx:651
 msgid "builder.save_block"
 msgstr "Save this block"
 
@@ -8366,7 +8370,7 @@ msgid "builder.new_card_button"
 msgstr "Shop now"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:496
+#: src/app/components/campaigns/builder/settings/blocks.tsx:497
 msgid "builder.card_button_placeholder"
 msgstr "Shop now"
 
@@ -8519,7 +8523,7 @@ msgstr "Size"
 #: src/app/components/campaigns/builder/settings/blocks.tsx:177
 #: src/app/components/campaigns/builder/settings/blocks.tsx:212
 #: src/app/components/campaigns/builder/settings/blocks.tsx:259
-#: src/app/components/campaigns/builder/settings/blocks.tsx:347
+#: src/app/components/campaigns/builder/settings/blocks.tsx:348
 #: src/app/components/campaigns/builder/settings/email.tsx:154
 msgid "builder.size"
 msgstr "Size"
@@ -8530,7 +8534,7 @@ msgid "builder.button_size"
 msgstr "Size"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:437
+#: src/app/components/campaigns/builder/settings/blocks.tsx:438
 msgid "builder.icon_size"
 msgstr "Size"
 
@@ -8633,7 +8637,7 @@ msgid "builder.block.spacer"
 msgstr "Space"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:474
+#: src/app/components/campaigns/builder/settings/blocks.tsx:475
 msgid "builder.separator_none"
 msgstr "Space"
 
@@ -8647,7 +8651,7 @@ msgstr "Space around"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:272
-#: src/app/components/campaigns/builder/settings/blocks.tsx:438
+#: src/app/components/campaigns/builder/settings/blocks.tsx:439
 msgid "builder.gap"
 msgstr "Space between"
 
@@ -8719,7 +8723,7 @@ msgid "first.write"
 msgstr "Start writing"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:588
+#: src/app/components/campaigns/builder/settings/blocks.tsx:589
 msgid "builder.event_start"
 msgstr "Starts"
 
@@ -8791,7 +8795,7 @@ msgid "editor.strikethrough"
 msgstr "Strikethrough"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:543
+#: src/app/components/campaigns/builder/settings/blocks.tsx:544
 msgid "builder.table_stripes"
 msgstr "Stripes"
 
@@ -8985,15 +8989,15 @@ msgid "builder.text_colour"
 msgstr "Text"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:495
+#: src/app/components/campaigns/builder/settings/blocks.tsx:496
 msgid "builder.card_text"
 msgstr "Text"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:478
-#: src/app/components/campaigns/builder/settings/blocks.tsx:527
-#: src/app/components/campaigns/builder/settings/blocks.tsx:545
-#: src/app/components/campaigns/builder/settings/blocks.tsx:564
+#: src/app/components/campaigns/builder/settings/blocks.tsx:479
+#: src/app/components/campaigns/builder/settings/blocks.tsx:528
+#: src/app/components/campaigns/builder/settings/blocks.tsx:546
+#: src/app/components/campaigns/builder/settings/blocks.tsx:565
 msgid "builder.font_size"
 msgstr "Text size"
 
@@ -9188,7 +9192,7 @@ msgid "editor.failed"
 msgstr "The editor stopped working, so formatting is off. Your text is kept below: finish it and send, or copy it and reload the page."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/canvas.tsx:590
+#: src/app/components/campaigns/builder/canvas.tsx:606
 msgid "builder.email"
 msgstr "The email"
 
@@ -9277,7 +9281,7 @@ msgid "campaigns.confirm_end"
 msgstr "The last ones around {0}."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:466
+#: src/app/components/campaigns/builder/settings/blocks.tsx:467
 msgid "builder.colour_links"
 msgstr "The links'"
 
@@ -9990,7 +9994,7 @@ msgid "flash.nothing_ticked"
 msgstr "Tick at least one permission, or choose Cancel."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:599
+#: src/app/components/campaigns/builder/settings/blocks.tsx:600
 msgid "builder.event_zone"
 msgstr "Time zone"
 
@@ -10005,7 +10009,7 @@ msgid "builder.level_1"
 msgstr "Title"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:580
+#: src/app/components/campaigns/builder/settings/blocks.tsx:581
 msgid "builder.event_title"
 msgstr "Title"
 
@@ -10229,7 +10233,7 @@ msgid "lists.field_key_needed"
 msgstr "Type a variable for this field, such as company: its name has no letters a variable can use."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:75
+#: src/app/components/campaigns/builder/hooks/email.ts:100
 msgid "builder.empty_table"
 msgstr "Type in the cells"
 
@@ -10239,7 +10243,7 @@ msgid "builder.text_note"
 msgstr "Type in the email to change the words and their marks."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:76
+#: src/app/components/campaigns/builder/hooks/email.ts:101
 msgid "builder.empty_code"
 msgstr "Type the code"
 
@@ -10541,7 +10545,7 @@ msgstr "Verify"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/panels.tsx:53
-#: src/app/components/campaigns/builder/settings/blocks.tsx:357
+#: src/app/components/campaigns/builder/settings/blocks.tsx:358
 msgid "builder.block.video"
 msgstr "Video"
 
@@ -10631,7 +10635,7 @@ msgid "developers.webhooks"
 msgstr "Webhooks"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:389
+#: src/app/components/campaigns/builder/settings/blocks.tsx:390
 msgid "builder.network_website"
 msgstr "Website"
 
@@ -10642,7 +10646,7 @@ msgid "list_page.confirmed_body"
 msgstr "Welcome to {0}. You can leave at any time, from the link at the bottom of every email."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:557
+#: src/app/components/campaigns/builder/settings/blocks.tsx:558
 msgid "builder.code_placeholder"
 msgstr "WELCOME10"
 
@@ -10654,12 +10658,12 @@ msgstr "Well done, your mailbox is ready!"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: person.first_name || person.email
-#: src/app/components/campaigns/builder/hooks/email.ts:60
+#: src/app/components/campaigns/builder/hooks/email.ts:85
 msgid "builder.logic.gets"
 msgstr "What {0} gets"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:579
+#: src/app/components/campaigns/builder/settings/blocks.tsx:580
 msgid "builder.event_what"
 msgstr "What and where"
 
@@ -10701,7 +10705,7 @@ msgstr "What subscribers get, and how often. Shown on the subscribe page."
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:172
-#: src/app/components/campaigns/builder/settings/blocks.tsx:491
+#: src/app/components/campaigns/builder/settings/blocks.tsx:492
 msgid "builder.alt_placeholder"
 msgstr "What the image shows"
 
@@ -10711,12 +10715,12 @@ msgid "contacts.import_summary"
 msgstr "What the import does"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:367
+#: src/app/components/campaigns/builder/settings/blocks.tsx:368
 msgid "builder.video_alt_placeholder"
 msgstr "What the video is about"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:517
+#: src/app/components/campaigns/builder/settings/blocks.tsx:518
 msgid "builder.quote_text"
 msgstr "What they said"
 
@@ -10752,7 +10756,7 @@ msgid "campaigns.step_when"
 msgstr "When"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:586
+#: src/app/components/campaigns/builder/settings/blocks.tsx:587
 msgid "builder.event_when"
 msgstr "When"
 
@@ -10805,7 +10809,7 @@ msgstr "Whole"
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:178
 #: src/app/components/campaigns/builder/settings/blocks.tsx:224
-#: src/app/components/campaigns/builder/settings/blocks.tsx:348
+#: src/app/components/campaigns/builder/settings/blocks.tsx:349
 #: src/app/components/campaigns/builder/settings/email.tsx:155
 msgid "builder.width"
 msgstr "Width"
@@ -10821,7 +10825,7 @@ msgid "builder.widths"
 msgstr "Widths: drag an edge"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:580
+#: src/app/components/campaigns/builder/settings/blocks.tsx:581
 msgid "builder.event_title_placeholder"
 msgstr "Winter open house"
 
@@ -10836,16 +10840,16 @@ msgid "builder.link_empty"
 msgstr "Without a link, the button isn't sent."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:591
+#: src/app/components/campaigns/builder/settings/blocks.tsx:592
 msgid "builder.event_no_start"
 msgstr "Without a start, the event and its button aren't sent."
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:167
 #: src/app/components/campaigns/builder/settings/blocks.tsx:191
-#: src/app/components/campaigns/builder/settings/blocks.tsx:493
-#: src/app/components/campaigns/builder/settings/blocks.tsx:516
-#: src/app/components/campaigns/builder/settings/blocks.tsx:556
+#: src/app/components/campaigns/builder/settings/blocks.tsx:494
+#: src/app/components/campaigns/builder/settings/blocks.tsx:517
+#: src/app/components/campaigns/builder/settings/blocks.tsx:557
 msgid "builder.words"
 msgstr "Words and link"
 
@@ -10931,7 +10935,7 @@ msgid "contacts.write_to"
 msgstr "Write to {e}"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:74
+#: src/app/components/campaigns/builder/hooks/email.ts:99
 msgid "builder.empty_quote"
 msgstr "Write what they said"
 
@@ -11120,7 +11124,7 @@ msgid "builder.new_code_caption"
 msgstr "Your code"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:558
+#: src/app/components/campaigns/builder/settings/blocks.tsx:559
 msgid "builder.caption_placeholder"
 msgstr "Your code for 10% off"
 
@@ -11135,7 +11139,7 @@ msgid "notify.your_devices"
 msgstr "Your devices"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/hooks/email.ts:80
+#: src/app/components/campaigns/builder/hooks/email.ts:105
 msgid "builder.empty_email"
 msgstr "Your email is empty. Drag a block here, or pick one on the left."
 

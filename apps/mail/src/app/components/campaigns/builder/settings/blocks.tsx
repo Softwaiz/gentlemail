@@ -172,7 +172,7 @@ export function ImageFields({
           placeholder={t({ id: "builder.alt_placeholder", message: "What the image shows" })}
           warn={s.alt.trim() ? undefined : t({ id: "builder.alt_empty", message: "Describe it for people who can't see images, and for inboxes that hide them." })}
         />
-        <LinkField label={t({ id: "builder.link", message: "Link" })} value={s.href} onChange={(href) => on({ href })} />
+        <LinkField label={t({ id: "builder.link_on_click", message: "Link when clicked (optional)" })} value={s.href} onChange={(href) => on({ href })} />
       </SettingsGroup>
       <SettingsGroup title={t({ id: "builder.size", message: "Size" })}>
         <NumberField label={t({ id: "builder.width", message: "Width" })} value={s.width} onChange={(width) => on({ width })} min={10} max={100} unit="%" />
@@ -495,7 +495,7 @@ export function CardFields({ s, on, swatches, image }: Common & { s: CardSetting
         <TextField label={t({ id: "builder.card_heading", message: "Heading" })} value={s.heading} onChange={(heading) => on({ heading })} />
         <TextAreaField label={t({ id: "builder.card_text", message: "Text" })} value={s.text} onChange={(text) => on({ text })} />
         <TextField label={t({ id: "builder.button_label", message: "Button" })} value={s.label} onChange={(label) => on({ label })} placeholder={t({ id: "builder.card_button_placeholder", message: "Shop now" })} />
-        <LinkField label={t({ id: "builder.link", message: "Link" })} value={s.href} onChange={(href) => on({ href })} />
+        <LinkField label={t({ id: "builder.link_on_click", message: "Link when clicked (optional)" })} value={s.href} onChange={(href) => on({ href })} />
       </SettingsGroup>
       <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
         <ColourField label={t({ id: "builder.background", message: "Background" })} value={s.background} onChange={(background) => on({ background })} swatches={swatches} allowNone />

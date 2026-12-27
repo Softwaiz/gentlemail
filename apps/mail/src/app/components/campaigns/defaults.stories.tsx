@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, within, waitFor } from "storybook/test";
 import { CampaignDefaultsSection } from "./defaults";
 
 /* Campaigns → Settings: the postal address, the default language and the pace. Made-up address. */
@@ -30,8 +30,8 @@ type Story = StoryObj<typeof meta>;
 export const FirstTime: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByDisplayValue("50")).toBeVisible();
-    await expect(canvas.getByDisplayValue("15")).toBeVisible();
+    await waitFor(() => expect(canvas.getByDisplayValue("50")).toBeVisible());
+    await waitFor(() => expect(canvas.getByDisplayValue("15")).toBeVisible());
   },
 };
 

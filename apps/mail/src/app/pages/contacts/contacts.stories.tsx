@@ -39,14 +39,14 @@ type Story = StoryObj<typeof meta>;
 export const List: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("5 people")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("5 people")).toBeVisible());
     await userEvent.type(canvas.getByRole("searchbox"), "elo");
     await waitFor(() => expect(canvas.queryByRole("link", { name: /Anna/ })).toBeNull());
     await expect(canvas.getByRole("link", { name: /Élodie Martin/ })).toHaveAttribute("href", "/mb/hello/contacts/c2");
     await userEvent.type(canvas.getByRole("searchbox"), "zz");
-    await expect(await canvas.findByText("Nothing found")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Nothing found")).toBeVisible());
     await userEvent.click(canvas.getByRole("button", { name: "Clear the search" }));
-    await expect(await canvas.findByRole("link", { name: /Karim Haddad/ })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("link", { name: /Karim Haddad/ })).toBeVisible());
   },
 };
 
@@ -67,7 +67,7 @@ export const NewContact: Story = {
     await userEvent.click(page.getAllByRole("button", { name: "Remove this address" })[0]);
     await waitFor(() => expect(page.getByLabelText("Email address")).toBeVisible());
     await userEvent.click(page.getByRole("button", { name: "Add contact" }));
-    await expect(await page.findByText("Something went wrong on the server.")).toBeVisible();
+    await waitFor(() => expect(page.getByText("Something went wrong on the server.")).toBeVisible());
     await expect(page.getByLabelText("Name")).toHaveValue("Zoé Roux");
   },
 };

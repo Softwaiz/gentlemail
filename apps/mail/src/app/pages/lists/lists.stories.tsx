@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { type ListViewProps, type MemberItem, ListView, ListsView } from "./views";
 
 const languages = [
@@ -58,8 +58,8 @@ export const AllLists: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("link", { name: /Product updates/ })).toHaveAttribute("href", "/lists/l1");
-    await expect(canvas.getByText("1,240")).toBeVisible();
-    await expect(canvas.getByText("18 waiting")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("1,240")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("18 waiting")).toBeVisible());
     await expect(canvas.queryByText("0 waiting")).toBeNull();
   },
 };
@@ -70,7 +70,7 @@ export const NoLists: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
-    await expect(canvas.getByText("No lists yet")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("No lists yet")).toBeVisible());
     await userEvent.click(canvas.getByRole("button", { name: "New list" }));
     await expect(await page.findByRole("checkbox", { name: /confirm by email/ })).not.toBeChecked();
   },
@@ -82,9 +82,9 @@ export const OneList: StoryObj<typeof ListView> = {
   args: list,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Anna Diallo")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Anna Diallo")).toBeVisible());
     await expect(canvas.getAllByText("Waiting for confirmation").length).toBeGreaterThan(0);
-    await expect(canvas.getByText("{{company}}")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("{{company}}")).toBeVisible());
     // Unsubscribe only for people still on it: two of the four.
     await expect(canvas.getAllByRole("button", { name: "Unsubscribe" })).toHaveLength(2);
     await expect(canvas.getAllByRole("button", { name: "Erase" })).toHaveLength(4);
@@ -114,7 +114,7 @@ export const MoreActions: StoryObj<typeof ListView> = {
     await expect((await page.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Import CSV…", "Export CSV", "Settings…"]);
     await expect(page.getByRole("menuitem", { name: "Export CSV" })).toHaveAttribute("download");
     await userEvent.click(page.getByRole("menuitem", { name: "Settings…" }));
-    await expect(await page.findByRole("dialog", { name: /settings/ })).toBeVisible();
+    await waitFor(() => expect(page.getByRole("dialog", { name: /settings/ })).toBeVisible());
   },
 };
 
@@ -143,7 +143,7 @@ export const FilteredAndPaged: StoryObj<typeof ListView> = {
     await expect(canvas.getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3#subscribers");
     await expect(canvas.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
     await expect(canvas.getByRole("link", { name: "Page 3" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3#subscribers");
-    await expect(canvas.getByText("120 people")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("120 people")).toBeVisible());
   },
 };
 
@@ -166,7 +166,7 @@ export const FirstOfManyPages: StoryObj<typeof ListView> = {
   play: async ({ canvasElement }) => {
     const pager = within(within(canvasElement).getByRole("navigation", { name: "Pages" }));
     await expect(pager.getByRole("button", { name: "Previous page" })).toBeDisabled();
-    await expect(pager.getByRole("link", { name: "Page 5" })).toBeVisible();
+    await waitFor(() => expect(pager.getByRole("link", { name: "Page 5" })).toBeVisible());
     await expect(pager.getByRole("link", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
   },
 };
@@ -177,9 +177,9 @@ export const EmptyList: StoryObj<typeof ListView> = {
   args: { ...list, counts: { subscribed: 0, pending: 0, unsubscribed: 0, bounced: 0 }, members: [], total: 0, fields: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Nobody yet/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/Nobody yet/)).toBeVisible());
     await expect(canvas.queryByRole("search")).toBeNull();
-    await expect(canvas.getByText(/Every subscriber has \{\{email\}\}/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/Every subscriber has \{\{email\}\}/)).toBeVisible());
   },
 };
 
@@ -190,7 +190,7 @@ export const SubscribePage: StoryObj<typeof ListView> = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("textbox", { name: "Link" })).toHaveValue("https://mail.example.com/l/l1");
-    await expect(canvas.getByText(/action="https:\/\/mail.example.com\/l\/l1"/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/action="https:\/\/mail.example.com\/l\/l1"/)).toBeVisible());
     await expect(canvas.queryByText(/Not accepting subscriptions/)).toBeNull();
   },
 };
@@ -201,8 +201,8 @@ export const SubscribePageClosed: StoryObj<typeof ListView> = {
   args: { ...list, sender: { current: null, options: [], canChoose: true }, subscribe: { url: "https://mail.example.com/l/l1", problem: "no_sender" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Not accepting subscriptions yet/)).toBeVisible();
-    await expect(canvas.getByText(/The list has no sender/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/Not accepting subscriptions yet/)).toBeVisible());
+    await waitFor(() => expect(canvas.getByText(/The list has no sender/)).toBeVisible());
   },
 };
 
@@ -239,7 +239,7 @@ export const SenderForMembers: StoryObj<typeof ListView> = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getByRole("button", { name: "More actions" }));
     await userEvent.click(await page.findByRole("menuitem", { name: "Settings…" }));
-    await expect(await page.findByText(/Only admins choose it/)).toBeVisible();
+    await waitFor(() => expect(page.getByText(/Only admins choose it/)).toBeVisible());
     await expect(page.queryByRole("combobox", { name: "Sender" })).toBeNull();
   },
 };

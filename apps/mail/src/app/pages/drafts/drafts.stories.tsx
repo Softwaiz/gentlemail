@@ -21,9 +21,9 @@ type Story = StoryObj<typeof meta>;
 export const List: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("3 drafts, only you see them")).toBeVisible();
-    await expect(canvas.getByText("(no recipient)")).toBeVisible();
-    await expect(canvas.getByText("(no subject)")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("3 drafts, only you see them")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("(no recipient)")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("(no subject)")).toBeVisible());
     await expect(canvas.getAllByRole("link")[0]).toHaveAttribute("href", "/mb/hello/thread/t1?draft=d1");
   },
 };
@@ -31,7 +31,7 @@ export const List: Story = {
 export const Empty: Story = {
   args: { items: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("No drafts")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText("No drafts")).toBeVisible());
   },
 };
 
@@ -41,7 +41,7 @@ export const DeleteOne: Story = {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getAllByRole("button", { name: "Delete draft" })[0]);
-    await expect(await page.findByText("Draft deleted")).toBeVisible();
+    await waitFor(() => expect(page.getByText("Draft deleted")).toBeVisible());
     await waitFor(() => expect(canvas.getByText("Re: Lunch on Friday").closest("li")).toHaveAttribute("aria-hidden", "true"));
     await userEvent.click(page.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(canvas.getByText("Re: Lunch on Friday").closest("li")).not.toHaveAttribute("aria-hidden"));
@@ -54,9 +54,9 @@ export const SelectSeveral: Story = {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
-    await expect(canvas.getByText("3 selected")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("3 selected")).toBeVisible());
     await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
-    await expect(await page.findByText("3 drafts deleted")).toBeVisible();
+    await waitFor(() => expect(page.getByText("3 drafts deleted")).toBeVisible());
   },
 };
 
@@ -66,7 +66,7 @@ export const DeleteFails: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getAllByRole("button", { name: "Delete draft" })[1]);
-    await expect(await within(canvasElement.ownerDocument.body).findByText("Something went wrong on the server.")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText("Something went wrong on the server.")).toBeVisible());
     await waitFor(() => expect(canvas.getByText("Quarterly report").closest("li")).not.toHaveAttribute("aria-hidden"));
   },
 };

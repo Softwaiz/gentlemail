@@ -52,17 +52,15 @@ describe("output", () => {
 });
 
 describe("tags", () => {
-  test("if, elsif, else, unless", () => {
+  test("if, elsif, else", () => {
     const t = "{% if plan == 'pro' %}P{% elsif plan == 'team' %}T{% else %}F{% endif %}";
     assert.equal(r(t), "P");
     assert.equal(r(t, { plan: "team" }), "T");
     assert.equal(r(t, {}), "F");
-    assert.equal(r("{% unless plan == 'pro' %}upgrade{% else %}thanks{% endunless %}"), "thanks");
-    assert.equal(r("{% unless city %}where?{% endunless %}", {}), "where?");
   });
 
   test("for: items, forloop, limit, offset, reversed, else, break, continue, ranges, groups", () => {
-    assert.equal(r("{% for o in orders %}{{ forloop.index }}:{{ o.id }}{% unless forloop.last %}, {% endunless %}{% endfor %}"), "1:A-1042, 2:A-1043, 3:A-1044");
+    assert.equal(r("{% for o in orders %}{% if forloop.index > 1 %}, {% endif %}{{ forloop.index }}:{{ o.id }}{% endfor %}"), "1:A-1042, 2:A-1043, 3:A-1044");
     assert.equal(r("{% for o in orders limit: 2 %}{{ o.id }} {% endfor %}"), "A-1042 A-1043 ");
     assert.equal(r("{% for o in orders offset: 1 limit: 1 %}{{ o.id }}{% endfor %}"), "A-1043");
     assert.equal(r("{% for o in orders reversed %}{{ o.id | last }}{% endfor %}"), "432");
@@ -155,6 +153,8 @@ describe("mistakes", () => {
     assert.deepEqual(check("x{% endif %}", "text"), [{ code: "unexpected", detail: "endif" }]);
     assert.deepEqual(check("{% if a %}{% else %}{% else %}{% endif %}", "text"), [{ code: "unexpected", detail: "else" }]);
     assert.deepEqual(check("{% include 'x' %}", "text"), [{ code: "unknown_tag", detail: "include" }]);
+    // Not allowed (2026-12-27): If, Else if and Else say the same.
+    assert.deepEqual(check("{% unless city %}where?{% endunless %}", "text"), [{ code: "unknown_tag", detail: "unless" }]);
     assert.deepEqual(check("{{ name | shout }}", "text"), [{ code: "unknown_filter", detail: "shout" }]);
     assert.deepEqual(check("{% if == %}{% endif %}", "text"), [{ code: "bad_expression", detail: "==" }]);
     assert.deepEqual(check("<p>{% if plan %}</p><p>{% endif %}</p>", "html"), []);

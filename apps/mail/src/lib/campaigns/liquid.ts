@@ -4,7 +4,7 @@
  * directly.
  *
  *   {{ value | filter: arg }}            prints, escaped where it goes (HTML, a link, plain text)
- *   {% if %} {% elsif %} {% else %} {% endif %}, {% unless %} … {% endunless %}
+ *   {% if %} {% elsif %} {% else %} {% endif %}
  *   {% for x in list limit: n offset: n reversed %} … {% else %} … {% endfor %}, forloop.*, {% break %} {% continue %}
  *   {% assign x = value | filter %}, {% capture x %} … {% endcapture %}, {% comment %}, {% raw %}
  *   ==  !=  <>  <  >  <=  >=  contains  and  or      (no parentheses; and/or read right to left, as in Liquid)
@@ -35,7 +35,6 @@ import {
   Tokenizer,
   type TopLevelToken,
   TypeGuards,
-  UnlessTag,
   Value,
   defaultOperators,
   filters as builtInFilters,
@@ -64,9 +63,9 @@ export class TooBig extends Error {
 }
 
 export const FILTERS = ["default", "upcase", "downcase", "capitalize", "truncate", "date", "money", "round", "plus", "minus", "size", "first", "last", "join", "url_encode"] as const;
-const TAGS = new Set(["if", "unless", "for", "assign", "capture", "comment", "raw", "break", "continue"]);
+const TAGS = new Set(["if", "for", "assign", "capture", "comment", "raw", "break", "continue"]);
 /** What closes or continues a tag: met where nothing is open, it's "unexpected", not unknown. */
-const ENDS = new Set(["endif", "endunless", "endfor", "endcapture", "endcomment", "endraw", "else", "elsif"]);
+const ENDS = new Set(["endif", "endfor", "endcapture", "endcomment", "endraw", "else", "elsif"]);
 
 // ── Values, as GentleMail reads them ────────────────────────────────────────────────────────────────────────────
 
@@ -258,20 +257,6 @@ class GmIf extends IfTag {
   }
 }
 
-class GmUnless extends UnlessTag {
-  override *render(ctx: Context, emitter: Emitter): Generator<unknown, unknown, unknown> {
-    const r = this.liquid.renderer;
-    for (const [i, { value, templates }] of this.branches.entries()) {
-      // The first branch holds when its condition doesn't; an elsif after it, when its own does.
-      if (truthy(toValue(yield value.value(ctx, false))) === (i > 0)) {
-        yield r.renderTemplates(templates, ctx, emitter);
-        return;
-      }
-    }
-    yield r.renderTemplates(this.elseTemplates, ctx, emitter);
-  }
-}
-
 class GmCapture extends CaptureTag {
   override *render(ctx: Context): Generator<unknown, void, string> {
     const outer = capturing.has(ctx);
@@ -306,7 +291,6 @@ function makeEngine(mode: Mode): Liquid {
   });
   for (const name of Object.keys(builtInTags)) if (!TAGS.has(name)) engine.registerTag(name, Refused);
   engine.registerTag("if", GmIf);
-  engine.registerTag("unless", GmUnless);
   engine.registerTag("capture", GmCapture);
   const keep = new Set<string>(FILTERS);
   for (const name of Object.keys(builtInFilters)) if (!keep.has(name)) engine.unregisterFilter(name);
@@ -694,7 +678,7 @@ function namesInConditions(list: LiquidTemplate[], own: Set<string>, out: Set<st
     else if (tpl instanceof GmCapture) {
       ownNames(tpl).forEach((n) => own.add(n));
       namesInConditions(kids(tpl), own, out);
-    } else if (tpl instanceof GmIf || tpl instanceof GmUnless) {
+    } else if (tpl instanceof GmIf) {
       for (const v of tpl.arguments()) root(v);
       namesInConditions(kids(tpl), own, out);
     } else if (tpl instanceof ForTag) {
@@ -776,7 +760,7 @@ export function pathsIn(src: string, mode: Mode, loops: ReadonlyMap<string, stri
       } else if (tpl instanceof GmCapture) {
         walk(kids(tpl), names);
         for (const n of ownNames(tpl)) names.set(n, null);
-      } else if (tpl instanceof GmIf || tpl instanceof GmUnless) {
+      } else if (tpl instanceof GmIf) {
         for (const v of tpl.arguments()) value(v, names);
         walk(kids(tpl), names);
       } else if (tpl instanceof ForTag) {

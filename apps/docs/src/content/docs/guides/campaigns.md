@@ -64,10 +64,10 @@ Everywhere words go (the subject, the preview text, texts, headings, button labe
 
 ```liquid
 {% if plan == "pro" %}Thanks for being Pro, {{ first_name | default: "friend" }}.{% else %}Try Pro for a month.{% endif %}
-{% for order in orders limit: 3 %}{{ order.id }}: {{ order.total | money: "EUR" }}{% unless forloop.last %}, {% endunless %}{% else %}No orders yet.{% endfor %}
+{% for order in orders limit: 3 %}{% if forloop.index > 1 %}, {% endif %}{{ order.id }}: {{ order.total | money: "EUR" }}{% else %}No orders yet.{% endfor %}
 ```
 
-- **Tags:** `if`, `elsif`, `else`, `unless`, `for` (with `limit:`, `offset:`, `reversed`, `forloop.index`, `forloop.first`, `forloop.last`, and `else` for an empty list), `break`, `continue`, `assign`, `capture`, `comment`, `raw`. Comparisons: `==`, `!=`, `<`, `>`, `<=`, `>=`, `contains`, `and`, `or`.
+- **Tags:** `if`, `elsif`, `else`, `for` (with `limit:`, `offset:`, `reversed`, `forloop.index`, `forloop.first`, `forloop.last`, and `else` for an empty list), `break`, `continue`, `assign`, `capture`, `comment`, `raw`. Comparisons: `==`, `!=`, `<`, `>`, `<=`, `>=`, `contains`, `and`, `or`.
 - **Filters:** `default`, `upcase`, `downcase`, `capitalize`, `truncate`, `date` (`"%e %B %Y"`; month and day names in the version's language), `money` (two decimals, or `money: "EUR"` for a currency, written the version's way), `round`, `plus`, `minus`, `size`, `first`, `last`, `join`, `url_encode`.
 - **Missing data is quiet:** an empty value prints nothing (or its `default`), a condition on it is false, a loop over it has nothing. Numbers written as text compare as numbers, dates written `2026-12-01` in order.
 - **A value is never run:** someone whose first name holds `{{` or `<script>` gets it printed as text.

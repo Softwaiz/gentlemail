@@ -30,6 +30,12 @@ export type BuilderState = {
   /** The language whose words are written, and the design in its words: what's on screen. */
   language: string;
   view: EmailDocument;
+  /**
+   * What the canvas draws: the view, except while words are typed into a text on the canvas. Those are on screen
+   * already, in the editor, so each letter doesn't draw the whole email again; it catches up when the typing ends
+   * (showTyped) or with any other change.
+   */
+  canvas: EmailDocument;
   selected: string | null;
   /** The branches opened by hand, by logic block; else each shows the one the person gets. */
   opened: Record<string, string>;
@@ -119,6 +125,7 @@ export function createBuilderStore(setup: StoreSetup) {
     next: [],
     language: defaultLanguage,
     view: now.doc,
+    canvas: now.doc,
     selected: setup.selected ?? null,
     opened: setup.selected ? branchesAround(now.doc.content, setup.selected) : {},
     who: 0,
@@ -143,12 +150,17 @@ export function createBuilderStore(setup: StoreSetup) {
     listeners.add(fn);
     return () => void listeners.delete(fn);
   };
+  /** Words being typed on the canvas: the change set() is making only touches those, which the canvas shows already. */
+  let typing = false;
   /** Changes the state and tells whoever reads it. Nothing changed: nobody's told. */
   const set = (patch: Partial<BuilderState>) => {
     if (Object.entries(patch).every(([k, v]) => Object.is(state[k as keyof BuilderState], v))) return;
     const next = { ...state, ...patch };
     // What's on screen, made again only when the design or the language changes: a typed letter is one new view.
-    if (next.now !== state.now || next.language !== state.language) next.view = viewOf(next.now, next.language);
+    if (next.now !== state.now || next.language !== state.language) {
+      next.view = viewOf(next.now, next.language);
+      if (!typing) next.canvas = next.view;
+    }
     state = next;
     for (const fn of [...listeners]) fn();
   };
@@ -251,11 +263,18 @@ export function createBuilderStore(setup: StoreSetup) {
       if (Object.keys(mine).length) setWords(id, mine as Words[string]);
       if (Object.keys(shared).length) setContent(update(content(), id, shared));
     },
-    /** The words of a text typed into on the canvas, in the language being written. */
+    /** The words of a text typed into on the canvas, in the language being written. The canvas isn't drawn again for them. */
     typeText(id: string, html: string) {
-      if (local()) setWords(id, { text: html }, `text:${state.language}:${id}`);
-      else setContent(update(content(), id, { text: html }), { merge: `text:${id}` });
+      typing = true;
+      try {
+        if (local()) setWords(id, { text: html }, `text:${state.language}:${id}`);
+        else setContent(update(content(), id, { text: html }), { merge: `text:${id}` });
+      } finally {
+        typing = false;
+      }
     },
+    /** The typing on the canvas ended: it draws the email as it is now, the typed words filled in as they'll be sent. */
+    showTyped: () => set({ canvas: state.view }),
 
     /* Branches of logic blocks: a new one opens, and the block stays selected. */
     addBranch(id: string) {

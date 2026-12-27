@@ -262,3 +262,36 @@ describe("builder: saving", () => {
     assert.equal(saved.length, 0);
   });
 });
+
+describe("builder: what the canvas draws", () => {
+  test("words typed on the canvas change the design, not what the canvas draws: the editor shows them already", () => {
+    const store = make();
+    const drawn = store.get().canvas;
+    store.actions.typeText("a", "<p>Typed</p>");
+    assert.equal(wordsOf(store), "<p>Typed</p>", "the design has them (saved, undone)");
+    assert.equal(store.get().canvas, drawn, "the canvas isn't drawn again for a letter");
+    store.actions.showTyped();
+    assert.equal(store.get().canvas, store.get().view, "the typing ended: it catches up");
+  });
+
+  test("in another language too", () => {
+    const store = make({ defaultLanguage: "en" });
+    store.actions.setLanguage("fr");
+    const drawn = store.get().canvas;
+    assert.equal(drawn, store.get().view, "a language changed: drawn again");
+    store.actions.typeText("a", "<p>Bonjour</p>");
+    assert.equal(store.get().canvas, drawn);
+    assert.equal(wordsOf(store), "<p>Bonjour</p>");
+  });
+
+  test("any other change while typing, undo included, is drawn with the words typed so far", () => {
+    const store = make();
+    store.actions.typeText("a", "<p>Typed</p>");
+    store.actions.changeBlock("b", { text: "<p>Other</p>" });
+    assert.equal(store.get().canvas, store.get().view);
+    store.actions.typeText("a", "<p>Typed more</p>");
+    store.actions.undo();
+    assert.equal(store.get().canvas, store.get().view);
+    assert.equal(store.get().canvas.content.find((it) => it.props.id === "a").props.text, "<p>Typed</p>");
+  });
+});

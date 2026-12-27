@@ -2,7 +2,7 @@
 
 import { AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowDown, ArrowUp, BookmarkPlus, Copy, LoaderCircle, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, memo, useState } from "react";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { PopoverSheet } from "@/app/components/ui/popover-sheet";
@@ -329,14 +329,15 @@ export function RowFields({ s, on, swatches, image }: Common & { s: RowSettings;
 }
 
 /** The column's top for a selected block: what it is, a way back, and its actions. */
-export function BlockHeader({ kind, actions, onClose }: { kind: BlockKind; actions: BlockActions; onClose: () => void }) {
+/** Drawn again only when what it shows changes (its kind, the actions offered): not for each letter typed below it. */
+export const BlockHeader = memo(function BlockHeader({ kind, actions, onClose }: { kind: BlockKind; actions: BlockActions; onClose: () => void }) {
   return (
     <div className="sticky top-0 z-10 bg-(--panel)">
       <SettingsHeader icon={BLOCK_ICONS[kind]} title={blockName(kind)} onClose={onClose} />
       <ActionButtons a={actions} />
     </div>
   );
-}
+});
 
 /** An optional picture of a block (a card's, a quote's photo, a row's background): shown, replaced, taken away. */
 export type Picture = { preview: string; busy: boolean; onReplace: (f: File) => void; onRemove: () => void };

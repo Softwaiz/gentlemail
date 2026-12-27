@@ -1,12 +1,12 @@
-import { useDeferredValue, useMemo } from "react";
+import { startTransition, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { t } from "@lingui/core/macro";
-import type { Logic } from "@/lib/campaigns/document";
+import type { EmailDocument, Logic } from "@/lib/campaigns/document";
 import { type EmailChecks, emailChecks } from "@/lib/campaigns/document/checks";
 import { openFor } from "@/lib/campaigns/document/logic";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import type { Person } from "@/lib/campaigns/render";
 import { personOf } from "@/lib/campaigns/test-values";
-import { useBuilder, useBuilderProps } from "../context";
+import { useBuilder, useBuilderProps, useBuilderStore } from "../context";
 import { branchLabel } from "../logic";
 import { blockName } from "../panels";
 import { logicOf } from "../store";
@@ -38,15 +38,35 @@ function useDrawn() {
 }
 
 /**
- * The canvas's HTML: the email with a mark on each block, what's empty saying so, and logic blocks' tabs. Drawn from
- * the design a moment late: a key typed in a settings field shows in the field at once, and the email follows when
- * there's time, skipping the letters typed in between. On a long email, putting the new email in the frame takes longer
- * than a frame; inside the key's own work, typing stuttered.
+ * The design as the canvas draws it, a moment late: a key typed in a settings field shows in the field at once, and the
+ * email follows when there's time, skipping the letters typed in between. Words typed on the canvas itself are on
+ * screen already, in the editor (store.ts, `canvas`). Everything the canvas shows reads this, so a key never waits for it.
+ */
+export function useCanvasDoc(): EmailDocument {
+  const store = useBuilderStore();
+  const [doc, setDoc] = useState(() => store.get().canvas);
+  // Taken as a transition, never inside the change that made it: reading it with useBuilder would draw the canvas
+  // again inside each key, even to show the same email.
+  useEffect(() => {
+    const take = () => {
+      const next = store.get().canvas;
+      startTransition(() => setDoc(next));
+    };
+    take();
+    return store.subscribe(take);
+  }, [store]);
+  return doc;
+}
+
+/**
+ * The canvas's HTML: the email with a mark on each block, what's empty saying so, and logic blocks' tabs. From
+ * useCanvasDoc: on a long email, putting the new email in the frame takes longer than a frame, and inside the key's own
+ * work, typing stuttered.
  */
 export function useCanvasHtml(): string {
   const { imageUrl, draw, subject, preview, language, footer } = useDrawn();
   const person = usePerson();
-  const view = useDeferredValue(useBuilder((s) => s.view));
+  const view = useCanvasDoc();
   const opened = useBuilder((s) => s.opened);
   const problems = useBuilder((s) => s.problems);
   const errors = useMemo(() => [...new Set(problems.flatMap((x) => (x.block ? [x.block] : [])))], [problems]);

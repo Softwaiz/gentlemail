@@ -11,7 +11,7 @@ import type { Condition } from "@/lib/campaigns/document";
 import { type TextStyle, onlyHeading } from "@/lib/campaigns/document/text";
 import { useBuilder, useBuilderActions, useBuilderProps, useBuilderStore } from "./context";
 import { useBlockActions } from "./hooks/block-actions";
-import { useCanvasHtml } from "./hooks/email";
+import { useCanvasDoc, useCanvasHtml } from "./hooks/email";
 import { EDITING, createInlineEditor, editorCss } from "./inline-text";
 import { conditionText } from "./logic";
 import { type Drop, findItem, itemsIn } from "./model";
@@ -45,6 +45,8 @@ const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
   return { top: r.top, left: r.left, width: r.width, height: r.height };
 };
+
+const sameBox = (a: Box | null, b: Box | null) => a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height);
 
 /** Links don't open while editing, the pointer is the builder's, and a text typed into keeps the email's look. */
 function prepare(d: Document, css: string) {
@@ -104,7 +106,8 @@ export function Canvas() {
   const { fields } = useBuilderProps();
   const { select: onSelect, drop, moveTo: onMove, typeText: onText, selectBranch: onTab, addBranch: onAddBranch, addElse: onAddElse } = useBuilderActions();
   const html = useCanvasHtml();
-  const view = useBuilder((s) => s.view);
+  // The design as drawn: what the frame holds, so names and marks match it, and a key typed elsewhere doesn't draw this.
+  const view = useCanvasDoc();
   const device = useBuilder((s) => s.device);
   const selected = useBuilder((s) => selectedItem(s)?.props.id ?? null);
   const actions = useBlockActions(selected);
@@ -168,15 +171,16 @@ export function Canvas() {
     const d = doc();
     if (!d?.body) return;
     setHeight(Math.max(320, d.body.scrollHeight));
+    // Kept as they were when nothing moved: measuring after each new email doesn't draw the canvas again for nothing.
     const el = selected ? find(selected) : null;
-    setPicked(el ? boxOf(el) : null);
+    const box = el ? boxOf(el) : null;
+    setPicked((was) => (sameBox(was, box) ? was : box));
     // Show if marks: where their blocks are drawn now (one in a branch that isn't open has none).
-    setMarks(
-      conditionalRef.current.flatMap((c) => {
-        const at = find(c.id);
-        return at ? [{ ...c, box: boxOf(at) }] : [];
-      }),
-    );
+    const next = conditionalRef.current.flatMap((c) => {
+      const at = find(c.id);
+      return at ? [{ ...c, box: boxOf(at) }] : [];
+    });
+    setMarks((was) => (was.length === next.length && was.every((m, i) => m.id === next[i].id && m.label === next[i].label && sameBox(m.box, next[i].box)) ? was : next));
   }, [selected, find]);
   const conditionalKey = conditional.map((c) => c.id + c.label).join("|");
   useEffect(() => measureRef.current(), [conditionalKey]);
@@ -371,9 +375,12 @@ export function Canvas() {
     cur.editor.destroy();
     setTyped(null);
     setBraces(null);
-    // The words drawn again as they'll be sent (variables filled).
+    // The words drawn again as they'll be sent (variables filled). Words were typed: the canvas catches up with them,
+    // and the email goes in once it's drawn. None: the email as it is goes in again, in place of the editor.
     shown.current = "";
-    applyRef.current(latest.current);
+    const s = store.get();
+    if (s.canvas !== s.view) store.actions.showTyped();
+    else applyRef.current(latest.current);
   };
   const startTypingRef = useRef(startTyping);
   startTypingRef.current = startTyping;

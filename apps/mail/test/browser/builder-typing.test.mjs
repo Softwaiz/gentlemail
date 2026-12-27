@@ -135,11 +135,14 @@ async function openAndSelect(block) {
 
 /**
  * Types TYPED at a person's pace and returns, for each key, how long it took to reach the screen (from the key press
- * to the next frame drawn) and how many times the email went into the frame in that time.
+ * to the next frame drawn) and how many times the email went into the frame in that time; and how many times the
+ * canvas read a new email (one parse per email drawn) while typing.
  */
 async function typeAndTime() {
   await page.js(`(() => {
-    window.__keys = []; window.__swaps = 0;
+    window.__keys = []; window.__swaps = 0; window.__parses = 0;
+    const parse = DOMParser.prototype.parseFromString;
+    DOMParser.prototype.parseFromString = function (...a) { window.__parses++; return parse.apply(this, a); };
     const frame = document.querySelector("iframe").contentWindow;
     const importNode = frame.Document.prototype.importNode;
     frame.Document.prototype.importNode = function (...a) { window.__swaps++; return importNode.apply(this, a); };
@@ -157,7 +160,7 @@ async function typeAndTime() {
   await sleep(1000);
   const keys = await page.js("window.__keys");
   const took = keys.map((k) => k.took).sort((a, b) => a - b);
-  return { keys, median: took[took.length >> 1], worst: took.at(-1) };
+  return { keys, median: took[took.length >> 1], worst: took.at(-1), parses: await page.js("window.__parses") };
 }
 
 const frameText = `document.querySelector("iframe").contentDocument.body.textContent`;
@@ -184,15 +187,19 @@ describe("builder typing, in a browser, on the longest email", { skip: !CHROME &
     await page.until(`${frameText}.includes(${JSON.stringify(TYPED)})`, 5000);
   });
 
-  test("a key typed in a text on the canvas reaches the screen quickly", async () => {
+  test("a key typed in a text on the canvas reaches the screen quickly, without drawing the email again", async () => {
     const click = await openAndSelect("t1");
     await sleep(300);
     await click(); // a second click on the selected text starts typing in it
     await page.until(`!!document.querySelector("iframe").contentDocument.querySelector("[contenteditable]")`);
 
-    const { keys, median, worst } = await typeAndTime();
+    const { keys, median, worst, parses } = await typeAndTime();
     assert.equal(keys.length, TYPED.length, "every key was timed");
+    assert.equal(parses, 0, "the email isn't drawn again for each letter: the editor shows it");
     assert.ok(median < 100, `median ${median.toFixed(0)} ms, worst ${worst.toFixed(0)} ms`);
     assert.ok((await page.js(`document.querySelector("iframe").contentDocument.querySelector("[contenteditable]").textContent`)).includes(TYPED));
+    // Escape ends the typing: the email is drawn again, with the words typed, as it will be sent.
+    await page.key("Escape", { code: "Escape", windowsVirtualKeyCode: 27 });
+    await page.until(`!document.querySelector("iframe").contentDocument.querySelector("[contenteditable]") && ${frameText}.includes(${JSON.stringify(TYPED)})`, 5000);
   });
 });

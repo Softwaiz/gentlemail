@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { t } from "@lingui/core/macro";
 import { type Condition, type Item, everyItem, isLogic } from "@/lib/campaigns/document";
 import { applyTheme, currentTheme, themeById } from "@/lib/campaigns/document/themes";
@@ -61,10 +61,11 @@ function BlockSettings({ id }: { id: string }) {
   const { languages, defaultLanguage } = useBuilderProps();
   const local = useBuilder((s) => s.language) !== defaultLanguage;
   const { select } = useBuilderActions();
+  const close = useCallback(() => select(null), [select]);
   if (!item || !actions) return null;
   return (
     <>
-      <BlockHeader kind={describeItem(item).kind} onClose={() => select(null)} actions={actions} />
+      <BlockHeader kind={describeItem(item).kind} onClose={close} actions={actions} />
       <MistakesNote problems={problems.filter((x) => x.block === id)} languages={languages.length} />
       {isLogic(item) ? (
         local ? (

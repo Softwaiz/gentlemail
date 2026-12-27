@@ -98,6 +98,7 @@ export function useCanvasHtml(): string {
       Card: t({ id: "builder.empty_card", message: "Add an image, a heading or a text" }),
       Quote: t({ id: "builder.empty_quote", message: "Write what they said" }),
       Table: t({ id: "builder.empty_table", message: "Type in the cells" }),
+      cell: t({ id: "builder.empty_cell", message: "Type here" }),
       Code: t({ id: "builder.empty_code", message: "Type the code" }),
       Event: t({ id: "builder.empty_event", message: "Give the event a title and a start" }),
       column: t({ id: "builder.empty_column", message: "Drop a block here" }),

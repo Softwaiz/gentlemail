@@ -420,3 +420,139 @@ export const SavedAfterAChange: Story = {
     await waitFor(() => expect(c.getByRole("status")).toHaveTextContent(/^Saved$/), { timeout: 4000 });
   },
 };
+
+/* ---------- A table edited in the email ---------- */
+
+const cellIn = (el: HTMLElement, row: number, col: number) => frame(el).querySelector(`[data-block="hours"] [data-cell="${row}:${col}"]`) as HTMLElement | null;
+/** A row's words as drawn; an empty cell shows its placeholder. */
+const rowOf = (el: HTMLElement, row: number) => [...frame(el).querySelectorAll(`[data-block="hours"] [data-cell^="${row}:"]`)].map((td) => td.textContent);
+const rowsOf = (el: HTMLElement) => frame(el).querySelectorAll('[data-block="hours"] tr').length;
+const typingIn = (el: HTMLElement) => frame(el).querySelector("[data-cell-edit]") as HTMLElement | null;
+/** Clicks a cell of the selected table: it's typed into. */
+async function openCell(el: HTMLElement, row: number, col: number) {
+  await waitFor(() => expect(cellIn(el, row, col)).not.toBeNull());
+  cellIn(el, row, col)!.click();
+  await waitFor(() => expect(cellIn(el, row, col)?.querySelector("[data-cell-edit]")).not.toBeNull());
+}
+const press = (el: HTMLElement, key: string, more: KeyboardEventInit = {}) => typingIn(el)!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }));
+const tableArgs = { pieces: true, initialSelected: "hours" };
+
+/** A selected table's cell is typed into where it is; Tab goes to the next, Escape stops. The panel says how. */
+export const TableTyping: Story = {
+  args: tableArgs,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await waitFor(() => expect(c.getByText(/Click a cell in the email to type in it/)).toBeVisible());
+    await openCell(canvasElement, 1, 0);
+    frame(canvasElement).execCommand("insertText", false, " morning");
+    press(canvasElement, "Tab");
+    await waitFor(() => expect(cellIn(canvasElement, 1, 1)?.querySelector("[data-cell-edit]")).not.toBeNull());
+    press(canvasElement, "Escape");
+    await waitFor(() => expect(typingIn(canvasElement)).toBeNull());
+    await waitFor(() => expect(rowOf(canvasElement, 1)).toEqual(["Saturday morning", "10:00", "18:00"]));
+  },
+};
+
+/** Row below and Row above add an empty row next to the cell, and the caret goes into it. */
+export const TableAddRow: Story = {
+  args: tableArgs,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await openCell(canvasElement, 1, 0);
+    await userEvent.click(await c.findByRole("button", { name: "Row below" }));
+    await waitFor(() => expect(rowsOf(canvasElement)).toBe(4));
+    await waitFor(() => expect(cellIn(canvasElement, 2, 0)?.querySelector("[data-cell-edit]")).not.toBeNull());
+    await expect(rowOf(canvasElement, 3)[0]).toBe("Sunday");
+    await userEvent.click(c.getByRole("button", { name: "Row above" }));
+    await waitFor(() => expect(rowsOf(canvasElement)).toBe(5));
+    await expect(rowOf(canvasElement, 1)[0]).toBe("Saturday");
+  },
+};
+
+/** Column after adds an empty column next to the cell, in every row. */
+export const TableAddColumn: Story = {
+  args: tableArgs,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await openCell(canvasElement, 1, 0);
+    await userEvent.click(await c.findByRole("button", { name: "Column after" }));
+    await waitFor(() => expect(rowOf(canvasElement, 0)).toEqual(["Day", "Type here", "Opens", "Closes"]));
+    await waitFor(() => expect(cellIn(canvasElement, 1, 1)?.querySelector("[data-cell-edit]")).not.toBeNull());
+  },
+};
+
+/** Remove row and Remove column take the cell's row or column away. */
+export const TableRemove: Story = {
+  args: tableArgs,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await openCell(canvasElement, 1, 1);
+    await userEvent.click(await c.findByRole("button", { name: "Remove row" }));
+    await waitFor(() => expect(rowsOf(canvasElement)).toBe(2));
+    await expect(rowOf(canvasElement, 1)).toEqual(["Sunday", "11:00", "16:00"]);
+    await userEvent.click(await c.findByRole("button", { name: "Remove column" }));
+    await waitFor(() => expect(rowOf(canvasElement, 0)).toEqual(["Day", "Closes"]));
+  },
+};
+
+/** A row moves with its grip (here from the keyboard); the header row stays first and has no grip. */
+export const TableMoveRow: Story = {
+  args: tableArgs,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await openCell(canvasElement, 2, 0);
+    const grip = await c.findByRole("button", { name: "Move row" });
+    grip.focus();
+    await userEvent.keyboard("{ArrowUp}");
+    await waitFor(() => expect(rowOf(canvasElement, 1)[0]).toBe("Sunday"));
+    await expect(rowOf(canvasElement, 2)[0]).toBe("Saturday");
+    await openCell(canvasElement, 0, 0);
+    await waitFor(() => expect(c.queryByRole("button", { name: "Move row" })).toBeNull());
+  },
+};
+
+/** Alt and an arrow move the cell's column. */
+export const TableMoveColumn: Story = {
+  args: tableArgs,
+  play: async ({ canvasElement }) => {
+    await openCell(canvasElement, 1, 0);
+    press(canvasElement, "ArrowRight", { altKey: true });
+    await waitFor(() => expect(rowOf(canvasElement, 0)[1]).toBe("Day"));
+    await expect(rowOf(canvasElement, 0)[0]).toBe("Opens");
+    await waitFor(() => expect(cellIn(canvasElement, 1, 1)?.querySelector("[data-cell-edit]")).not.toBeNull());
+  },
+};
+
+/** At six columns, Column after says why it can't. */
+export const TableLimits: Story = {
+  args: tableArgs,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await openCell(canvasElement, 1, 0);
+    for (let i = 0; i < 3; i++) await userEvent.click(await c.findByRole("button", { name: "Column after" }));
+    await waitFor(() => expect(rowOf(canvasElement, 0)).toHaveLength(6));
+    const full = await c.findByRole("button", { name: "Column after: 6 columns at most" });
+    await expect(full).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(full);
+    await expect(rowOf(canvasElement, 0)).toHaveLength(6);
+  },
+};
+
+/** In French, cells are typed in French and the table's shape can't change: no bar, no grips. */
+export const TableOtherLanguage: Story = {
+  args: { ...tableArgs, languages: ["en", "fr"] },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getAllByRole("radio", { name: "FR" })[0]);
+    await openCell(canvasElement, 1, 0);
+    await expect(c.queryByRole("toolbar", { name: "Rows and columns" })).toBeNull();
+    await expect(c.queryByRole("button", { name: "Move row" })).toBeNull();
+    const d = frame(canvasElement);
+    d.getSelection()?.selectAllChildren(typingIn(canvasElement)!);
+    d.execCommand("insertText", false, "Samedi");
+    press(canvasElement, "Escape");
+    await waitFor(() => expect(rowOf(canvasElement, 1)[0]).toBe("Samedi"));
+    await userEvent.click(c.getAllByRole("radio", { name: "EN" })[0]);
+    await waitFor(() => expect(rowOf(canvasElement, 1)[0]).toBe("Saturday"));
+  },
+};

@@ -732,52 +732,6 @@ export function ListField<T>({
   );
 }
 
-/** A table's cells, typed in a grid; rows and columns added or removed at the end. `fixed`: only the words change. */
-export function TableField({ cells, onChange, header, fixed = false }: { cells: string[][]; onChange: (cells: string[][]) => void; header: boolean; fixed?: boolean }) {
-  const cols = Math.max(1, ...cells.map((r) => r.length));
-  const set = (i: number, j: number, v: string) => onChange(cells.map((r, a) => (a === i ? r.map((c, b) => (b === j ? v : c)) : r)));
-  return (
-    <div className="grid gap-2">
-      <div className="scrollbar-thin -mx-1 overflow-x-auto px-1 pb-1">
-        <table className="w-full table-fixed border-separate border-spacing-1" style={{ minWidth: cols * 84 }}>
-          <tbody>
-            {cells.map((r, i) => (
-              <tr key={i}>
-                {r.map((c, j) => (
-                  <td key={j}>
-                    <Input
-                      value={c}
-                      onChange={(e) => set(i, j, e.target.value)}
-                      aria-label={t({ id: "builder.cell", message: `Row ${i + 1}, column ${j + 1}` })}
-                      className={cn("h-8 w-full px-2 text-xs", header && i === 0 && "font-semibold")}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!fixed && (
-        <div className="flex flex-wrap gap-1.5">
-          <Button type="button" variant="outline" size="sm" disabled={cells.length >= 30} onClick={() => onChange([...cells, Array(cols).fill("")])}>
-            <Plus /> {t({ id: "builder.add_row", message: "Row" })}
-          </Button>
-          <Button type="button" variant="outline" size="sm" disabled={cols >= 6} onClick={() => onChange(cells.map((r) => [...r, ""]))}>
-            <Plus /> {t({ id: "builder.add_column", message: "Column" })}
-          </Button>
-          <Button type="button" variant="ghost" size="sm" disabled={cells.length <= 1} onClick={() => onChange(cells.slice(0, -1))} className="hover:text-destructive">
-            <Minus /> {t({ id: "builder.remove_row", message: "Last row" })}
-          </Button>
-          <Button type="button" variant="ghost" size="sm" disabled={cols <= 1} onClick={() => onChange(cells.map((r) => r.slice(0, -1)))} className="hover:text-destructive">
-            <Minus /> {t({ id: "builder.remove_column", message: "Last column" })}
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** A date and time, as the wall time where something happens (`YYYY-MM-DDTHH:mm`). */
 export function DateTimeField({ label, value, onChange, warn }: { label: string; value: string; onChange: (v: string) => void; warn?: string }) {
   const id = useId();

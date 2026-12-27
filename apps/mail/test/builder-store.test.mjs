@@ -295,3 +295,102 @@ describe("builder: what the canvas draws", () => {
     assert.equal(store.get().canvas.content.find((it) => it.props.id === "a").props.text, "<p>Typed</p>");
   });
 });
+
+describe("builder: a table edited on the canvas", () => {
+  const tableDoc = parseDocument({
+    root: { props: {} },
+    content: [{ type: "Table", props: { id: "t", header: true, cells: [["Item", "Price"], ["Chair", "120"], ["Lamp", "80"]] } }],
+  });
+  assert.ok(tableDoc.ok, tableDoc.error);
+  // French has the first two rows translated, the last left to the English words.
+  const fr = { t: { cells: [["Article", "Prix"], ["Chaise", "120"]] } };
+  const table = (more = {}) => createBuilderStore({ doc: tableDoc.value, words: { fr }, defaultLanguage: "en", selected: "t", ...more });
+  const cells = (s) => s.get().now.doc.content[0].props.cells;
+  const french = (s) => {
+    s.actions.setLanguage("fr");
+    const shown = s.get().view.content[0].props.cells;
+    s.actions.setLanguage("en");
+    return shown;
+  };
+
+  test("a row above or below, a column before or after: empty, where asked, in every language", () => {
+    const s = table();
+    assert.ok(s.actions.changeTable("t", { kind: "addRow", at: 2 }));
+    assert.deepEqual(cells(s), [["Item", "Price"], ["Chair", "120"], ["", ""], ["Lamp", "80"]]);
+    assert.deepEqual(french(s), [["Article", "Prix"], ["Chaise", "120"], ["", ""], ["Lamp", "80"]], "French moves with it; Lamp still shows the English words");
+    assert.ok(s.actions.changeTable("t", { kind: "addColumn", at: 1 }));
+    assert.deepEqual(cells(s)[0], ["Item", "", "Price"]);
+    assert.deepEqual(french(s)[1], ["Chaise", "", "120"]);
+  });
+
+  test("removing a row or a column takes its words in every language; at least one of each stays", () => {
+    const s = table();
+    assert.ok(s.actions.changeTable("t", { kind: "removeRow", at: 0 }));
+    assert.deepEqual(cells(s), [["Chair", "120"], ["Lamp", "80"]], "the next row is the header now");
+    assert.deepEqual(french(s), [["Chaise", "120"], ["Lamp", "80"]]);
+    assert.ok(s.actions.changeTable("t", { kind: "removeColumn", at: 1 }));
+    assert.ok(s.actions.changeTable("t", { kind: "removeColumn", at: 0 }) === false, "the last column stays");
+    assert.ok(s.actions.changeTable("t", { kind: "removeRow", at: 0 }));
+    assert.ok(s.actions.changeTable("t", { kind: "removeRow", at: 0 }) === false, "the last row stays");
+    assert.deepEqual(cells(s), [["Lamp"]]);
+  });
+
+  test("at most 30 rows and 6 columns", () => {
+    const s = table();
+    for (let i = 0; i < 3; i++) assert.ok(s.actions.changeTable("t", { kind: "addColumn", at: 0 }));
+    assert.equal(cells(s)[0].length, 5);
+    assert.ok(s.actions.changeTable("t", { kind: "addColumn", at: 0 }));
+    assert.equal(s.actions.changeTable("t", { kind: "addColumn", at: 0 }), false);
+    while (cells(s).length < 30) assert.ok(s.actions.changeTable("t", { kind: "addRow", at: 1 }));
+    assert.equal(s.actions.changeTable("t", { kind: "addRow", at: 1 }), false);
+  });
+
+  test("moving a row or a column moves its words in every language", () => {
+    const s = table();
+    assert.ok(s.actions.changeTable("t", { kind: "moveRow", from: 2, to: 1 }));
+    assert.deepEqual(cells(s), [["Item", "Price"], ["Lamp", "80"], ["Chair", "120"]]);
+    assert.deepEqual(french(s), [["Article", "Prix"], ["Lamp", "80"], ["Chaise", "120"]]);
+    assert.ok(s.actions.changeTable("t", { kind: "moveColumn", from: 0, to: 1 }));
+    assert.deepEqual(cells(s)[0], ["Price", "Item"]);
+    assert.deepEqual(french(s)[0], ["Prix", "Article"]);
+    assert.equal(s.actions.changeTable("t", { kind: "moveRow", from: 1, to: 1 }), false, "where it already is: no change, no step");
+  });
+
+  test("each change is one step of undo, for the table and its other languages together", () => {
+    const s = table();
+    const before = s.get().now;
+    s.actions.changeTable("t", { kind: "addRow", at: 1 });
+    s.actions.changeTable("t", { kind: "moveColumn", from: 1, to: 0 });
+    s.actions.undo();
+    assert.deepEqual(cells(s)[1], ["", ""]);
+    s.actions.undo();
+    assert.equal(s.get().now, before);
+    assert.deepEqual(french(s), [["Article", "Prix"], ["Chaise", "120"], ["Lamp", "80"]]);
+  });
+
+  test("in another language, the shape doesn't change; typing a cell writes that language's words", () => {
+    const s = table();
+    s.actions.setLanguage("fr");
+    assert.equal(s.actions.changeTable("t", { kind: "addRow", at: 1 }), false);
+    s.actions.typeCell("t", 2, 0, "Lampe");
+    assert.deepEqual(s.get().view.content[0].props.cells[2], ["Lampe", "80"]);
+    s.actions.setLanguage("en");
+    assert.deepEqual(cells(s)[2], ["Lamp", "80"], "the English words stay");
+  });
+
+  test("letters typed in a cell are one step, and the canvas isn't drawn again for them", () => {
+    const s = table();
+    const drawn = s.get().canvas;
+    s.actions.typeCell("t", 1, 0, "C");
+    s.actions.typeCell("t", 1, 0, "Ch");
+    s.actions.typeCell("t", 1, 0, "Chairs");
+    assert.equal(s.get().canvas, drawn);
+    assert.equal(cells(s)[1][0], "Chairs");
+    s.actions.showTyped();
+    assert.equal(s.get().canvas.content[0].props.cells[1][0], "Chairs");
+    s.actions.undo();
+    assert.equal(cells(s)[1][0], "Chair");
+    s.actions.typeCell("t", 9, 0, "nowhere");
+    assert.equal(cells(s)[1][0], "Chair", "a cell that isn't there changes nothing");
+  });
+});

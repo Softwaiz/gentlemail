@@ -18,6 +18,8 @@ import { type Drop, findItem, itemsIn } from "./model";
 import { newItem } from "./new-block";
 import { blockName, describeItem } from "./panels";
 import { ActionButtons } from "./settings/blocks";
+import type { TableChange } from "./table";
+import { type CellAt, type TableGeometry, TableTools } from "./table-tools";
 import { TextMenu } from "./text-menu";
 import { type Device, selectedItem } from "./store";
 
@@ -35,6 +37,10 @@ import { type Device, selectedItem } from "./store";
  * (inline-text.ts) and the text menu replaces the block's. Escape, or selecting something else, ends the typing. While
  * typing, a change that only touches those words leaves the frame as it is (no flicker, the caret stays); any other
  * change redraws the email around the editor, which moves into the new one.
+ *
+ * A table's cell is typed into the same way, once the table is selected: a click on the cell (or Enter, for the first),
+ * then Tab and Shift+Tab, Enter for the one below. Its tools (table-tools.tsx) add, remove and move rows and columns;
+ * after each, the caret goes into the cell it gives, and the cells that arrived are tinted for a moment.
  */
 
 const WIDTH: Record<Device, number> = { computer: 720, phone: 375 };
@@ -48,24 +54,63 @@ const boxOf = (el: Element): Box => {
 
 const sameBox = (a: Box | null, b: Box | null) => a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height);
 
+/** Typing in a table's cell: its outline, its placeholder, and the tint of cells that just arrived. */
+const CELL_CSS = [
+  "[data-cell-edit]{outline:2px solid #8155f6;outline-offset:5px;border-radius:2px;min-height:1.5em;caret-color:#8155f6;white-space:pre-wrap}",
+  "[data-cell-edit],[data-cell-edit] *{cursor:text!important}",
+  "[data-cell-edit]:empty::before{content:attr(data-placeholder);opacity:.4}",
+  "[data-cell]{cursor:text!important}",
+  "@keyframes gm-arrived{from{background-color:#ecfc7e}to{background-color:transparent}}",
+  "[data-arrived]{animation:gm-arrived .6s ease-out}",
+].join("\n");
+
 /** Links don't open while editing, the pointer is the builder's, and a text typed into keeps the email's look. */
 function prepare(d: Document, css: string) {
   const style = d.createElement("style");
-  style.textContent = "*{cursor:default!important}\n" + css;
+  style.textContent = "*{cursor:default!important}\n" + css + "\n" + CELL_CSS;
   d.head.appendChild(style);
 }
 
-/** A text block's cell: where its words are, and where the editor goes. */
-const cellOf = (d: Document, id: string) => d.querySelector(`[data-block="${CSS.escape(id)}"] td`);
+/** Where a block's words are, and where the editor goes: a text block's cell, or one cell of a table. */
+const cellOf = (d: Document, id: string, at?: CellAt) =>
+  at ? d.querySelector(`[data-block="${CSS.escape(id)}"] [data-cell="${at.row}:${at.col}"]`) : d.querySelector(`[data-block="${CSS.escape(id)}"] td`);
 
-/** The email as drawn, less the words of the block being typed into: equal means only those words changed. */
-function withoutWords(d: Document, id: string): string {
-  const cell = cellOf(d, id);
+/** A cell's place, from its mark ("row:column"). */
+const cellAt = (el: Element): CellAt | null => {
+  const [row, col] = (el.getAttribute("data-cell") ?? "").split(":").map(Number);
+  return Number.isInteger(row) && Number.isInteger(col) ? { row, col } : null;
+};
+
+/** The email as drawn, less the words being typed into: equal means only those words changed. */
+function withoutWords(d: Document, id: string, at?: CellAt): string {
+  const cell = cellOf(d, id, at);
   const kept = cell ? [...cell.childNodes] : [];
   cell?.replaceChildren();
   const out = d.head.innerHTML + d.body.innerHTML;
   cell?.replaceChildren(...kept);
   return out;
+}
+
+/** Where a table's parts are drawn: the cell at `at`, each row, and each column from its first cell to its last. */
+function geometryOf(table: Element, at: CellAt): TableGeometry | null {
+  const cell = table.querySelector(`[data-cell="${at.row}:${at.col}"]`);
+  if (!cell) return null;
+  const rows: Box[] = [];
+  for (let r = 0; ; r++) {
+    const first = table.querySelector(`[data-cell="${r}:0"]`);
+    if (!first) break;
+    rows.push(boxOf(first.closest("tr") ?? first));
+  }
+  const cols: Box[] = [];
+  for (let c = 0; ; c++) {
+    const top = table.querySelector(`[data-cell="0:${c}"]`);
+    const bottom = table.querySelector(`[data-cell="${rows.length - 1}:${c}"]`);
+    if (!top || !bottom) break;
+    const a = boxOf(top);
+    const b = boxOf(bottom);
+    cols.push({ top: a.top, left: a.left, width: a.width, height: b.top + b.height - a.top });
+  }
+  return { cell: boxOf(cell), rows, cols };
 }
 
 /** Rows and blocks straight in the email (not inside a column or a branch), in order. */
@@ -103,8 +148,10 @@ function scrollerOf(el: Element | null): HTMLElement | null {
 
 export function Canvas() {
   const store = useBuilderStore();
-  const { fields } = useBuilderProps();
-  const { select: onSelect, drop, moveTo: onMove, typeText: onText, selectBranch: onTab, addBranch: onAddBranch, addElse: onAddElse } = useBuilderActions();
+  const { fields, defaultLanguage } = useBuilderProps();
+  // In another language, a table's cells are typed into but its shape stays the main language's.
+  const local = useBuilder((s) => s.language !== defaultLanguage);
+  const { select: onSelect, drop, moveTo: onMove, typeText: onText, typeCell: onCell, selectBranch: onTab, addBranch: onAddBranch, addElse: onAddElse } = useBuilderActions();
   const html = useCanvasHtml();
   // The design as drawn: what the frame holds, so names and marks match it, and a key typed elsewhere doesn't draw this.
   const view = useCanvasDoc();
@@ -139,6 +186,7 @@ export function Canvas() {
   );
 
   const frame = useRef<HTMLIFrameElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const [height, setHeight] = useState(640);
   const [hover, setHover] = useState<{ id: string; box: Box } | null>(null);
@@ -148,8 +196,13 @@ export function Canvas() {
   select.current = onSelect;
   // A block of the email being moved, and where the pointer is (in the builder's window).
   const [moving, setMoving] = useState<{ id: string; x: number; y: number } | null>(null);
-  const live = useRef({ selected, moving, onMove, isRow, line, editable, onText, textStyle, onTab, onAddBranch, onAddElse });
-  live.current = { selected, moving, onMove, isRow, line, editable, onText, textStyle, onTab, onAddBranch, onAddElse };
+  /** A table's cells, as on screen (in the language written); null for a block that isn't a table. */
+  const tableOf = (id: string) => {
+    const it = findItem(store.get().view.content, id);
+    return it?.type === "Table" ? it.props : null;
+  };
+  const live = useRef({ selected, moving, onMove, isRow, line, editable, onText, onCell, textStyle, onTab, onAddBranch, onAddElse, local });
+  live.current = { selected, moving, onMove, isRow, line, editable, onText, onCell, textStyle, onTab, onAddBranch, onAddElse, local };
   const css = () => editorCss(live.current.textStyle);
 
   const doc = () => frame.current?.contentDocument ?? null;
@@ -181,7 +234,17 @@ export function Canvas() {
       return at ? [{ ...c, box: boxOf(at) }] : [];
     });
     setMarks((was) => (was.length === next.length && was.every((m, i) => m.id === next[i].id && m.label === next[i].label && sameBox(m.box, next[i].box)) ? was : next));
+    // The table being typed into: where its cell, rows and columns are, for its tools.
+    const c = activeRef.current;
+    const table = c ? find(c.id) : null;
+    const geo = table && c ? geometryOf(table, c) : null;
+    setGeo((was) => (JSON.stringify(was) === JSON.stringify(geo) ? was : geo));
   }, [selected, find]);
+  // The cell being typed into, and where its table's parts are.
+  const [active, setActive] = useState<({ id: string } & CellAt) | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const [geo, setGeo] = useState<TableGeometry | null>(null);
   const conditionalKey = conditional.map((c) => c.id + c.label).join("|");
   useEffect(() => measureRef.current(), [conditionalKey]);
 
@@ -209,6 +272,10 @@ export function Canvas() {
         const id = hit ? hit.getAttribute("data-block") : null;
         // A text already selected: the click starts typing, the caret where it was.
         if (id && id === live.current.selected && live.current.editable(id)) return startTypingRef.current(id, { x: e.clientX, y: e.clientY });
+        // A table already selected: the click types into the cell it was on.
+        const spot = (e.target as Element).closest?.("[data-cell]");
+        const at = spot ? cellAt(spot) : null;
+        if (id && at && id === live.current.selected && tableOf(id)) return startCellRef.current(id, at, { x: e.clientX, y: e.clientY });
         select.current(id);
       });
       d.addEventListener("mousemove", (e) => {
@@ -294,7 +361,7 @@ export function Canvas() {
     const cur = typing.current;
     if (cur) {
       // Only the words being typed changed: they're already on screen.
-      const key = withoutWords(next, cur.id);
+      const key = withoutWords(next, cur.id, cur.cell);
       if (key === cur.rest) return;
       cur.rest = key;
     }
@@ -306,12 +373,26 @@ export function Canvas() {
     setHover(null);
     // The editor moves into the new email, in its block's new cell; gone with its block, the typing ends.
     if (cur) {
-      const cell = cellOf(d, cur.id);
+      const cell = cellOf(d, cur.id, cur.cell);
       if (cell) {
         cell.replaceChildren(cur.mount);
-        if (focused) cur.editor.view.focus();
+        if (focused) (cur.editor ? cur.editor.view.focus() : cur.mount.focus());
       } else queueMicrotask(() => stopTypingRef.current());
     }
+    // After a table's rows or columns changed: the cells that arrived are tinted, and the caret goes where it was sent.
+    const arrived = flash.current;
+    flash.current = null;
+    if (arrived && !reducedRef.current) {
+      const els = [...d.querySelectorAll(`[data-block="${CSS.escape(arrived.id)}"] [data-cell]`)].filter((el) => {
+        const at = cellAt(el);
+        return at && (arrived.row === at.row || arrived.col === at.col);
+      });
+      for (const el of els) el.setAttribute("data-arrived", "");
+      setTimeout(() => els.forEach((el) => el.removeAttribute("data-arrived")), 700);
+    }
+    const sent = pending.current;
+    pending.current = null;
+    if (sent) startCellRef.current(sent.id, sent);
     measureRef.current();
   };
   const applyRef = useRef(apply);
@@ -331,7 +412,8 @@ export function Canvas() {
   useEffect(measure, [measure]);
 
   // Typing into a text: the editor in its cell, the text menu over it.
-  const typing = useRef<{ id: string; editor: Editor; mount: HTMLElement; last: string; rest: string } | null>(null);
+  // A table's cell has no editor of its own: its mount is the cell's words, typed into as plain text.
+  const typing = useRef<{ id: string; cell?: CellAt; editor?: Editor; mount: HTMLElement; last: string; rest: string } | null>(null);
   const [typed, setTyped] = useState<{ id: string; heading: boolean; editor: Editor } | null>(null);
   const [braces, setBraces] = useState<{ at: number; rect: DOMRect } | null>(null);
   const startTyping = (id: string, at?: { x: number; y: number }) => {
@@ -372,9 +454,10 @@ export function Canvas() {
     const cur = typing.current;
     if (!cur) return;
     typing.current = null;
-    cur.editor.destroy();
+    cur.editor?.destroy();
     setTyped(null);
     setBraces(null);
+    setActive(null);
     // The words drawn again as they'll be sent (variables filled). Words were typed: the canvas catches up with them,
     // and the email goes in once it's drawn. None: the email as it is goes in again, in place of the editor.
     shown.current = "";
@@ -384,6 +467,134 @@ export function Canvas() {
   };
   const startTypingRef = useRef(startTyping);
   startTypingRef.current = startTyping;
+
+  /** Types into a table's cell, the caret where the click was or at the end of its words. */
+  const startCell = (id: string, at: CellAt, point?: { x: number; y: number }) => {
+    const d = doc();
+    const text = tableOf(id)?.cells[at.row]?.[at.col];
+    const cur = typing.current;
+    if (!d || text === undefined || (cur?.id === id && cur.cell?.row === at.row && cur.cell?.col === at.col)) return;
+    stopTyping();
+    const spot = cellOf(d, id, at);
+    if (!spot) return;
+    const mount = d.createElement("div");
+    mount.setAttribute("data-cell-edit", "");
+    mount.setAttribute("data-placeholder", t({ id: "builder.empty_cell", message: "Type here" }));
+    mount.setAttribute("role", "textbox");
+    mount.setAttribute("aria-label", t({ id: "builder.cell", message: `Row ${at.row + 1}, column ${at.col + 1}` }));
+    mount.contentEditable = "plaintext-only";
+    if (mount.contentEditable !== "plaintext-only") mount.contentEditable = "true";
+    mount.textContent = text;
+    spot.replaceChildren(mount);
+    mount.addEventListener("input", () => {
+      const now = typing.current;
+      if (now?.mount !== mount) return;
+      // One line: a cell's words never break (Enter goes to the cell below).
+      const words = (mount.textContent ?? "").replace(/\s*\n\s*/g, " ");
+      now.last = words;
+      live.current.onCell(id, at.row, at.col, words);
+      requestAnimationFrame(() => measureRef.current());
+    });
+    mount.addEventListener("paste", (e) => {
+      e.preventDefault();
+      d.execCommand("insertText", false, (e.clipboardData?.getData("text/plain") ?? "").replace(/\s*\n\s*/g, " "));
+    });
+    mount.addEventListener("keydown", (e) => cellKeyRef.current(e, id, at));
+    typing.current = { id, cell: at, mount, last: text, rest: withoutWords(new DOMParser().parseFromString(shown.current, "text/html"), id, at) };
+    setActive({ id, ...at });
+    setHover(null);
+    mount.focus();
+    // The caret where the click was, or at the end.
+    const sel = d.getSelection();
+    const range = (point && d.caretRangeFromPoint?.(point.x, point.y)) || null;
+    if (range && mount.contains(range.startContainer)) {
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    } else {
+      sel?.selectAllChildren(mount);
+      sel?.collapseToEnd();
+    }
+  };
+  const startCellRef = useRef(startCell);
+  startCellRef.current = startCell;
+
+  // A table's rows or columns changed from its tools or the keyboard: the typing ends, the change is made (one step of
+  // undo), and once the email is drawn again the caret goes into `next`, and what arrived is tinted.
+  const pending = useRef<({ id: string } & CellAt) | null>(null);
+  const flash = useRef<{ id: string; row?: number; col?: number } | null>(null);
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
+  const changeTable = (id: string, change: TableChange, next: CellAt) => {
+    stopTyping();
+    if (!store.actions.changeTable(id, change)) return;
+    pending.current = { id, ...next };
+    flash.current =
+      change.kind === "addRow"
+        ? { id, row: change.at }
+        : change.kind === "moveRow"
+          ? { id, row: change.to }
+          : change.kind === "addColumn"
+            ? { id, col: change.at }
+            : change.kind === "moveColumn"
+              ? { id, col: change.to }
+              : null;
+  };
+
+  // Keys in a cell: Tab and Shift+Tab go to the next and the one before (Tab in the last adds a row), Enter to the one
+  // below, Alt and the arrows move its row or its column. Escape is the frame's: it ends the typing.
+  const cellKey = (e: KeyboardEvent, id: string, at: CellAt) => {
+    const table = tableOf(id);
+    if (!table) return;
+    const rows = table.cells.length;
+    const cols = table.cells[0]?.length ?? 1;
+    const go = (next: CellAt | null) => next && startCell(id, next);
+    const arrows: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+    if (e.key === "Tab") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.shiftKey) return go(at.col > 0 ? { row: at.row, col: at.col - 1 } : at.row > 0 ? { row: at.row - 1, col: cols - 1 } : null);
+      if (at.col < cols - 1) return go({ row: at.row, col: at.col + 1 });
+      if (at.row < rows - 1) return go({ row: at.row + 1, col: 0 });
+      if (!live.current.local) changeTable(id, { kind: "addRow", at: rows }, { row: rows, col: 0 });
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      return go(at.row < rows - 1 ? { row: at.row + 1, col: at.col } : null);
+    }
+    const by = arrows[e.key];
+    if (e.altKey && by) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (live.current.local) return;
+      const [dr, dc] = by;
+      if (dr) {
+        const to = at.row + dr;
+        if (to < (table.header ? 1 : 0) || to >= rows || (table.header && at.row === 0)) return;
+        return changeTable(id, { kind: "moveRow", from: at.row, to }, { row: to, col: at.col });
+      }
+      const to = at.col + dc;
+      if (to < 0 || to >= cols) return;
+      return changeTable(id, { kind: "moveColumn", from: at.col, to }, { row: at.row, col: to });
+    }
+  };
+  const cellKeyRef = useRef(cellKey);
+  cellKeyRef.current = cellKey;
+
+  // The cell's words changed from outside while typed into (undo, redo): the cell shows them.
+  const outsideCell = useBuilder((s) => {
+    if (!active) return undefined;
+    const it = findItem(s.view.content, active.id);
+    return it?.type === "Table" ? it.props.cells[active.row]?.[active.col] : undefined;
+  });
+  useEffect(() => {
+    const cur = typing.current;
+    if (!cur?.cell || outsideCell === undefined || outsideCell === cur.last) return;
+    cur.last = outsideCell;
+    cur.mount.textContent = outsideCell;
+  }, [outsideCell]);
+  useEffect(() => measureRef.current(), [active]);
   const stopTypingRef = useRef(stopTyping);
   stopTypingRef.current = stopTyping;
 
@@ -391,13 +602,13 @@ export function Canvas() {
   useEffect(() => {
     if (typing.current && (typing.current.id !== selected || dragging || moving)) stopTyping();
   }, [selected, dragging, moving]);
-  useEffect(() => () => typing.current?.editor.destroy(), []);
+  useEffect(() => () => typing.current?.editor?.destroy(), []);
 
   // Words changed from outside while typing (undo, redo): the editor shows them.
   const outside = typed ? editable(typed.id)?.html : undefined;
   useEffect(() => {
     const cur = typing.current;
-    if (!cur || outside === undefined || outside === cur.last) return;
+    if (!cur?.editor || outside === undefined || outside === cur.last) return;
     cur.last = outside;
     cur.editor.commands.setContent(outside, { emitUpdate: false });
   }, [outside]);
@@ -405,11 +616,14 @@ export function Canvas() {
   // Enter on a selected text starts typing (not from a field, a button or a menu).
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || typing.current || !selected || !live.current.editable(selected)) return;
+      if (e.key !== "Enter" || typing.current || !selected) return;
+      const text = !!live.current.editable(selected);
+      if (!text && !tableOf(selected)) return;
       const el = e.target as HTMLElement | null;
       if (el && el !== (window as unknown) && el.closest?.("input, textarea, select, button, a, [contenteditable], [role=dialog], [role=menu]")) return;
       e.preventDefault();
-      startTypingRef.current(selected);
+      if (text) startTypingRef.current(selected);
+      else startCellRef.current(selected, { row: 0, col: 0 });
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -611,6 +825,7 @@ export function Canvas() {
 
         {/* Our layer over the email. It only takes the pointer while a block is dragged. */}
         <div
+          ref={layer}
           className={cn("absolute inset-0", dragging ? "pointer-events-auto" : "pointer-events-none")}
           onDragOver={dragOver}
           onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setLine(null)}
@@ -665,7 +880,7 @@ export function Canvas() {
                 </span>
                 {/* Above the block, at its right; under it when there's no room above. */}
                 <div className="pointer-events-auto absolute right-0" style={{ top: menuTop }}>
-                  {typed?.id === selected ? (
+                  {active?.id === selected ? null : typed?.id === selected ? (
                     <CanvasMenu key="text">
                       <TextMenu editor={typed.editor} heading={typed.heading} fields={fields} braces={braces} onBracesClose={() => setBraces(null)} />
                     </CanvasMenu>
@@ -678,6 +893,22 @@ export function Canvas() {
                   )}
                 </div>
               </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* The table being typed into: its bar and grips, in the main language. */}
+          <AnimatePresence>
+            {active && geo && active.id === selected && !local && !dragging && !moving && (
+              <TableTools
+                key="table-tools"
+                geo={geo}
+                at={active}
+                rows={tableOf(active.id)?.cells.length ?? 1}
+                cols={tableOf(active.id)?.cells[0]?.length ?? 1}
+                header={!!tableOf(active.id)?.header}
+                onChange={(change, next) => changeTable(active.id, change, next)}
+                layer={layer}
+              />
             )}
           </AnimatePresence>
 

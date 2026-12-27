@@ -50,7 +50,8 @@ export type DocumentEmail = {
    */
   /** `errors`: blocks with a mistake in their Liquid, outlined in red. */
   marks?: {
-    placeholders: Record<Block["type"] | "column" | "email" | "branch", string>;
+    /** `cell`: what an empty table cell shows, so it can be clicked and typed into. */
+    placeholders: Record<Block["type"] | "column" | "email" | "branch", string> & { cell?: string };
     errors?: string[];
     /**
      * Logic blocks, drawn as a frame with a tab per branch and the open branch's blocks: each branch's tab (by branch
@@ -219,14 +220,20 @@ function drawBlock(b: Block, width: number, c: Ctx): string {
     }
     case "Table": {
       const p = b.props;
-      const rows = p.cells.filter((r) => r.some((x) => x.trim()));
+      // In the builder, every row and cell is drawn, empty ones too, each saying where it is, so it can be typed into.
+      const marks = c.e.marks;
+      const rows = marks ? p.cells : p.cells.filter((r) => r.some((x) => x.trim()));
       if (!rows.length) return "";
+      const empty = marks ? `<span style="opacity:.4">${escapeHtml(marks.placeholders.cell ?? "")}</span>` : "";
       const trs = rows.map((r, i) => {
         const head = p.header && i === 0;
         const tag = head ? "th" : "td";
         const stripe = p.stripes && !head && (p.header ? i : i + 1) % 2 === 0 ? ` bgcolor="#f6f6f4"` : "";
         return `<tr${stripe}>${r
-          .map((x) => `<${tag} align="${p.align}" style="padding:8px 10px;border-bottom:1px solid ${p.border};text-align:${p.align};${head ? "font-weight:700;" : ""}${stripe ? "background:#f6f6f4;" : ""}">${escapeHtml(fill(x, c.person, false))}</${tag}>`)
+          .map((x, j) => {
+            const words = escapeHtml(fill(x, c.person, false));
+            return `<${tag}${marks ? ` data-cell="${i}:${j}"` : ""} align="${p.align}" style="padding:8px 10px;border-bottom:1px solid ${p.border};text-align:${p.align};${head ? "font-weight:700;" : ""}${stripe ? "background:#f6f6f4;" : ""}">${words || empty}</${tag}>`;
+          })
           .join("")}</tr>`;
       });
       return cell(

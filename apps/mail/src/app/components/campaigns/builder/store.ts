@@ -5,6 +5,7 @@ import type { BlockKind } from "./new-block";
 import type { SavedBlock } from "./types";
 // Relative, with their extensions: the store's tests run this file in Node, which knows no "@/".
 import { inLanguage, isLogic } from "../../../../lib/campaigns/document/index.ts";
+import { type TableChange, changeCells, changeWords } from "./table.ts";
 import { type Drop, itemsIn, addBranch, addElse, duplicate, findItem, insert, move, moveBranch, relocate, remove, removeBranch, update, updateBranch } from "./model.ts";
 
 /*
@@ -272,6 +273,44 @@ export function createBuilderStore(setup: StoreSetup) {
       } finally {
         typing = false;
       }
+    },
+    /** The words of one table cell typed into on the canvas, in the language being written; not drawn again either. */
+    typeCell(id: string, row: number, col: number, text: string) {
+      const it = findItem(content(), id);
+      if (it?.type !== "Table" || !it.props.cells[row] || col >= it.props.cells[row].length) return;
+      typing = true;
+      try {
+        const merge = `cell:${state.language}:${id}:${row}:${col}`;
+        if (local()) {
+          const mine = state.now.words[state.language]?.[id]?.cells ?? [];
+          const cells = it.props.cells.map((r, i) => r.map((cell, j) => (i === row && j === col ? text : (mine[i]?.[j] ?? cell))));
+          setWords(id, { cells }, merge);
+        } else {
+          const cells = it.props.cells.map((r, i) => (i === row ? r.map((cell, j) => (j === col ? text : cell)) : r));
+          setContent(update(content(), id, { cells }), { merge });
+        }
+      } finally {
+        typing = false;
+      }
+    },
+    /**
+     * A table's rows or columns added, removed or moved, from the canvas: one step of undo. Only in the default
+     * language, which the shape belongs to; each other language's words for it move the same way. False when it can't.
+     */
+    changeTable(id: string, shape: TableChange): boolean {
+      const it = findItem(content(), id);
+      if (local() || it?.type !== "Table") return false;
+      const cells = changeCells(it.props.cells, shape);
+      if (cells === it.props.cells) return false;
+      const words = Object.fromEntries(
+        Object.entries(state.now.words).map(([language, all]) => {
+          const theirs = all[id]?.cells;
+          return [language, theirs ? { ...all, [id]: { ...all[id], cells: changeWords(theirs, it.props.cells, shape) } } : all];
+        }),
+      );
+      lastMerge = null;
+      change({ doc: { ...state.now.doc, content: update(content(), id, { cells }) }, words });
+      return true;
     },
     /** The typing on the canvas ended: it draws the email as it is now, the typed words filled in as they'll be sent. */
     showTyped: () => set({ canvas: state.view }),

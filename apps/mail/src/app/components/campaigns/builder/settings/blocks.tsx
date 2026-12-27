@@ -10,7 +10,7 @@ import { IconButton } from "@/app/components/ui/icon-button";
 import { type Align, type Layout, NETWORKS, type Network } from "@/lib/campaigns/document";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
 import { t } from "@lingui/core/macro";
-import { AlignField, AroundField, ChoiceField, ColourField, DateTimeField, ImageField, LayoutField, LinkField, ListField, NumberField, TableField, TextAreaField, TextField, TimeZoneField, ToggleField } from "../fields";
+import { AlignField, AroundField, ChoiceField, ColourField, DateTimeField, ImageField, LayoutField, LinkField, ListField, NumberField, TextAreaField, TextField, TimeZoneField, ToggleField } from "../fields";
 import type { ButtonSettings, CardSettings, CodeSettings, EventSettings, DividerSettings, HeadingSettings, ImageSettings, MenuSettings, QuoteSettings, RowSettings, SocialSettings, SpacerSettings, TableSettings, TextSettings, VideoSettings } from "../model";
 import type { BlockKind } from "../new-block";
 import { BLOCK_ICONS, blockName } from "../panels";
@@ -533,12 +533,15 @@ export function QuoteFields({ s, on, swatches, photo }: Common & { s: QuoteSetti
   );
 }
 
+/** A table's look. Its cells are typed, and its rows and columns changed, in the email itself (canvas.tsx). */
 export function TableFields({ s, on, swatches, local }: Common & { s: TableSettings; on: (p: Partial<TableSettings>) => void; local: boolean }) {
   return (
     <>
-      <SettingsGroup title={t({ id: "builder.cells", message: "Cells" })}>
-        <TableField cells={s.cells} onChange={(cells) => on({ cells })} header={s.header} fixed={local} />
-      </SettingsGroup>
+      <p className="px-1 text-sm text-muted-foreground">
+        {local
+          ? t({ id: "builder.table_hint_local", message: "Click a cell in the email to type its words in this language. Rows and columns are changed in the main language." })
+          : t({ id: "builder.table_hint", message: "Click a cell in the email to type in it. Its bar adds, removes and moves rows and columns." })}
+      </p>
       <SettingsGroup title={t({ id: "builder.look", message: "Look" })}>
         <ToggleField label={t({ id: "builder.table_header", message: "First row is a header" })} checked={s.header} onChange={(header) => on({ header })} />
         <ToggleField label={t({ id: "builder.table_stripes", message: "Stripes" })} checked={s.stripes} onChange={(stripes) => on({ stripes })} />

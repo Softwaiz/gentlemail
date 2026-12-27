@@ -12,7 +12,8 @@ const onPhoneChange = (done: () => void) => {
   query.addEventListener("change", done)
   return () => query.removeEventListener("change", done)
 }
-const usePhone = () => useSyncExternalStore(onPhoneChange, () => matchMedia(PHONE).matches, () => false)
+/** Whether the screen is a phone's: where PopoverSheet is a sheet, and what sits next to it can be smaller. */
+export const usePhone = () => useSyncExternalStore(onPhoneChange, () => matchMedia(PHONE).matches, () => false)
 
 /** How much of the bottom of the screen the phone's keyboard covers: what's fixed to the bottom would be under it. */
 function useKeyboard(on: boolean) {

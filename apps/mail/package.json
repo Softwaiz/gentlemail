@@ -17,7 +17,7 @@
     "generate": "rw-scripts ensure-env && wrangler types --include-runtime false",
     "check": "pnpm generate && pnpm types",
     "types": "tsc",
-    "test": "vite build && node --test test/*.test.mjs",
+    "test": "vite build && node --test test/*.test.mjs && node --test test/browser/*.test.mjs",
     "config:format": "node scripts/format-config.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:seed:local": "node scripts/seed-local.mjs",

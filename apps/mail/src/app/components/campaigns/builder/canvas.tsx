@@ -7,14 +7,14 @@ import { t } from "@lingui/core/macro";
 import type { Editor } from "@tiptap/core";
 import { Eye, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { type Condition, everyItem } from "@/lib/campaigns/document";
+import type { Condition } from "@/lib/campaigns/document";
 import { type TextStyle, onlyHeading } from "@/lib/campaigns/document/text";
 import { useBuilder, useBuilderActions, useBuilderProps, useBuilderStore } from "./context";
 import { useBlockActions } from "./hooks/block-actions";
 import { useCanvasHtml } from "./hooks/email";
 import { EDITING, createInlineEditor, editorCss } from "./inline-text";
 import { conditionText } from "./logic";
-import { type Drop, findItem } from "./model";
+import { type Drop, findItem, itemsIn } from "./model";
 import { newItem } from "./new-block";
 import { blockName, describeItem } from "./panels";
 import { ActionButtons } from "./settings/blocks";
@@ -128,7 +128,7 @@ export function Canvas() {
   // Blocks with a "Show if" of their own: a small mark on them saying so.
   const conditional = useMemo(
     () =>
-      everyItem(view.content).flatMap((it) => {
+      itemsIn(view.content).flatMap((it) => {
         const when = (it.props as { when?: Condition }).when;
         return when ? [{ id: it.props.id, label: conditionText(when) }] : [];
       }),
@@ -312,7 +312,16 @@ export function Canvas() {
   };
   const applyRef = useRef(apply);
   applyRef.current = apply;
-  useEffect(() => apply(html), [html]);
+  // Just after the next paint, the newest email only. After the paint: what was typed or clicked is on screen first,
+  // never held back by a long email going in. The newest only: several changes before then put the email in once.
+  useEffect(() => {
+    let later: ReturnType<typeof setTimeout> | undefined;
+    const next = requestAnimationFrame(() => (later = setTimeout(() => applyRef.current(latest.current), 0)));
+    return () => {
+      cancelAnimationFrame(next);
+      clearTimeout(later);
+    };
+  }, [html]);
   const measureRef = useRef(measure);
   measureRef.current = measure;
   useEffect(measure, [measure]);

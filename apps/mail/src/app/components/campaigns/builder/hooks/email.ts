@@ -37,11 +37,16 @@ function useDrawn() {
   return { imageUrl: p.imageUrl, draw: p.draw, subject: p.subject ?? "", preview: p.preview ?? "", language, footer };
 }
 
-/** The canvas's HTML: the email with a mark on each block, what's empty saying so, and logic blocks' tabs. */
+/**
+ * The canvas's HTML: the email with a mark on each block, what's empty saying so, and logic blocks' tabs. Drawn from
+ * the design a moment late: a key typed in a settings field shows in the field at once, and the email follows when
+ * there's time, skipping the letters typed in between. On a long email, putting the new email in the frame takes longer
+ * than a frame; inside the key's own work, typing stuttered.
+ */
 export function useCanvasHtml(): string {
   const { imageUrl, draw, subject, preview, language, footer } = useDrawn();
   const person = usePerson();
-  const view = useBuilder((s) => s.view);
+  const view = useDeferredValue(useBuilder((s) => s.view));
   const opened = useBuilder((s) => s.opened);
   const problems = useBuilder((s) => s.problems);
   const errors = useMemo(() => [...new Set(problems.flatMap((x) => (x.block ? [x.block] : [])))], [problems]);

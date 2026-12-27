@@ -155,9 +155,31 @@ export function duplicate(content: Item[], id: string, newId: () => string): { c
   return { content: next, id: copyId };
 }
 
+/*
+ * Every item of a design, and each by id, worked out once per design. The builder never changes a list in place (each
+ * change makes new lists), so a list seen before still holds the same items. The parts look the selected block up on
+ * every change, several times: without this, each lookup walked the whole email again.
+ */
+const lists = new WeakMap<Item[], Item[]>();
+const indexes = new WeakMap<Item[], Map<string, Item>>();
+
+/** Every row, block and logic block of `content`, in reading order (everyItem, kept). Don't change what it returns. */
+export function itemsIn(content: Item[]): readonly Item[] {
+  let all = lists.get(content);
+  if (!all) lists.set(content, (all = everyItem(content)));
+  return all;
+}
+
 /** Finds an item anywhere in the document. */
 export function findItem(content: Item[], id: string): Item | null {
-  return everyItem(content).find((it) => it.props.id === id) ?? null;
+  let index = indexes.get(content);
+  if (!index) {
+    index = new Map();
+    // The first with that id, as a walk would find it.
+    for (const it of itemsIn(content)) if (!index.has(it.props.id)) index.set(it.props.id, it);
+    indexes.set(content, index);
+  }
+  return index.get(id) ?? null;
 }
 
 /** The colours already used in the email, the whole email's first: offered first in every colour picker. */
@@ -165,7 +187,7 @@ export function coloursOf(doc: EmailDocument): string[] {
   const out = new Set<string>();
   const r = doc.root.props;
   [r.background, r.content, r.text, r.link].forEach((c) => out.add(c));
-  for (const it of everyItem(doc.content))
+  for (const it of itemsIn(doc.content))
     for (const k of ["background", "color"] as const) {
       const v = (it.props as Record<string, unknown>)[k];
       if (typeof v === "string" && v) out.add(v);
@@ -285,6 +307,6 @@ export function updateBranch(content: Item[], id: string, branch: string, patch:
 
 /** The logic block a branch belongs to, and the branch. */
 export function branchOf(content: Item[], branch: string): { logic: Logic; branch: Branch } | null {
-  for (const it of everyItem(content)) if (isLogic(it)) for (const b of it.props.branches) if (b.id === branch) return { logic: it, branch: b };
+  for (const it of itemsIn(content)) if (isLogic(it)) for (const b of it.props.branches) if (b.id === branch) return { logic: it, branch: b };
   return null;
 }

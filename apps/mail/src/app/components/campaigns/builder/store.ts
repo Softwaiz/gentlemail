@@ -4,8 +4,8 @@ import type { TestSet, TestValues } from "@/lib/campaigns/test-values";
 import type { BlockKind } from "./new-block";
 import type { SavedBlock } from "./types";
 // Relative, with their extensions: the store's tests run this file in Node, which knows no "@/".
-import { everyItem, inLanguage, isLogic } from "../../../../lib/campaigns/document/index.ts";
-import { type Drop, addBranch, addElse, duplicate, findItem, insert, move, moveBranch, relocate, remove, removeBranch, update, updateBranch } from "./model.ts";
+import { inLanguage, isLogic } from "../../../../lib/campaigns/document/index.ts";
+import { type Drop, itemsIn, addBranch, addElse, duplicate, findItem, insert, move, moveBranch, relocate, remove, removeBranch, update, updateBranch } from "./model.ts";
 
 /*
  * What the builder's parts share (PRD 36): the design and its history, what's selected, the language being written, who
@@ -305,4 +305,4 @@ export function createBuilderStore(setup: StoreSetup) {
 export const selectedItem = (s: BuilderState): Item | null => (s.selected ? findItem(s.view.content, s.selected) : null);
 
 /** The logic blocks on screen. */
-export const logicOf = (view: EmailDocument) => everyItem(view.content).filter(isLogic);
+export const logicOf = (view: EmailDocument) => itemsIn(view.content).filter(isLogic);

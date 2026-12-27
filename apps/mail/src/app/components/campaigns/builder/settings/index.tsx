@@ -10,7 +10,7 @@ import { openOf, useEmailChecks, usePerson } from "../hooks/email";
 import { useImages } from "../hooks/images";
 import { type FieldChoice, LogicFields, ShowIfGroup } from "../logic";
 import { MistakesNote } from "../mistakes";
-import { type ButtonSettings, type CardSettings, type CodeSettings, type DividerSettings, type EventSettings, type HeadingSettings, type ImageSettings, type MenuSettings, type QuoteSettings, type RowSettings, type SocialSettings, type SpacerSettings, type TableSettings, type TextSettings, type VideoSettings, coloursOf, findItem, settingsOf } from "../model";
+import { type ButtonSettings, type CardSettings, type CodeSettings, type DividerSettings, type EventSettings, type HeadingSettings, type ImageSettings, type MenuSettings, type QuoteSettings, type RowSettings, type SocialSettings, type SpacerSettings, type TableSettings, type TextSettings, type VideoSettings, coloursOf, findItem, itemsIn, settingsOf } from "../model";
 import { describeItem } from "../panels";
 import { BlockHeader, ButtonFields, CardFields, CodeFields, DividerFields, EventFields, HeadingFields, ImageFields, MenuFields, type Picture, QuoteFields, RowFields, SocialFields, SpacerFields, TableFields, TextFields, VideoFields } from "./blocks";
 import { EmailChecksNote, EmailSettings } from "./email";
@@ -149,7 +149,7 @@ function useConditionFields(id: string): FieldChoice[] {
   const { fields } = useBuilderProps();
   const content = useBuilder((s) => s.now.doc.content);
   // Innermost first, as they're met on the way out.
-  const items = everyItem(content)
+  const items = itemsIn(content)
     .filter((it) => it.type === "Repeat" && everyItem(it.props.branches[0].content).some((x) => x.props.id === id))
     .reverse()
     .flatMap((it) => (it.type === "Repeat" ? [{ key: it.props.as, label: it.props.as }, { key: "forloop.index", label: "forloop.index" }] : []));

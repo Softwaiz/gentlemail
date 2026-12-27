@@ -223,6 +223,9 @@ importers:
       lexical:
         specifier: 0.53.0
         version: 0.53.0(typescript@7.0.2)
+      liquidjs:
+        specifier: 10.31.1
+        version: 10.31.1
       lucide-react:
         specifier: ^1.72.0
         version: 1.72.0(@types/react@19.2.18)(react@19.2.8)
@@ -3765,6 +3768,10 @@ packages:
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
 
+  commander@10.0.1:
+    resolution: {integrity: sha512-y4Mg2tXshplEbSGzx7amzPwKKOCGuoSRP/CjEdwwk0FOGlUbq6lKuoyDZTNZkmxHdJtp54hdfY/JUrdL7Xfdug==}
+    engines: {node: '>=14'}
+
   commander@11.1.0:
     resolution: {integrity: sha512-yPVavfyCcRhmorC7rWlkHn15b4wDVgVmBA7kV4QVBsF7kv/9TKJAbAXVTxvTnwP8HHKjRCJDClKbciiYS7p0DQ==}
     engines: {node: '>=16'}
@@ -4516,6 +4523,11 @@ packages:
 
   linkifyjs@4.4.0:
     resolution: {integrity: sha512-InTexvtbai+2c+dEVGcc6O6P2DMVIiwD9a/i4zFroazOIYLOS6FSVmAJ7kFeumnCMx6/gQqNAkbUvgMubV4+MA==}
+
+  liquidjs@10.31.1:
+    resolution: {integrity: sha512-JALKucOUATIZIkG17NVL/bVwuzpuWP99JJpjUAwJuzJJJ32oOOV6+VXCDbamdkzWX432ajXnPo3aXl9fAS6Zwg==}
+    engines: {node: '>=16'}
+    hasBin: true
 
   locate-path@8.0.0:
     resolution: {integrity: sha512-XT9ewWAC43tiAV7xDAPflMkG0qOPn2QjHqlgX8FOqmWa/rxnyYDulF9T0F7tRy1u+TVTmK/M//6VIOye+2zDXg==}
@@ -9459,6 +9471,8 @@ snapshots:
 
   comma-separated-tokens@2.0.3: {}
 
+  commander@10.0.1: {}
+
   commander@11.1.0: {}
 
   commander@13.1.0: {}
@@ -10237,6 +10251,10 @@ snapshots:
   lilconfig@3.1.5: {}
 
   linkifyjs@4.4.0: {}
+
+  liquidjs@10.31.1:
+    dependencies:
+      commander: 10.0.1
 
   locate-path@8.0.0:
     dependencies:

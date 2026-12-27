@@ -281,6 +281,7 @@ Session cookies are `HttpOnly` and `SameSite=Lax`, and attachments of risky type
 | Inbound mail | [Email Routing](https://developers.cloudflare.com/email-routing/) → Worker, parsed with [`postal-mime`](https://github.com/postalsys/postal-mime) | |
 | Outbound mail | [Email Service](https://developers.cloudflare.com/email-service/) `send_email` binding | No API key. |
 | UI | Tailwind CSS 4, [shadcn/ui](https://ui.shadcn.com) components on Radix, `lucide-react` icons, `sonner` toasts | |
+| Campaign Liquid | [`liquidjs`](https://liquidjs.com), its browser build everywhere | `src/lib/campaigns/liquid.ts` keeps it to email's tags and filters, escapes by where a value goes, and reads empty as false. |
 | Auth | Own code: PBKDF2 password hashes, sessions in D1, `HttpOnly` cookie | No external identity provider. |
 | Language / tooling | TypeScript, Wrangler 4, npm or pnpm | |
 

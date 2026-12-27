@@ -1,6 +1,7 @@
 /*
- * The Liquid subset of campaign emails (PRD 37, phase 2): our own interpreter, no eval, no library that runs code.
- * Pure (no database, no Worker APIs), so the tests run it directly.
+ * The Liquid of campaign emails (PRD 37, phase 2; amended: read and run by liquidjs). liquidjs reads and runs the
+ * template; this file is what GentleMail promises around it. Pure (no database, no Worker APIs), so the tests run it
+ * directly.
  *
  *   {{ value | filter: arg }}            prints, escaped where it goes (HTML, a link, plain text)
  *   {% if %} {% elsif %} {% else %} {% endif %}, {% unless %} … {% endunless %}
@@ -9,11 +10,39 @@
  *   ==  !=  <>  <  >  <=  >=  contains  and  or      (no parentheses; and/or read right to left, as in Liquid)
  *   default upcase downcase capitalize truncate date money round plus minus size first last join url_encode
  *
- * The template is parsed, never the data: a value holding "{{" or "<script>" is only ever printed, escaped. Missing
- * data is quiet: it prints nothing, a condition on it is false, a loop over it has nothing. What reads a template
- * someone wrote (`check`) reports its mistakes; what makes an email (`render`) never shows template syntax, whatever
- * was written. The variables of before keep working: {{first_name | "there"}}.
+ * What's ours, on top of liquidjs:
+ * - Only the tags and filters above: what loads other files (include, render, layout) means nothing in an email.
+ * - Escaping by where a value goes, with one engine per place; a value is only ever printed, never read as Liquid.
+ * - Empty is false: nil, false, "", only spaces, an empty list or group (liquidjs, like Shopify, only takes nil and
+ *   false). A number written as text compares as a number; missing data is never more or less than anything.
+ * - Text from the editor is read through: bold on half a variable, &quot; and curly quotes. Words in braces that were
+ *   never an expression stay words, and the variables of before keep working: {{first_name | "there"}}.
+ * - `check` gives each mistake a code the builder words in the person's language; `render` never shows template
+ *   syntax, whatever was written. One person whose data would make more than an email can hold is stopped (TooBig).
  */
+import {
+  AssignTag,
+  CaptureTag,
+  Context,
+  type Emitter,
+  ForTag,
+  IfTag,
+  Liquid,
+  Output,
+  Tag,
+  type TagToken,
+  type Template as LiquidTemplate,
+  Tokenizer,
+  type TopLevelToken,
+  TypeGuards,
+  UnlessTag,
+  Value,
+  defaultOperators,
+  filters as builtInFilters,
+  tags as builtInTags,
+  toValue,
+  toValueSync,
+} from "liquidjs";
 
 export type Mode = "html" | "url" | "text";
 export type Scope = Record<string, unknown>;
@@ -35,26 +64,260 @@ export class TooBig extends Error {
 }
 
 export const FILTERS = ["default", "upcase", "downcase", "capitalize", "truncate", "date", "money", "round", "plus", "minus", "size", "first", "last", "join", "url_encode"] as const;
-const FILTER_SET = new Set<string>(FILTERS);
+const TAGS = new Set(["if", "unless", "for", "assign", "capture", "comment", "raw", "break", "continue"]);
+/** What closes or continues a tag: met where nothing is open, it's "unexpected", not unknown. */
+const ENDS = new Set(["endif", "endunless", "endfor", "endcapture", "endcomment", "endraw", "else", "elsif"]);
 
-// ── The template, cut into text and tags ────────────────────────────────────────────────────────────────────────
+// ── Values, as GentleMail reads them ────────────────────────────────────────────────────────────────────────────
 
-type Operand = { lit: unknown } | { path: (string | Operand)[] } | { range: [Operand, Operand] };
-type Filter = { name: string; args: Operand[] };
-type Expr = { base: Operand; filters: Filter[] };
-type Cmp = { left: Operand; op?: string; right?: Operand };
-type Cond = { and?: [Cmp, Cond]; or?: [Cmp, Cond]; cmp?: Cmp };
-type Node =
-  | { t: "text"; v: string }
-  /** `expr` null: not an expression at all; what was written prints without its braces, as variables always did. */
-  | { t: "out"; expr: Expr | null; raw: string; tags: string; written: string }
-  | { t: "if"; branches: { cond: Cond | null; body: Node[] }[]; negate: boolean; tags: string }
-  | { t: "for"; name: string; list: Operand; limit?: Operand; offset?: Operand; reversed: boolean; body: Node[]; empty: Node[]; tags: string }
-  | { t: "assign"; name: string; expr: Expr; tags: string }
-  | { t: "capture"; name: string; body: Node[]; tags: string }
-  | { t: "break" }
-  | { t: "continue" }
-  | { t: "tags"; v: string };
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const numeric = (v: unknown): number | null => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) return Number(v);
+  return null;
+};
+/** Empty is false: nil, false, "", only spaces, an empty list or group. Everything else is true. */
+const truthy = (v: unknown) => !(v === null || v === undefined || v === false || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length));
+
+export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/** A value as text: a group prints nothing (never [object Object]), a list its items. */
+export function show(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "string") return v;
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
+  if (typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) return v.map(show).join("");
+  return "";
+}
+
+/** One step down a value: a key it has of its own (never one every object has), an item, or size/first/last. */
+function step(v: unknown, key: unknown): unknown {
+  if (Array.isArray(v)) {
+    const n = numeric(key);
+    if (n !== null && Number.isInteger(n)) return v[n < 0 ? v.length + n : n];
+    if (key === "size") return v.length;
+    if (key === "first") return v[0];
+    if (key === "last") return v[v.length - 1];
+    return undefined;
+  }
+  if (isObj(v)) {
+    const k = String(key);
+    if (Object.hasOwn(v, k)) return v[k];
+    if (k === "size") return Object.keys(v).length;
+    return undefined;
+  }
+  if (typeof v === "string") {
+    if (key === "size") return v.length;
+    if (key === "first") return v[0] ?? "";
+    if (key === "last") return v[v.length - 1] ?? "";
+  }
+  return undefined;
+}
+
+// `empty` and `blank` reach the operators as liquidjs's own values, which know what equals them.
+type Comparable = { equals: (v: unknown) => unknown };
+const comparable = (v: unknown): v is Comparable => typeof (v as Comparable | null)?.equals === "function";
+
+function equal(a: unknown, b: unknown): boolean {
+  if (comparable(a)) return !!toValueSync(a.equals(b));
+  if (comparable(b)) return !!toValueSync(b.equals(a));
+  const x = numeric(a);
+  const y = numeric(b);
+  if (x !== null && y !== null) return x === y;
+  if ((a === null || a === undefined) && (b === null || b === undefined)) return true;
+  return a === b;
+}
+
+/** Numbers by value, other text (ISO dates among them) in order; missing data is never more or less than anything. */
+function order(a: unknown, b: unknown, op: "<" | ">" | "<=" | ">="): boolean {
+  if (a === null || a === undefined || b === null || b === undefined || a === "" || b === "") return false;
+  const x = numeric(a);
+  const y = numeric(b);
+  const [l, r] = x !== null && y !== null ? [x, y] : typeof a === "string" && typeof b === "string" ? [a, b] : [null, null];
+  if (l === null || r === null) return false;
+  return op === "<" ? l < r : op === ">" ? l > r : op === "<=" ? l <= r : l >= r;
+}
+
+const operators = {
+  ...defaultOperators,
+  "==": (l: unknown, r: unknown) => equal(l, r),
+  "!=": (l: unknown, r: unknown) => !equal(l, r),
+  "<>": (l: unknown, r: unknown) => !equal(l, r),
+  "<": (l: unknown, r: unknown) => order(toValue(l), toValue(r), "<"),
+  ">": (l: unknown, r: unknown) => order(toValue(l), toValue(r), ">"),
+  "<=": (l: unknown, r: unknown) => order(toValue(l), toValue(r), "<="),
+  ">=": (l: unknown, r: unknown) => order(toValue(l), toValue(r), ">="),
+  contains: (l: unknown, r: unknown) => {
+    const a = toValue(l);
+    const b = toValue(r);
+    if (b === null || b === undefined) return false;
+    if (typeof a === "string") return a.includes(show(b));
+    if (Array.isArray(a)) return a.some((x) => equal(x, b));
+    if (isObj(a)) return Object.hasOwn(a, show(b));
+    return false;
+  },
+  and: (l: unknown, r: unknown) => truthy(toValue(l)) && truthy(toValue(r)),
+  or: (l: unknown, r: unknown) => truthy(toValue(l)) || truthy(toValue(r)),
+  not: (v: unknown) => !truthy(toValue(v)),
+};
+
+// ── Dates and money, in the version's language ──────────────────────────────────────────────────────────────────
+
+/** The options of the render running now: liquidjs renders synchronously, one template at a time. */
+let current: Options = {};
+
+const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+function toDate(v: unknown, now: number): Date | null {
+  if (v === "now" || v === "today") return new Date(now);
+  if (typeof v === "number") return new Date(v * 1000);
+  if (typeof v === "string" && v.trim()) {
+    const s = v.trim();
+    if (/^\d+$/.test(s)) return new Date(Number(s) * 1000);
+    const t = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00Z` : s);
+    return Number.isNaN(t) ? null : new Date(t);
+  }
+  return null;
+}
+// Making a formatter costs far more than using one: each is made once per language and options, then kept.
+const formats = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat | null>();
+function kept<T extends Intl.NumberFormat | Intl.DateTimeFormat>(key: string, make: () => T): T | null {
+  if (formats.has(key)) return formats.get(key) as T | null;
+  let f: T | null;
+  try {
+    f = make();
+  } catch {
+    f = null;
+  }
+  if (formats.size > 200) formats.delete(formats.keys().next().value!);
+  formats.set(key, f);
+  return f;
+}
+function strftime(d: Date, f: string, language: string): string {
+  const name = (opts: Intl.DateTimeFormatOptions) => {
+    const key = `d|${language}|${JSON.stringify(opts)}`;
+    const format = kept(key, () => new Intl.DateTimeFormat(language, { ...opts, timeZone: "UTC" })) ?? kept(`d|en|${JSON.stringify(opts)}`, () => new Intl.DateTimeFormat("en", { ...opts, timeZone: "UTC" }))!;
+    return format.format(d);
+  };
+  const h = d.getUTCHours();
+  const parts: Record<string, () => string> = {
+    a: () => name({ weekday: "short" }),
+    A: () => name({ weekday: "long" }),
+    b: () => name({ month: "short" }),
+    B: () => name({ month: "long" }),
+    d: () => pad(d.getUTCDate()),
+    e: () => String(d.getUTCDate()),
+    j: () => pad(Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000) + 1, 3),
+    H: () => pad(h),
+    I: () => pad(h % 12 || 12),
+    m: () => pad(d.getUTCMonth() + 1),
+    M: () => pad(d.getUTCMinutes()),
+    p: () => (h < 12 ? "AM" : "PM"),
+    S: () => pad(d.getUTCSeconds()),
+    y: () => pad(d.getUTCFullYear() % 100),
+    Y: () => String(d.getUTCFullYear()),
+    Z: () => "UTC",
+  };
+  return f.replace(/%([aAbBdejHImMpSyYZ%])/g, (_, c: string) => parts[c]?.() ?? "%");
+}
+
+/** The filters whose reading is ours: empty is false, the version's language, links encoded as links are. */
+const ownFilters: Record<string, (v: unknown, ...args: unknown[]) => unknown> = {
+  default: (v, d) => (truthy(v) ? v : d),
+  date: (v, f) => {
+    const d = toDate(v, current.now ?? Date.now());
+    if (!d || Number.isNaN(d.getTime())) return v;
+    return strftime(d, f === undefined ? "%Y-%m-%d" : show(f), current.language || "en");
+  },
+  money: (v, c) => {
+    const n = numeric(v);
+    if (n === null) return v;
+    const language = current.language || "en";
+    const currency = c === undefined ? "" : show(c).toUpperCase();
+    const format = kept(`n|${language}|${currency}`, () => new Intl.NumberFormat(language, currency ? { style: "currency", currency } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    return format ? format.format(n) : n.toFixed(2);
+  },
+  url_encode: (v) => encodeURIComponent(show(v)),
+};
+
+// ── The engines, one per place a value goes ─────────────────────────────────────────────────────────────────────
+
+/** The context a capture renders in: what's captured is made as plain text, and escaped where it lands. */
+const capturing = new WeakSet<Context>();
+
+class GmIf extends IfTag {
+  override *render(ctx: Context, emitter: Emitter): Generator<unknown, void, unknown> {
+    const r = this.liquid.renderer;
+    for (const { value, templates } of this.branches) {
+      if (truthy(toValue(yield value.value(ctx, false)))) {
+        yield r.renderTemplates(templates, ctx, emitter);
+        return;
+      }
+    }
+    yield r.renderTemplates(this.elseTemplates || [], ctx, emitter);
+  }
+}
+
+class GmUnless extends UnlessTag {
+  override *render(ctx: Context, emitter: Emitter): Generator<unknown, unknown, unknown> {
+    const r = this.liquid.renderer;
+    for (const [i, { value, templates }] of this.branches.entries()) {
+      // The first branch holds when its condition doesn't; an elsif after it, when its own does.
+      if (truthy(toValue(yield value.value(ctx, false))) === (i > 0)) {
+        yield r.renderTemplates(templates, ctx, emitter);
+        return;
+      }
+    }
+    yield r.renderTemplates(this.elseTemplates, ctx, emitter);
+  }
+}
+
+class GmCapture extends CaptureTag {
+  override *render(ctx: Context): Generator<unknown, void, string> {
+    const outer = capturing.has(ctx);
+    capturing.add(ctx);
+    try {
+      yield* super.render(ctx);
+    } finally {
+      if (!outer) capturing.delete(ctx);
+    }
+  }
+}
+
+/** A tag that isn't part of email Liquid: refused when the template is read. */
+class Refused extends Tag {
+  constructor(token: TagToken, remain: TopLevelToken[], liquid: Liquid) {
+    super(token, remain, liquid);
+    throw new Error(`gm-unknown-tag:${token.name}`);
+  }
+  *render() {}
+}
+
+function makeEngine(mode: Mode): Liquid {
+  const escape = (s: string) => (mode === "html" ? escapeHtml(s) : mode === "url" ? encodeURIComponent(s) : s);
+  const engine = new Liquid({
+    strictFilters: true,
+    strictVariables: false,
+    ownPropertyOnly: true,
+    operators,
+    outputEscape(this: { context: Context }, v: unknown) {
+      return capturing.has(this.context) ? show(v) : escape(show(v));
+    },
+  });
+  for (const name of Object.keys(builtInTags)) if (!TAGS.has(name)) engine.registerTag(name, Refused);
+  engine.registerTag("if", GmIf);
+  engine.registerTag("unless", GmUnless);
+  engine.registerTag("capture", GmCapture);
+  const keep = new Set<string>(FILTERS);
+  for (const name of Object.keys(builtInFilters)) if (!keep.has(name)) engine.unregisterFilter(name);
+  for (const [name, f] of Object.entries(ownFilters)) engine.registerFilter(name, f);
+  return engine;
+}
+
+const engines = new Map<Mode, Liquid>();
+const engineFor = (mode: Mode) => engines.get(mode) ?? engines.set(mode, makeEngine(mode)).get(mode)!;
+
+// ── Text from the editor, made into Liquid ──────────────────────────────────────────────────────────────────────
 
 type Piece = { kind: "text"; v: string } | { kind: "out" | "tag"; inner: string; tags: string; raw: string };
 
@@ -67,8 +330,6 @@ const decode = (s: string) =>
     }
     return ENTITIES[e.toLowerCase()] ?? m;
   });
-
-export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 /** Tags left once those opened and closed inside the same braces are taken out: what keeps the HTML balanced. */
 function unpaired(tags: string): string {
@@ -145,703 +406,175 @@ function cut(src: string, html: boolean): Piece[] {
   return out;
 }
 
-// ── Expressions ─────────────────────────────────────────────────────────────────────────────────────────────────
+/** Text as liquidjs takes it: braces left over (never a tag) go, as they'd go from the email anyway. */
+const plain = (s: string) => s.replace(/\{\{|\}\}|\{%|%\}/g, "");
+/** Words kept exactly as written: liquidjs prints what's between raw and endraw as it is. */
+const literal = (s: string) => (s ? `{% raw %}${plain(s)}{% endraw %}` : "");
 
-class Bad extends Error {
-  problem: Problem;
-  constructor(problem: Problem) {
-    super(problem.code);
-    this.problem = problem;
-  }
-}
+/** The variables of before: {{first_name | "there"}} is a default. */
+const withDefaults = (inner: string) => inner.replace(/\|\s*("[^"]*"|'[^']*')/g, "| default: $1");
 
-type Tok = { k: "str" | "num" | "id" | "op" | "punct"; v: string };
-function lex(s: string): Tok[] {
-  const toks: Tok[] = [];
-  let i = 0;
-  while (i < s.length) {
-    const ch = s[i];
-    if (/\s/.test(ch)) {
-      i++;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      const j = s.indexOf(ch, i + 1);
-      if (j < 0) throw new Bad({ code: "bad_expression", detail: s });
-      toks.push({ k: "str", v: s.slice(i + 1, j) });
-      i = j + 1;
-      continue;
-    }
-    const num = /^-?\d+(\.\d+)?/.exec(s.slice(i));
-    if (num && !(ch === "-" && toks.length && toks[toks.length - 1].k !== "op" && toks[toks.length - 1].k !== "punct")) {
-      // "1..5" is a range: the number stops before its dots.
-      const v = s.slice(i, i + num[0].length);
-      const rangeAhead = /^-?\d+\.\./.test(s.slice(i));
-      const n = rangeAhead ? /^-?\d+/.exec(s.slice(i))![0] : v;
-      toks.push({ k: "num", v: n });
-      i += n.length;
-      continue;
-    }
-    const id = /^[A-Za-z_][\w-]*\??/.exec(s.slice(i));
-    if (id) {
-      toks.push({ k: "id", v: id[0] });
-      i += id[0].length;
-      continue;
-    }
-    const op = /^(==|!=|<>|<=|>=|<|>|\.\.)/.exec(s.slice(i));
-    if (op) {
-      toks.push({ k: op[0] === ".." ? "punct" : "op", v: op[0] });
-      i += op[0].length;
-      continue;
-    }
-    if ("|:,.[]()=".includes(ch)) {
-      toks.push({ k: "punct", v: ch });
-      i++;
-      continue;
-    }
-    throw new Bad({ code: "bad_expression", detail: s });
-  }
-  return toks;
-}
-
-class Reader {
-  i = 0;
-  toks: Tok[];
-  src: string;
-  constructor(toks: Tok[], src: string) {
-    this.toks = toks;
-    this.src = src;
-  }
-  peek(v?: string): Tok | undefined {
-    const t = this.toks[this.i];
-    return v === undefined || t?.v === v ? t : undefined;
-  }
-  take(v?: string): Tok {
-    const t = this.toks[this.i];
-    if (!t || (v !== undefined && t.v !== v)) throw new Bad({ code: "bad_expression", detail: this.src });
-    this.i++;
-    return t;
-  }
-  done() {
-    return this.i >= this.toks.length;
-  }
-  operand(): Operand {
-    const t = this.take();
-    if (t.k === "str") return { lit: t.v };
-    if (t.k === "num") return { lit: Number(t.v) };
-    if (t.v === "(") {
-      const from = this.operand();
-      this.take("..");
-      const to = this.operand();
-      this.take(")");
-      return { range: [from, to] };
-    }
-    if (t.k !== "id") throw new Bad({ code: "bad_expression", detail: this.src });
-    if (t.v === "true") return { lit: true };
-    if (t.v === "false") return { lit: false };
-    if (t.v === "nil" || t.v === "null") return { lit: null };
-    if (t.v === "empty") return { lit: EMPTY };
-    if (t.v === "blank") return { lit: BLANK };
-    const path: (string | Operand)[] = [t.v];
-    for (;;) {
-      if (this.peek(".")) {
-        this.take(".");
-        const k = this.take();
-        if (k.k !== "id" && k.k !== "num") throw new Bad({ code: "bad_expression", detail: this.src });
-        path.push(k.v);
-      } else if (this.peek("[")) {
-        this.take("[");
-        path.push(this.operand());
-        this.take("]");
-      } else break;
-    }
-    return { path };
-  }
-  filters(): Filter[] {
-    const out: Filter[] = [];
-    while (this.peek("|")) {
-      this.take("|");
-      // The variables of before: {{first_name | "there"}} is a default.
-      if (this.peek()?.k === "str") {
-        out.push({ name: "default", args: [{ lit: this.take().v }] });
-        continue;
-      }
-      const name = this.take();
-      if (name.k !== "id") throw new Bad({ code: "bad_expression", detail: this.src });
-      if (!FILTER_SET.has(name.v)) throw new Bad({ code: "unknown_filter", detail: name.v });
-      const args: Operand[] = [];
-      if (this.peek(":")) {
-        this.take(":");
-        args.push(this.operand());
-        while (this.peek(",")) {
-          this.take(",");
-          args.push(this.operand());
-        }
-      }
-      out.push({ name: name.v, args });
-    }
-    return out;
-  }
-  expr(): Expr {
-    const base = this.operand();
-    return { base, filters: this.filters() };
-  }
-  cmp(): Cmp {
-    const left = this.operand();
-    const t = this.peek();
-    if (t && (t.k === "op" || t.v === "contains")) {
-      this.take();
-      return { left, op: t.v === "<>" ? "!=" : t.v, right: this.operand() };
-    }
-    return { left };
-  }
-  cond(): Cond {
-    const c = this.cmp();
-    if (this.peek("and")) {
-      this.take();
-      return { and: [c, this.cond()] };
-    }
-    if (this.peek("or")) {
-      this.take();
-      return { or: [c, this.cond()] };
-    }
-    return { cmp: c };
-  }
-}
-
-const EMPTY = Symbol("empty");
-const BLANK = Symbol("blank");
-
-function parseExpr(s: string): Expr {
-  const r = new Reader(lex(s), s);
-  const e = r.expr();
-  if (!r.done()) throw new Bad({ code: "bad_expression", detail: s });
-  return e;
-}
-function parseCond(s: string, tag: string): Cond {
-  const r = new Reader(lex(s), s);
-  if (r.done()) throw new Bad({ code: "bad_expression", detail: tag });
-  const c = r.cond();
-  if (!r.done()) throw new Bad({ code: "bad_expression", detail: s });
-  return c;
-}
-
-// ── Tags into a tree ────────────────────────────────────────────────────────────────────────────────────────────
-
-const BLOCK_END: Record<string, string> = { if: "endif", unless: "endunless", for: "endfor", capture: "endcapture", comment: "endcomment" };
-const KNOWN_TAGS = new Set(["if", "elsif", "else", "endif", "unless", "endunless", "for", "endfor", "assign", "capture", "endcapture", "comment", "endcomment", "break", "continue", "raw", "endraw"]);
-
-function build(pieces: Piece[]): Node[] {
-  let i = 0;
-  // Reads nodes until one of `stops` (a tag name), returning which stopped it.
-  const read = (stops: string[]): { nodes: Node[]; stop: string | null; piece?: Piece & { kind: "tag" } } => {
-    const nodes: Node[] = [];
-    while (i < pieces.length) {
-      const p = pieces[i++];
-      if (p.kind === "text") {
-        nodes.push({ t: "text", v: p.v });
-        continue;
-      }
-      if (p.kind === "out") {
-        let expr: Expr | null = null;
-        try {
-          expr = p.inner ? parseExpr(p.inner) : null;
-        } catch (e) {
-          // An unknown filter is a mistake; words that were never an expression are text, as they always were.
-          if (e instanceof Bad && e.problem.code === "unknown_filter") throw e;
-          expr = null;
-        }
-        nodes.push({ t: "out", expr, raw: p.inner, tags: p.tags, written: p.raw });
-        continue;
-      }
-      const name = /^[a-z]+/.exec(p.inner)?.[0] ?? "";
-      const rest = p.inner.slice(name.length).trim();
-      if (stops.includes(name)) return { nodes, stop: name, piece: p as Piece & { kind: "tag" } };
-      if (!KNOWN_TAGS.has(name)) throw new Bad({ code: "unknown_tag", detail: name || p.inner });
-      switch (name) {
-        case "if":
-        case "unless": {
-          const branches: { cond: Cond | null; body: Node[] }[] = [];
-          let cond: Cond | null = parseCond(rest, p.inner);
-          let tags = p.tags;
-          for (;;) {
-            const r = read(["elsif", "else", BLOCK_END[name]]);
-            branches.push({ cond, body: r.nodes });
-            if (!r.stop) throw new Bad({ code: "unclosed", detail: name });
-            tags += r.piece!.tags;
-            if (r.stop === BLOCK_END[name]) break;
-            if (r.stop === "elsif") {
-              if (name === "unless") throw new Bad({ code: "unexpected", detail: "elsif" });
-              cond = parseCond(r.piece!.inner.slice(5).trim(), r.piece!.inner);
-            } else {
-              const e = read([BLOCK_END[name], "elsif", "else"]);
-              if (e.stop !== BLOCK_END[name]) throw new Bad({ code: e.stop ? "unexpected" : "unclosed", detail: e.stop ?? name });
-              branches.push({ cond: null, body: e.nodes });
-              tags += e.piece!.tags;
-              break;
-            }
-          }
-          nodes.push({ t: "if", branches, negate: name === "unless", tags });
-          break;
-        }
-        case "for": {
-          const m = /^([A-Za-z_][\w-]*)\s+in\s+(.+)$/.exec(rest);
-          if (!m) throw new Bad({ code: "bad_expression", detail: p.inner });
-          // The list, then its options in any order: limit: n, offset: n, reversed.
-          let spec = m[2];
-          let reversed = false;
-          let limit: Operand | undefined;
-          let offset: Operand | undefined;
-          spec = spec.replace(/\breversed\b/, () => ((reversed = true), "")).trim();
-          const lim = /\blimit\s*:\s*([^\s,]+)/.exec(spec);
-          if (lim) {
-            limit = new Reader(lex(lim[1]), lim[1]).operand();
-            spec = spec.replace(lim[0], "").trim();
-          }
-          const off = /\boffset\s*:\s*([^\s,]+)/.exec(spec);
-          if (off) {
-            offset = new Reader(lex(off[1]), off[1]).operand();
-            spec = spec.replace(off[0], "").trim();
-          }
-          const r0 = new Reader(lex(spec.replace(/,\s*$/, "")), spec);
-          const list = r0.operand();
-          if (!r0.done()) throw new Bad({ code: "bad_expression", detail: p.inner });
-          const r = read(["else", "endfor"]);
-          if (!r.stop) throw new Bad({ code: "unclosed", detail: "for" });
-          let empty: Node[] = [];
-          let tags = p.tags + r.piece!.tags;
-          if (r.stop === "else") {
-            const e = read(["endfor", "else"]);
-            if (e.stop !== "endfor") throw new Bad({ code: e.stop ? "unexpected" : "unclosed", detail: e.stop ?? "for" });
-            empty = e.nodes;
-            tags += e.piece!.tags;
-          }
-          nodes.push({ t: "for", name: m[1], list, limit, offset, reversed, body: r.nodes, empty, tags });
-          break;
-        }
-        case "assign": {
-          const m = /^([A-Za-z_][\w-]*)\s*=\s*(.+)$/.exec(rest);
-          if (!m) throw new Bad({ code: "bad_expression", detail: p.inner });
-          nodes.push({ t: "assign", name: m[1], expr: parseExpr(m[2]), tags: p.tags });
-          break;
-        }
-        case "capture": {
-          const m = /^([A-Za-z_][\w-]*)$/.exec(rest);
-          if (!m) throw new Bad({ code: "bad_expression", detail: p.inner });
-          const r = read(["endcapture"]);
-          if (!r.stop) throw new Bad({ code: "unclosed", detail: "capture" });
-          nodes.push({ t: "capture", name: m[1], body: r.nodes, tags: p.tags + r.piece!.tags });
-          break;
-        }
-        case "comment": {
-          // Everything up to endcomment is dropped, tags and all.
-          let depth = 1;
-          let tags = p.tags;
-          while (i < pieces.length) {
-            const q = pieces[i++];
-            if (q.kind === "tag" && /^comment\b/.test(q.inner)) depth++;
-            if (q.kind === "tag" && /^endcomment\b/.test(q.inner) && --depth === 0) {
-              tags += q.tags;
-              break;
-            }
-          }
-          if (depth) throw new Bad({ code: "unclosed", detail: "comment" });
-          if (tags) nodes.push({ t: "tags", v: tags });
-          break;
-        }
-        case "break":
-        case "continue":
-          nodes.push({ t: name });
-          if (p.tags) nodes.push({ t: "tags", v: p.tags });
-          break;
-        default:
-          // An end, else or elsif where nothing is open.
-          throw new Bad({ code: "unexpected", detail: name });
-      }
-    }
-    return { nodes, stop: null };
-  };
-  const r = read([]);
-  return r.nodes;
-}
-
-// ── Values ──────────────────────────────────────────────────────────────────────────────────────────────────────
-
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const numeric = (v: unknown): number | null => {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) return Number(v);
-  return null;
-};
-/** Empty is false: nil, false, "", only spaces, an empty list or group. Everything else is true. */
-const truthy = (v: unknown) => !(v === null || v === undefined || v === false || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length));
-const isEmpty = (v: unknown) => (typeof v === "string" && v === "") || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length);
-const isBlank = (v: unknown) => !truthy(v);
-
-export function show(v: unknown): string {
-  if (v === null || v === undefined) return "";
-  if (typeof v === "string") return v;
-  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
-  if (typeof v === "boolean") return String(v);
-  if (Array.isArray(v)) return v.map(show).join("");
-  return "";
-}
-
-/** One step down a value: a key it has of its own (never one every object has), an item, or size/first/last. */
-function step(v: unknown, key: unknown): unknown {
-  if (Array.isArray(v)) {
-    const n = numeric(key);
-    if (n !== null && Number.isInteger(n)) return v[n < 0 ? v.length + n : n];
-    if (key === "size") return v.length;
-    if (key === "first") return v[0];
-    if (key === "last") return v[v.length - 1];
-    return undefined;
-  }
-  if (isObj(v)) {
-    const k = String(key);
-    if (Object.hasOwn(v, k)) return v[k];
-    if (k === "size") return Object.keys(v).length;
-    return undefined;
-  }
-  if (typeof v === "string") {
-    if (key === "size") return v.length;
-    if (key === "first") return v[0] ?? "";
-    if (key === "last") return v[v.length - 1] ?? "";
-  }
-  return undefined;
-}
-
-// ── Running a template ──────────────────────────────────────────────────────────────────────────────────────────
-
-type Ctx = { scope: Scope; locals: Map<string, unknown>[]; opts: Options; steps: number; size: number };
-const BREAK = Symbol("break");
-const CONTINUE = Symbol("continue");
-
-function lookup(ctx: Ctx, name: string): unknown {
-  for (let i = ctx.locals.length - 1; i >= 0; i--) if (ctx.locals[i].has(name)) return ctx.locals[i].get(name);
-  return Object.hasOwn(ctx.scope, name) ? ctx.scope[name] : undefined;
-}
-
-function value(ctx: Ctx, o: Operand): unknown {
-  if ("lit" in o) return o.lit;
-  if ("range" in o) {
-    const a = Math.trunc(numeric(value(ctx, o.range[0])) ?? 0);
-    const b = Math.trunc(numeric(value(ctx, o.range[1])) ?? 0);
-    const out: number[] = [];
-    for (let n = a; n <= b; n++) {
-      if (++ctx.steps > MAX_STEPS) throw new TooBig("steps");
-      out.push(n);
-    }
-    return out;
-  }
-  let v = lookup(ctx, o.path[0] as string);
-  for (let i = 1; i < o.path.length; i++) {
-    const k = o.path[i];
-    v = step(v, typeof k === "string" ? k : value(ctx, k));
-  }
-  return v;
-}
-
-const pad = (n: number, w = 2) => String(n).padStart(w, "0");
-function toDate(v: unknown, now: number): Date | null {
-  if (v === "now" || v === "today") return new Date(now);
-  if (typeof v === "number") return new Date(v * 1000);
-  if (typeof v === "string" && v.trim()) {
-    const s = v.trim();
-    if (/^\d+$/.test(s)) return new Date(Number(s) * 1000);
-    const t = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00Z` : s);
-    return Number.isNaN(t) ? null : new Date(t);
-  }
-  return null;
-}
-// Making a formatter costs far more than using one: each is made once per language and options, then kept.
-const formats = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat | null>();
-function kept<T extends Intl.NumberFormat | Intl.DateTimeFormat>(key: string, make: () => T): T | null {
-  if (formats.has(key)) return formats.get(key) as T | null;
-  let f: T | null;
+/** Whether what's inside braces is one expression with its filters, nothing left over. */
+function isExpression(inner: string): boolean {
+  if (!inner) return false;
   try {
-    f = make();
+    const t = new Tokenizer(inner, operators);
+    const v = t.readFilteredValue();
+    t.skipBlank();
+    return t.end() && v.initial.postfix.length > 0 && validShape(v.initial.postfix);
   } catch {
-    f = null;
-  }
-  if (formats.size > 200) formats.delete(formats.keys().next().value!);
-  formats.set(key, f);
-  return f;
-}
-function strftime(d: Date, f: string, language: string): string {
-  const name = (opts: Intl.DateTimeFormatOptions) => {
-    const key = `d|${language}|${JSON.stringify(opts)}`;
-    const format = kept(key, () => new Intl.DateTimeFormat(language, { ...opts, timeZone: "UTC" })) ?? kept(`d|en|${JSON.stringify(opts)}`, () => new Intl.DateTimeFormat("en", { ...opts, timeZone: "UTC" }))!;
-    return format.format(d);
-  };
-  const h = d.getUTCHours();
-  return f.replace(/%([aAbBdejHImMpSyYZ%])/g, (_, c: string) => {
-    switch (c) {
-      case "a":
-        return name({ weekday: "short" });
-      case "A":
-        return name({ weekday: "long" });
-      case "b":
-        return name({ month: "short" });
-      case "B":
-        return name({ month: "long" });
-      case "d":
-        return pad(d.getUTCDate());
-      case "e":
-        return String(d.getUTCDate());
-      case "j":
-        return pad(Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000) + 1, 3);
-      case "H":
-        return pad(h);
-      case "I":
-        return pad(h % 12 || 12);
-      case "m":
-        return pad(d.getUTCMonth() + 1);
-      case "M":
-        return pad(d.getUTCMinutes());
-      case "p":
-        return h < 12 ? "AM" : "PM";
-      case "S":
-        return pad(d.getUTCSeconds());
-      case "y":
-        return pad(d.getUTCFullYear() % 100);
-      case "Y":
-        return String(d.getUTCFullYear());
-      case "Z":
-        return "UTC";
-      default:
-        return "%";
-    }
-  });
-}
-
-function applyFilter(ctx: Ctx, v: unknown, f: Filter): unknown {
-  const args = f.args.map((a) => value(ctx, a));
-  const s = () => show(v);
-  const language = ctx.opts.language || "en";
-  switch (f.name) {
-    case "default":
-      return truthy(v) ? v : args[0];
-    case "upcase":
-      return s().toUpperCase();
-    case "downcase":
-      return s().toLowerCase();
-    case "capitalize": {
-      const t = s();
-      return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
-    }
-    case "truncate": {
-      const t = s();
-      const n = Math.max(0, Math.trunc(numeric(args[0]) ?? 50));
-      const end = args[1] === undefined ? "..." : show(args[1]);
-      const chars = [...t];
-      if (chars.length <= n) return t;
-      return chars.slice(0, Math.max(0, n - [...end].length)).join("") + end;
-    }
-    case "date": {
-      const d = toDate(v, ctx.opts.now ?? Date.now());
-      if (!d || Number.isNaN(d.getTime())) return v;
-      return strftime(d, args[0] === undefined ? "%Y-%m-%d" : show(args[0]), language);
-    }
-    case "money": {
-      const n = numeric(v);
-      if (n === null) return v;
-      const currency = args[0] === undefined ? "" : show(args[0]).toUpperCase();
-      const format = kept(`n|${language}|${currency}`, () => new Intl.NumberFormat(language, currency ? { style: "currency", currency } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-      return format ? format.format(n) : n.toFixed(2);
-    }
-    case "round": {
-      const n = numeric(v);
-      if (n === null) return v;
-      const p = Math.min(10, Math.max(0, Math.trunc(numeric(args[0]) ?? 0)));
-      return Number(n.toFixed(p));
-    }
-    case "plus":
-    case "minus": {
-      const a = numeric(v) ?? 0;
-      const b = numeric(args[0]) ?? 0;
-      return f.name === "plus" ? a + b : a - b;
-    }
-    case "size":
-      return Array.isArray(v) ? v.length : isObj(v) ? Object.keys(v).length : s().length;
-    case "first":
-      return Array.isArray(v) ? v[0] : typeof v === "string" ? (v[0] ?? "") : undefined;
-    case "last":
-      return Array.isArray(v) ? v[v.length - 1] : typeof v === "string" ? (v[v.length - 1] ?? "") : undefined;
-    case "join":
-      return Array.isArray(v) ? v.map(show).join(args[0] === undefined ? " " : show(args[0])) : s();
-    case "url_encode":
-      return encodeURIComponent(s());
-    default:
-      return v;
+    return false;
   }
 }
 
-function evalExpr(ctx: Ctx, e: Expr): unknown {
-  let v = value(ctx, e.base);
-  for (const f of e.filters) v = applyFilter(ctx, v, f);
-  return v;
+/** An expression liquidjs read is well formed: each operator has what it works on, and one value is left. */
+function validShape(postfix: readonly unknown[]): boolean {
+  let depth = 0;
+  for (const t of postfix) {
+    if (TypeGuards.isOperatorToken(t as never)) {
+      const unary = (t as { operator: string }).operator === "not";
+      if (depth < (unary ? 1 : 2)) return false;
+      if (!unary) depth--;
+    } else depth++;
+  }
+  return depth === 1;
 }
 
-function equal(a: unknown, b: unknown): boolean {
-  if (a === EMPTY || b === EMPTY) return isEmpty(a === EMPTY ? b : a);
-  if (a === BLANK || b === BLANK) return isBlank(a === BLANK ? b : a);
-  const x = numeric(a);
-  const y = numeric(b);
-  if (x !== null && y !== null) return x === y;
-  if ((a === null || a === undefined) && (b === null || b === undefined)) return true;
-  if (typeof a === "string" && typeof b === "string") return a === b;
-  return a === b;
-}
-
-function compare(ctx: Ctx, c: Cmp): boolean {
-  const a = value(ctx, c.left);
-  if (!c.op) return a !== EMPTY && a !== BLANK && truthy(a);
-  const b = value(ctx, c.right!);
-  switch (c.op) {
-    case "==":
-      return equal(a, b);
-    case "!=":
-      return !equal(a, b);
-    case "contains":
-      if (b === null || b === undefined) return false;
-      if (typeof a === "string") return a.includes(show(b));
-      if (Array.isArray(a)) return a.some((x) => equal(x, b));
-      if (isObj(a)) return Object.hasOwn(a, show(b));
-      return false;
-    default: {
-      // Numbers by value, other text (ISO dates among them) in order; missing data is never more or less than anything.
-      if (a === null || a === undefined || b === null || b === undefined || a === "" || b === "") return false;
-      const x = numeric(a);
-      const y = numeric(b);
-      const [l, r] = x !== null && y !== null ? [x, y] : typeof a === "string" && typeof b === "string" ? [a, b] : [null, null];
-      if (l === null || r === null) return false;
-      return c.op === "<" ? l < r : c.op === ">" ? l > r : c.op === "<=" ? l <= r : l >= r;
+/** A template as liquidjs reads it. `mistakes`: a template with a mistake, read again without its tags. */
+function toLiquid(pieces: Piece[], mode: Mode, mistakes = false): string {
+  let s = "";
+  for (const p of pieces) {
+    if (p.kind === "text") s += plain(p.v);
+    else if (p.kind === "tag") s += mistakes ? literal(p.tags) : `${literal(p.tags)}{% ${p.inner} %}`;
+    else {
+      const inner = withDefaults(p.inner);
+      // Not an expression: its words, without the braces (a typo never shows template syntax). In HTML, what was
+      // written is the editor's own markup, kept as it was.
+      s += isExpression(inner) && (!mistakes || readsAlone(inner, mode)) ? `{{ ${inner} }}${literal(p.tags)}` : mode === "url" ? "" : literal(p.raw);
     }
   }
+  return s;
 }
 
-function test(ctx: Ctx, c: Cond): boolean {
-  if (c.and) return compare(ctx, c.and[0]) && test(ctx, c.and[1]);
-  if (c.or) return compare(ctx, c.or[0]) || test(ctx, c.or[1]);
-  return compare(ctx, c.cmp!);
-}
-
-function emit(ctx: Ctx, out: string[], s: string) {
-  if (!s) return;
-  ctx.size += s.length;
-  if (ctx.size > MAX_OUTPUT) throw new TooBig("output");
-  out.push(s);
-}
-
-function print(v: unknown, mode: Mode): string {
-  const s = show(v);
-  return mode === "html" ? escapeHtml(s) : mode === "url" ? encodeURIComponent(s) : s;
-}
-
-function run(ctx: Ctx, nodes: Node[], mode: Mode, out: string[]): typeof BREAK | typeof CONTINUE | undefined {
-  for (const n of nodes) {
-    if (++ctx.steps > MAX_STEPS) throw new TooBig("steps");
-    switch (n.t) {
-      case "text":
-        emit(ctx, out, n.v);
-        break;
-      case "tags":
-        emit(ctx, out, n.v);
-        break;
-      case "out": {
-        // Not an expression: its words, without the braces (a typo never shows template syntax).
-        // In HTML, what was written is the editor's own markup, kept as it was.
-        emit(ctx, out, n.expr ? print(evalExpr(ctx, n.expr), mode) + n.tags : mode === "url" ? "" : n.written);
-        break;
-      }
-      case "if": {
-        emit(ctx, out, n.tags);
-        for (const b of n.branches) {
-          if (b.cond === null || test(ctx, b.cond) !== (n.negate && b === n.branches[0])) {
-            const r = run(ctx, b.body, mode, out);
-            if (r) return r;
-            break;
-          }
-        }
-        break;
-      }
-      case "for": {
-        emit(ctx, out, n.tags);
-        let list = value(ctx, n.list);
-        let items: unknown[] = Array.isArray(list) ? list : isObj(list) ? Object.entries(list).map(([k, v]) => [k, v]) : truthy(list) && typeof list !== "boolean" ? [list] : [];
-        const offset = n.offset ? Math.max(0, Math.trunc(numeric(value(ctx, n.offset)) ?? 0)) : 0;
-        items = items.slice(offset);
-        if (n.limit) items = items.slice(0, Math.max(0, Math.trunc(numeric(value(ctx, n.limit)) ?? 0)));
-        if (n.reversed) items = [...items].reverse();
-        if (!items.length) {
-          const r = run(ctx, n.empty, mode, out);
-          if (r) return r;
-          break;
-        }
-        const locals = new Map<string, unknown>();
-        ctx.locals.push(locals);
-        try {
-          for (let i = 0; i < items.length; i++) {
-            locals.set(n.name, items[i]);
-            locals.set("forloop", { index: i + 1, index0: i, rindex: items.length - i, rindex0: items.length - i - 1, first: i === 0, last: i === items.length - 1, length: items.length });
-            const r = run(ctx, n.body, mode, out);
-            if (r === BREAK) break;
-          }
-        } finally {
-          ctx.locals.pop();
-        }
-        list = undefined;
-        break;
-      }
-      case "assign":
-        emit(ctx, out, n.tags);
-        ctx.locals[0].set(n.name, evalExpr(ctx, n.expr));
-        break;
-      case "capture": {
-        emit(ctx, out, n.tags);
-        // What's captured is printed later as text: made in plain text, escaped where it lands.
-        const inner: string[] = [];
-        const r = run(ctx, n.body, "text", inner);
-        ctx.locals[0].set(n.name, inner.join(""));
-        if (r) return r;
-        break;
-      }
-      case "break":
-        return BREAK;
-      case "continue":
-        return CONTINUE;
-    }
-  }
-  return undefined;
-}
-
-// ── What the rest of the app uses ───────────────────────────────────────────────────────────────────────────────
-
-export type Template = { nodes: Node[] } | { problem: Problem };
-
-/** Parses a template: its tree, or the first mistake in it. */
-export function parse(src: string, mode: Mode): Template {
+/** Whether one output, on its own, reads (its filters known): what's kept of a template with a mistake. */
+function readsAlone(inner: string, mode: Mode): boolean {
   try {
-    return { nodes: build(cut(src, mode === "html")) };
-  } catch (e) {
-    if (e instanceof Bad) return { problem: e.problem };
-    throw e;
+    engineFor(mode).parse(`{{ ${inner} }}`);
+    return true;
+  } catch {
+    return false;
   }
 }
 
-// Parsed once per text and mode: a campaign fills the same few texts for every person. Keyed by the text itself, whose
-// hash the engine keeps, so a lookup costs nothing however long the text.
-const caches: Record<Mode, Map<string, Template>> = { html: new Map(), url: new Map(), text: new Map() };
-function cached(src: string, mode: Mode): Template {
+// ── Reading a template ──────────────────────────────────────────────────────────────────────────────────────────
+
+type Parsed = { templates: LiquidTemplate[] } | { problem: Problem };
+
+/** What a tag is about, for a mistake's detail: what follows its name, or its name alone. */
+function aboutTag(inner: string): string {
+  const name = /^[a-z]+/.exec(inner)?.[0] ?? "";
+  return inner.slice(name.length).trim() || name || inner;
+}
+
+/** liquidjs's error, as one of our mistakes. `source`: what it read, to find the tag an error points at. */
+function mistakeOf(e: unknown, source: string): Problem {
+  const message = e instanceof Error ? e.message : String(e);
+  let m: RegExpExecArray | null;
+  if ((m = /gm-unknown-tag:([a-z_]+)/.exec(message))) return { code: "unknown_tag", detail: m[1] };
+  if ((m = /^undefined filter: ([\w-]+)/.exec(message))) return { code: "unknown_filter", detail: m[1] };
+  if ((m = /^tag \{%-?\s*([a-z]+)[^]*?%\} not closed/.exec(message))) return { code: "unclosed", detail: m[1] };
+  if ((m = /^tag "([a-z_]+)" not found/.exec(message))) return ENDS.has(m[1]) ? { code: "unexpected", detail: m[1] } : { code: "unknown_tag", detail: m[1] };
+  if (/^duplicated else/.test(message)) return { code: "unexpected", detail: "else" };
+  if (/^unexpected elsif/.test(message)) return { code: "unexpected", detail: "elsif" };
+  // A tag liquidjs couldn't read: what it's about, from where it points.
+  const at = /line:(\d+), col:(\d+)/.exec(message);
+  if (at) {
+    const lines = source.split("\n");
+    const offset = lines.slice(0, Number(at[1]) - 1).reduce((n, l) => n + l.length + 1, 0) + Number(at[2]) - 1;
+    const open = source.lastIndexOf("{%", offset);
+    const close = source.indexOf("%}", open);
+    if (open >= 0 && close > open) return { code: "bad_expression", detail: aboutTag(source.slice(open + 2, close).trim()) };
+  }
+  return { code: "bad_expression", detail: message.split(",")[0] };
+}
+
+/** The values a template reads, each with the tag it's in. */
+function* valuesIn(list: LiquidTemplate[]): Generator<{ tpl: LiquidTemplate; value: unknown }> {
+  for (const tpl of list) {
+    for (const value of tpl.arguments?.() ?? []) yield { tpl, value };
+    if (tpl.children) yield* valuesIn(toValueSync(tpl.children(false, true)) as LiquidTemplate[]);
+  }
+}
+
+/** liquidjs reads `{% if == %}` too; a condition, loop or assignment that isn't a well formed value is a mistake. */
+function shapeMistake(list: LiquidTemplate[]): Problem | null {
+  for (const { tpl, value } of valuesIn(list)) {
+    if (value instanceof Value && !validShape(value.initial.postfix)) return { code: "bad_expression", detail: aboutTag(tpl.token.getText().replace(/^\{%-?|-?%\}$/g, "").trim()) };
+  }
+  return null;
+}
+
+function parseLiquid(src: string, mode: Mode): Parsed {
+  const source = toLiquid(cut(src, mode === "html"), mode);
+  try {
+    const templates = engineFor(mode).parse(source);
+    const problem = shapeMistake(templates);
+    return problem ? { problem } : { templates };
+  } catch (e) {
+    return { problem: mistakeOf(e, source) };
+  }
+}
+
+// Read once per text and mode: a campaign fills the same few texts for every person.
+const caches: Record<Mode, Map<string, Parsed>> = { html: new Map(), url: new Map(), text: new Map() };
+function cached(src: string, mode: Mode): Parsed {
   const cache = caches[mode];
   let t = cache.get(src);
   if (!t) {
-    t = parse(src, mode);
+    t = parseLiquid(src, mode);
     if (cache.size > 500) cache.delete(cache.keys().next().value!);
     cache.set(src, t);
   }
   return t;
+}
+
+// ── Running one ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Counts what's rendered: liquidjs asks before each part of a template (a text, an output, a tag, each turn of a loop),
+ * so past MAX_STEPS this person is stopped, at the same point every time. (liquidjs's own render limit is a clock.)
+ */
+function stepCounter() {
+  let steps = 0;
+  return {
+    check() {
+      if (++steps > MAX_STEPS) throw new TooBig("steps");
+    },
+  };
+}
+
+/** What stopped a render, through liquidjs's wrapping of errors thrown inside a tag. */
+function cause(e: unknown): unknown {
+  let c = e;
+  for (let i = 0; i < 50 && c instanceof Error && !(c instanceof TooBig) && (c as { originalError?: unknown }).originalError; i++) c = (c as { originalError?: unknown }).originalError;
+  return c;
+}
+
+function run(templates: LiquidTemplate[], scope: Scope, mode: Mode, opts: Options): string {
+  const engine = engineFor(mode);
+  const before = current;
+  current = opts;
+  try {
+    const ctx = new Context(scope, engine.options, { sync: true, memoryLimit: MAX_OUTPUT * 2 }, { liquid: engine, renderLimit: stepCounter() as unknown as Context["renderLimit"] });
+    return engine.renderSync(templates, ctx) as string;
+  } catch (e) {
+    const c = cause(e);
+    if (c instanceof TooBig) throw c;
+    if (c instanceof Error && /memory alloc limit exceeded/.test(c.message)) throw new TooBig("output");
+    throw e;
+  } finally {
+    current = before;
+  }
 }
 
 /** Empty is false (nil, false, "", only spaces, an empty list or group): the truth `{% if %}` uses. */
@@ -861,10 +594,7 @@ export function valueAt(scope: Scope, path: string): unknown {
 export function holds(expr: string, scope: Scope, opts: Options = {}): boolean {
   const t = cached(`{% if ${expr} %}1{% endif %}`, "text");
   if ("problem" in t) return false;
-  const ctx: Ctx = { scope, locals: [new Map()], opts, steps: 0, size: 0 };
-  const out: string[] = [];
-  run(ctx, t.nodes, "text", out);
-  return out.join("") === "1";
+  return run(t.templates, scope, "text", opts) === "1";
 }
 
 /** Whether a text uses anything of Liquid beyond the variables of before. */
@@ -878,66 +608,100 @@ export const hasLogic = (src: string) => src.includes("{%");
 export function render(src: string, scope: Scope, mode: Mode, opts: Options = {}): string {
   if (!/[{}]/.test(src)) return src;
   const t = cached(src, mode);
-  const ctx: Ctx = { scope, locals: [new Map()], opts, steps: 0, size: 0 };
-  const out: string[] = [];
-  if ("nodes" in t) run(ctx, t.nodes, mode, out);
-  else {
-    // The mistake's tags go; outputs that read are filled, others keep their words.
-    const html = mode === "html";
-    for (const p of cut(src, html)) {
-      if (p.kind === "text") emit(ctx, out, p.v);
-      else if (p.kind === "tag") emit(ctx, out, p.tags);
-      else {
-        let s: string;
-        try {
-          s = print(evalExpr(ctx, parseExpr(p.inner)), mode) + p.tags;
-        } catch (e) {
-          if (e instanceof TooBig) throw e;
-          s = mode === "url" ? "" : p.raw;
-        }
-        emit(ctx, out, s);
-      }
+  let out: string;
+  if ("templates" in t) {
+    try {
+      out = run(t.templates, scope, mode, opts);
+    } catch (e) {
+      if (e instanceof TooBig) throw e;
+      out = withoutTags(src, scope, mode, opts);
     }
-  }
+  } else out = withoutTags(src, scope, mode, opts);
+  if (out.length > MAX_OUTPUT) throw new TooBig("output");
   // Whatever is left (a lone {{, }}, {% or %}) goes too.
-  return out.join("").replace(/\{\{|\}\}|\{%|%\}/g, "");
+  return plain(out);
 }
 
+/** A template with a mistake: its tags go, outputs that read are filled, others keep their words. */
+function withoutTags(src: string, scope: Scope, mode: Mode, opts: Options): string {
+  const source = toLiquid(cut(src, mode === "html"), mode, true);
+  try {
+    return run(engineFor(mode).parse(source), scope, mode, opts);
+  } catch (e) {
+    if (e instanceof TooBig) throw e;
+    return "";
+  }
+}
+
+// ── What a template reads ───────────────────────────────────────────────────────────────────────────────────────
+
+type Segment = string | { path: Segment[] } | null;
+
+/** A path a value reads, liquidjs's tokens made into names (`null`: a part that isn't a name, a literal). */
+function pathOf(token: unknown): Segment[] | null {
+  if (!TypeGuards.isPropertyAccessToken(token as never)) return null;
+  const t = token as unknown as { variable?: unknown; props: unknown[] };
+  if (t.variable) return null;
+  const seg = (p: unknown): Segment => {
+    if (TypeGuards.isQuotedToken(p as never) || TypeGuards.isNumberToken(p as never) || TypeGuards.isWordToken(p as never)) {
+      const c = (p as { content: unknown }).content;
+      return typeof c === "number" ? String(c) : (c as string);
+    }
+    const inner = pathOf(p);
+    return inner ? { path: inner } : null;
+  };
+  return t.props.map(seg);
+}
+
+/** Every token of a value: its expression's, then its filters' arguments (key: value arguments by their value). */
+function* tokensOf(value: unknown): Generator<unknown> {
+  if (value instanceof Value) {
+    for (const t of value.initial.postfix) yield* tokensOf(t);
+    for (const f of value.filters) for (const a of f.args) yield* tokensOf(Array.isArray(a) ? a[1] : a);
+  } else if (TypeGuards.isRangeToken(value as never)) {
+    const r = value as unknown as { lhs: unknown; rhs: unknown };
+    yield* tokensOf(r.lhs);
+    yield* tokensOf(r.rhs);
+  } else if (TypeGuards.isFilteredValueToken(value as never)) {
+    const f = value as unknown as { initial: { postfix: unknown[] }; filters: { args: unknown[] }[] };
+    for (const t of f.initial.postfix) yield* tokensOf(t);
+    for (const x of f.filters) for (const a of x.args) yield* tokensOf(Array.isArray(a) ? a[1] : a);
+  } else if (value) yield value;
+}
+
+/** The first path of a value that is one, read on its own (`orders` in `orders | size`): what an assign or loop binds. */
+function basePath(value: unknown): Segment[] | null {
+  const base = value instanceof Value ? value.initial.postfix : TypeGuards.isFilteredValueToken(value as never) ? (value as unknown as { initial: { postfix: unknown[] } }).initial.postfix : [value];
+  return base.length === 1 ? pathOf(base[0]) : null;
+}
+
+const kids = (tpl: LiquidTemplate) => (tpl.children ? (toValueSync(tpl.children(false, true)) as LiquidTemplate[]) : []);
+const ownNames = (tpl: LiquidTemplate) => [...(tpl.localScope?.() ?? [])].map((t) => (typeof t === "string" ? t : (t as { content: string }).content));
+
 /** The names a template reads from the person's data in its conditions and loops (not its own assigns and loop items). */
-function namesInConditions(nodes: Node[], own: Set<string>, out: Set<string>) {
-  const fromOperand = (o: Operand | undefined) => {
-    if (!o) return;
-    if ("path" in o) {
-      const root = o.path[0] as string;
-      if (!own.has(root) && root !== "forloop") out.add(root);
-      for (const k of o.path) if (typeof k !== "string") fromOperand(k);
-    } else if ("range" in o) o.range.forEach(fromOperand);
+function namesInConditions(list: LiquidTemplate[], own: Set<string>, out: Set<string>) {
+  const fromPath = (path: Segment[] | null) => {
+    const head = path?.[0];
+    if (typeof head === "string" && !own.has(head) && head !== "forloop") out.add(head);
+    // An index that is itself a path (a[b.c]) reads that path too.
+    for (const s of path ?? []) if (s && typeof s === "object") fromPath(s.path);
   };
-  const fromCond = (c: Cond) => {
-    const cmp = c.cmp ?? c.and?.[0] ?? c.or?.[0];
-    if (cmp) {
-      fromOperand(cmp.left);
-      fromOperand(cmp.right);
-    }
-    if (c.and) fromCond(c.and[1]);
-    if (c.or) fromCond(c.or[1]);
+  const root = (value: unknown) => {
+    for (const token of tokensOf(value)) fromPath(pathOf(token));
   };
-  for (const n of nodes) {
-    if (n.t === "assign") own.add(n.name);
-    if (n.t === "capture") {
-      own.add(n.name);
-      namesInConditions(n.body, own, out);
-    }
-    if (n.t === "if")
-      for (const b of n.branches) {
-        if (b.cond) fromCond(b.cond);
-        namesInConditions(b.body, own, out);
-      }
-    if (n.t === "for") {
-      fromOperand(n.list);
-      const inner = new Set(own).add(n.name);
-      namesInConditions(n.body, inner, out);
-      namesInConditions(n.empty, own, out);
+  for (const tpl of list) {
+    if (tpl instanceof AssignTag) ownNames(tpl).forEach((n) => own.add(n));
+    else if (tpl instanceof GmCapture) {
+      ownNames(tpl).forEach((n) => own.add(n));
+      namesInConditions(kids(tpl), own, out);
+    } else if (tpl instanceof GmIf || tpl instanceof GmUnless) {
+      for (const v of tpl.arguments()) root(v);
+      namesInConditions(kids(tpl), own, out);
+    } else if (tpl instanceof ForTag) {
+      root(tpl.collection);
+      const inner = new Set(own).add(tpl.variable);
+      namesInConditions(tpl.templates, inner, out);
+      namesInConditions(tpl.elseTemplates, own, out);
     }
   }
 }
@@ -948,11 +712,12 @@ function namesInConditions(nodes: Node[], own: Set<string>, out: Set<string>) {
  */
 export function check(src: string, mode: Mode, known?: Iterable<string>): Problem[] {
   if (!src.includes("{")) return [];
-  const t = parse(src, mode);
+  // The same reading as render's, kept: the builder checks every text of a design after each save, most unchanged.
+  const t = cached(src, mode);
   if ("problem" in t) return [t.problem];
   if (!known) return [];
   const names = new Set<string>();
-  namesInConditions(t.nodes, new Set(), names);
+  namesInConditions(t.templates, new Set(), names);
   const k = new Set(known);
   return [...names].filter((n) => !k.has(n)).map((n) => ({ code: "unknown_field" as const, detail: n }));
 }
@@ -969,66 +734,60 @@ export function pathsIn(src: string, mode: Mode, loops: ReadonlyMap<string, stri
   const t = cached(src, mode);
   if ("problem" in t) return [];
   const out: string[][] = [];
-  const operand = (o: Operand | undefined, names: Map<string, string[] | null>): string[] | null => {
-    if (!o) return null;
-    if ("range" in o) {
-      o.range.forEach((r) => operand(r, names));
-      return null;
-    }
-    if (!("path" in o)) return null;
-    const head = o.path[0] as string;
+  type Names = Map<string, string[] | null>;
+  /** One path, through the names around it; its nested paths (an index that is a variable) read too. */
+  const follow = (segs: Segment[] | null, names: Names): string[] | null => {
+    if (!segs || typeof segs[0] !== "string") return null;
+    const head = segs[0];
     if (head === "forloop") return null;
     const bound = names.get(head);
     if (bound === null) return null;
     const path = [...(bound ?? [head])];
-    for (const seg of o.path.slice(1)) {
+    for (const seg of segs.slice(1)) {
       if (typeof seg === "string") {
         if (seg === "size") break;
-        path.push(seg === "first" || seg === "last" ? "[]" : seg);
-      } else if ("lit" in seg && typeof seg.lit === "number") path.push("[]");
-      else {
-        operand(seg, names);
+        path.push(seg === "first" || seg === "last" || /^-?\d+$/.test(seg) ? "[]" : seg);
+      } else {
+        if (seg) follow(seg.path, names);
         break;
       }
     }
     out.push(path);
     return path;
   };
-  const expr = (e: Expr | null, names: Map<string, string[] | null>) => {
-    if (!e) return null;
-    for (const f of e.filters) f.args.forEach((a) => operand(a, names));
-    return operand(e.base, names);
+  /** Every path of a value; the one it is, when it's one path alone. */
+  const value = (v: unknown, names: Names): string[] | null => {
+    const base = basePath(v);
+    let result: string[] | null = null;
+    // Filters' arguments first, then the value itself, as they're read.
+    const all = [...tokensOf(v)];
+    const baseToken = base ? all.find((tok) => pathOf(tok) && JSON.stringify(pathOf(tok)) === JSON.stringify(base)) : undefined;
+    for (const tok of all) if (tok !== baseToken) follow(pathOf(tok), names);
+    if (base) result = follow(base, names);
+    return result;
   };
-  const cond = (c: Cond, names: Map<string, string[] | null>) => {
-    const cmp = c.cmp ?? c.and?.[0] ?? c.or?.[0];
-    if (cmp) {
-      operand(cmp.left, names);
-      operand(cmp.right, names);
-    }
-    if (c.and) cond(c.and[1], names);
-    if (c.or) cond(c.or[1], names);
-  };
-  const nodes = (list: Node[], names: Map<string, string[] | null>) => {
-    for (const n of list) {
-      if (n.t === "out") expr(n.expr, names);
-      else if (n.t === "assign") names.set(n.name, expr(n.expr, names));
-      else if (n.t === "capture") {
-        nodes(n.body, names);
-        names.set(n.name, null);
-      } else if (n.t === "if")
-        for (const b of n.branches) {
-          if (b.cond) cond(b.cond, names);
-          nodes(b.body, names);
-        }
-      else if (n.t === "for") {
-        const list = operand(n.list, names);
-        operand(n.limit, names);
-        operand(n.offset, names);
-        nodes(n.body, new Map(names).set(n.name, list ? [...list, "[]"] : null));
-        nodes(n.empty, names);
+  const walk = (list: LiquidTemplate[], names: Names) => {
+    for (const tpl of list) {
+      if (tpl instanceof Output) value(tpl.value, names);
+      else if (tpl instanceof AssignTag) {
+        const [v] = [...tpl.arguments()];
+        const bound = value(v, names);
+        for (const n of ownNames(tpl)) names.set(n, bound);
+      } else if (tpl instanceof GmCapture) {
+        walk(kids(tpl), names);
+        for (const n of ownNames(tpl)) names.set(n, null);
+      } else if (tpl instanceof GmIf || tpl instanceof GmUnless) {
+        for (const v of tpl.arguments()) value(v, names);
+        walk(kids(tpl), names);
+      } else if (tpl instanceof ForTag) {
+        const [collection, ...rest] = [...tpl.arguments()];
+        const list = value(collection, names);
+        for (const v of rest) value(v, names);
+        walk(tpl.templates, new Map(names).set(tpl.variable, list ? [...list, "[]"] : null));
+        walk(tpl.elseTemplates, names);
       }
     }
   };
-  nodes(t.nodes, new Map(loops));
+  walk(t.templates, new Map(loops));
   return out;
 }

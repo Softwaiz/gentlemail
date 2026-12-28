@@ -39,7 +39,7 @@ type Common = {
 
 const appear = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
 
-/** Shows its settings only when `on`, growing in and out instead of jumping. */
+/** Shows its settings only when `on`, growing in and out instead of jumping. Room on every side for a ring or a thumb, which it would cut while it hides what spills out. */
 function When({ on, children }: { on: boolean; children: ReactNode }) {
   return (
     <AnimatePresence initial={false}>
@@ -49,7 +49,7 @@ function When({ on, children }: { on: boolean; children: ReactNode }) {
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0, transition: { duration: 0.14 } }}
           transition={appear}
-          className="-mx-1 overflow-hidden px-1"
+          className="-m-1 overflow-hidden p-1"
         >
           <div className="grid gap-3 pt-0.5">{children}</div>
         </motion.div>

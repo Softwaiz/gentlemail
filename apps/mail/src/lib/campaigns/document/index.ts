@@ -118,6 +118,8 @@ function item(raw: unknown, ids: Set<string>, where: string): Item {
   if (!id || id.length > MAX_ID) return fail(`${where}: every row needs an id (at most ${MAX_ID} characters)`);
   if (ids.has(id)) return fail(`${where}: the id "${id}" is used twice`);
   ids.add(id);
+  // Rows count as blocks: an empty one still draws tables in every email.
+  if (ids.size > MAX_BLOCKS) return fail(`at most ${MAX_BLOCKS} blocks`);
   const layout = (LAYOUTS as readonly unknown[]).includes(p.layout) ? (p.layout as Layout) : "1";
   const count = layout.split("-").length;
   const slot = (name: Slot, i: number): Block[] => {
@@ -156,6 +158,7 @@ export function parseDocument(raw: unknown): Parsed<EmailDocument> {
     }
     if (!isObject(raw)) return { ok: false, error: "a document must be an object" };
     if (!Array.isArray(raw.content)) return { ok: false, error: "content must be a list" };
+    if (raw.content.length > MAX_BLOCKS) return { ok: false, error: `at most ${MAX_BLOCKS} blocks` };
     const r = isObject(raw.root) && isObject(raw.root.props) ? raw.root.props : {};
     const root: DocumentStyle = {
       background: colour(r.background, DEFAULT_STYLE.background),

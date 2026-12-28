@@ -214,3 +214,90 @@ describe("nothing else writes or spreads Data fields", () => {
     assert.equal(await db.prepare("SELECT type FROM list_fields WHERE list_id = 'l2' AND key = 'past_orders'").first("type"), "data");
   });
 });
+
+describe("fixes from review: Data fields", () => {
+  const form = (o) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(o)) f.append(k, v);
+    return f;
+  };
+
+  test("a PUT that would make a person's fields too big together is refused as too_large, and nobody in the call is saved", async () => {
+    const half = "y".repeat(1_200_000);
+    assert.equal((await put({ email: "full@example.test", fields: { picks: half } })).status, 201);
+    const before = await db.prepare("SELECT COUNT(*) AS n FROM subscribers").first("n");
+    const r = await put({ subscribers: [{ email: "fresh@example.test", fields: { company: "F" } }, { email: "full@example.test", fields: { orders: "z".repeat(1_000_000) } }] });
+    assert.equal(r.status, 413, JSON.stringify(r.data).slice(0, 200));
+    assert.equal(r.data.error.code, "too_large");
+    assert.match(r.data.error.message, /^subscribers\[1\]: /);
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM subscribers").first("n"), before, "nobody added");
+    assert.equal((await fieldsOf("full@example.test")).orders, undefined);
+    // Replacing the big value with one as big fits: what's replaced isn't counted twice.
+    assert.equal((await put({ email: "full@example.test", fields: { picks: "w".repeat(1_200_000) } })).status, 200);
+  });
+
+  test("a variable is Data on every list or on none", async () => {
+    const data = await action("lists", "addFieldAction", [form({ list_id: "l2", label: "Company", type: "data" })]);
+    assert.equal(data.ok, false);
+    assert.match(data.error, /Another list has company/);
+    const text = await action("lists", "addFieldAction", [form({ list_id: "l2", label: "Orders", type: "text" })]);
+    assert.equal(text.ok, false);
+    assert.match(text.error, /as a Data field/);
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM list_fields WHERE list_id = 'l2' AND key IN ('company', 'orders')").first("n"), 0);
+    // The same kind on another list is fine.
+    assert.equal((await action("lists", "addFieldAction", [form({ list_id: "l2", label: "Orders", type: "data" })])).ok, true);
+  });
+
+  test("an object or a list left under a variable that isn't Data never leaves through webhooks, the export or the list page", async () => {
+    const t = Date.now();
+    await db.batch([
+      db.prepare("INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('l1', 'legacy', 'Legacy', 'text', 9)"),
+      db.prepare("INSERT INTO subscribers (id, email, first_name, last_name, fields, created_at, updated_at) VALUES ('left1', 'left@example.test', '', '', ?, ?, ?)").bind(
+        JSON.stringify({ legacy: { secret: "LEFT-BEHIND" } }),
+        t,
+        t,
+      ),
+    ]);
+    assert.equal((await put({ email: "left@example.test", fields: { company: "L" } })).status, 201);
+    const d = await db.prepare("SELECT payload FROM webhook_deliveries WHERE payload LIKE '%left@example.test%'").first("payload");
+    assert.deepEqual(JSON.parse(d).data.fields, { company: "L" });
+    const csv = await (await request("/lists/l1/export.csv", { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.match(csv, /left@example\.test/);
+    assert.doesNotMatch(csv, /LEFT-BEHIND/);
+    const page = await (await request("/lists/l1?q=left", { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.match(page, /left@example\.test/);
+    assert.doesNotMatch(page, /LEFT-BEHIND/);
+  });
+
+  test("PATCH and PUT keep the same value: an object's null members are left out at every level, a list's are kept", async () => {
+    await put({ email: "nulls@example.test", fields: { orders: { a: 1 } } });
+    const sent = { gift: null, a: 1, b: { c: null, d: 2 }, list: [null, { e: null }] };
+    const kept = { a: 1, b: { d: 2 }, list: [null, { e: null }] };
+    assert.equal((await api("all", "PATCH", "/api/v1/lists/l1/subscribers/nulls@example.test", { fields: { orders: sent } })).status, 200);
+    assert.deepEqual((await fieldsOf("nulls@example.test")).orders, kept);
+    assert.deepEqual((await api("all", "GET", "/api/v1/lists/l1/subscribers/nulls@example.test")).data.fields.orders, kept);
+    // A later PUT of something else leaves it as it is.
+    await put({ email: "nulls@example.test", fields: { company: "N" } });
+    assert.deepEqual((await fieldsOf("nulls@example.test")).orders, kept);
+    await put({ email: "nulls@example.test", fields: { orders: sent } });
+    assert.deepEqual((await fieldsOf("nulls@example.test")).orders, kept, "PUT stores the same");
+  });
+
+  test("a Data value nested past 500 levels is refused, by PUT and PATCH, and nothing changes", async () => {
+    const nest = (n) => {
+      let v = 1;
+      for (let i = 0; i < n; i++) v = [v];
+      return v;
+    };
+    assert.equal((await put({ email: "deep@example.test", fields: { picks: nest(500) } })).status, 201);
+    const r = await put({ email: "deep2@example.test", fields: { picks: nest(1100) } });
+    assert.equal(r.status, 422);
+    assert.equal(r.data.error.code, "invalid_field");
+    assert.match(r.data.error.message, /at most 500 levels/);
+    assert.equal(await fieldsOf("deep2@example.test"), null);
+    const p = await api("all", "PATCH", "/api/v1/lists/l1/subscribers/deep@example.test", { fields: { picks: nest(1100) } });
+    assert.equal(p.status, 422);
+    // Still readable by SQL, as segments and sending read it.
+    assert.equal(await db.prepare("SELECT json_type(fields, '$.picks') AS t FROM subscribers WHERE email = 'deep@example.test'").first("t"), "array");
+  });
+});

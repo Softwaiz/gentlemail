@@ -97,8 +97,10 @@ A field of type **Data** holds any JSON you keep about someone: their orders, th
 
 - **Any JSON:** an object, a list, text, a number, `true` or `false`. It comes back as it was sent.
 - **Replaced whole:** a new value replaces the one before; it's never merged into it. To add an order, send all of them. `null` removes the value.
-- **Inside an object, `null` is the same as leaving the key out:** `{"gift": null}` comes back as `{}`.
-- **No limit of GentleMail's own** on size, nesting or how many items. The database keeps a person in one row, so all of one person's fields together can hold up to 1,900,000 bytes of JSON; past that the call is refused with `413 too_large` and nothing is saved.
+- **Inside an object, `null` is the same as leaving the key out**, at every level and with PUT or PATCH alike: `{"gift": null}` comes back as `{}`. Inside a list, `null` stays.
+- **No limit of GentleMail's own** on size or how many items. The database keeps a person in one row, so all of one person's fields together (what they already have plus what you send) can hold up to 1,900,000 bytes of JSON; past that the call is refused with `413 too_large` and nothing in it is saved.
+- **At most 500 levels deep** of objects and lists, so the database can still read it: deeper is refused with `422 invalid_field`.
+- **A variable is Data on every list or on none:** a person's value is the same on all their lists, so a list can't have `orders` as text while another has it as Data.
 - **Not in webhooks:** `subscriber.*` events leave Data fields out (they can be large). Read them here.
 - **As a variable in a campaign,** `{{orders}}` prints nothing: lists and objects are for campaign logic.
 

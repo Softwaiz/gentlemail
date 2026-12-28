@@ -1,7 +1,7 @@
 import type { RequestInfo } from 'rwsdk/worker';
 import { campaignsOnly } from '@/app/actions/guards';
 import { ListQuery } from '@/data/lists/query';
-import { parseFields } from '@/lib/lists';
+import { parseFields, plainValue } from '@/lib/lists';
 import { CSV_EXPORT_MARKER, CSV_EXPORT_VERSION, csvRecord } from '@/lib/lists/csv';
 
 /** A download checks access itself as well as at the route; keyset reads bound memory use. */
@@ -29,7 +29,7 @@ export async function exportListCsv({ ctx, params, request }: RequestInfo) {
         cursor = results.at(-1)!.id;
         controller.enqueue(encoder.encode(results.map((m) => {
           const values = parseFields(m.fields);
-          return csvRecord([m.email, m.first_name, m.last_name, m.language, ...fields.map((f) => values[f.key]), m.status, m.source, iso(m.joined_at), iso(m.left_at), m.left_via, iso(m.created_at), CSV_EXPORT_VERSION]);
+          return csvRecord([m.email, m.first_name, m.last_name, m.language, ...fields.map((f) => (plainValue(values[f.key]) ? values[f.key] : '')), m.status, m.source, iso(m.joined_at), iso(m.left_at), m.left_via, iso(m.created_at), CSV_EXPORT_VERSION]);
         }).join('')));
       } catch (error) { controller.error(error); }
     },

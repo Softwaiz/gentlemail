@@ -76,15 +76,23 @@ export class ListMutation {
     ]);
   }
 
-  /** Adds a field at the end; false if the list already has one with this key. */
-  static async addField(listId: string, { key, label, type }: Omit<ListField, "position">): Promise<boolean> {
+  /**
+   * Adds a field at the end. "taken": the list already has one with this key. "kind": another list has this key as
+   * a Data field and this one isn't, or the other way round (a value is the person's, on every list: a variable is
+   * Data everywhere or nowhere, so a Data value never shows as text, nor text overwrites it).
+   */
+  static async addField(listId: string, { key, label, type }: Omit<ListField, "position">): Promise<"added" | "taken" | "kind"> {
     // After the last one, even when an earlier field was removed (a count could repeat a position still in use).
-    const r = await env.DB.prepare(
-      "INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position) SELECT ?, ?, ?, ?, COALESCE(MAX(position), -1) + 1 FROM list_fields WHERE list_id = ?",
-    )
-      .bind(listId, key, label, type, listId)
-      .run();
-    return r.meta.changes > 0;
+    const [r, clash] = await env.DB.batch([
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position)
+         SELECT ?, ?, ?, ?, next FROM (SELECT COALESCE(MAX(position), -1) + 1 AS next FROM list_fields WHERE list_id = ?)
+         WHERE NOT EXISTS (SELECT 1 FROM list_fields WHERE key = ? AND (type = 'data') != (? = 'data'))`,
+      ).bind(listId, key, label, type, listId, key, type),
+      env.DB.prepare("SELECT 1 FROM list_fields WHERE key = ? AND (type = 'data') != (? = 'data') LIMIT 1").bind(key, type),
+    ]);
+    if (r.meta.changes > 0) return "added";
+    return clash.results.length ? "kind" : "taken";
   }
 
   /** The values people already have stay on them, in case the field comes back. */

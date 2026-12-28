@@ -12,6 +12,7 @@ import {
   emitMemberEvents,
   isStatus,
   normalizeEmail,
+  DATA_MAX_DEPTH,
   FIELDS_MAX_BYTES,
   fieldsBytes,
   parseFields,
@@ -135,7 +136,14 @@ function readPerson(
     const odd = Object.entries(b.fields).find(([k, v]) => !isData(k) && v !== null && typeof v !== "string" && typeof v !== "number");
     if (odd) return { code: "invalid_field", message: `"${odd[0]}" must be a string, a number or null.` };
     const { values, invalid } = readFieldValues(fields, b.fields, { data: true });
-    if (invalid) return { code: "invalid_field", message: `"${invalid.key}" must be ${invalid.type === "number" ? "a number" : invalid.type === "date" ? "a date, YYYY-MM-DD" : "text"}.` };
+    if (invalid)
+      return {
+        code: "invalid_field",
+        message:
+          invalid.type === "data"
+            ? `"${invalid.key}" nests too deep: a Data value can have at most ${DATA_MAX_DEPTH} levels of objects and lists.`
+            : `"${invalid.key}" must be ${invalid.type === "number" ? "a number" : invalid.type === "date" ? "a date, YYYY-MM-DD" : "text"}.`,
+      };
     if (fieldsBytes(values) > FIELDS_MAX_BYTES) return tooLarge();
     input.fields = values;
   }
@@ -240,6 +248,20 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
     if (isEmail(email) && seen.has(email)) return apiError(422, "duplicate_email", `${where}${email} is in this call twice.`);
     seen.add(email);
     inputs.push(read.input as SubscriberInput);
+  }
+
+  // What a person keeps besides the fields given here, plus what's given, must still fit in their row: an answer of
+  // too_large for that person, rather than D1 refusing the whole call.
+  const given = inputs.flatMap((p) => (p.fields && Object.keys(p.fields).length ? [{ email: normalizeEmail(p.email), keys: Object.keys(p.fields) }] : []));
+  const kept = await ListQuery.fieldsKept(given);
+  for (const [i, p] of inputs.entries()) {
+    const before = kept.get(normalizeEmail(p.email));
+    if (before === undefined || !p.fields) continue;
+    const added = Object.values(p.fields).some((v) => v !== null) ? fieldsBytes(Object.fromEntries(Object.entries(p.fields).filter(([, v]) => v !== null))) : 0;
+    if (before + added > FIELDS_MAX_BYTES) {
+      const big = tooLarge();
+      return apiError(413, big.code, (many ? `subscribers[${i}]: ` : "") + big.message);
+    }
   }
 
   // A name and language are the person's on every list: a key that can't write every list only fills in empty ones.

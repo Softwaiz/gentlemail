@@ -126,7 +126,14 @@ export const addFieldAction = serverAction([
     if (problem === "reserved") return fail(t({ id: "lists.field_reserved", message: `${key} is already a variable every subscriber has. Choose another name.` }));
     if (problem) return fail(t({ id: "lists.field_key_format", message: "The variable name uses lowercase letters, digits and _, and starts with a letter." }));
     const type = (FIELD_TYPES as string[]).includes(text(form, "type")) ? (text(form, "type") as FieldType) : "text";
-    if (!(await ListMutation.addField(listId, { key, label, type }))) return fail(t({ id: "lists.field_exists", message: `This list already has a field called ${key}.` }));
+    const added = await ListMutation.addField(listId, { key, label, type });
+    if (added === "taken") return fail(t({ id: "lists.field_exists", message: `This list already has a field called ${key}.` }));
+    if (added === "kind")
+      return fail(
+        type === "data"
+          ? t({ id: "lists.field_kind_data", message: `Another list has ${key} as a field that isn't Data. A person's ${key} is the same on every list: choose another variable.` })
+          : t({ id: "lists.field_kind_plain", message: `Another list has ${key} as a Data field. A person's ${key} is the same on every list: choose another variable.` }),
+      );
     return ok(t({ id: "lists.field_added", message: "Field added." }));
   },
 ]);

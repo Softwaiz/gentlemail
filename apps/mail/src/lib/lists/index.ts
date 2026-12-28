@@ -98,6 +98,26 @@ export const keyFromLabel = (label: string) =>
     .replace(/^[^a-z]+|_+$/g, "")
     .slice(0, 32);
 
+/** How deep a Data value may nest: well within what SQLite's JSON functions read (1,000 levels), with the person's fields around it. */
+export const DATA_MAX_DEPTH = 500;
+
+/** Whether a value nests deeper than `max` levels (objects and lists). */
+function tooDeep(v: unknown, max = DATA_MAX_DEPTH): boolean {
+  if (v === null || typeof v !== "object") return false;
+  if (max <= 0) return true;
+  return Object.values(v).some((x) => tooDeep(x, max - 1));
+}
+
+/**
+ * A Data value as the database keeps it, whichever way it's written: an object's members that are null are left out,
+ * at every level, as json_patch does (a list is kept as it is, nulls in it included). So PATCH and PUT store the
+ * same thing, and what was sent is what's read back.
+ */
+export function withoutNulls(v: unknown): unknown {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
+  return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (x === null ? [] : [[k, withoutNulls(x)]])));
+}
+
 /**
  * The values given for a list's fields, kept only for fields it declares, as their type: a number, or a date as
  * YYYY-MM-DD. Empty means "remove this value". Returns the field that isn't valid, if one isn't.
@@ -114,7 +134,9 @@ export function readFieldValues(
   for (const f of fields) {
     if (!Object.hasOwn(input, f.key)) continue;
     if (f.type === "data") {
-      if (data) values[f.key] = (input[f.key] ?? null) as FieldValue;
+      if (!data) continue;
+      if (tooDeep(input[f.key])) return { values, invalid: f };
+      values[f.key] = withoutNulls(input[f.key] ?? null) as FieldValue;
       continue;
     }
     const raw = cleanText(input[f.key]);
@@ -149,6 +171,9 @@ const mergeFields = (json: string, values: Record<string, FieldValue | undefined
   }
   return JSON.stringify(current);
 };
+
+/** A value a field that isn't Data can show: text, a number or a date, never an object or a list (another list's Data value left behind under the same variable, such as after that field was removed). */
+export const plainValue = (v: unknown) => v === null || typeof v !== "object";
 
 export const parseFields = (json: string): Record<string, FieldValue> => {
   try {
@@ -345,6 +370,7 @@ export async function emitMemberEvents(event: "subscriber.subscribed" | "subscri
   const [rows, fields] = await Promise.all([ListQuery.subscribersById(listId, ids), ListQuery.fields(listId)]);
   // Data fields stay out of webhooks: they can be large, and are read through the API.
   const keys = fields.filter((f) => f.type !== "data").map((f) => f.key);
+  const plain = (data: ReturnType<typeof subscriberJson>) => ({ ...data, fields: Object.fromEntries(Object.entries(data.fields).filter(([, v]) => plainValue(v))) });
   // Each delivery is only recorded if the person still exists: someone erased meanwhile is never sent.
-  await emitEvents(rows.map((m) => ({ event, data: subscriberJson(m, list, keys), subscriberId: m.id })));
+  await emitEvents(rows.map((m) => ({ event, data: plain(subscriberJson(m, list, keys)), subscriberId: m.id })));
 }

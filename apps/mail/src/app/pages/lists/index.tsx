@@ -4,7 +4,7 @@ import { missing } from "@/app/pages/errors";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
-import { type FieldValue, type ListField, PAGE_SIZE, dataPreview, isStatus, parseFields } from "@/lib/lists";
+import { type FieldValue, type ListField, PAGE_SIZE, dataPreview, isStatus, parseFields, plainValue } from "@/lib/lists";
 
 /**
  * A person's values for this list's fields. Data fields (any JSON, up to a database row) go as a short preview:
@@ -13,7 +13,7 @@ import { type FieldValue, type ListField, PAGE_SIZE, dataPreview, isStatus, pars
 function memberFields(all: Record<string, FieldValue>, fields: ListField[]) {
   const own = fields.filter((f) => Object.hasOwn(all, f.key));
   return {
-    fields: Object.fromEntries(own.filter((f) => f.type !== "data").map((f) => [f.key, all[f.key]])),
+    fields: Object.fromEntries(own.filter((f) => f.type !== "data" && plainValue(all[f.key])).map((f) => [f.key, all[f.key]])),
     data: Object.fromEntries(own.filter((f) => f.type === "data").map((f) => [f.key, dataPreview(all[f.key])])),
   };
 }

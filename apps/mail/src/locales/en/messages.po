@@ -249,7 +249,7 @@ msgstr "{0} deleted."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/actions/lists.ts:110
+#: src/app/actions/lists.ts:109
 msgid "lists.deleted"
 msgstr "{0} deleted."
 
@@ -458,7 +458,7 @@ msgid "lists.size_kb"
 msgstr "{kb} KB"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:127
+#: src/app/actions/lists.ts:126
 msgid "lists.field_reserved"
 msgstr "{key} is already a variable every subscriber has. Choose another name."
 
@@ -468,7 +468,7 @@ msgid "mailbox.empty"
 msgstr "{label} is empty"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:64
+#: src/app/actions/lists.ts:63
 msgid "lists.field_invalid"
 msgstr "{label} isn't valid: a number, or a date such as 2026-12-31."
 
@@ -1098,7 +1098,7 @@ msgid "composer.already_added"
 msgstr "Already in this message."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:165
+#: src/app/actions/lists.ts:171
 msgid "lists.already_there"
 msgstr "Already on the list. Their details were updated."
 
@@ -1286,7 +1286,17 @@ msgid "contacts.import_other"
 msgstr "Another file"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:186
+#: src/app/actions/lists.ts:135
+msgid "lists.field_kind_plain"
+msgstr "Another list has {key} as a Data field. A person's {key} is the same on every list: choose another variable."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:134
+msgid "lists.field_kind_data"
+msgstr "Another list has {key} as a field that isn't Data. A person's {key} is the same on every list: choose another variable."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:192
 msgid "lists.email_taken"
 msgstr "Another subscriber already has this address."
 
@@ -1803,7 +1813,7 @@ msgid "campaigns.choose_sender"
 msgstr "Choose a sender"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:96
+#: src/app/actions/lists.ts:95
 msgid "lists.sender_unverified"
 msgstr "Choose a verified sender."
 
@@ -2011,7 +2021,7 @@ msgid "segments.add"
 msgstr "Condition"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:78
+#: src/lib/lists/pages.ts:79
 msgid "list_mail.button"
 msgstr "Confirm my subscription"
 
@@ -2031,7 +2041,7 @@ msgid "list_page.confirm_ask"
 msgstr "Confirm your subscription"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:74
+#: src/lib/lists/pages.ts:75
 msgid "list_mail.confirm_subject"
 msgstr "Confirm your subscription to {list}"
 
@@ -2804,8 +2814,8 @@ msgid "list_page.invalid_email"
 msgstr "Enter a valid email address."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:159
-#: src/app/actions/lists.ts:184
+#: src/app/actions/lists.ts:165
+#: src/app/actions/lists.ts:190
 msgid "lists.enter_email"
 msgstr "Enter a valid email address."
 
@@ -2853,7 +2863,7 @@ msgid "lists.erase_title"
 msgstr "Erase {0}?"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:213
+#: src/app/actions/lists.ts:219
 msgid "lists.subscriber_erased"
 msgstr "Erased from every list. Only a fingerprint of the address is kept, so they aren't added again."
 
@@ -2974,12 +2984,12 @@ msgid "segments.what"
 msgstr "Field"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:131
+#: src/app/actions/lists.ts:137
 msgid "lists.field_added"
 msgstr "Field added."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:140
+#: src/app/actions/lists.ts:146
 msgid "lists.field_removed"
 msgstr "Field removed."
 
@@ -3261,8 +3271,8 @@ msgid "admin.give_key_name_such"
 msgstr "Give the key a name, such as the program that uses it."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:72
-#: src/app/actions/lists.ts:88
+#: src/app/actions/lists.ts:71
+#: src/app/actions/lists.ts:87
 msgid "lists.enter_name"
 msgstr "Give the list a name, such as Product updates."
 
@@ -3320,7 +3330,7 @@ msgid "admin.hello"
 msgstr "hello"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:76
+#: src/lib/lists/pages.ts:77
 msgid "list_mail.hello"
 msgstr "Hello,"
 
@@ -3391,7 +3401,7 @@ msgid "oauth.given_to"
 msgstr "If you allow it, access is given to"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:79
+#: src/lib/lists/pages.ts:80
 msgid "list_mail.ignore"
 msgstr "If you didn't ask for this, ignore this email: you won't be added."
 
@@ -3839,7 +3849,7 @@ msgid "editor.link_address"
 msgstr "Link address"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:77
+#: src/app/actions/lists.ts:76
 msgid "lists.created"
 msgstr "List created."
 
@@ -3849,7 +3859,7 @@ msgid "errors.list_title"
 msgstr "List not found"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:99
+#: src/app/actions/lists.ts:98
 msgid "lists.saved"
 msgstr "List saved."
 
@@ -4292,7 +4302,7 @@ msgid "campaigns.new_hint"
 msgstr "Name it, and choose what to start from. You'll write it next."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:122
+#: src/app/actions/lists.ts:121
 msgid "lists.field_label"
 msgstr "Name the field, such as Company."
 
@@ -5115,7 +5125,7 @@ msgid "campaigns.template_announcement_hint"
 msgstr "One piece of news, and where to see it."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:152
+#: src/app/actions/lists.ts:158
 msgid "lists.consent_needed"
 msgstr "Only add people who agreed to receive this list. Tick the box to confirm they did."
 
@@ -5125,7 +5135,7 @@ msgid "errors.admin_restricted_body"
 msgstr "Only admins can open this page."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:92
+#: src/app/actions/lists.ts:91
 msgid "lists.sender_admins"
 msgstr "Only admins choose a list's sender."
 
@@ -7118,12 +7128,12 @@ msgid "campaigns.recipients_hint"
 msgstr "subscribed, each counted once, without addresses that bounced or are on the do-not-send list."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:167
+#: src/app/actions/lists.ts:173
 msgid "lists.subscriber_added"
 msgstr "Subscriber added."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:190
+#: src/app/actions/lists.ts:196
 msgid "lists.subscriber_saved"
 msgstr "Subscriber saved."
 
@@ -7562,7 +7572,7 @@ msgid "admin.url_must_start_https"
 msgstr "The URL must start with https://."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:128
+#: src/app/actions/lists.ts:127
 msgid "lists.field_key_format"
 msgstr "The variable name uses lowercase letters, digits and _, and starts with a letter."
 
@@ -7874,7 +7884,7 @@ msgstr "This list isn't accepting subscriptions yet. Please come back later."
 
 #. js-lingui-explicit-id
 #: src/app/actions/list-csv.ts:16
-#: src/app/actions/lists.ts:30
+#: src/app/actions/lists.ts:29
 msgid "lists.list_gone"
 msgstr "This list no longer exists."
 
@@ -7945,24 +7955,24 @@ msgid "lists.consent"
 msgstr "This person agreed to receive this list"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:161
-#: src/app/actions/lists.ts:188
+#: src/app/actions/lists.ts:167
+#: src/app/actions/lists.ts:194
 msgid "lists.erased"
 msgstr "This person asked to be erased. They can only come back by subscribing again themselves."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:182
-#: src/app/actions/lists.ts:210
+#: src/app/actions/lists.ts:188
+#: src/app/actions/lists.ts:216
 msgid "lists.subscriber_gone"
 msgstr "This person is no longer on the list."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:199
+#: src/app/actions/lists.ts:205
 msgid "lists.not_subscribed"
 msgstr "This person isn't subscribed to this list."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:163
+#: src/app/actions/lists.ts:169
 msgid "lists.left_kept"
 msgstr "This person unsubscribed from this list, so they stay off it. Their details were updated."
 
@@ -8231,7 +8241,7 @@ msgid "common.type_to_confirm"
 msgstr "Type {confirmText} to confirm"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:125
+#: src/app/actions/lists.ts:124
 msgid "lists.field_key_needed"
 msgstr "Type a variable for this field, such as company: its name has no letters a variable can use."
 
@@ -8241,12 +8251,12 @@ msgid "admin.type_exact_address_confirm"
 msgstr "Type the exact address to confirm."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:108
+#: src/app/actions/lists.ts:107
 msgid "lists.type_name"
 msgstr "Type the list's name to delete it."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:211
+#: src/app/actions/lists.ts:217
 msgid "lists.type_email"
 msgstr "Type their address to erase them."
 
@@ -8323,7 +8333,7 @@ msgid "campaigns.stat_unsubscribed"
 msgstr "Unsubscribed since"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:201
+#: src/app/actions/lists.ts:207
 msgid "lists.unsubscribed"
 msgstr "Unsubscribed. They won't get this list's campaigns any more."
 
@@ -8743,7 +8753,7 @@ msgid "contacts.same_name"
 msgstr "You already have a contact named {0}. Add this address to it?"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:77
+#: src/lib/lists/pages.ts:78
 msgid "list_mail.asked"
 msgstr "You asked to receive {list}. Confirm it's you with this link:"
 

@@ -407,7 +407,7 @@ export function SocialFields({ s, on }: { s: SocialSettings; on: (p: Partial<Soc
                 <SelectTrigger className="h-9 w-full" aria-label={t({ id: "builder.network", message: "Network" })}>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent position="popper">
                   {NETWORKS.map((n) => (
                     <SelectItem key={n} value={n}>
                       {NETWORK_LABELS[n]()}

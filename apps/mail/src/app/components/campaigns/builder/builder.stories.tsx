@@ -339,6 +339,26 @@ export const ShowIf: Story = {
   },
 };
 
+/** A rule's comparison opens on screen, even at the bottom of the panel, and what's picked is kept. */
+export const ShowIfComparison: Story = {
+  args: { logic: true, initialSelected: "paris" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const comparison = await c.findByRole("combobox", { name: "Comparison" });
+    comparison.scrollIntoView({ block: "end" });
+    await userEvent.click(comparison);
+    const list = await body.findByRole("listbox");
+    await waitFor(() => {
+      const r = list.getBoundingClientRect();
+      const win = canvasElement.ownerDocument.defaultView!;
+      expect(r.top >= 0 && r.bottom <= win.innerHeight && r.height > 0).toBe(true);
+    });
+    await userEvent.click(body.getByRole("option", { name: "contains" }));
+    await waitFor(() => expect(c.getByRole("combobox", { name: "Comparison" })).toHaveTextContent("contains"));
+  },
+};
+
 /** An unfinished Switch case is a mistake: counted beside Saved, said in its settings. */
 export const LogicMistake: Story = {
   args: { logic: true },

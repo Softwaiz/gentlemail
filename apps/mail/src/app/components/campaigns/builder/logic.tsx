@@ -98,7 +98,7 @@ function FieldInput({ value, onChange, fields, label, invalid }: { value: string
         <SelectTrigger aria-label={t({ id: "builder.cond.pick_field", message: "Pick a field" })} className="h-8 w-8 shrink-0 justify-center px-0 [&>svg:last-child]:hidden">
           <ChevronDown className="size-4" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent position="popper" align="end">
           {fields.map((f) => (
             <SelectItem key={f.key} value={f.key}>
               <span className="font-medium">{f.label}</span>
@@ -132,7 +132,7 @@ function RuleRow({ rule, onChange, onRemove, fields, removable }: { rule: Rule; 
         <SelectTrigger className="h-8 w-full text-xs" aria-label={t({ id: "builder.cond.op", message: "Comparison" })}>
           {opName(rule.op)}
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent position="popper">
           {OPS.map((op) => (
             <SelectItem key={op} value={op}>
               {opName(op)}

@@ -759,7 +759,7 @@ export function TimeZoneField({ label, value, onChange }: { label: string; value
         <SelectTrigger id={id} className="h-9 w-full">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className="max-h-72">
+        <SelectContent position="popper" className="max-h-72">
           {options.map((z) => (
             <SelectItem key={z} value={z}>
               {z.replace(/_/g, " ")}

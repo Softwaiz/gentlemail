@@ -316,3 +316,27 @@ describe("saved blocks", () => {
     assert.equal((await call("placeBlockQuery", [{ campaignId: id, blockId: saved.block.id }])).ok, false, "gone");
   });
 });
+
+describe("fixes from review: changing the default language", () => {
+  test("the new default takes its words into the design, and the old one keeps its own, in the app as in the API", async () => {
+    const id = await newCampaign("Switched in the app");
+    const saved = await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello</p>"), words: { fr: { t1: { text: "<p>Bonjour</p>" }, b1: { label: "Acheter" } } } }]);
+    assert.equal(saved.ok, true, JSON.stringify(saved));
+    const settings = (defaultLanguage) => {
+      const f = new FormData();
+      for (const [k, v] of [["id", id], ["name", "Switched in the app"], ["languages", "en"], ["languages", "fr"], ["default_language", defaultLanguage], ["sender_id", "none"], ["reply_mailbox_id", "none"], ["batch_size", ""], ["interval_minutes", ""], ["subject_en", "Hi"], ["subject_fr", "Salut"]]) f.append(k, v);
+      return f;
+    };
+    const r = await call("saveCampaignAction", [settings("fr")]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const doc = JSON.parse((await row(id)).document);
+    assert.match(doc.content.find((b) => b.props.id === "t1").props.text, /Bonjour/);
+    assert.equal(doc.content.find((b) => b.props.id === "b1").props.label, "Acheter");
+    const en = JSON.parse(await wordsOf(id, "en"));
+    assert.match(en.t1.text, /Hello/);
+    assert.equal(en.b1.label, "Shop");
+    assert.equal((await call("saveCampaignAction", [settings("en")])).ok, true);
+    assert.match(JSON.parse((await row(id)).document).content.find((b) => b.props.id === "t1").props.text, /Hello/, "and back");
+    assert.equal(JSON.parse(await wordsOf(id, "fr")).b1.label, "Acheter");
+  });
+});

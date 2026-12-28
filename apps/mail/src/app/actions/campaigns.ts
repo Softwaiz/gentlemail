@@ -10,7 +10,7 @@ import { checkCampaignPace, checkPaceSettings } from "@/lib/campaigns/pace";
 import { readConditions } from "@/lib/campaigns/conditions";
 import { type PreviewPerson, personOption } from "@/lib/campaigns/recipients";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
-import { type Item, parseDocument, versionDocument } from "@/lib/campaigns/document";
+import { type Item, type Words, parseDocument, parseWords, versionDocument, withDefault } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
 import { DESIGN_LIMIT, cleanDesign, saveDraftDesign } from "@/lib/campaigns/document/save";
 import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaigns/render";
@@ -144,6 +144,17 @@ export const saveCampaignAction = serverAction([
       versions.push(v);
     }
     if (!(await CampaignMutation.save(id, { name, senderId, replyMailboxId, defaultLanguage, trackOpens: form.get("track_opens") === "on", pace: pace.pace, listIds, conditions: readConditions(conditions), versions }))) return started();
+    // A designed campaign's new default language takes its own words into the design; the old one keeps its as words.
+    const design = c.document && defaultLanguage !== c.default_language ? parseDocument(c.document) : null;
+    if (design?.ok) {
+      const words: Record<string, Words> = {};
+      for (const v of await CampaignQuery.versions(id)) {
+        const w = parseWords(v.words);
+        if (w.ok) words[v.language] = w.value;
+      }
+      const swapped = withDefault(design.value, words, c.default_language, defaultLanguage);
+      if (!(await saveDraftDesign({ id, default_language: defaultLanguage }, swapped.document, swapped.words)).ok) return started();
+    }
     return ok(t({ id: "campaigns.saved", message: "Campaign saved." }));
   },
 ]);

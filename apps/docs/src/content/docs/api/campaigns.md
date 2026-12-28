@@ -51,7 +51,7 @@ curl -X POST https://mail.example.com/api/v1/campaigns \
 | `template` | What it starts from: a ready template (`newsletter`, `announcement`, `invitation`, `products`, `programme`, each a design in your brand) or a saved template's id. Fields you send replace what it gives. |
 | `from` | The address of a sender verified in Amazon SES (**Campaigns → Settings**), or `null`. |
 | `list_ids` | The lists it goes to. |
-| `default_language` | `en` or `fr`: the version for people without a language, or in one you didn't write. Defaults to the instance's. |
+| `default_language` | `en` or `fr`: the version for people without a language, or in one you didn't write. Defaults to the instance's. Changing it on a designed campaign (without a new `document`) moves that language's `words` into the `document`, and the old default keeps its own as `words`: no translation is lost. |
 | `languages` | Its versions: `language`, `subject`, `preview`, and for every language but the default, `words` (below). A version you leave out is removed, as in the editor; one you keep keeps what you don't send. |
 | `document` | The design (below). |
 

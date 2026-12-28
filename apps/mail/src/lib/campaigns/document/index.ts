@@ -735,6 +735,37 @@ export function inLanguage(doc: EmailDocument, words: Words): EmailDocument {
   return { root: doc.root, content: mapItems(doc.content, (it) => (it.type === "Row" || isLogic(it) ? it : swap(it))) };
 }
 
+/** The words a document holds, as another language would keep them: what inLanguage puts back, block by block. */
+export function wordsOfDocument(doc: EmailDocument): Words {
+  const out: Words = {};
+  for (const b of blocksOf(doc)) {
+    const p = b.props;
+    const w =
+      b.type === "Text" ? { text: b.props.text }
+      : b.type === "Button" ? { label: b.props.label, href: b.props.href }
+      : b.type === "Image" || b.type === "Video" ? { alt: b.props.alt }
+      : b.type === "Card" ? { alt: b.props.alt, heading: b.props.heading, text: b.props.text, label: b.props.label, href: b.props.href }
+      : b.type === "Quote" ? { text: b.props.text, name: b.props.name, role: b.props.role }
+      : b.type === "Event" ? { heading: b.props.heading, location: b.props.location, details: b.props.details, label: b.props.label }
+      : b.type === "Code" ? { code: b.props.code, caption: b.props.caption }
+      : b.type === "Menu" ? { items: b.props.items.map((it) => ({ label: it.label, href: it.href })) }
+      : b.type === "Table" ? { cells: b.props.cells.map((r) => [...r]) }
+      : null;
+    if (w) out[p.id] = w;
+  }
+  return out;
+}
+
+/**
+ * Another language becomes the default: the document takes its words (where it has them), and the language that
+ * was the default keeps its own as words, so neither loses a translation and switching back gives the same email.
+ */
+export function withDefault(doc: EmailDocument, words: Record<string, Words>, from: string, to: string): { document: EmailDocument; words: Record<string, Words> } {
+  if (from === to) return { document: doc, words };
+  const rest = Object.fromEntries(Object.entries(words).filter(([l]) => l !== to && l !== from));
+  return { document: inLanguage(doc, words[to] ?? {}), words: { ...rest, [from]: wordsOfDocument(doc) } };
+}
+
 /** A version's document: the default language's as it is, another's in its saved words (JSON, or null for none yet). */
 export function versionDocument(doc: EmailDocument, words: string | null, isDefault: boolean): EmailDocument {
   if (isDefault) return doc;

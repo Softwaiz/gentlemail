@@ -2,8 +2,10 @@ import type { TemplateProblem } from "@/lib/campaigns/problems";
 import type { BuilderStore, DesignState } from "./store";
 
 /*
- * Saving a design a moment after its last change. A late answer never marks a newer change saved; a save that failed is
- * tried again, and why is said once, not at every try. Pure, no React: hooks/autosave.ts starts it with the builder.
+ * Saving a design a moment after its last change. One save at a time: the next waits for the answer to the one before,
+ * then sends the design as it is by then, so an older design can never land after a newer one and replace it. A late
+ * answer never marks a newer change saved; a save that failed is tried again, and why is said once, not at every try.
+ * Pure, no React: hooks/autosave.ts starts it with the builder.
  */
 
 export type SaveResult = { ok: true } | { ok: false; error: string };
@@ -17,8 +19,20 @@ export function createAutosave(store: BuilderStore, how: { save: (state: DesignS
   let timer: ReturnType<typeof setTimeout> | undefined;
   let round = 0;
   let told = "";
+  /** The saves on their way, which the next one waits for; null when none is. */
+  let queue: Promise<unknown> | null = null;
 
-  const flush = async (): Promise<boolean> => {
+  const flush = (): Promise<boolean> => {
+    // Nothing on its way: sent at once. Otherwise after the answer to the last one.
+    const run = queue ? queue.then(send) : send();
+    const mine = run.catch(() => {}).then(() => {
+      if (queue === mine) queue = null;
+    });
+    queue = mine;
+    return run;
+  };
+
+  const send = async (): Promise<boolean> => {
     const mine = ++round;
     const design = store.get().now;
     store.set({ saved: "saving" });

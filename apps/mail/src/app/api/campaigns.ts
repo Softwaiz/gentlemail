@@ -10,8 +10,8 @@ import { SettingQuery } from "@/data/settings/query";
 import { type ApiKeyRow, apiError, apiJson } from "@/lib/apikeys";
 import { sha256 } from "@/lib/auth";
 import { type CampaignRow, type VersionRow, createCampaign, isEditable } from "@/lib/campaigns";
-import { type EmailDocument, parseDocument, parseWords } from "@/lib/campaigns/document";
-import { saveDraftDesign } from "@/lib/campaigns/document/save";
+import { type EmailDocument, type Words, parseDocument, parseWords, withDefault } from "@/lib/campaigns/document";
+import { designProblem, saveDraftDesign } from "@/lib/campaigns/document/save";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, designImageIds, headerImageType, missingImages, storeHeaderImage } from "@/lib/campaigns/image";
 import { readyTemplate } from "@/lib/campaigns/templates";
 import { sendTest } from "@/lib/campaigns/sender";
@@ -203,6 +203,28 @@ async function applyDraft(c: CampaignRow, d: Draft): Promise<Response | null> {
   const document = d.document ?? (saved?.ok ? saved.value : null);
   if (!document && languages.some((v) => v.words !== undefined)) return apiError(400, "words_without_document", '"words" are a designed campaign\'s: send a "document" first.');
 
+  // The design and each language's words as they'll be saved, checked before anything is written: a call refused
+  // changes nothing. A new default language takes its own words into the document, and the old one keeps its as words.
+  const changesDesign = !!document && (!!d.document || !!d.languages?.some((v) => v.words !== undefined) || defaultLanguage !== c.default_language);
+  let design: unknown = document;
+  const words: Record<string, unknown> = {};
+  if (document && changesDesign) {
+    const savedWords: Record<string, Words> = {};
+    for (const v of versions) {
+      const w = parseWords(v.words);
+      if (w.ok) savedWords[v.language] = w.value;
+    }
+    const swapped = !d.document && defaultLanguage !== c.default_language ? withDefault(document, savedWords, c.default_language, defaultLanguage) : { document, words: savedWords };
+    design = swapped.document;
+    // Each language keeps the words it had unless new ones are given.
+    for (const l of languages) {
+      if (l.language === defaultLanguage) continue;
+      words[l.language] = l.words !== undefined ? l.words : (swapped.words[l.language] ?? null);
+    }
+    const problem = designProblem(design, words);
+    if (problem) return problem.reason === "too_long" ? apiError(413, "too_long", "This design is too big.") : apiError(400, "invalid_document", `This document isn't one GentleMail knows: ${problem.detail}.`);
+  }
+
   const next: VersionInput[] = languages.map((l) => {
     const old = versions.find((v) => v.language === l.language);
     return {
@@ -228,14 +250,8 @@ async function applyDraft(c: CampaignRow, d: Draft): Promise<Response | null> {
   });
   if (!written) return notDraft();
 
-  if (document && (d.document || d.languages?.some((v) => v.words !== undefined) || d.defaultLanguage)) {
-    // Each language keeps the words it had unless new ones are given.
-    const words: Record<string, unknown> = {};
-    for (const l of languages) {
-      if (l.language === defaultLanguage) continue;
-      words[l.language] = l.words !== undefined ? l.words : safeJson(versions.find((v) => v.language === l.language)?.words ?? null);
-    }
-    const r = await saveDraftDesign({ id: c.id, default_language: defaultLanguage }, document, words);
+  if (document && changesDesign) {
+    const r = await saveDraftDesign({ id: c.id, default_language: defaultLanguage }, design, words);
     if (!r.ok) return r.reason === "started" ? notDraft() : r.reason === "too_long" ? apiError(413, "too_long", "This design is too big.") : apiError(400, "invalid_document", `This document isn't one GentleMail knows: ${r.detail}.`);
   }
   return null;

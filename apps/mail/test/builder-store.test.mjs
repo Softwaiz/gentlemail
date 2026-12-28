@@ -205,7 +205,7 @@ describe("builder: saving", () => {
     assert.equal(s.get().saved, "saved");
   });
 
-  test("a change made while saving isn't called saved, whatever order the answers come in", async () => {
+  test("a change made while saving isn't called saved; the next save waits for the answer, then sends the newest design", async () => {
     const { s, saved, answers } = saving();
     s.actions.remove("a");
     mock.timers.tick(SAVE_AFTER);
@@ -213,16 +213,37 @@ describe("builder: saving", () => {
     answers[0].ok({ ok: true });
     await settle();
     assert.equal(s.get().saved, "unsaved");
+    // A slow save is on its way; two more changes come.
     mock.timers.tick(SAVE_AFTER);
+    assert.equal(saved.length, 2);
     s.actions.remove("pic");
     mock.timers.tick(SAVE_AFTER);
+    await settle();
+    assert.equal(saved.length, 2, "nothing more is sent while a save is on its way: an older design can't land after a newer one");
+    answers[1].ok({ ok: true });
+    await settle();
+    assert.equal(saved.length, 3, "then the newest design");
+    assert.equal(saved[2], s.get().now);
+    assert.equal(s.get().saved, "saving");
     answers[2].ok({ ok: true });
     await settle();
     assert.equal(s.get().saved, "saved");
-    answers[1].ok({ ok: false, error: "late" });
+  });
+
+  test("Send a test while a save is on its way: its own save goes after, with the newest design", async () => {
+    const { s, saved, answers, auto } = saving();
+    s.actions.remove("a");
+    mock.timers.tick(SAVE_AFTER);
+    s.actions.remove("b");
+    const done = auto.saveNow();
     await settle();
-    assert.equal(s.get().saved, "saved", "the older save's answer is ignored");
-    assert.equal(saved.length, 3);
+    assert.equal(saved.length, 1);
+    answers[0].ok({ ok: true });
+    await settle();
+    assert.equal(saved.length, 2);
+    assert.equal(saved[1], s.get().now);
+    answers[1].ok({ ok: true });
+    assert.equal(await done, true);
   });
 
   test("a failure is said once and tried again until it's saved", async () => {

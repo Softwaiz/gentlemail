@@ -35,6 +35,13 @@ export type DesignSave = { ok: true; document: EmailDocument } | { ok: false; re
  * languages the campaign is written in, other than its default, keep words; one it isn't written in is ignored. Refused
  * for one too big, one GentleMail doesn't know (`detail` says where), or a campaign that started meanwhile.
  */
+/** Why a design can't be saved, checked before anything is written: too big, or one GentleMail doesn't know. */
+export function designProblem(document: unknown, words: Record<string, unknown> = {}): Exclude<DesignSave, { ok: true }> | null {
+  if (JSON.stringify(document ?? null).length + JSON.stringify(words ?? {}).length > DESIGN_LIMIT) return { ok: false, reason: "too_long" };
+  const parsed = parseDocument(document);
+  return parsed.ok ? null : { ok: false, reason: "invalid", detail: parsed.error };
+}
+
 export async function saveDraftDesign(c: { id: string; default_language: string }, document: unknown, words: Record<string, unknown> = {}): Promise<DesignSave> {
   if (JSON.stringify(document ?? null).length + JSON.stringify(words ?? {}).length > DESIGN_LIMIT) return { ok: false, reason: "too_long" };
   const parsed = parseDocument(document);

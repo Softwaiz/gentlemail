@@ -201,6 +201,46 @@ describe("writing drafts", () => {
   });
 });
 
+describe("fixes from review: the campaigns API", () => {
+  const twoLanguages = async (name) =>
+    (
+      await call("campaigns", "POST", "/api/v1/campaigns", {
+        name,
+        default_language: "en",
+        languages: [{ language: "en", subject: "Hi" }, { language: "fr", subject: "Salut", words: { t1: { text: "<p>Bonjour</p>" }, b1: { label: "Acheter" } } }],
+        document: design(),
+      })
+    ).data;
+
+  test("another default language takes its words into the design, and the old default keeps its own: nothing is lost", async () => {
+    const c = await twoLanguages("Switched");
+    const r = await call("campaigns", "PATCH", `/api/v1/campaigns/${c.id}`, { default_language: "fr" });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(r.data.default_language, "fr");
+    const blocks = r.data.document.content;
+    assert.match(blocks.find((b) => b.props.id === "t1").props.text, /Bonjour/);
+    assert.equal(blocks.find((b) => b.props.id === "b1").props.label, "Acheter");
+    const en = r.data.languages.find((v) => v.language === "en").words;
+    assert.match(en.t1.text, /Hello/);
+    assert.equal(en.b1.label, "Shop");
+    // And back: the same email as before.
+    const back = await call("campaigns", "PATCH", `/api/v1/campaigns/${c.id}`, { default_language: "en" });
+    assert.match(back.data.document.content.find((b) => b.props.id === "t1").props.text, /Hello/);
+    assert.equal(back.data.languages.find((v) => v.language === "fr").words.b1.label, "Acheter");
+  });
+
+  test("a PATCH refused for its design changes nothing else either", async () => {
+    const c = await twoLanguages("Untouched");
+    const big = design(Array.from({ length: 15 }, (_, i) => ({ type: "Text", props: { id: `huge${i}`, text: `<p>${"x".repeat(150_000)}</p>` } })));
+    const r = await call("campaigns", "PATCH", `/api/v1/campaigns/${c.id}`, { name: "Renamed", list_ids: [], document: big });
+    assert.equal(r.status, 413);
+    const bad = await call("campaigns", "PATCH", `/api/v1/campaigns/${c.id}`, { name: "Renamed", document: { content: [{ type: "Script", props: { id: "x" } }] } });
+    assert.equal(bad.status, 400);
+    const row = await db.prepare("SELECT name FROM campaigns WHERE id = ?").bind(c.id).first();
+    assert.equal(row.name, "Untouched");
+  });
+});
+
 describe("images and tests", () => {
   test("an image uploaded for a draft can be used in its design, and only there", async () => {
     const { data: c } = await call("campaigns", "POST", "/api/v1/campaigns", { name: "Pictures" });

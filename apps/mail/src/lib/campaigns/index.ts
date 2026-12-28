@@ -80,7 +80,7 @@ export async function createCampaign(input: { name: string; userId: string | nul
     const brand = await SettingQuery.campaignBrand();
     design = JSON.stringify({ ...tpl.document, root: { props: { ...brand, ...tpl.look } } });
   } else if (saved?.document && input.template) design = await copyDesignImages(input.template, id, saved.document);
-  if (design) await CampaignMutation.saveDesign(id, design, {});
+  if (design) await CampaignMutation.saveDesign(id, { document: design, words: {} }, input.language);
   return id;
 }
 

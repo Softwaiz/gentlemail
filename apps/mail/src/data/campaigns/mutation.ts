@@ -31,7 +31,27 @@ export type CampaignInput = {
   /** Only people matching all of these (PRD 19). */
   conditions: Condition[];
   versions: VersionInput[];
+  /** A design saved in the same write (a new default language swaps its words into it): both land, or neither. */
+  design?: SavedDesign;
 };
+
+/** A design ready to be written: its document and each other language's words, as JSON. */
+export type SavedDesign = { document: string; words: Record<string, string> };
+
+/**
+ * The statements that write a design, only while the campaign is a draft in `defaultLanguage`: a design made for one
+ * default never lands on a campaign whose default changed meanwhile. The first one says whether it was written.
+ */
+function designStatements(id: string, design: SavedDesign, defaultLanguage: string, t: number): D1PreparedStatement[] {
+  return [
+    env.DB.prepare("UPDATE campaigns SET document = ?, updated_at = ? WHERE id = ? AND status = 'draft' AND default_language = ?").bind(design.document, t, id, defaultLanguage),
+    ...Object.entries(design.words).map(([language, w]) =>
+      env.DB.prepare(
+        "UPDATE campaign_versions SET words = ?, updated_at = ? WHERE campaign_id = ? AND language = ? AND (SELECT status = 'draft' AND default_language = ? FROM campaigns WHERE id = ?)",
+      ).bind(w, t, id, language, defaultLanguage, id),
+    ),
+  ];
+}
 
 export class CampaignMutation {
   /** Adds a draft with its first version. Returns its id. */
@@ -175,25 +195,18 @@ export class CampaignMutation {
              text = excluded.text, button_label = excluded.button_label, button_url = excluded.button_url, updated_at = excluded.updated_at`,
         ).bind(id, v.language, v.subject, v.preview, v.html, v.text, v.buttonLabel, v.buttonUrl, t, id),
       ),
+      ...(c.design ? designStatements(id, c.design, c.defaultLanguage, t) : []),
     ]);
     return r[0].meta.changes > 0;
   }
 
   /**
    * Saves a draft's design (PRD 36): the document, with the default language's words, and each other language's own
-   * words (a language the campaign isn't written in is ignored). Only drafts change. False when it started meanwhile
-   * or was deleted.
+   * words (a language the campaign isn't written in is ignored). Only a draft whose default language is still
+   * `defaultLanguage` changes. False when it started, was deleted or changed its default meanwhile.
    */
-  static async saveDesign(id: string, document: string, words: Record<string, string>): Promise<boolean> {
-    const t = now();
-    const r = await env.DB.batch([
-      env.DB.prepare("UPDATE campaigns SET document = ?, updated_at = ? WHERE id = ? AND status = 'draft'").bind(document, t, id),
-      ...Object.entries(words).map(([language, w]) =>
-        env.DB.prepare(
-          "UPDATE campaign_versions SET words = ?, updated_at = ? WHERE campaign_id = ? AND language = ? AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'",
-        ).bind(w, t, id, language, id),
-      ),
-    ]);
+  static async saveDesign(id: string, design: SavedDesign, defaultLanguage: string): Promise<boolean> {
+    const r = await env.DB.batch(designStatements(id, design, defaultLanguage, now()));
     return r[0].meta.changes > 0;
   }
 

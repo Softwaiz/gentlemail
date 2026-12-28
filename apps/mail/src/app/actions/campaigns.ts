@@ -12,7 +12,7 @@ import { type PreviewPerson, personOption } from "@/lib/campaigns/recipients";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
 import { type EmailDocument, type Item, type Words, parseDocument, parseWords, versionDocument, withDefault } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
-import { DESIGN_LIMIT, cleanDesign, designProblem, saveDraftDesign } from "@/lib/campaigns/document/save";
+import { DESIGN_LIMIT, type DesignFailure, cleanDesign, designProblem, keepBrand, prepareDesign, saveDraftDesign } from "@/lib/campaigns/document/save";
 import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaigns/render";
 import { campaignFooter } from "@/lib/campaigns/footer";
 import { videoThumbnail } from "@/lib/campaigns/video";
@@ -146,7 +146,7 @@ export const saveCampaignAction = serverAction([
     // A designed campaign's new default language takes its own words into the design; the old one keeps its as words.
     // Worked out and checked before anything is written, so a design that can't be saved leaves the campaign as it was.
     const design = c.document && defaultLanguage !== c.default_language ? parseDocument(c.document) : null;
-    let swapped: { document: EmailDocument; words: Record<string, Words> } | null = null;
+    let ready: Awaited<ReturnType<typeof prepareDesign>> | null = null;
     if (design?.ok) {
       const words: Record<string, Words> = {};
       for (const v of await CampaignQuery.versions(id)) {
@@ -155,15 +155,14 @@ export const saveCampaignAction = serverAction([
         // Its words become the design: unread, the new default would go out in the old one's.
         else if (v.language === defaultLanguage) return fail(t({ id: "campaigns.default_words_invalid", message: "This language's words can't be read. Open the builder in it and save them again before making it the default." }));
       }
-      swapped = withDefault(design.value, words, c.default_language, defaultLanguage);
-      const problem = designProblem(swapped.document, swapped.words);
-      if (problem) return fail(designFailure(problem.reason));
+      const swapped = withDefault(design.value, words, c.default_language, defaultLanguage);
+      ready = await prepareDesign(languages, defaultLanguage, swapped.document, swapped.words);
+      if (!ready.ok) return fail(designFailure(ready.reason));
     }
-    if (!(await CampaignMutation.save(id, { name, senderId, replyMailboxId, defaultLanguage, trackOpens: form.get("track_opens") === "on", pace: pace.pace, listIds, conditions: readConditions(conditions), versions }))) return started();
-    if (swapped) {
-      const r = await saveDraftDesign({ id, default_language: defaultLanguage }, swapped.document, swapped.words);
-      if (!r.ok) return fail(designFailure(r.reason));
-    }
+    // The campaign and its swapped design in one write: never the new default with the old one's words.
+    const input = { name, senderId, replyMailboxId, defaultLanguage, trackOpens: form.get("track_opens") === "on", pace: pace.pace, listIds, conditions: readConditions(conditions), versions };
+    if (!(await CampaignMutation.save(id, ready?.ok ? { ...input, design: ready.design } : input))) return started();
+    if (ready?.ok) await keepBrand(ready.document);
     return ok(t({ id: "campaigns.saved", message: "Campaign saved." }));
   },
 ]);
@@ -214,13 +213,17 @@ export const removeHeaderImageAction = serverAction([
 export type DesignSaved = { ok: true; saved: number } | { ok: false; error: string };
 
 /** What to tell someone whose design wasn't saved. */
-function designFailure(reason: "too_long" | "invalid" | "started"): string {
+function designFailure(reason: DesignFailure): string {
   return reason === "too_long"
     ? t({ id: "campaigns.too_long", message: "This campaign is too long. Make it shorter." })
     : reason === "invalid"
       ? t({ id: "builder.design_invalid", message: "This design can't be saved. Reload the page and try again." })
-      : t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." });
+      : reason === "default_changed"
+        ? defaultChanged()
+        : t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." });
 }
+
+const defaultChanged = () => t({ id: "builder.default_changed", message: "This campaign's default language changed in another tab. Reload the page to go on." });
 
 /**
  * Saves a draft's design as it's changed in the builder: the document (with the default language's words) and each
@@ -237,7 +240,7 @@ export const saveCampaignDesignQuery = serverQuery(
       if (!isEditable(c.status)) return { ok: false, error: t({ id: "campaigns.started", message: "This campaign has started: it can't be changed any more. Duplicate it to write a new one." }) };
       // A tab opened before the default language changed holds the design in the old one: saving it would mix them up.
       if (input.defaultLanguage !== undefined && input.defaultLanguage !== c.default_language)
-        return { ok: false, error: t({ id: "builder.default_changed", message: "This campaign's default language changed in another tab. Reload the page to go on." }) };
+        return { ok: false, error: defaultChanged() };
       const r = await saveDraftDesign(c, input.document, input.words ?? {});
       if (!r.ok)
         return {

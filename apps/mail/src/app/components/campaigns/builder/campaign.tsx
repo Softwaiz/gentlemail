@@ -11,7 +11,7 @@ import { Field } from "@/app/components/section";
 import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/app/components/ui/dialog";
 import { Input } from "@/app/components/ui/input";
-import type { EmailDocument, Words } from "@/lib/campaigns/document";
+import { type EmailDocument, type Words, wordsToSave } from "@/lib/campaigns/document";
 import type { Footer, Person } from "@/lib/campaigns/render";
 import { headerImageUrl } from "@/lib/campaigns/render";
 import { deleteTestSetQuery, saveTestSetQuery } from "@/app/actions/campaign-test-sets";
@@ -51,7 +51,7 @@ export type CampaignBuilderProps = {
 export function CampaignBuilder(p: CampaignBuilderProps) {
   const [testing, setTesting] = useState<null | { saveNow: () => Promise<boolean>; test?: TestChoice }>(null);
   const save: Saver = async ({ doc, words }) => {
-    const r = await saveCampaignDesignQuery({ id: p.campaignId, document: doc, words, defaultLanguage: p.defaultLanguage });
+    const r = await saveCampaignDesignQuery({ id: p.campaignId, document: doc, words: wordsToSave(words, p.languages, p.defaultLanguage), defaultLanguage: p.defaultLanguage });
     return r.ok ? { ok: true } : r;
   };
   const upload: Uploader = async (file) => {

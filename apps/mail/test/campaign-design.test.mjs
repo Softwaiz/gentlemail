@@ -410,3 +410,45 @@ describe("fixes from review: saves that would lose words", () => {
     await db.prepare("DELETE FROM campaign_blocks WHERE id IN ('broken-block', 'good-block')").run();
   });
 });
+
+describe("fixes from review: what the builder opens with", () => {
+  test("a campaign written before the builder opens with its text cleaned: markup the builder doesn't write isn't shown as words", async () => {
+    const id = crypto.randomUUID();
+    const t = Date.now();
+    await db.batch([
+      db.prepare("INSERT INTO campaigns (id, number, name, default_language, created_at, updated_at) VALUES (?, ?, 'Before the builder', 'en', ?, ?)").bind(id, 90_000 + Math.floor(Math.random() * 1e6), t, t),
+      db.prepare("INSERT INTO campaign_versions (campaign_id, language, subject, preview, html, text, button_label, button_url, updated_at) VALUES (?, 'en', 'Old', '', ?, '', '', '', ?)").bind(
+        id,
+        '<div class="wrap"><p>Hello <span style="color:red">old friend</span></p><script>alert(1)</script></div>',
+        t,
+      ),
+    ]);
+    const res = await request(`/campaigns/${id}/design`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /old friend/);
+    assert.doesNotMatch(html, /color:red|class=\\?"wrap|alert\(1\)/);
+  });
+
+  test("the people to see it as carry at most 2 MB of fields together: someone past that isn't offered", async () => {
+    const t = Date.now();
+    const id = await newCampaign("Big data people");
+    await db.batch([
+      db.prepare("INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('sample-list', 'Sample', '', 0, ?, ?)").bind(t, t),
+      ...[
+        ["sample-a", "a-small@example.test", JSON.stringify({ note: "x".repeat(100_000) })],
+        ["sample-b", "b-big@example.test", JSON.stringify({ orders: "y".repeat(1_950_000) })],
+      ].flatMap(([sid, email, fields]) => [
+        db.prepare("INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at) VALUES (?, ?, '', '', NULL, ?, ?, ?)").bind(sid, email, fields, t, t),
+        db.prepare("INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES ('sample-list', ?, 'subscribed', 'manual', ?, ?, ?)").bind(sid, t, t, t),
+      ]),
+      db.prepare("INSERT INTO campaign_lists (campaign_id, list_id) VALUES (?, 'sample-list')").bind(id),
+    ]);
+    const res = await request(`/campaigns/${id}/design`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /a-small@example\.test/);
+    assert.doesNotMatch(html, /b-big@example\.test/);
+    assert.ok(html.length < 1_900_000, `the page stays small (${html.length})`);
+  });
+});

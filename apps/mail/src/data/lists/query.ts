@@ -133,4 +133,36 @@ export class ListQuery {
   static async subscribersAfter(listId: string, id: string): Promise<MemberRow[]> {
     return rows<MemberRow>(env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND lm.subscriber_id > ? ORDER BY lm.subscriber_id LIMIT 100`).bind(listId, id));
   }
+
+  /**
+   * The fields of these people (at most 100), in their order, as long as they fit in `budget` bytes together: the
+   * first one that would go past it, and everyone after, isn't read. Their sizes are measured in SQL first.
+   */
+  static async fieldsWithin(ids: string[], budget: number): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    const wanted = ids.slice(0, 100);
+    if (!wanted.length) return found;
+    const sizes = new Map(
+      (
+        await rows<{ id: string; n: number }>(
+          env.DB.prepare(`SELECT id, length(CAST(fields AS BLOB)) AS n FROM subscribers WHERE id IN (${wanted.map(() => "?").join(", ")})`).bind(...wanted),
+        )
+      ).map((r) => [r.id, r.n]),
+    );
+    const read: string[] = [];
+    let total = 0;
+    for (const id of wanted) {
+      const n = sizes.get(id);
+      if (n === undefined) continue;
+      if (total + n > budget) break;
+      total += n;
+      read.push(id);
+    }
+    if (!read.length) return found;
+    for (const r of await rows<{ id: string; fields: string }>(
+      env.DB.prepare(`SELECT id, fields FROM subscribers WHERE id IN (${read.map(() => "?").join(", ")})`).bind(...read),
+    ))
+      found.set(r.id, r.fields);
+    return found;
+  }
 }

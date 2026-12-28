@@ -303,6 +303,16 @@ describe("fixes from review: more of the campaigns API", () => {
     assert.equal((await db.prepare("SELECT default_language FROM campaigns WHERE id = ?").bind(c.id).first()).default_language, "en");
   });
 
+  test("a new document leaves a translation whose words can't be read as it is, rather than saving it empty", async () => {
+    const c = await twoLanguages("Unreadable kept");
+    await db.prepare("UPDATE campaign_versions SET words = '{not json' WHERE campaign_id = ? AND language = 'fr'").bind(c.id).run();
+    const next = design();
+    next.content = next.content.map((b) => (b.props.id === "t1" ? { ...b, props: { ...b.props, text: "<p>Hello again</p>" } } : b));
+    const r = await call("campaigns", "PATCH", `/api/v1/campaigns/${c.id}`, { document: next });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal((await db.prepare("SELECT words FROM campaign_versions WHERE campaign_id = ? AND language = 'fr'").bind(c.id).first()).words, "{not json");
+  });
+
   describe("a key sends only from the addresses its creator may use", () => {
     const MEMBER_KEY = `gm_test_memberkey_${"m".repeat(24)}`;
     const ORPHAN_KEY = `gm_test_orphankey_${"o".repeat(24)}`;
@@ -330,6 +340,13 @@ describe("fixes from review: more of the campaigns API", () => {
       assert.equal((await db.prepare("SELECT sender_id FROM campaigns WHERE id = ?").bind(c.id).first()).sender_id, null, "and nothing changed");
       // A sender that belongs to no mailbox is fine.
       assert.equal((await call(MEMBER_KEY, "PATCH", `/api/v1/campaigns/${c.id}`, { from: "news@news.alpha.test" })).status, 200);
+    });
+
+    test("a change that sends back the sender it already has isn't refused, as in the app", async () => {
+      const c = (await call("campaigns", "POST", "/api/v1/campaigns", { name: "Kept sender", from: "team@alpha.test" })).data;
+      const r = await call(MEMBER_KEY, "PATCH", `/api/v1/campaigns/${c.id}`, { name: "Kept sender, renamed", from: "team@alpha.test" });
+      assert.equal(r.status, 200, JSON.stringify(r.data));
+      assert.equal((await db.prepare("SELECT name, sender_id FROM campaigns WHERE id = ?").bind(c.id).first()).sender_id, "s-team");
     });
 
     test("once its creator may open the mailbox, the key may use it; a test from a sender they can't use is refused", async () => {

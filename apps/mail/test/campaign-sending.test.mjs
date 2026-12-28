@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend } from "../src/lib/campaigns/engine.ts";
+import { cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend, webVersion } from "../src/lib/campaigns/engine.ts";
 import { campaignTag, isAutoReply, matchReply, recordReply } from "../src/lib/campaigns/replies.ts";
 
 let mf, db, request;
@@ -951,5 +951,36 @@ describe("Liquid in campaigns (PRD 37, phase 2)", () => {
       assert.equal(r.ok, false, JSON.stringify(when));
       assert.equal((await campaign(id)).status, "draft");
     }
+  });
+});
+
+describe("fixes from review: a test send in another language", () => {
+  test("its footer and its View in browser link are in the language it was sent in", async () => {
+    const id = await draft({ lists: ["small"] });
+    const doc = { root: { props: { viewOnline: true } }, content: [{ type: "Text", props: { id: "t1", text: "<p>Hi</p>" } }] };
+    await db.prepare("UPDATE campaigns SET document = ? WHERE id = ?").bind(JSON.stringify(doc), id).run();
+    const got = [];
+    const views = [];
+    const deps = {
+      db,
+      base: BASE,
+      footer: world().deps.footer,
+      send: async (m) => (got.push(m), { ok: true, providerId: "x" }),
+      viewUrl: async (c) => (views.push(c.subscriberId), `${BASE}/v/${c.subscriberId}`),
+    };
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`, { first_name: "Dana", language: "fr" });
+    assert.match(got[0].text, /FR: you subscribed/);
+    assert.deepEqual(views, ["test:fr"]);
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`);
+    assert.match(got[1].text, /EN: you subscribed/);
+    assert.deepEqual(views, ["test:fr", "test"], "the default's link is as it always was");
+
+    const viewDeps = { db, base: BASE, footer: world().deps.footer, eventUrl: async () => "#", unsubscribeUrl: async () => "#" };
+    const fr = await webVersion(viewDeps, { campaignId: id, subscriberId: "test:fr" });
+    assert.match(fr.subject, /^Bonjour/);
+    assert.match(fr.text, /FR: you subscribed/);
+    assert.match((await webVersion(viewDeps, { campaignId: id, subscriberId: "test" })).subject, /^Hello/);
+    assert.equal(await webVersion(viewDeps, { campaignId: id, subscriberId: "test:de" }), null, "a version it doesn't have");
+    assert.equal(await webVersion(viewDeps, { campaignId: id, subscriberId: "test:<x>" }), null);
   });
 });

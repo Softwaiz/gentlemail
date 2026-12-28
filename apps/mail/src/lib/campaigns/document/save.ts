@@ -1,4 +1,4 @@
-import { CampaignMutation } from "@/data/campaigns/mutation";
+import { CampaignMutation, type SavedDesign } from "@/data/campaigns/mutation";
 import { CampaignQuery } from "@/data/campaigns/query";
 import { SettingMutation } from "@/data/settings/mutation";
 import { cleanComposerHtml } from "@/lib/compose/html";
@@ -28,34 +28,61 @@ export async function cleanWords(w: Words): Promise<Words> {
   return out;
 }
 
-export type DesignSave = { ok: true; document: EmailDocument } | { ok: false; reason: "too_long" | "invalid" | "started"; detail?: string };
+export type DesignSave = { ok: true; document: EmailDocument } | { ok: false; reason: DesignFailure; detail?: string };
+
+/** Why a design wasn't saved. `default_changed`: the campaign's default language changed since it was made. */
+export type DesignFailure = "too_long" | "invalid" | "started" | "default_changed";
 
 /** Why a design can't be saved, checked before anything is written: too big, or one GentleMail doesn't know. */
-export function designProblem(document: unknown, words: Record<string, unknown> = {}): Exclude<DesignSave, { ok: true }> | null {
+export function designProblem(document: unknown, words: Record<string, unknown> = {}): { ok: false; reason: "too_long" | "invalid"; detail?: string } | null {
   if (JSON.stringify(document ?? null).length + JSON.stringify(words ?? {}).length > DESIGN_LIMIT) return { ok: false, reason: "too_long" };
   const parsed = parseDocument(document);
   return parsed.ok ? null : { ok: false, reason: "invalid", detail: parsed.error };
 }
 
 /**
- * Saves a draft's design: the document (with the default language's words) and each other language's words. Only the
- * languages the campaign is written in, other than its default, keep words; one it isn't written in is ignored, and one
- * left out keeps the words it has. Refused for one too big, one GentleMail doesn't know (`detail` says where), or a campaign that started meanwhile.
+ * A design made ready to write, nothing written: checked, its text cleaned, and the words of each of `languages`
+ * (other than `defaultLanguage`) that `words` has as a key. A language left out keeps the words it has: a caller
+ * that didn't know of it can't wipe its translation. Words that can't be read are saved empty.
  */
-export async function saveDraftDesign(c: { id: string; default_language: string }, document: unknown, words: Record<string, unknown> = {}): Promise<DesignSave> {
-  if (JSON.stringify(document ?? null).length + JSON.stringify(words ?? {}).length > DESIGN_LIMIT) return { ok: false, reason: "too_long" };
-  const parsed = parseDocument(document);
-  if (!parsed.ok) return { ok: false, reason: "invalid", detail: parsed.error };
-  const clean = await cleanDesign(parsed.value);
-  const languages = (await CampaignQuery.versions(c.id)).map((v) => v.language).filter((l) => l !== c.default_language);
+export async function prepareDesign(
+  languages: string[],
+  defaultLanguage: string,
+  document: unknown,
+  words: Record<string, unknown> = {},
+): Promise<{ ok: true; design: SavedDesign; document: EmailDocument } | { ok: false; reason: "too_long" | "invalid"; detail?: string }> {
+  const problem = designProblem(document, words);
+  if (problem) return problem;
+  const clean = await cleanDesign((parseDocument(document) as { ok: true; value: EmailDocument }).value);
   const kept: Record<string, string> = {};
   for (const language of languages) {
-    // A language left out keeps the words it has: a caller that didn't know of it can't wipe its translation.
-    if (!words || !Object.hasOwn(words, language)) continue;
+    if (language === defaultLanguage || !words || !Object.hasOwn(words, language)) continue;
     const w = parseWords(words[language] ?? null);
     kept[language] = JSON.stringify(w.ok ? await cleanWords(w.value) : {});
   }
-  if (!(await CampaignMutation.saveDesign(c.id, JSON.stringify(clean), kept))) return { ok: false, reason: "started" };
-  await SettingMutation.campaignBrand(clean.root.props).run();
-  return { ok: true, document: clean };
+  return { ok: true, design: { document: JSON.stringify(clean), words: kept }, document: clean };
+}
+
+/** Why a draft's design wasn't written: it started (or is gone), or its default language changed. */
+export async function notWritten(id: string): Promise<"started" | "default_changed"> {
+  const c = await CampaignQuery.get(id);
+  return c && c.status === "draft" ? "default_changed" : "started";
+}
+
+/** After a design is written: its look is the brand the next design starts with. */
+export const keepBrand = (document: EmailDocument) => SettingMutation.campaignBrand(document.root.props).run();
+
+/**
+ * Saves a draft's design: the document (with the default language's words) and each other language's words, if the
+ * campaign's default language is still `c.default_language`. Only the languages the campaign is written in keep
+ * words; one left out keeps the words it has. Refused for one too big, one GentleMail doesn't know (`detail` says
+ * where), a campaign that started meanwhile, or one whose default language changed.
+ */
+export async function saveDraftDesign(c: { id: string; default_language: string }, document: unknown, words: Record<string, unknown> = {}): Promise<DesignSave> {
+  const languages = (await CampaignQuery.versions(c.id)).map((v) => v.language);
+  const ready = await prepareDesign(languages, c.default_language, document, words);
+  if (!ready.ok) return ready;
+  if (!(await CampaignMutation.saveDesign(c.id, ready.design, c.default_language))) return { ok: false, reason: await notWritten(c.id) };
+  await keepBrand(ready.document);
+  return { ok: true, document: ready.document };
 }

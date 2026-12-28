@@ -49,7 +49,7 @@ curl -X POST https://mail.example.com/api/v1/campaigns \
 |---|---|
 | `name` | Required to make one. For your team only: subscribers never see it. |
 | `template` | What it starts from: a ready template (`newsletter`, `announcement`, `invitation`, `products`, `programme`, each a design in your brand) or a saved template's id. Fields you send replace what it gives. |
-| `from` | The address of a sender verified in Amazon SES (**Campaigns → Settings**), or `null`. A mailbox's own address is refused (`403 sender_not_allowed`) unless the person who created the key can open that mailbox. |
+| `from` | The address of a sender verified in Amazon SES (**Campaigns → Settings**), or `null`. A mailbox's own address is refused (`403 sender_not_allowed`) unless the person who created the key can open that mailbox; the sender the campaign already has can always be sent back. |
 | `list_ids` | The lists it goes to. |
 | `default_language` | `en` or `fr`: the version for people without a language, or in one you didn't write. Defaults to the instance's. Changing it on a designed campaign (without a new `document`) moves that language's `words` into the `document`, and the old default keeps its own as `words`: no translation is lost. With a new `document`, the document is in the new default, and the old default keeps the words of the document saved before. A language whose saved `words` can't be read can't become the default (`409 words_invalid`). |
 | `languages` | Its versions: `language`, `subject`, `preview`, and for every language but the default, `words` (below). A version you leave out is removed, as in the editor; one you keep keeps what you don't send. |

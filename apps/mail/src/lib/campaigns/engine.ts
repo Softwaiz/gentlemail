@@ -481,13 +481,14 @@ export async function testSend(
   if (design === "invalid") return { ok: false as const, reason: "no_content" as const };
   // A test's web version shows it with no one's details; its events work as everyone's will.
   const links: MailLinks = {
-    view: design?.root.props.viewOnline && deps.viewUrl ? await deps.viewUrl({ campaignId: id, subscriberId: "test" }) : undefined,
+    // In the version it was sent in: "test" for the default language, "test:fr" for another.
+    view: design?.root.props.viewOnline && deps.viewUrl ? await deps.viewUrl({ campaignId: id, subscriberId: testViewer(v.language, c.default_language) }) : undefined,
     events: deps.eventUrl ? await eventLinks({ eventUrl: deps.eventUrl }, id, design, v.language) : {},
   };
   const results: SendResult[] = [];
   for (const address of to) {
     try {
-    const footer = deps.footer(c.default_language, { listName: list?.name ?? "", senderName: sender.name || sender.email, postalAddress: postal ?? "", unsubscribeUrl });
+    const footer = deps.footer(v.language, { listName: list?.name ?? "", senderName: sender.name || sender.email, postalAddress: postal ?? "", unsubscribeUrl });
     const mail = mailOf(c, design, v, deps.base, "", values ? personOf(values, address) : { email: address }, footer, links);
     results.push(
       await deps.send({
@@ -508,9 +509,19 @@ export async function testSend(
   return { ok: true as const, results };
 }
 
+/** Who a test send's web version is "sent" to: its language rides along, unless it's the default (older links). */
+const testViewer = (language: string, defaultLanguage: string) => (language === defaultLanguage ? "test" : `test:${language}`);
+
+/** The language of a test send's web version, or null when `subscriberId` is a real person's. */
+function testedLanguage(subscriberId: string, defaultLanguage: string): string | null {
+  if (subscriberId === "test") return defaultLanguage;
+  const m = /^test:([a-z]{2,8}(?:-[A-Za-z0-9]{1,8})*)$/.exec(subscriberId);
+  return m ? m[1] : null;
+}
+
 /**
  * One person's email as a web page (View in browser, PRD 36): their version, their details, their footer, as it was
- * made for them, without counting an open. `subscriberId` "test": a test send's, with no one's details. Null when the
+ * made for them, without counting an open. `subscriberId` "test" (or "test:fr"): a test send's, in that version, with no one's details. Null when the
  * campaign is gone, or it was never sent to that person (a signed link opens only its own email).
  */
 export async function webVersion(
@@ -530,11 +541,12 @@ export async function webVersion(
   ]);
   const senderName = sender ? sender.name || sender.email : "";
   const byLanguage = new Map(versions.results.map((v) => [v.language, v]));
-  if (claim.subscriberId === "test") {
-    const v = byLanguage.get(c.default_language);
+  const tested = testedLanguage(claim.subscriberId, c.default_language);
+  if (tested) {
+    const v = byLanguage.get(tested);
     if (!v) return null;
     const list = await db.prepare("SELECT l.name FROM campaign_lists cl JOIN lists l ON l.id = cl.list_id WHERE cl.campaign_id = ? ORDER BY l.name LIMIT 1").bind(id).first<{ name: string }>();
-    const footer = deps.footer(c.default_language, { listName: list?.name ?? "", senderName, postalAddress: postal ?? "", unsubscribeUrl: `${deps.base}/campaigns/${id}` });
+    const footer = deps.footer(tested, { listName: list?.name ?? "", senderName, postalAddress: postal ?? "", unsubscribeUrl: `${deps.base}/campaigns/${id}` });
     return mailOf(c, design, v, deps.base, "", { email: "" }, footer, { events: await eventLinks(deps, id, design, v.language) });
   }
   const p = await db

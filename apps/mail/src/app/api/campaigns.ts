@@ -12,7 +12,7 @@ import { type ApiKeyRow, apiError, apiJson } from "@/lib/apikeys";
 import { sha256 } from "@/lib/auth";
 import { type CampaignRow, type VersionRow, createCampaign, isEditable } from "@/lib/campaigns";
 import { type EmailDocument, type Words, parseDocument, parseWords, withDefault, wordsOfDocument } from "@/lib/campaigns/document";
-import { designProblem, saveDraftDesign } from "@/lib/campaigns/document/save";
+import { keepBrand, prepareDesign } from "@/lib/campaigns/document/save";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, designImageIds, headerImageType, missingImages, storeHeaderImage } from "@/lib/campaigns/image";
 import { readyTemplate } from "@/lib/campaigns/templates";
 import { sendTest } from "@/lib/campaigns/sender";
@@ -138,9 +138,9 @@ async function keyPerson(key: ApiKeyRow): Promise<{ id: string; role: string }> 
 
 /**
  * What a POST or PATCH body asks for, checked before anything is written. `campaignId`: the campaign whose images the
- * design may use (none for a new one: its images are uploaded once it exists).
+ * design may use (none for a new one: its images are uploaded once it exists). `current`: the sender it has now.
  */
-async function readDraft(b: unknown, campaignId: string | null, by: { id: string; role: string }): Promise<{ draft: Draft } | { problem: Problem }> {
+async function readDraft(b: unknown, campaignId: string | null, by: { id: string; role: string }, current: string | null = null): Promise<{ draft: Draft } | { problem: Problem }> {
   if (!isObject(b)) return { problem: problem("invalid_body", "Send a JSON object.") };
   const draft: Draft = {};
   if (b.name !== undefined) {
@@ -154,7 +154,8 @@ async function readDraft(b: unknown, campaignId: string | null, by: { id: string
       const sender = typeof b.from === "string" ? await SenderQuery.byEmail(normalizeEmail(b.from)) : null;
       if (!sender || !(await SenderQuery.isVerified(sender.id)))
         return { problem: problem("invalid_from", '"from" must be the address of a sender verified in Amazon SES (Campaigns → Settings), or null.') };
-      if (!(await SenderQuery.maySendFrom(by, sender.id))) return { problem: problem("sender_not_allowed", NOT_YOUR_SENDER, 403) };
+      // The sender it has already stays, as in the app: only a new one must be the key's to send from.
+      if (sender.id !== current && !(await SenderQuery.maySendFrom(by, sender.id))) return { problem: problem("sender_not_allowed", NOT_YOUR_SENDER, 403) };
       draft.senderId = sender.id;
     }
   }
@@ -221,6 +222,7 @@ async function applyDraft(c: CampaignRow, d: Draft): Promise<Response | null> {
   const changesDesign = !!document && (!!d.document || !!d.languages?.some((v) => v.words !== undefined) || defaultLanguage !== c.default_language);
   let design: unknown = document;
   const words: Record<string, unknown> = {};
+  let ready: Awaited<ReturnType<typeof prepareDesign>> | null = null;
   if (document && changesDesign) {
     const savedWords: Record<string, Words> = {};
     for (const v of versions) {
@@ -233,13 +235,20 @@ async function applyDraft(c: CampaignRow, d: Draft): Promise<Response | null> {
     if (d.document && defaultLanguage !== c.default_language && saved?.ok) savedWords[c.default_language] = wordsOfDocument(saved.value);
     const swapped = !d.document && defaultLanguage !== c.default_language ? withDefault(document, savedWords, c.default_language, defaultLanguage) : { document, words: savedWords };
     design = swapped.document;
-    // Each language keeps the words it had unless new ones are given.
+    // Each language keeps the words it had unless new ones are given. Words that can't be read are left out, so
+    // they stay as they are (saving them empty would clear the block for that language's readers).
     for (const l of languages) {
       if (l.language === defaultLanguage) continue;
-      words[l.language] = l.words !== undefined ? l.words : (swapped.words[l.language] ?? null);
+      if (l.words !== undefined) words[l.language] = l.words;
+      else if (Object.hasOwn(swapped.words, l.language)) words[l.language] = swapped.words[l.language];
     }
-    const problem = designProblem(design, words);
-    if (problem) return problem.reason === "too_long" ? apiError(413, "too_long", "This design is too big.") : apiError(400, "invalid_document", `This document isn't one GentleMail knows: ${problem.detail}.`);
+    ready = await prepareDesign(
+      languages.map((l) => l.language),
+      defaultLanguage,
+      design,
+      words,
+    );
+    if (!ready.ok) return ready.reason === "too_long" ? apiError(413, "too_long", "This design is too big.") : apiError(400, "invalid_document", `This document isn't one GentleMail knows: ${ready.detail}.`);
   }
 
   const next: VersionInput[] = languages.map((l) => {
@@ -254,6 +263,7 @@ async function applyDraft(c: CampaignRow, d: Draft): Promise<Response | null> {
       buttonUrl: old?.button_url ?? "",
     };
   });
+  // The campaign and its design in one write: a new default never lands without its words, nor a design without it.
   const written = await CampaignMutation.save(c.id, {
     name: d.name ?? c.name,
     senderId: d.senderId !== undefined ? d.senderId : c.sender_id,
@@ -264,13 +274,10 @@ async function applyDraft(c: CampaignRow, d: Draft): Promise<Response | null> {
     listIds: d.listIds ?? listIds,
     conditions,
     versions: next,
+    ...(ready?.ok ? { design: ready.design } : {}),
   });
   if (!written) return notDraft();
-
-  if (document && changesDesign) {
-    const r = await saveDraftDesign({ id: c.id, default_language: defaultLanguage }, design, words);
-    if (!r.ok) return r.reason === "started" ? notDraft() : r.reason === "too_long" ? apiError(413, "too_long", "This design is too big.") : apiError(400, "invalid_document", `This document isn't one GentleMail knows: ${r.detail}.`);
-  }
+  if (ready?.ok) await keepBrand(ready.document);
   return null;
 }
 
@@ -328,7 +335,7 @@ export const updateCampaignHandler = withCampaignKey(async ({ request, params },
   const c = await CampaignQuery.get(params.id);
   if (!c) return notFound();
   if (!isEditable(c.status)) return notDraft();
-  const read = await readDraft(await readJson(request), c.id, await keyPerson(key));
+  const read = await readDraft(await readJson(request), c.id, await keyPerson(key), c.sender_id);
   if ("problem" in read) return apiError(read.problem.status, read.problem.code, read.problem.message);
   const failed = await applyDraft(c, read.draft);
   if (failed) return failed;

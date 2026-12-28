@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { blocksOf, inLanguage, parseDocument, parseWords } from "../src/lib/campaigns/document/index.ts";
+import { blocksOf, inLanguage, parseDocument, parseWords, wordsToSave } from "../src/lib/campaigns/document/index.ts";
 import { columnWidths, renderDocumentEmail } from "../src/lib/campaigns/document/render.ts";
 import { styleText } from "../src/lib/campaigns/document/text.ts";
 import { eventIcs, eventWhen, zonedToUtc } from "../src/lib/campaigns/document/event.ts";
@@ -666,5 +666,25 @@ describe("fixes from review: what counts as content", () => {
     assert.equal(has([{ type: "If", props: { id: "if", branches: [{ id: "b", when: { match: "all", rules: [{ field: "plan", op: "is", value: "pro" }] }, content: [{ type: "Card", props: { id: "c2", heading: "Pro" } }] }] } }]), true);
     assert.equal(has([{ type: "Divider", props: { id: "d" } }, { type: "Spacer", props: { id: "s" } }]), false);
     assert.equal(has([{ type: "Table", props: { id: "t2", cells: [["", ""], ["", ""]] } }, { type: "Card", props: { id: "c3" } }]), false);
+  });
+});
+
+describe("fixes from review: the text part and the builder's saves", () => {
+  test("a link the HTML part wouldn't send isn't in the text part either", () => {
+    const d = {
+      root: { props: {} },
+      content: [{ type: "Text", props: { id: "t", text: '<p><a href="javascript:alert(1)">Click</a> and <a href="https://example.com/ok">this</a></p>' } }],
+    };
+    const r = renderDocumentEmail({ subject: "", preview: "", document: d, imageUrl: (id) => id }, { email: "a@example.com" });
+    assert.doesNotMatch(r.text, /javascript:/i);
+    assert.doesNotMatch(r.html, /javascript:/i);
+    assert.match(r.text, /Click/);
+    assert.match(r.text, /this \(https:\/\/example\.com\/ok\)/);
+  });
+
+  test("the builder saves every language it's written in: one with no words left is saved empty", () => {
+    assert.deepEqual(wordsToSave({ fr: { t1: { text: "<p>Bonjour</p>" } } }, ["en", "fr", "de"], "en"), { de: {}, fr: { t1: { text: "<p>Bonjour</p>" } } });
+    assert.deepEqual(wordsToSave({}, ["en", "fr"], "en"), { fr: {} }, "a translation undone to nothing");
+    assert.deepEqual(wordsToSave({}, ["en"], "en"), {});
   });
 });

@@ -5,6 +5,7 @@ import { missing } from "@/app/pages/errors";
 import { isEditable } from "@/lib/campaigns";
 import { type EmailDocument, type Words, parseDocument, parseWords } from "@/lib/campaigns/document";
 import { fromLegacy } from "@/lib/campaigns/document/legacy";
+import { cleanComposerHtml } from "@/lib/compose/html";
 import { campaignFooter } from "@/lib/campaigns/footer";
 import type { Footer, Person } from "@/lib/campaigns/render";
 import { parseFields } from "@/lib/lists";
@@ -13,6 +14,9 @@ import { CampaignQuery } from "@/data/campaigns/query";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
 import { SettingQuery } from "@/data/settings/query";
+
+/** How much of the sample people's fields the builder page carries, all of them together. */
+const SAMPLE_FIELDS_BYTES = 2_000_000;
 
 /**
  * The email builder's interface on a made-up newsletter (PRD 36, phase 2a), to try it before it's wired to campaigns.
@@ -52,7 +56,10 @@ export async function CampaignDesignPage(ri: RequestInfo) {
       if (w.ok) words[v.language] = w.value;
     }
   } else {
-    ({ document, words } = fromLegacy(c, versions));
+    // Text from before the builder (the API's included) was never cleaned as the builder's is: cleaned now, so markup
+    // the builder doesn't write isn't shown as words.
+    const cleaned = await Promise.all(versions.map(async (v) => ({ ...v, html: await cleanComposerHtml(v.html, { headings: true }) })));
+    ({ document, words } = fromLegacy(c, cleaned));
     // Opened in the builder for the first time: in the brand, the look of the last design saved.
     document = { ...document, root: { props: await SettingQuery.campaignBrand() } };
   }
@@ -60,7 +67,13 @@ export async function CampaignDesignPage(ri: RequestInfo) {
   // The canvas greets one of the people it goes to, else the person writing it.
   // Each of them can be picked, to see the email as they get it (its conditions and loops on their data).
   const some = await CampaignQuery.someRecipients(chosen, await CampaignQuery.conditions(c.id));
-  const people: Person[] = some.map((r) => ({ email: r.email, first_name: r.first_name, last_name: r.last_name, language: r.language ?? undefined, fields: parseFields(r.fields) }));
+  // Their fields go to the browser with the page: only as many as fit in 2 MB together. Someone whose data doesn't
+  // fit isn't offered, rather than shown without it.
+  const fieldsOf = await ListQuery.fieldsWithin(some.map((r) => r.id), SAMPLE_FIELDS_BYTES);
+  const people: Person[] = some.flatMap((r) => {
+    const f = fieldsOf.get(r.id);
+    return f === undefined ? [] : [{ email: r.email, first_name: r.first_name, last_name: r.last_name, language: r.language ?? undefined, fields: parseFields(f) }];
+  });
   const user = ri.ctx.user!;
   const person: Person = people[0] ?? { email: user.email, first_name: user.name?.split(" ")[0] ?? "", last_name: "", fields: {} };
   const sender = c.sender_id ? await SenderQuery.get(c.sender_id) : null;

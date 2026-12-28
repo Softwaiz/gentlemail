@@ -735,6 +735,14 @@ export function inLanguage(doc: EmailDocument, words: Words): EmailDocument {
   return { root: doc.root, content: mapItems(doc.content, (it) => (it.type === "Row" || isLogic(it) ? it : swap(it))) };
 }
 
+/**
+ * The words the builder saves: every language the campaign is written in other than its default, those with no words
+ * now included (empty), so a translation typed and then undone is saved empty rather than left as it was.
+ */
+export function wordsToSave(words: Record<string, Words>, languages: string[], defaultLanguage: string): Record<string, Words> {
+  return { ...Object.fromEntries(languages.filter((l) => l !== defaultLanguage).map((l) => [l, {}])), ...words };
+}
+
 /** The words a document holds, as another language would keep them: what inLanguage puts back, block by block. */
 export function wordsOfDocument(doc: EmailDocument): Words {
   const out: Words = {};

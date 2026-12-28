@@ -502,6 +502,9 @@ function footerHtml(f: Footer, c: Ctx): string {
   );
 }
 
+/** Only what styleText keeps matters to the text part, not the look. */
+const PLAIN_STYLE = { color: "", link: "", font: "" };
+
 /** The plain-text version: each block in reading order, columns one after the other. */
 function plainText(doc: EmailDocument, email: Person, language?: string, people?: WeakMap<object, Person>): string[] {
   const out: string[] = [];
@@ -509,7 +512,9 @@ function plainText(doc: EmailDocument, email: Person, language?: string, people?
     if (isLogic(piece)) return;
     const b = piece;
     const person = people?.get(b) ?? email;
-    if (b.type === "Text") out.push(fill(composerText(b.props.text), person, false).trim());
+    // A text with a link goes through styleText first, as the HTML part does: a link it wouldn't send (javascript:,
+    // data:) isn't in the text part either. Only then: it costs a pass over every text.
+    if (b.type === "Text") out.push(fill(composerText(/<a\b/i.test(b.props.text) ? styleText(b.props.text, PLAIN_STYLE) : b.props.text), person, false).trim());
     else if (b.type === "Button") {
       const label = fill(b.props.label, person, false).trim();
       const href = web(fill(b.props.href, person, "url"));

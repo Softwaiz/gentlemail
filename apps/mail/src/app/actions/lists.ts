@@ -15,6 +15,7 @@ import {
   fieldKeyProblem,
   keyFromLabel,
   parseFields,
+  plainValue,
   readFieldValues,
   saveSubscriber,
   updateSubscriber,
@@ -38,6 +39,8 @@ async function readSubscriber(listId: string, form: FormData, keepBlank = false,
   for (const f of fields) {
     const v = form.get(`field_${f.key}`);
     if (v === null || (keepBlank && !String(v).trim())) continue;
+    // An object or a list (another list's Data value under this variable) is never written by the form.
+    if (Object.hasOwn(current, f.key) && !plainValue(current[f.key])) continue;
     // Left as it was: not rewritten, so a value of another type (another list's field with the same variable) stays.
     if (Object.hasOwn(current, f.key) && String(current[f.key]) === String(v).trim()) continue;
     input[f.key] = v;

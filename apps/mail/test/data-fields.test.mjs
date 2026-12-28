@@ -9,6 +9,7 @@ import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
 import { conditionsWhere } from "../src/lib/campaigns/conditions.ts";
 import { fill } from "../src/lib/campaigns/render.ts";
+import { prettyHead } from "../src/lib/lists/pretty.ts";
 
 let mf, db, request;
 const CAMPAIGNER = "data-campaigner";
@@ -264,9 +265,21 @@ describe("fixes from review: Data fields", () => {
     const csv = await (await request("/lists/l1/export.csv", { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
     assert.match(csv, /left@example\.test/);
     assert.doesNotMatch(csv, /LEFT-BEHIND/);
-    const page = await (await request("/lists/l1?q=left", { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
-    assert.match(page, /left@example\.test/);
-    assert.doesNotMatch(page, /LEFT-BEHIND/);
+  });
+
+  test("the list page shows such a value read-only, as a short preview, and saving the Edit form keeps it", async () => {
+    const t = Date.now();
+    const long = { secret: "KEPT", filler: "z".repeat(50_000) };
+    await db.prepare("INSERT INTO subscribers (id, email, first_name, last_name, fields, created_at, updated_at) VALUES ('left2', 'left2@example.test', '', '', ?, ?, ?)").bind(JSON.stringify({ legacy: long }), t, t).run();
+    assert.equal((await put({ email: "left2@example.test", fields: { company: "L2" } })).status, 201);
+    const page = await (await request("/lists/l1?q=left2", { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.match(page, /KEPT/, "shown");
+    assert.doesNotMatch(page, /z{5000}/, "as a preview, not all of it");
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ list_id: "l1", subscriber_id: "left2", email: "left2@example.test", first_name: "Lou", field_company: "L2", field_legacy: "" })) f.append(k, v);
+    assert.equal((await action("lists", "updateSubscriberAction", [f])).ok, true);
+    const after = await fieldsOf("left2@example.test");
+    assert.deepEqual(after.legacy, long, "an empty box sent for it doesn't remove it");
   });
 
   test("PATCH and PUT keep the same value: an object's null members are left out at every level, a list's are kept", async () => {
@@ -299,5 +312,40 @@ describe("fixes from review: Data fields", () => {
     assert.equal(p.status, 422);
     // Still readable by SQL, as segments and sending read it.
     assert.equal(await db.prepare("SELECT json_type(fields, '$.picks') AS t FROM subscribers WHERE email = 'deep@example.test'").first("t"), "array");
+  });
+});
+
+describe("fixes from review: reading many people at once", () => {
+  test("a big Data value is never read whole for the list page or the export, only its start and size", async () => {
+    const huge = Array.from({ length: 4000 }, (_, i) => ({ sku: `BIG-${i}`, name: "x".repeat(100) }));
+    assert.equal((await put({ email: "heavy@example.test", fields: { company: "Heavy", orders: huge } })).status, 201);
+    const page = await (await request("/lists/l1?q=heavy", { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.match(page, /BIG-0/, "its start is shown");
+    assert.doesNotMatch(page, /BIG-3999/, "not all of it");
+    assert.match(page, /Heavy/, "short values whole");
+    const csv = await (await request("/lists/l1/export.csv", { headers: { Cookie: `kb_session=${CAMPAIGNER}` } })).text();
+    assert.match(csv, /heavy@example\.test.*Heavy/);
+    assert.doesNotMatch(csv, /BIG-/);
+  });
+
+  test("the API answers a page too big to read with page_too_large, and a call too big with call_too_large", async () => {
+    // 11 people with 1.9 MB of fields each: over 20 MB together.
+    const near = "q".repeat(1_890_000);
+    for (let i = 0; i < 11; i++) assert.equal((await put({ email: `wide${i}@example.test`, fields: { tickets: near } }, "all", "l2")).status, 201);
+    const r = await api("all", "GET", "/api/v1/lists/l2/subscribers?limit=100");
+    assert.equal(r.status, 413);
+    assert.equal(r.data.error.code, "page_too_large");
+    const fewer = await api("all", "GET", "/api/v1/lists/l2/subscribers?limit=5");
+    assert.equal(fewer.status, 200);
+    assert.equal(fewer.data.data.length, 5);
+    const big = await put({ subscribers: Array.from({ length: 11 }, (_, i) => ({ email: `call${i}@example.test`, fields: { tickets: near } })) }, "all", "l2");
+    assert.equal(big.status, 413);
+    assert.equal(big.data.error.code, "call_too_large");
+    assert.equal(await fieldsOf("call0@example.test"), null);
+  });
+
+  test("a value read only in part is still laid out as JSON", () => {
+    assert.equal(prettyHead('{"a":[1,{"b":"x,y"}],"c":{}}'), JSON.stringify({ a: [1, { b: "x,y" }], c: {} }, null, 2));
+    assert.equal(prettyHead('{"a":[1,2'), '{\n  "a": [\n    1,\n    2');
   });
 });

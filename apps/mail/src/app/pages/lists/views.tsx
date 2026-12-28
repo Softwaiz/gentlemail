@@ -405,11 +405,12 @@ function subscriberFields(listId: string, fields: ListField[], languages: Langua
                 </Field>
               );
             const value = m?.fields[f.key];
-            // A list or an object (this variable is a Data field on another list): read-only too, never overwritten.
-            if (value !== null && typeof value === "object")
+            // A list or an object left under this variable (a Data field that was removed): read-only too, as its
+            // preview, never overwritten by saving the form.
+            if (m?.data[f.key])
               return (
                 <Field key={f.key} label={f.label} group wide>
-                  <DataValue preview={{ json: JSON.stringify(value, null, 2), bytes: 0, cut: false }} />
+                  <DataValue preview={m.data[f.key]} />
                 </Field>
               );
             // A value saved under another type (another list's field with the same variable, or this one before

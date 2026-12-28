@@ -71,14 +71,6 @@ const listJson = (l: ListRow, counts: Counts) => ({
   created_at: new Date(l.created_at).toISOString(),
 });
 
-async function readJson(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    return undefined;
-  }
-}
-
 /** A path segment as typed: decoded once, or as it is if it can't be (a stray "%"). */
 const pathParam = (v: string) => {
   try {
@@ -207,6 +199,9 @@ export const subscribersHandler = withListKey("read", async ({ params, request }
   readSubscribers(auth, params.id, new URL(request.url).searchParams),
 );
 
+/** The most a page of people's fields may hold, Data included, for the Worker to read and answer it. */
+const PAGE_MAX_BYTES = 20_000_000;
+
 export async function readSubscribers(auth: ListAuth, listId: string, q: URLSearchParams) {
   const list = await listFor(auth, listId, "read");
   if (list instanceof Response) return list;
@@ -217,14 +212,39 @@ export async function readSubscribers(auth: ListAuth, listId: string, q: URLSear
   // An integer the database can take as an offset: past that, there's nobody anyway.
   if (!Number.isInteger(page) || page < 1 || page > 1_000_000) return apiError(422, "invalid_page", "page must be from 1 to 1000000.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return apiError(422, "invalid_limit", "limit must be from 1 to 100.");
-  const { rows, total } = await ListQuery.subscribers(list.id, { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit, clamp: false });
+  const search = { status: status && isStatus(status) ? status : null, q: (q.get("q") ?? "").slice(0, 200), page, limit, clamp: false };
+  // Data fields can make a page too big to read in one go: measured first, without reading it.
+  if ((await ListQuery.pageBytes(list.id, search)) > PAGE_MAX_BYTES)
+    return apiError(413, "page_too_large", `These people's fields are over ${PAGE_MAX_BYTES.toLocaleString("en")} bytes together: ask for fewer at a time with a smaller "limit".`);
+  const { rows, total } = await ListQuery.subscribers(list.id, search);
   const keys = (await ListQuery.fields(list.id)).map((f) => f.key);
   return apiJson({ data: rows.map((m) => subscriberJson(m, list, keys)), total, page, limit, has_more: page * limit < total });
 }
 
 /* ---------- PUT /api/v1/lists/:id/subscribers ---------- */
 
-export const putSubscribersHandler = withListKey("write", async ({ params, request }, auth) => putSubscribers(auth, params.id, await readJson(request)));
+/** The most JSON one call that writes people may carry: what a Worker can read and save without running out of memory. */
+export const CALL_MAX_BYTES = 20_000_000;
+const callTooLarge = () =>
+  apiError(413, "call_too_large", `A call carries at most ${CALL_MAX_BYTES.toLocaleString("en")} bytes of JSON. With large Data fields, send fewer people per call.`);
+
+/** A write's JSON body, or why not: past CALL_MAX_BYTES (said by its Content-Length, or found reading it), "too_large". */
+async function readBody(request: Request): Promise<Record<string, unknown> | null | "too_large"> {
+  if (Number(request.headers.get("content-length") ?? 0) > CALL_MAX_BYTES) return "too_large";
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > CALL_MAX_BYTES) return "too_large";
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const putSubscribersHandler = withListKey("write", async ({ params, request }, auth) => {
+  const body = await readBody(request);
+  return body === "too_large" ? callTooLarge() : putSubscribers(auth, params.id, body);
+});
 
 /** Adds or updates one person (an object) or up to 100 ({ subscribers: [...] }). */
 export async function putSubscribers(auth: ListAuth, listId: string, body: unknown) {
@@ -308,7 +328,9 @@ export const patchSubscriberHandler = withListKey("write", async ({ params, requ
   if (list instanceof Response) return list;
   const m = await subscriberInPath(list.id, params.subscriber);
   if (!m) return apiError(404, "not_found", "This person isn't on this list.");
-  const read = readPerson(await readJson(request), await ListQuery.fields(list.id), true);
+  const body = await readBody(request);
+  if (body === "too_large") return callTooLarge();
+  const read = readPerson(body, await ListQuery.fields(list.id), true);
   if ("code" in read) return apiError(read.code === "invalid_subscriber" ? 400 : read.code === "too_large" ? 413 : 422, read.code === "invalid_subscriber" ? "invalid_json" : read.code, read.message);
   // An address, a name and a language are the person's on every list: only a key for all lists may change them
   // (one that's empty, it may fill in).

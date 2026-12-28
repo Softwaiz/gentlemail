@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { type ListViewProps, type MemberItem, ListView, ListsView } from "./views";
 
 const languages = [
@@ -137,6 +137,30 @@ export const DataField: StoryObj<typeof ListView> = {
     await expect(more).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(more);
     await expect(within(orders).getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+  },
+};
+
+/** A short Data value with a line wider than the box: no "Show all", and the box scrolls sideways to the end of it. */
+export const DataFieldWide: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: {
+    ...list,
+    members: [
+      {
+        ...members[0],
+        data: { orders: { json: JSON.stringify({ note: `Gift wrap, and a card that says: ${"Merci pour tout, à très bientôt ! ".repeat(12)}END` }, null, 2), bytes: 500, cut: false } },
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getAllByRole("button", { name: "Edit" })[0]);
+    const orders = await page.findByRole("group", { name: "Orders" });
+    await expect(within(orders).queryByRole("button", { name: /Show all/ })).toBeNull();
+    const pre = orders.querySelector("pre")!;
+    await waitFor(() => expect(pre.scrollWidth).toBeGreaterThan(pre.clientWidth));
+    pre.scrollLeft = pre.scrollWidth;
+    await waitFor(() => expect(pre.scrollLeft).toBeGreaterThan(0), { timeout: 1000 });
   },
 };
 

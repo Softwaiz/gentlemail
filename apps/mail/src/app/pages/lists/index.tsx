@@ -4,18 +4,26 @@ import { missing } from "@/app/pages/errors";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
-import { type FieldValue, type ListField, PAGE_SIZE, dataPreview, isStatus, parseFields, plainValue } from "@/lib/lists";
+import { type DataPreview, type FieldValue, type ListField, PAGE_SIZE, dataPreview, isStatus, parseFields, plainValue, previewOfHead } from "@/lib/lists";
 
 /**
  * A person's values for this list's fields. Data fields (any JSON, up to a database row) go as a short preview:
  * the page holds fifty people at once.
  */
-function memberFields(all: Record<string, FieldValue>, fields: ListField[]) {
-  const own = fields.filter((f) => Object.hasOwn(all, f.key));
-  return {
-    fields: Object.fromEntries(own.filter((f) => f.type !== "data" && plainValue(all[f.key])).map((f) => [f.key, all[f.key]])),
-    data: Object.fromEntries(own.filter((f) => f.type === "data").map((f) => [f.key, dataPreview(all[f.key])])),
-  };
+function memberFields(m: { fields: string; big?: string }, fields: ListField[]) {
+  const all = parseFields(m.fields);
+  // Read light: values too big to read for fifty people come as their start only.
+  const big = (m.big ? parseFields(m.big) : {}) as Record<string, { bytes: number; head: string }>;
+  const data: Record<string, DataPreview> = {};
+  const plain: Record<string, FieldValue> = {};
+  for (const f of fields) {
+    if (Object.hasOwn(big, f.key)) data[f.key] = previewOfHead(big[f.key]);
+    else if (!Object.hasOwn(all, f.key)) continue;
+    // A Data field's value, and an object or a list left under a field that isn't Data: their preview only.
+    else if (f.type === "data" || !plainValue(all[f.key])) data[f.key] = dataPreview(all[f.key]);
+    else plain[f.key] = all[f.key];
+  }
+  return { fields: plain, data };
 }
 import { sendingProblem, senderOf } from "@/lib/lists/pages";
 import { formatDate } from "@/lib/util";
@@ -44,7 +52,7 @@ export async function ListPage(ri: RequestInfo) {
   const [counts, fields, members, current, verified, problem] = await Promise.all([
     ListQuery.counts(list.id),
     ListQuery.fields(list.id),
-    ListQuery.subscribers(list.id, { q, status: filter, page: Number(url.searchParams.get("page")) || 1 }),
+    ListQuery.subscribers(list.id, { q, status: filter, page: Number(url.searchParams.get("page")) || 1, light: true }),
     senderOf(list),
     SenderQuery.verified(),
     sendingProblem(list),
@@ -62,7 +70,7 @@ export async function ListPage(ri: RequestInfo) {
           firstName: m.first_name,
           lastName: m.last_name,
           language: m.language,
-          ...memberFields(parseFields(m.fields), fields),
+          ...memberFields(m, fields),
           status: m.status,
           source: m.source,
           date: formatDate(m.joined_at ?? m.created_at),

@@ -1,4 +1,5 @@
 import { type GivenDetails, ListMutation } from "@/data/lists/mutation";
+import { prettyHead } from "./pretty";
 import { ListQuery } from "@/data/lists/query";
 import { sha256 } from "../auth";
 import { isLocale } from "../i18n";
@@ -51,6 +52,8 @@ export type MemberRow = {
   last_name: string;
   language: string | null;
   fields: string;
+  /** In a light read (many people at once): the values too big to read whole, each as its size and first characters (JSON). */
+  big?: string;
   status: MemberStatus;
   source: MemberSource;
   joined_at: number | null;
@@ -183,6 +186,11 @@ export const parseFields = (json: string): Record<string, FieldValue> => {
     return {};
   }
 };
+
+/** What a page shows of a value it read only the start of (a light read's `big`). */
+export function previewOfHead(h: { bytes: number; head: string }): DataPreview {
+  return { json: prettyHead(h.head), bytes: h.bytes, cut: new TextEncoder().encode(h.head).length < h.bytes };
+}
 
 /** What a page shows of a Data field: its JSON, pretty, cut after `max` characters, and how big it is in all. */
 export type DataPreview = { json: string; bytes: number; cut: boolean };
@@ -367,7 +375,8 @@ export async function emitMemberEvents(event: "subscriber.subscribed" | "subscri
   if (!ids.length) return;
   const list = await ListQuery.get(listId);
   if (!list) return;
-  const [rows, fields] = await Promise.all([ListQuery.subscribersById(listId, ids), ListQuery.fields(listId)]);
+  // Read light: a webhook leaves Data out, so a hundred people's Data isn't read for nothing.
+  const [rows, fields] = await Promise.all([ListQuery.subscribersById(listId, ids, { light: true }), ListQuery.fields(listId)]);
   // Data fields stay out of webhooks: they can be large, and are read through the API.
   const keys = fields.filter((f) => f.type !== "data").map((f) => f.key);
   const plain = (data: ReturnType<typeof subscriberJson>) => ({ ...data, fields: Object.fromEntries(Object.entries(data.fields).filter(([, v]) => plainValue(v))) });

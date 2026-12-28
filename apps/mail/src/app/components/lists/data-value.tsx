@@ -34,8 +34,9 @@ export function DataValue({ preview }: { preview?: DataPreview }) {
   const json = preview?.json ?? "";
   const lines = json ? json.split("\n").length : 0;
   const long = lines > SHORT_LINES;
-  // Open, it grows to its lines, up to a screenful; past that it scrolls inside.
-  const height = Math.min(!long || open ? lines * LINE + 16 : SHORT_LINES * LINE + 16, OPEN_MAX);
+  // Short, it's as tall as it is (with room for a sideways scrollbar when a line is wider than the box). Open, it
+  // grows to its lines, up to a screenful; past that it scrolls inside.
+  const height = !long ? "auto" : Math.min(open ? lines * LINE + 16 : SHORT_LINES * LINE + 16, OPEN_MAX);
 
   if (!json)
     return <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">{t({ id: "lists.data_none", message: "Nothing yet. Set through the API." })}</p>;
@@ -46,9 +47,10 @@ export function DataValue({ preview }: { preview?: DataPreview }) {
         initial={false}
         animate={{ height }}
         transition={still ? { duration: 0 } : { duration: open ? 0.3 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-md border border-input bg-muted"
+        // As wide as the form, never as its longest line: a line wider than that scrolls inside.
+        className="relative overflow-hidden rounded-md border border-input bg-muted [contain:inline-size]"
       >
-        <pre className={`h-full p-2 font-mono text-xs leading-[18px] ${open ? "overflow-auto" : "overflow-hidden"}`}>{json}</pre>
+        <pre className={`h-full p-2 font-mono text-xs leading-[18px] ${open || !long ? "overflow-auto" : "overflow-hidden"}`}>{json}</pre>
         {long && !open && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-muted to-transparent" />}
       </motion.div>
       {long && (

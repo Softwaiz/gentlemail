@@ -20,11 +20,45 @@ export type Leaving = { email: string; language: string | null; status: MemberSt
 type Named = { id: string; name: string };
 type StatusCount = { status: MemberStatus; n: number };
 /** `clamp`: a page past the end shows the last one. */
-type Search = { q?: string; status?: MemberStatus | null; page?: number; limit?: number; clamp?: boolean };
+type Search = { q?: string; status?: MemberStatus | null; page?: number; limit?: number; clamp?: boolean; light?: boolean };
 
 const SUBSCRIBER = `SELECT s.id, s.email, s.first_name, s.last_name, s.language, s.fields,
     lm.status, lm.source, lm.joined_at, lm.left_at, lm.left_via, lm.created_at
   FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id`;
+
+/** A value read whole in a light read: text, a number, true, false, at most this long. Anything bigger is a preview. */
+export const LIGHT_MAX = 4000;
+const big = `(type IN ('object', 'array') OR (type = 'text' AND length(value) > ${LIGHT_MAX}))`;
+const asJson = "CASE WHEN type IN ('object', 'array') THEN value ELSE json_quote(value) END";
+/**
+ * The same, for reads of many people at once (a page, an export, webhooks): a person's fields can hold up to a
+ * database row of Data, too much to read for a hundred people in one Worker. `fields` keeps the short values;
+ * `big` has, for each other one, its size and the start of its JSON: what a page shows of it.
+ */
+const LIGHT = SUBSCRIBER.replace(
+  "s.fields,",
+  `(SELECT json_group_object(key, CASE type WHEN 'true' THEN json('true') WHEN 'false' THEN json('false') WHEN 'null' THEN json('null') ELSE value END)
+     FROM json_each(s.fields) WHERE NOT ${big}) AS fields,
+   (SELECT json_group_object(key, json_object('bytes', length(CAST(${asJson} AS BLOB)), 'head', substr(${asJson}, 1, ${LIGHT_MAX})))
+     FROM json_each(s.fields) WHERE ${big}) AS big,`,
+);
+
+/** Who a search of a list's people finds: its status and words. */
+function searchWhere(listId: string, opts: Search): { filter: string; binds: (string | number)[] } {
+    const where = ["lm.list_id = ?"];
+    const binds: (string | number)[] = [listId];
+    if (opts.status) {
+      where.push("lm.status = ?");
+      binds.push(opts.status);
+    }
+    const q = opts.q?.trim();
+    if (q) {
+      const like = `%${likeText(q)}%`;
+      where.push("(s.email LIKE ? ESCAPE '\\' OR s.first_name LIKE ? ESCAPE '\\' OR s.last_name LIKE ? ESCAPE '\\' OR (s.first_name || ' ' || s.last_name) LIKE ? ESCAPE '\\')");
+      binds.push(like, like, like, like);
+    }
+  return { filter: where.join(" AND "), binds };
+}
 
 const noOne = (): Counts => ({ subscribed: 0, pending: 0, unsubscribed: 0, bounced: 0 });
 
@@ -87,19 +121,7 @@ export class ListQuery {
 
   /** A page of a list's subscribers, newest first, optionally searched (email or name) and filtered by status. */
   static async subscribers(listId: string, opts: Search): Promise<{ rows: MemberRow[]; total: number; page: number }> {
-    const where = ["lm.list_id = ?"];
-    const binds: (string | number)[] = [listId];
-    if (opts.status) {
-      where.push("lm.status = ?");
-      binds.push(opts.status);
-    }
-    const q = opts.q?.trim();
-    if (q) {
-      const like = `%${likeText(q)}%`;
-      where.push("(s.email LIKE ? ESCAPE '\\' OR s.first_name LIKE ? ESCAPE '\\' OR s.last_name LIKE ? ESCAPE '\\' OR (s.first_name || ' ' || s.last_name) LIKE ? ESCAPE '\\')");
-      binds.push(like, like, like, like);
-    }
-    const filter = where.join(" AND ");
+    const { filter, binds } = searchWhere(listId, opts);
     const size = Math.min(100, Math.max(1, Math.floor(opts.limit ?? PAGE_SIZE)));
     const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE ${filter}`)
       .bind(...binds)
@@ -110,9 +132,23 @@ export class ListQuery {
     const asked = Math.max(1, Math.floor(opts.page ?? 1));
     const page = opts.clamp === false ? asked : Math.min(asked, Math.max(1, Math.ceil(total / size)));
     const found = await rows<MemberRow>(
-      env.DB.prepare(`${SUBSCRIBER} WHERE ${filter} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?`).bind(...binds, size, (page - 1) * size),
+      env.DB.prepare(`${opts.light ? LIGHT : SUBSCRIBER} WHERE ${filter} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?`).bind(...binds, size, (page - 1) * size),
     );
     return { rows: found, total, page };
+  }
+
+  /** How many bytes of fields a page of people holds, measured without reading them: whether it can be read whole. */
+  static async pageBytes(listId: string, opts: Search): Promise<number> {
+    const size = Math.min(100, Math.max(1, Math.floor(opts.limit ?? PAGE_SIZE)));
+    const page = Math.max(1, Math.floor(opts.page ?? 1));
+    const { filter, binds } = searchWhere(listId, opts);
+    const r = await env.DB.prepare(
+      `SELECT COALESCE(SUM(n), 0) AS n FROM (SELECT length(CAST(s.fields AS BLOB)) AS n FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id
+       WHERE ${filter} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?)`,
+    )
+      .bind(...binds, size, (page - 1) * size)
+      .first<{ n: number }>();
+    return r?.n ?? 0;
   }
 
   /** One person on a list; null if they aren't on it. */
@@ -126,16 +162,16 @@ export class ListQuery {
   }
 
   /** Those of these people (any number of ids) who are on a list, in no particular order. */
-  static async subscribersById(listId: string, ids: string[]): Promise<MemberRow[]> {
+  static async subscribersById(listId: string, ids: string[], { light = false }: { light?: boolean } = {}): Promise<MemberRow[]> {
     const found: MemberRow[] = [];
     for (const part of chunks([...new Set(ids)]))
-      found.push(...(await rows<MemberRow>(env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND s.id IN (${part.map(() => "?").join(", ")})`).bind(listId, ...part))));
+      found.push(...(await rows<MemberRow>(env.DB.prepare(`${light ? LIGHT : SUBSCRIBER} WHERE lm.list_id = ? AND s.id IN (${part.map(() => "?").join(", ")})`).bind(listId, ...part))));
     return found;
   }
 
   /** The next 100 people on a list after this id ("" for the first), by id: to read them all, a part at a time. */
   static async subscribersAfter(listId: string, id: string): Promise<MemberRow[]> {
-    return rows<MemberRow>(env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND lm.subscriber_id > ? ORDER BY lm.subscriber_id LIMIT 100`).bind(listId, id));
+    return rows<MemberRow>(env.DB.prepare(`${LIGHT} WHERE lm.list_id = ? AND lm.subscriber_id > ? ORDER BY lm.subscriber_id LIMIT 100`).bind(listId, id));
   }
 
   /* ---------- For adding, confirming and leaving (lib/lists/) ---------- */

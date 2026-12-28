@@ -154,7 +154,6 @@ type Claimed = {
   first_name: string;
   last_name: string;
   language: string | null;
-  fields: string;
   list_name: string;
 };
 
@@ -258,7 +257,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
 
   const { results: people } = await db
     .prepare(
-      `SELECT cs.subscriber_id, cs.list_id, cs.message_id, s.email, s.first_name, s.last_name, s.language, s.fields, COALESCE(l.name, '') AS list_name
+      `SELECT cs.subscriber_id, cs.list_id, cs.message_id, s.email, s.first_name, s.last_name, s.language, COALESCE(l.name, '') AS list_name
        FROM campaign_sends cs JOIN subscribers s ON s.id = cs.subscriber_id LEFT JOIN lists l ON l.id = cs.list_id
        WHERE cs.campaign_id = ? AND cs.status = 'sending' ORDER BY cs.position`,
     )
@@ -286,6 +285,8 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
       // Opens recorded: the image (or an invisible one) loads from this person's own address. Otherwise the shared one.
       const uploaded = c.header_image && !/^https?:\/\//i.test(c.header_image) ? c.header_image : undefined;
       const own = c.track_opens ? await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) }) : "";
+      // Fields are read one person at a time: a batch of people with big Data fields wouldn't fit in a Worker's memory.
+      const fields = await db.prepare("SELECT fields FROM subscribers WHERE id = ?").bind(p.subscriber_id).first<{ fields: string }>();
       mail = renderCampaign(
         {
           subject: v.subject,
@@ -297,7 +298,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
           headerImage: c.header_image && own ? own : headerImageUrl(deps.base, c.id, c.header_image),
           pixel: own,
         },
-        { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) },
+        { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(fields?.fields ?? "{}") },
         footer,
       );
     } catch (e) {

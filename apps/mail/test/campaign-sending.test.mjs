@@ -665,3 +665,24 @@ describe("sending from the webmail", () => {
     await call("cancelCampaignAction", [id]);
   });
 });
+
+describe("fixes from review: each person's fields", () => {
+  test("the engine fills each person's own fields, read one person at a time", async () => {
+    await setPace('{"pace":{"batchSize":50,"intervalMinutes":15},"limits":{"maxBatch":100,"minInterval":1}}');
+    await db.prepare("UPDATE subscribers SET fields = ? WHERE id = 'sa'").bind(JSON.stringify({ company: "Acme", orders: "o".repeat(500_000) })).run();
+    await db.prepare("UPDATE subscribers SET fields = ? WHERE id = 'sb'").bind(JSON.stringify({ company: "Bolt" })).run();
+    try {
+      const id = await draft({ lists: ["small"], fr: false });
+      await db.prepare("UPDATE campaign_versions SET html = '<p>At {{company}}</p>', text = 'At {{company}}' WHERE campaign_id = ?").bind(id).run();
+      assert.equal((await startCampaign(db, id, { at: T0, now: T0 })).ok, true);
+      const w = world();
+      await runBatch(w.deps, id);
+      const to = Object.fromEntries(w.sent.map((m) => [m.to, m.text]));
+      assert.match(to["anna@example.com"], /At Acme/);
+      assert.match(to["bob@example.com"], /At Bolt/);
+      assert.doesNotMatch(to["person0001@example.com"], /Acme|Bolt/);
+    } finally {
+      await db.prepare("UPDATE subscribers SET fields = '{}' WHERE id IN ('sa', 'sb')").run();
+    }
+  });
+});

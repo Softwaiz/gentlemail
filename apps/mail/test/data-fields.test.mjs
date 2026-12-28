@@ -344,6 +344,20 @@ describe("fixes from review: reading many people at once", () => {
     assert.equal(await fieldsOf("call0@example.test"), null);
   });
 
+  test("a PUT of 100 people is checked for size in one statement: the one too big, far down the call, is still found", async () => {
+    assert.equal((await put({ email: "late@example.test", fields: { picks: "p".repeat(1_200_000) } })).status, 201);
+    const people = Array.from({ length: 100 }, (_, i) => ({ email: `crowd${i}@example.test`, fields: { company: `C${i}` } }));
+    people[87] = { email: "late@example.test", fields: { orders: "o".repeat(1_000_000) } };
+    const r = await put({ subscribers: people });
+    assert.equal(r.status, 413);
+    assert.match(r.data.error.message, /^subscribers\[87\]: /);
+    assert.equal(await fieldsOf("crowd0@example.test"), null, "nobody saved");
+    people[87] = { email: "late@example.test", fields: { company: "Late" } };
+    assert.equal((await put({ subscribers: people })).status, 200);
+    assert.equal((await fieldsOf("late@example.test")).company, "Late");
+    assert.equal((await fieldsOf("crowd99@example.test")).company, "C99");
+  });
+
   test("a value read only in part is still laid out as JSON", () => {
     assert.equal(prettyHead('{"a":[1,{"b":"x,y"}],"c":{}}'), JSON.stringify({ a: [1, { b: "x,y" }], c: {} }, null, 2));
     assert.equal(prettyHead('{"a":[1,2'), '{\n  "a": [\n    1,\n    2');

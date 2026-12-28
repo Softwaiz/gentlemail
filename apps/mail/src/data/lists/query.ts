@@ -189,21 +189,20 @@ export class ListQuery {
 
   /**
    * For each of these people who exists already, how many bytes of their fields stay when the given keys are
-   * replaced: measured in SQL, so the values themselves (up to a database row) aren't read. One statement each.
+   * replaced: measured in SQL, so the values themselves (up to a database row) aren't read. One statement for
+   * everyone, with one bound value: who they are and which keys, as JSON.
    */
   static async fieldsKept(people: { email: string; keys: string[] }[]): Promise<Map<string, number>> {
     const found = new Map<string, number>();
     if (!people.length) return found;
-    const results = await env.DB.batch(
-      people.map((p) =>
-        env.DB.prepare(
-          `SELECT email, length(CAST(fields AS BLOB)) - COALESCE((SELECT SUM(length(CAST(json_quote(value) AS BLOB)) + length(CAST(key AS BLOB)) + 4)
-             FROM json_each(subscribers.fields) WHERE key IN (SELECT value FROM json_each(?))), 0) AS kept
-           FROM subscribers WHERE email = ?`,
-        ).bind(JSON.stringify(p.keys), p.email),
-      ),
-    );
-    for (const r of results) for (const row of (r.results ?? []) as { email: string; kept: number }[]) found.set(row.email, row.kept);
+    for (const row of await rows<{ email: string; kept: number }>(
+      env.DB.prepare(
+        `SELECT s.email, length(CAST(s.fields AS BLOB)) - COALESCE((SELECT SUM(length(CAST(json_quote(f.value) AS BLOB)) + length(CAST(f.key AS BLOB)) + 4)
+           FROM json_each(s.fields) f WHERE f.key IN (SELECT value FROM json_each(p.value, '$.keys'))), 0) AS kept
+         FROM json_each(?) p JOIN subscribers s ON s.email = json_extract(p.value, '$.email')`,
+      ).bind(JSON.stringify(people)),
+    ))
+      found.set(row.email, row.kept);
     return found;
   }
 

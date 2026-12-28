@@ -75,6 +75,7 @@ export async function CampaignDesignPage(ri: RequestInfo) {
   return (
     <CampaignBuilder
       campaignId={c.id}
+      origin={new URL(ri.request.url).origin}
       name={c.name}
       document={document}
       words={words}

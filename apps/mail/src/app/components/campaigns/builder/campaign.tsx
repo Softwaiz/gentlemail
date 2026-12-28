@@ -27,6 +27,8 @@ import type { SavedBlock, Saver, TestChoice, Uploader } from "./types";
 
 export type CampaignBuilderProps = {
   campaignId: string;
+  /** This site's address (https://…): images in the email need a full address, as they will in the inbox. */
+  origin: string;
   name: string;
   document: EmailDocument;
   words: Record<string, Words>;
@@ -73,7 +75,7 @@ export function CampaignBuilder(p: CampaignBuilderProps) {
         footers={p.footers}
         subject={p.subject}
         preview={p.preview}
-        imageUrl={(image) => headerImageUrl("", p.campaignId, image)}
+        imageUrl={(image) => headerImageUrl(p.origin, p.campaignId, image)}
         fields={p.fields}
         save={save}
         upload={upload}

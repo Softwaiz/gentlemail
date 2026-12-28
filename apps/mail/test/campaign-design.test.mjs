@@ -196,6 +196,13 @@ describe("the builder's page", () => {
     assert.equal(sent.headers.get("location"), `/campaigns/${id}`);
   });
 
+  test("the editor gets this site's full address, so the images it draws in the email show", async () => {
+    const id = await newCampaign();
+    const html = await (await page(id)).text();
+    // The email drops an image whose address isn't full (http/https), as an inbox would: a relative one never showed.
+    assert.match(html, /origin\\?"\s*:\s*\\?"http:\/\/gentlemail\.test\\?"/);
+  });
+
   test("a campaign written before the builder opens as its blocks, and nothing is saved until it's changed", async () => {
     const id = await newCampaign();
     await db.prepare("UPDATE campaign_versions SET html = '<p>Written before</p>', button_label = 'Go', button_url = 'https://example.com/go' WHERE campaign_id = ? AND language = 'en'").bind(id).run();

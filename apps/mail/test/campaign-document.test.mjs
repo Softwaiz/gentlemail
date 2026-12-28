@@ -130,6 +130,9 @@ describe("the document", () => {
     bad([{ type: "Row", props: { id: "r", layout: "1", two: [{ type: "Text", props: { id: "t" } }] } }], /has no column two/);
     bad([{ type: "Row", props: { id: "r", one: "nope" } }], /must be a list/);
     bad(Array.from({ length: 301 }, (_, i) => ({ type: "Spacer", props: { id: `s${i}` } })), /at most 300 blocks/);
+    // Rows count too, even empty ones at the end: they draw tables in every email.
+    bad(Array.from({ length: 301 }, (_, i) => ({ type: "Row", props: { id: `r${i}` } })), /at most 300 blocks/);
+    bad(Array.from({ length: 30_000 }, (_, i) => ({ type: "Row", props: { id: `r${i}` } })), /at most 300 blocks/);
     assert.equal(parseDocument("{oops").ok, false);
     assert.equal(parseDocument({ content: "x" }).ok, false);
     assert.equal(parseDocument(null).ok, false);

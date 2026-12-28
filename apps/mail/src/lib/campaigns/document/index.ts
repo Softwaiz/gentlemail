@@ -513,6 +513,8 @@ function logic(raw: Record<string, unknown>, ids: Set<string>, where: string, ro
   if (!id || id.length > MAX_ID) return fail(`${where}: every block needs an id (at most ${MAX_ID} characters)`);
   if (ids.has(id)) return fail(`${where}: the id "${id}" is used twice`);
   ids.add(id);
+  // Logic blocks and their branches count as blocks, as rows do: empty ones can't be added without end.
+  if (ids.size > MAX_BLOCKS) return fail(`at most ${MAX_BLOCKS} blocks`);
   const given = (Array.isArray(p.branches) ? p.branches : []).filter(isObject).slice(0, MAX_BRANCHES);
   const branch = (b: Record<string, unknown> | undefined, i: number, extra: Omit<Branch, "id" | "content">): Branch => {
     const own = b && typeof b.id === "string" ? b.id.trim() : "";
@@ -520,6 +522,7 @@ function logic(raw: Record<string, unknown>, ids: Set<string>, where: string, ro
     if (own && ids.has(own)) return fail(`${where}, branch ${i + 1}: the id "${own}" is used twice`);
     const bid = own || branchId(id, i, ids);
     ids.add(bid);
+    if (ids.size > MAX_BLOCKS) return fail(`at most ${MAX_BLOCKS} blocks`);
     const list = b && Array.isArray(b.content) ? b.content : [];
     const content = list.map((x, j) => {
       const w = `${where}, branch ${i + 1}, block ${j + 1}`;

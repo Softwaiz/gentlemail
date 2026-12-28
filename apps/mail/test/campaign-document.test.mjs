@@ -133,6 +133,7 @@ describe("the document", () => {
     // Rows count too, even empty ones at the end: they draw tables in every email.
     bad(Array.from({ length: 301 }, (_, i) => ({ type: "Row", props: { id: `r${i}` } })), /at most 300 blocks/);
     bad(Array.from({ length: 30_000 }, (_, i) => ({ type: "Row", props: { id: `r${i}` } })), /at most 300 blocks/);
+    bad(Array.from({ length: 301 }, (_, i) => ({ type: "If", props: { id: `if${i}`, branches: [] } })), /at most 300 blocks/);
     assert.equal(parseDocument("{oops").ok, false);
     assert.equal(parseDocument({ content: "x" }).ok, false);
     assert.equal(parseDocument(null).ok, false);

@@ -12,7 +12,7 @@ import { type PreviewPerson, personOption } from "@/lib/campaigns/recipients";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, deleteHeaderImage, headerImageType, storeHeaderImage } from "@/lib/campaigns/image";
 import { type EmailDocument, type Item, type Words, parseDocument, parseWords, versionDocument, withDefault } from "@/lib/campaigns/document";
 import { renderDocumentEmail } from "@/lib/campaigns/document/render";
-import { DESIGN_LIMIT, type DesignFailure, cleanDesign, designProblem, keepBrand, prepareDesign, saveDraftDesign } from "@/lib/campaigns/document/save";
+import { DESIGN_LIMIT, type DesignFailure, cleanDesign, designProblem, keepBrand, notWritten, prepareDesign, saveDraftDesign } from "@/lib/campaigns/document/save";
 import { type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "@/lib/campaigns/render";
 import { campaignFooter } from "@/lib/campaigns/footer";
 import { videoThumbnail } from "@/lib/campaigns/video";
@@ -161,7 +161,8 @@ export const saveCampaignAction = serverAction([
     }
     // The campaign and its swapped design in one write: never the new default with the old one's words.
     const input = { name, senderId, replyMailboxId, defaultLanguage, trackOpens: form.get("track_opens") === "on", pace: pace.pace, listIds, conditions: readConditions(conditions), versions };
-    if (!(await CampaignMutation.save(id, ready?.ok ? { ...input, design: ready.design } : input))) return started();
+    if (!(await CampaignMutation.save(id, { ...input, readDefault: c.default_language, ...(ready?.ok ? { design: ready.design } : {}) })))
+      return (await notWritten(id)) === "default_changed" ? fail(defaultChanged()) : started();
     if (ready?.ok) await keepBrand(ready.document);
     return ok(t({ id: "campaigns.saved", message: "Campaign saved." }));
   },

@@ -6,7 +6,7 @@ import type { SavedBlock } from "./types";
 // Relative, with their extensions: the store's tests run this file in Node, which knows no "@/".
 import { inLanguage, isLogic } from "../../../../lib/campaigns/document/index.ts";
 import { type TableChange, changeCells, changeWords } from "./table.ts";
-import { type Drop, itemsIn, addBranch, addElse, duplicate, findItem, insert, move, moveBranch, relocate, remove, removeBranch, update, updateBranch } from "./model.ts";
+import { type Drop, itemsIn, addBranch, addElse, copiedIds, duplicate, findItem, insert, move, moveBranch, relocate, remove, removeBranch, update, updateBranch } from "./model.ts";
 
 /*
  * What the builder's parts share (PRD 36): the design and its history, what's selected, the language being written, who
@@ -240,9 +240,20 @@ export function createBuilderStore(setup: StoreSetup) {
       select(id);
     },
     moveBy: (id: string, by: -1 | 1) => setContent(move(content(), id, by)),
+    /** A copy of a block or row, right after it, with every language's words copied to the copy's new ids. */
     duplicate(id: string) {
+      const original = findItem(content(), id);
       const copy = duplicate(content(), id, newId);
-      setContent(copy.content);
+      const made = findItem(copy.content, copy.id);
+      const ids = original && made ? copiedIds(original, made) : new Map<string, string>();
+      const words = Object.fromEntries(
+        Object.entries(state.now.words).map(([language, all]) => {
+          const added = Object.fromEntries([...ids].flatMap(([from, to]) => (all[from] ? [[to, all[from]]] : [])));
+          return [language, Object.keys(added).length ? { ...all, ...added } : all];
+        }),
+      );
+      lastMerge = null;
+      change({ doc: { ...state.now.doc, content: copy.content }, words });
       select(copy.id);
     },
     remove(id: string) {
@@ -264,6 +275,22 @@ export function createBuilderStore(setup: StoreSetup) {
       if (Object.keys(mine).length) setWords(id, mine as Words[string]);
       if (Object.keys(shared).length) setContent(update(content(), id, shared));
     },
+    /**
+     * A menu's links added, removed or moved in the default language: one step of undo. Each other language's words go
+     * by position, so they move the same way: `order[i]` is where link i was, or -1 for a new one.
+     */
+    changeMenu(id: string, items: { label: string; href: string }[], order: number[]) {
+      const it = findItem(content(), id);
+      if (local() || it?.type !== "Menu") return;
+      const words = Object.fromEntries(
+        Object.entries(state.now.words).map(([language, all]) => {
+          const theirs = all[id]?.items;
+          return [language, theirs ? { ...all, [id]: { ...all[id], items: order.map((from) => (from >= 0 ? (theirs[from] ?? {}) : {})) } } : all];
+        }),
+      );
+      lastMerge = null;
+      change({ doc: { ...state.now.doc, content: update(content(), id, { items }) }, words });
+    },
     /** The words of a text typed into on the canvas, in the language being written. The canvas isn't drawn again for them. */
     typeText(id: string, html: string) {
       typing = true;
@@ -283,7 +310,8 @@ export function createBuilderStore(setup: StoreSetup) {
         const merge = `cell:${state.language}:${id}:${row}:${col}`;
         if (local()) {
           const mine = state.now.words[state.language]?.[id]?.cells ?? [];
-          const cells = it.props.cells.map((r, i) => r.map((cell, j) => (i === row && j === col ? text : (mine[i]?.[j] ?? cell))));
+          // The other cells keep what they had: one not translated still shows the default's words.
+          const cells = it.props.cells.map((r, i) => r.map((_, j) => (i === row && j === col ? text : (mine[i]?.[j] ?? null))));
           setWords(id, { cells }, merge);
         } else {
           const cells = it.props.cells.map((r, i) => (i === row ? r.map((cell, j) => (j === col ? text : cell)) : r));

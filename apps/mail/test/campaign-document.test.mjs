@@ -686,5 +686,7 @@ describe("fixes from review: the text part and the builder's saves", () => {
     assert.deepEqual(wordsToSave({ fr: { t1: { text: "<p>Bonjour</p>" } } }, ["en", "fr", "de"], "en"), { de: {}, fr: { t1: { text: "<p>Bonjour</p>" } } });
     assert.deepEqual(wordsToSave({}, ["en", "fr"], "en"), { fr: {} }, "a translation undone to nothing");
     assert.deepEqual(wordsToSave({}, ["en"], "en"), {});
+    assert.deepEqual(wordsToSave({}, ["en", "fr", "de"], "en", ["fr"]), { de: {} }, "a translation that couldn't be read is left as it is");
+    assert.deepEqual(wordsToSave({ fr: { t1: { text: "<p>Réécrit</p>" } } }, ["en", "fr"], "en", ["fr"]), { fr: { t1: { text: "<p>Réécrit</p>" } } }, "unless it was written again");
   });
 });

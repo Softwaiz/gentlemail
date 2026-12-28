@@ -33,6 +33,11 @@ export type CampaignInput = {
   versions: VersionInput[];
   /** A design saved in the same write (a new default language swaps its words into it): both land, or neither. */
   design?: SavedDesign;
+  /**
+   * The default language the caller read: the save lands only if it's still the campaign's, so a change of default
+   * made meanwhile (which swapped the design's words) is never undone under a design in the other language.
+   */
+  readDefault?: string;
 };
 
 /** A design ready to be written: its document and each other language's words, as JSON. */
@@ -170,30 +175,30 @@ export class CampaignMutation {
     const r = await env.DB.batch([
       env.DB.prepare(
         `UPDATE campaigns SET name = ?, sender_id = ?, reply_mailbox_id = ?, default_language = ?, track_opens = ?, batch_size = ?, interval_minutes = ?, updated_at = ?
-         WHERE id = ? AND status = 'draft'`,
-      ).bind(c.name, c.senderId, c.replyMailboxId, c.defaultLanguage, c.trackOpens ? 1 : 0, c.pace?.batchSize ?? null, c.pace?.intervalMinutes ?? null, t, id),
-      // The rest only if that draft is still a draft (the first statement changed it).
-      env.DB.prepare("DELETE FROM campaign_lists WHERE campaign_id = ? AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'").bind(id, id),
+         WHERE id = ? AND status = 'draft' AND (? IS NULL OR default_language = ?)`,
+      ).bind(c.name, c.senderId, c.replyMailboxId, c.defaultLanguage, c.trackOpens ? 1 : 0, c.pace?.batchSize ?? null, c.pace?.intervalMinutes ?? null, t, id, c.readDefault ?? null, c.readDefault ?? null),
+      // The rest only if the first statement changed the draft: its updated_at is now this save's.
+      env.DB.prepare("DELETE FROM campaign_lists WHERE campaign_id = ? AND (SELECT status = 'draft' AND updated_at = ? FROM campaigns WHERE id = ?)").bind(id, t, id),
       env.DB.prepare(
         `INSERT INTO campaign_lists (campaign_id, list_id) SELECT ?, l.id FROM lists l
-         WHERE l.id IN (SELECT value FROM json_each(?)) AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'`,
-      ).bind(id, JSON.stringify(c.listIds), id),
-      env.DB.prepare("DELETE FROM campaign_conditions WHERE campaign_id = ? AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'").bind(id, id),
+         WHERE l.id IN (SELECT value FROM json_each(?)) AND (SELECT status = 'draft' AND updated_at = ? FROM campaigns WHERE id = ?)`,
+      ).bind(id, JSON.stringify(c.listIds), t, id),
+      env.DB.prepare("DELETE FROM campaign_conditions WHERE campaign_id = ? AND (SELECT status = 'draft' AND updated_at = ? FROM campaigns WHERE id = ?)").bind(id, t, id),
       ...c.conditions.map((k, i) =>
         env.DB.prepare(
-          "INSERT INTO campaign_conditions (campaign_id, position, field, operator, value) SELECT ?, ?, ?, ?, ? WHERE (SELECT status FROM campaigns WHERE id = ?) = 'draft'",
-        ).bind(id, i, k.field, k.op, JSON.stringify(k.value), id),
+          "INSERT INTO campaign_conditions (campaign_id, position, field, operator, value) SELECT ?, ?, ?, ?, ? WHERE (SELECT status = 'draft' AND updated_at = ? FROM campaigns WHERE id = ?)",
+        ).bind(id, i, k.field, k.op, JSON.stringify(k.value), t, id),
       ),
       env.DB.prepare(
-        "DELETE FROM campaign_versions WHERE campaign_id = ? AND language NOT IN (SELECT value FROM json_each(?)) AND (SELECT status FROM campaigns WHERE id = ?) = 'draft'",
-      ).bind(id, langs, id),
+        "DELETE FROM campaign_versions WHERE campaign_id = ? AND language NOT IN (SELECT value FROM json_each(?)) AND (SELECT status = 'draft' AND updated_at = ? FROM campaigns WHERE id = ?)",
+      ).bind(id, langs, t, id),
       ...c.versions.map((v) =>
         env.DB.prepare(
           `INSERT INTO campaign_versions (campaign_id, language, subject, preview, html, text, button_label, button_url, updated_at)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT status FROM campaigns WHERE id = ?) = 'draft'
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT status = 'draft' AND updated_at = ? FROM campaigns WHERE id = ?)
            ON CONFLICT (campaign_id, language) DO UPDATE SET subject = excluded.subject, preview = excluded.preview, html = excluded.html,
              text = excluded.text, button_label = excluded.button_label, button_url = excluded.button_url, updated_at = excluded.updated_at`,
-        ).bind(id, v.language, v.subject, v.preview, v.html, v.text, v.buttonLabel, v.buttonUrl, t, id),
+        ).bind(id, v.language, v.subject, v.preview, v.html, v.text, v.buttonLabel, v.buttonUrl, t, t, id),
       ),
       ...(c.design ? designStatements(id, c.design, c.defaultLanguage, t) : []),
     ]);

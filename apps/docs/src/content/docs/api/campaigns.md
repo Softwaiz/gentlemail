@@ -18,7 +18,7 @@ In **Admin → API keys**, tick **Campaigns** on a key. It's apart from the mail
 | `POST /api/v1/campaigns/:id/test` | Send it to up to 5 addresses |
 | `POST /api/v1/campaigns/images` | Upload an image for a draft's design |
 
-Only drafts change: a campaign that started answers `409 not_draft`. One that doesn't exist answers `404 not_found`.
+Only drafts change: a campaign that started answers `409 not_draft`. One that doesn't exist answers `404 not_found`. A change made while the campaign's default language was changed by someone else answers `409 default_changed` and changes nothing: read the campaign again and retry.
 
 ## Make a draft
 

@@ -415,3 +415,67 @@ describe("builder: a table edited on the canvas", () => {
     assert.equal(cells(s)[1][0], "Chair", "a cell that isn't there changes nothing");
   });
 });
+
+describe("fixes from review: translations that follow the default's changes", () => {
+  const inFrench = (s, id) => {
+    s.actions.setLanguage("fr");
+    const it = s.get().view.content.find((x) => x.props.id === id);
+    s.actions.setLanguage("en");
+    return it;
+  };
+
+  test("a row added to a translated table shows the default's words in French until it's translated", () => {
+    const doc = parseDocument({ root: { props: {} }, content: [{ type: "Table", props: { id: "t", header: true, cells: [["Item", "Price"], ["Chair", "120"]] } }] });
+    const s = createBuilderStore({ doc: doc.value, words: { fr: { t: { cells: [["Article", "Prix"], ["Chaise", "120"]] } } }, defaultLanguage: "en", selected: "t" });
+    assert.ok(s.actions.changeTable("t", { kind: "addRow", at: 2 }));
+    s.actions.typeCell("t", 2, 0, "Total");
+    s.actions.typeCell("t", 2, 1, "42 €");
+    assert.deepEqual(inFrench(s, "t").props.cells, [["Article", "Prix"], ["Chaise", "120"], ["Total", "42 €"]]);
+    // Translating one cell of it leaves the other showing the default's words, as they are now.
+    s.actions.setLanguage("fr");
+    s.actions.typeCell("t", 2, 0, "Total TTC");
+    s.actions.setLanguage("en");
+    s.actions.typeCell("t", 2, 1, "43 €");
+    assert.deepEqual(inFrench(s, "t").props.cells[2], ["Total TTC", "43 €"]);
+  });
+
+  test("removing or moving a menu's links in the default language moves every language's words with them", () => {
+    const doc = parseDocument({
+      root: { props: {} },
+      content: [{ type: "Menu", props: { id: "m", items: [{ label: "Shop", href: "https://example.com/shop" }, { label: "Blog", href: "https://example.com/blog" }] } }],
+    });
+    assert.ok(doc.ok, doc.error);
+    const fr = { m: { items: [{ label: "Boutique", href: "https://example.com/fr/shop" }, { label: "Le blog", href: "https://example.com/fr/blog" }] } };
+    const s = createBuilderStore({ doc: doc.value, words: { fr }, defaultLanguage: "en", selected: "m" });
+    const items = () => s.get().now.doc.content[0].props.items;
+    s.actions.changeMenu("m", [items()[1], items()[0]], [1, 0]);
+    assert.deepEqual(inFrench(s, "m").props.items.map((i) => i.label), ["Le blog", "Boutique"], "moved");
+    s.actions.changeMenu("m", [items()[1]], [1]);
+    assert.deepEqual(inFrench(s, "m").props.items, [{ label: "Boutique", href: "https://example.com/fr/shop" }], "the blog's link went, the shop's stayed on its own");
+    s.actions.changeMenu("m", [...items(), { label: "News", href: "https://example.com/news" }], [0, -1]);
+    assert.deepEqual(inFrench(s, "m").props.items.map((i) => i.label), ["Boutique", "News"], "a new link shows the default's words");
+    s.actions.undo();
+    assert.equal(inFrench(s, "m").props.items.length, 1, "one step of undo");
+  });
+
+  test("a duplicated block, or a row and what's in it, keeps its words in every language", () => {
+    const doc = parseDocument({
+      root: { props: {} },
+      content: [text("a"), { type: "Row", props: { id: "r", layout: "50-50", one: [text("in")], two: [] } }],
+    });
+    assert.ok(doc.ok, doc.error);
+    const s = createBuilderStore({ doc: doc.value, words: { fr: { a: { text: "<p>Bonjour</p>" }, in: { text: "<p>Dedans</p>" } } }, defaultLanguage: "en" });
+    s.actions.duplicate("a");
+    const copy = s.get().now.doc.content[1].props.id;
+    assert.notEqual(copy, "a");
+    assert.match(inFrench(s, copy).props.text, /Bonjour/);
+    s.actions.duplicate("r");
+    const row = s.get().now.doc.content[3];
+    assert.notEqual(row.props.id, "r");
+    s.actions.setLanguage("fr");
+    const shown = s.get().view.content[3].props.one[0];
+    s.actions.setLanguage("en");
+    assert.notEqual(shown.props.id, "in");
+    assert.match(shown.props.text, /Dedans/);
+  });
+});

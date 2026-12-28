@@ -12,7 +12,7 @@ import { type ApiKeyRow, apiError, apiJson } from "@/lib/apikeys";
 import { sha256 } from "@/lib/auth";
 import { type CampaignRow, type VersionRow, createCampaign, isEditable } from "@/lib/campaigns";
 import { type EmailDocument, type Words, parseDocument, parseWords, withDefault, wordsOfDocument } from "@/lib/campaigns/document";
-import { keepBrand, prepareDesign } from "@/lib/campaigns/document/save";
+import { keepBrand, notWritten, prepareDesign } from "@/lib/campaigns/document/save";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, designImageIds, headerImageType, missingImages, storeHeaderImage } from "@/lib/campaigns/image";
 import { readyTemplate } from "@/lib/campaigns/templates";
 import { sendTest } from "@/lib/campaigns/sender";
@@ -275,8 +275,12 @@ async function applyDraft(c: CampaignRow, d: Draft): Promise<Response | null> {
     conditions,
     versions: next,
     ...(ready?.ok ? { design: ready.design } : {}),
+    readDefault: c.default_language,
   });
-  if (!written) return notDraft();
+  if (!written)
+    return (await notWritten(c.id)) === "default_changed"
+      ? apiError(409, "default_changed", "This campaign's default language changed while this call was made: read it again and retry.")
+      : notDraft();
   if (ready?.ok) await keepBrand(ready.document);
   return null;
 }

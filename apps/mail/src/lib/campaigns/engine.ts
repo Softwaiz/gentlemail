@@ -1,7 +1,7 @@
 import { type Pace, effectivePace, readPaceSettings } from "./pace.ts";
 import { conditionsOf } from "./conditions.ts";
 import { RECIPIENT_WHERE, recipientsWhere } from "./recipients.ts";
-import { type Footer, type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
+import { type Footer, type Person, type Rendered, fill, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
 import { type EmailDocument, blocksOf, parseDocument, parseWords, versionDocument } from "./document/index.ts";
 import { renderDocumentEmail } from "./document/render.ts";
 import { type TestValues, personOf } from "./test-values.ts";
@@ -232,6 +232,50 @@ type Claimed = {
   list_name: string;
 };
 
+/** At most this much of people's fields is read in one query while sending. */
+export const FIELDS_GROUP_BYTES = 8_000_000;
+
+/**
+ * Each of these people's fields, read a group at a time in their order: their sizes are measured first (one query
+ * per 90 people), then each group holds as many as fit in FIELDS_GROUP_BYTES. Only the current group is kept, so a
+ * batch of people with big Data fields stays within a Worker's memory, in a few queries rather than one per person.
+ */
+export async function fieldsReader(db: D1Database, ids: string[]): Promise<(id: string) => Promise<string>> {
+  const sizes = new Map<string, number>();
+  for (let at = 0; at < ids.length; at += 90) {
+    const part = ids.slice(at, at + 90);
+    for (const r of (await db.prepare(`SELECT id, length(CAST(fields AS BLOB)) AS n FROM subscribers WHERE id IN (${part.map(() => "?").join(", ")})`).bind(...part).all<{ id: string; n: number }>()).results)
+      sizes.set(r.id, r.n);
+  }
+  const groupOf = new Map<string, number>();
+  const groups: string[][] = [];
+  let total = Infinity;
+  for (const id of ids) {
+    const n = sizes.get(id) ?? 0;
+    if (total + n > FIELDS_GROUP_BYTES || groups[groups.length - 1].length >= 90) {
+      groups.push([]);
+      total = 0;
+    }
+    groups[groups.length - 1].push(id);
+    groupOf.set(id, groups.length - 1);
+    total += n;
+  }
+  let shown = -1;
+  let current = new Map<string, string>();
+  return async (id) => {
+    const g = groupOf.get(id);
+    if (g === undefined) return "{}";
+    if (g !== shown) {
+      current = new Map();
+      shown = g;
+      const part = groups[g];
+      for (const r of (await db.prepare(`SELECT id, fields FROM subscribers WHERE id IN (${part.map(() => "?").join(", ")})`).bind(...part).all<{ id: string; fields: string }>()).results)
+        current.set(r.id, r.fields);
+    }
+    return current.get(id) ?? "{}";
+  };
+}
+
 const parseFields = (json: string) => {
   try {
     const v = JSON.parse(json);
@@ -343,6 +387,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
     .bind(id)
     .all<Claimed>();
 
+  const fieldsOf = await fieldsReader(db, people.map((p) => p.subscriber_id));
   const spacing = ses.maxPerSecond > 0 ? Math.ceil(1000 / ses.maxPerSecond) : 1000;
   const replyTo = taggedReplyTo(mailbox.address, c.number);
   const languages = [...byLanguage.keys()];
@@ -368,9 +413,9 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
       const own = !c.track_opens ? "" : design ? OPEN_MARK : await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) });
       if (!events.has(language)) events.set(language, await eventLinks(deps, id, design, language));
       const view = design?.root.props.viewOnline ? await deps.viewUrl({ campaignId: id, subscriberId: p.subscriber_id }) : undefined;
-      // Fields are read one person at a time: a batch of people with big Data fields wouldn't fit in a Worker's memory.
-      const fields = await db.prepare("SELECT fields FROM subscribers WHERE id = ?").bind(p.subscriber_id).first<{ fields: string }>();
-      mail = mailOf(c, design, v, deps.base, own, { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(fields?.fields ?? "{}") }, footer, { view, events: events.get(language) });
+      // Fields are read a group at a time: a batch of people with big Data fields wouldn't fit in a Worker's memory.
+      const fields = await fieldsOf(p.subscriber_id);
+      mail = mailOf(c, design, v, deps.base, own, { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(fields) }, footer, { view, events: events.get(language) });
       if (own === OPEN_MARK) {
         const image = mail.opensWith;
         const url = await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(image ? { image } : {}) });
@@ -578,5 +623,9 @@ export async function eventFile(db: D1Database, claim: { campaignId: string; blo
   const doc = v ? versionDocument(design, v.words, claim.language === c.default_language) : design;
   const block = blocksOf(doc).find((b) => b.type === "Event" && b.props.id === claim.blockId);
   if (!block || block.type !== "Event") return null;
-  return eventIcs(block.props, `${c.id}-${claim.blockId}@gentlemail`, now);
+  // One file for everyone: its words filled with no one's details, so a variable's default shows and Liquid never does.
+  const nobody = { email: "" };
+  const p = block.props;
+  const filled = { ...p, heading: fill(p.heading, nobody, false), location: fill(p.location, nobody, false), details: fill(p.details, nobody, false) };
+  return eventIcs(filled, `${c.id}-${claim.blockId}@gentlemail`, now);
 }

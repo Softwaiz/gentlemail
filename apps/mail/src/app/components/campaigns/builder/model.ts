@@ -155,6 +155,13 @@ export function duplicate(content: Item[], id: string, newId: () => string): { c
   return { content: next, id: copyId };
 }
 
+/** Each id inside `original` (its own included) and the id its copy has: a copy has the same shape, item for item. */
+export function copiedIds(original: Item, copy: Item): Map<string, string> {
+  const from = everyItem([original]);
+  const to = everyItem([copy]);
+  return new Map(from.flatMap((it, i) => (to[i] ? [[it.props.id, to[i].props.id] as [string, string]] : [])));
+}
+
 /*
  * Every item of a design, and each by id, worked out once per design. The builder never changes a list in place (each
  * change makes new lists), so a list seen before still holds the same items. The parts look the selected block up on

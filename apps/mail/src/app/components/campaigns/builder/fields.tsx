@@ -666,7 +666,8 @@ export function ListField<T>({
 }: {
   label: string;
   items: T[];
-  onChange: (items: T[]) => void;
+  /** `order`, when items were added, removed or moved: where each one was before, -1 for a new one. */
+  onChange: (items: T[], order?: number[]) => void;
   make: () => T;
   row: (item: T, set: (patch: Partial<T>) => void, index: number) => ReactNode;
   addLabel: string;
@@ -686,7 +687,9 @@ export function ListField<T>({
     [a[i], a[j]] = [a[j], a[i]];
     const k = keys.current;
     [k[i], k[j]] = [k[j], k[i]];
-    onChange(a);
+    const order = items.map((_, n) => n);
+    [order[i], order[j]] = [order[j], order[i]];
+    onChange(a, order);
   };
   return (
     <div className="grid gap-2">
@@ -711,7 +714,10 @@ export function ListField<T>({
                       label={t({ id: "builder.remove", message: "Remove" })}
                       onClick={() => {
                         keys.current.splice(i, 1);
-                        onChange(items.filter((_, j) => j !== i));
+                        onChange(
+                          items.filter((_, j) => j !== i),
+                          items.flatMap((_, j) => (j === i ? [] : [j])),
+                        );
                       }}
                     >
                       <X />
@@ -724,7 +730,7 @@ export function ListField<T>({
         </AnimatePresence>
       </ul>
       {!fixed && items.length < max && (
-        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChange([...items, make()])}>
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChange([...items, make()], [...items.map((_, n) => n), -1])}>
           <Plus /> {addLabel}
         </Button>
       )}

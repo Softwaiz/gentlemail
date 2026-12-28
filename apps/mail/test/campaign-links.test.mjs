@@ -211,3 +211,17 @@ describe("Event block", () => {
     assert.equal((await request(`/e/${good}.ics`)).status, 404);
   });
 });
+
+describe("fixes from review: the calendar file and Liquid", () => {
+  test("its title, place and details are filled as for no one: a variable's default shows, Liquid never does", async () => {
+    const doc = design();
+    doc.content[1].props = { ...doc.content[1].props, heading: 'Dinner for {{ first_name | "friends" }}', location: "{% if city %}{{ city }}{% endif %}Lyon", details: "See you {{ first_name }}!" };
+    const id = await draft(doc);
+    await db.prepare("UPDATE campaign_versions SET words = '{}' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    const ics = await (await request(`/e/${await eventToken(id, "ev.1", "en")}.ics`)).text();
+    assert.match(ics, /SUMMARY:Dinner for friends/);
+    assert.match(ics, /LOCATION:Lyon/);
+    assert.match(ics, /DESCRIPTION:See you !/);
+    assert.doesNotMatch(ics, /\{\{|\{%/);
+  });
+});

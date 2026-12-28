@@ -42,15 +42,18 @@ export function canChange(rows: number, cols: number, c: TableChange): boolean {
   }
 }
 
-/** The table's cells after the change. A change it can't take leaves them as they are (the same array). */
-export function changeCells(cells: string[][], c: TableChange): string[][] {
+/**
+ * The table's cells after the change, new cells being `blank`. A change it can't take leaves them as they are (the
+ * same array).
+ */
+export function changeCells<T = string>(cells: T[][], c: TableChange, blank: T = "" as T): T[][] {
   const cols = Math.max(1, ...cells.map((r) => r.length));
   if (!canChange(cells.length, cols, c)) return cells;
   switch (c.kind) {
     case "addRow":
-      return [...cells.slice(0, c.at), Array(cols).fill(""), ...cells.slice(c.at)];
+      return [...cells.slice(0, c.at), Array<T>(cols).fill(blank), ...cells.slice(c.at)];
     case "addColumn":
-      return cells.map((r) => [...r.slice(0, c.at), "", ...r.slice(c.at)]);
+      return cells.map((r) => [...r.slice(0, c.at), blank, ...r.slice(c.at)]);
     case "removeRow":
       return cells.filter((_, i) => i !== c.at);
     case "removeColumn":
@@ -63,11 +66,11 @@ export function changeCells(cells: string[][], c: TableChange): string[][] {
 }
 
 /**
- * Another language's words for the table after the same change. They go by position and may stop short (a cell not
- * translated shows the default's words), so they're first made as big as the table, a missing cell taking the words it
- * showed: what each language shows is the same before and after, only moved.
+ * Another language's words for the table after the same change. They go by position and may stop short, so they're
+ * first made as big as the table; a cell not translated is null, and a new cell too: it shows the default's words
+ * (as they are then, not as they were) until it's translated.
  */
-export function changeWords(words: string[][], table: string[][], c: TableChange): string[][] {
-  const full = table.map((r, i) => r.map((cell, j) => words[i]?.[j] ?? cell));
-  return changeCells(full, c);
+export function changeWords(words: (string | null)[][], table: string[][], c: TableChange): (string | null)[][] {
+  const full = table.map((r, i) => r.map((_, j) => words[i]?.[j] ?? null));
+  return changeCells<string | null>(full, c, null);
 }

@@ -452,3 +452,15 @@ describe("fixes from review: what the builder opens with", () => {
     assert.ok(html.length < 1_900_000, `the page stays small (${html.length})`);
   });
 });
+
+describe("fixes from review: words kept on save", () => {
+  test("a save keeps only the words of blocks still in the design", async () => {
+    const id = await newCampaign("Pruned");
+    const stale = Object.fromEntries(Array.from({ length: 320 }, (_, i) => [`gone${i}`, { text: "<p>Old</p>" }]));
+    const r = await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello</p>"), words: { fr: { ...stale, t1: { text: "<p>Bonjour</p>" } } } }]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const fr = JSON.parse(await wordsOf(id, "fr"));
+    assert.deepEqual(Object.keys(fr), ["t1"], "the newest translation isn't cut by 320 words of deleted blocks");
+    assert.match(fr.t1.text, /Bonjour/);
+  });
+});

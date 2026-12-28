@@ -33,6 +33,8 @@ export type CampaignBuilderProps = {
   document: EmailDocument;
   words: Record<string, Words>;
   languages: string[];
+  /** Languages whose saved words can't be read: left as they are by saves until they're written in the builder. */
+  unreadable?: string[];
   defaultLanguage: string;
   person: Person;
   /** People it goes to, to see it as each of them gets it. */
@@ -51,7 +53,7 @@ export type CampaignBuilderProps = {
 export function CampaignBuilder(p: CampaignBuilderProps) {
   const [testing, setTesting] = useState<null | { saveNow: () => Promise<boolean>; test?: TestChoice }>(null);
   const save: Saver = async ({ doc, words }) => {
-    const r = await saveCampaignDesignQuery({ id: p.campaignId, document: doc, words: wordsToSave(words, p.languages, p.defaultLanguage), defaultLanguage: p.defaultLanguage });
+    const r = await saveCampaignDesignQuery({ id: p.campaignId, document: doc, words: wordsToSave(words, p.languages, p.defaultLanguage, p.unreadable), defaultLanguage: p.defaultLanguage });
     return r.ok ? { ok: true } : r;
   };
   const upload: Uploader = async (file) => {

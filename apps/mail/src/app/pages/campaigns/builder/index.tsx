@@ -47,6 +47,7 @@ export async function CampaignDesignPage(ri: RequestInfo) {
 
   let document: EmailDocument;
   let words: Record<string, Words> = {};
+  const unreadable: string[] = [];
   const parsed = c.document ? parseDocument(c.document) : null;
   if (parsed?.ok) {
     document = parsed.value;
@@ -54,6 +55,7 @@ export async function CampaignDesignPage(ri: RequestInfo) {
       if (v.language === c.default_language || !v.words) continue;
       const w = parseWords(v.words);
       if (w.ok) words[v.language] = w.value;
+      else unreadable.push(v.language);
     }
   } else {
     // Text from before the builder (the API's included) was never cleaned as the builder's is: cleaned now, so markup
@@ -93,6 +95,7 @@ export async function CampaignDesignPage(ri: RequestInfo) {
       document={document}
       words={words}
       languages={versions.map((v) => v.language)}
+      unreadable={unreadable}
       defaultLanguage={c.default_language}
       person={person}
       people={people}

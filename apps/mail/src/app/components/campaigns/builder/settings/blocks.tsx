@@ -444,14 +444,26 @@ export function SocialFields({ s, on }: { s: SocialSettings; on: (p: Partial<Soc
   );
 }
 
-export function MenuFields({ s, on, swatches, local }: Common & { s: MenuSettings; on: (p: Partial<MenuSettings>) => void; local: boolean }) {
+export function MenuFields({
+  s,
+  on,
+  onLinks,
+  swatches,
+  local,
+}: Common & {
+  s: MenuSettings;
+  on: (p: Partial<MenuSettings>) => void;
+  /** Links added, removed or moved: `order` says where each was, so every language's words move with them. */
+  onLinks?: (items: MenuSettings["items"], order: number[]) => void;
+  local: boolean;
+}) {
   return (
     <>
       <SettingsGroup title={t({ id: "builder.links", message: "Links" })}>
         <ListField
           label={t({ id: "builder.menu_links", message: "Links, in order" })}
           items={s.items}
-          onChange={(items) => on({ items })}
+          onChange={(items, order) => (order && onLinks ? onLinks(items, order) : on({ items }))}
           make={() => ({ label: "", href: "" })}
           addLabel={t({ id: "builder.add_link", message: "Link" })}
           fixed={local}

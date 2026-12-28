@@ -222,7 +222,8 @@ export type Words = Record<
     details?: string;
     /** A menu's links, in order. */
     items?: { label?: string; href?: string }[];
-    cells?: string[][];
+    /** A cell that's null (or missing) isn't translated: it shows the default's words. */
+    cells?: (string | null)[][];
   }
 >;
 
@@ -663,7 +664,7 @@ export function parseWords(raw: unknown): Parsed<Words> {
     for (const k of ["label", "href", "alt", "heading", "name", "role", "caption", "code", "location", "details"] as const) if (typeof w[k] === "string") entry[k] = (w[k] as string).slice(0, MAX_SHORT);
     if (Array.isArray(w.items))
       entry.items = w.items.slice(0, MAX_LINKS).map((l) => (isObject(l) ? { ...(typeof l.label === "string" && { label: l.label.slice(0, 200) }), ...(typeof l.href === "string" && { href: l.href.slice(0, MAX_SHORT) }) } : {}));
-    if (Array.isArray(w.cells)) entry.cells = w.cells.slice(0, MAX_ROWS).map((r) => (Array.isArray(r) ? r.slice(0, MAX_COLS).map((c) => (typeof c === "string" ? c.slice(0, 500) : "")) : []));
+    if (Array.isArray(w.cells)) entry.cells = w.cells.slice(0, MAX_ROWS).map((r) => (Array.isArray(r) ? r.slice(0, MAX_COLS).map((c) => (typeof c === "string" ? c.slice(0, 500) : null)) : []));
     out[id] = entry;
   }
   return { ok: true, value: out };
@@ -737,10 +738,12 @@ export function inLanguage(doc: EmailDocument, words: Words): EmailDocument {
 
 /**
  * The words the builder saves: every language the campaign is written in other than its default, those with no words
- * now included (empty), so a translation typed and then undone is saved empty rather than left as it was.
+ * now included (empty), so a translation typed and then undone is saved empty rather than left as it was. Not one in
+ * `unreadable`, whose words on the server can't be read, unless it was written in the builder since.
  */
-export function wordsToSave(words: Record<string, Words>, languages: string[], defaultLanguage: string): Record<string, Words> {
-  return { ...Object.fromEntries(languages.filter((l) => l !== defaultLanguage).map((l) => [l, {}])), ...words };
+export function wordsToSave(words: Record<string, Words>, languages: string[], defaultLanguage: string, unreadable: string[] = []): Record<string, Words> {
+  // A language whose saved words couldn't be read isn't saved empty: it stays as it is (and stops sending) until it's written again.
+  return { ...Object.fromEntries(languages.filter((l) => l !== defaultLanguage && !unreadable.includes(l)).map((l) => [l, {}])), ...words };
 }
 
 /** The words a document holds, as another language would keep them: what inLanguage puts back, block by block. */

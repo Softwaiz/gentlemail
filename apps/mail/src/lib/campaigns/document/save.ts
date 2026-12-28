@@ -2,7 +2,7 @@ import { CampaignMutation, type SavedDesign } from "@/data/campaigns/mutation";
 import { CampaignQuery } from "@/data/campaigns/query";
 import { SettingMutation } from "@/data/settings/mutation";
 import { cleanComposerHtml } from "@/lib/compose/html";
-import { type EmailDocument, type Item, type Words, blocksOf, mapItems, parseDocument, parseWords } from "./index";
+import { type EmailDocument, type Item, type Words, blocksOf, everyItem, mapItems, parseDocument, parseWords } from "./index";
 
 /*
  * Saving a draft's design (PRD 36), the same way from the builder and from the API: checked against the blocks
@@ -43,7 +43,8 @@ export function designProblem(document: unknown, words: Record<string, unknown> 
 /**
  * A design made ready to write, nothing written: checked, its text cleaned, and the words of each of `languages`
  * (other than `defaultLanguage`) that `words` has as a key. A language left out keeps the words it has: a caller
- * that didn't know of it can't wipe its translation. Words that can't be read are saved empty.
+ * that didn't know of it can't wipe its translation. Words that can't be read are saved empty, and words of a block
+ * no longer in the design are dropped.
  */
 export async function prepareDesign(
   languages: string[],
@@ -54,10 +55,13 @@ export async function prepareDesign(
   const problem = designProblem(document, words);
   if (problem) return problem;
   const clean = await cleanDesign((parseDocument(document) as { ok: true; value: EmailDocument }).value);
+  // Only the words of blocks still in the design: a deleted block's would pile up until the newest were cut (300).
+  const ids = new Set(everyItem(clean.content).map((it) => it.props.id));
   const kept: Record<string, string> = {};
   for (const language of languages) {
     if (language === defaultLanguage || !words || !Object.hasOwn(words, language)) continue;
-    const w = parseWords(words[language] ?? null);
+    const raw = words[language];
+    const w = parseWords(raw && typeof raw === "object" && !Array.isArray(raw) ? Object.fromEntries(Object.entries(raw).filter(([id]) => ids.has(id))) : (raw ?? null));
     kept[language] = JSON.stringify(w.ok ? await cleanWords(w.value) : {});
   }
   return { ok: true, design: { document: JSON.stringify(clean), words: kept }, document: clean };

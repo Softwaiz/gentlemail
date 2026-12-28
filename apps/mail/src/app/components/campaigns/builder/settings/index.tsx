@@ -87,7 +87,7 @@ function BlockSettings({ id }: { id: string }) {
 function Fields({ item, local }: { item: Item; local: boolean }) {
   const { id } = item.props;
   const { imageUrl, draw } = useBuilderProps();
-  const { changeSettings, changeBlock } = useBuilderActions();
+  const { changeSettings, changeBlock, changeMenu } = useBuilderActions();
   const busy = useBuilder((s) => s.busy);
   const fetching = useBuilder((s) => s.fetching === id);
   const images = useImages();
@@ -129,7 +129,7 @@ function Fields({ item, local }: { item: Item; local: boolean }) {
     case "Social":
       return <SocialFields s={s as SocialSettings} on={on} />;
     case "Menu":
-      return <MenuFields s={s as MenuSettings} on={on} swatches={swatches} local={local} />;
+      return <MenuFields s={s as MenuSettings} on={on} onLinks={(items, order) => changeMenu(id, items, order)} swatches={swatches} local={local} />;
     case "Card":
       return <CardFields s={s as CardSettings} on={on} swatches={swatches} image={pictureOf("src", (s as CardSettings).src)} />;
     case "Quote":

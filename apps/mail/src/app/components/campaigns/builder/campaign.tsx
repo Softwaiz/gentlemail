@@ -51,7 +51,7 @@ export type CampaignBuilderProps = {
 export function CampaignBuilder(p: CampaignBuilderProps) {
   const [testing, setTesting] = useState<null | { saveNow: () => Promise<boolean>; test?: TestChoice }>(null);
   const save: Saver = async ({ doc, words }) => {
-    const r = await saveCampaignDesignQuery({ id: p.campaignId, document: doc, words });
+    const r = await saveCampaignDesignQuery({ id: p.campaignId, document: doc, words, defaultLanguage: p.defaultLanguage });
     return r.ok ? { ok: true } : r;
   };
   const upload: Uploader = async (file) => {

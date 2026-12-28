@@ -340,3 +340,73 @@ describe("fixes from review: changing the default language", () => {
     assert.equal(JSON.parse(await wordsOf(id, "fr")).b1.label, "Acheter");
   });
 });
+
+describe("fixes from review: saves that would lose words", () => {
+  const settings = (id, defaultLanguage) =>
+    form({ id, name: "Switch", languages: "en", default_language: defaultLanguage, sender_id: "none", reply_mailbox_id: "none", batch_size: "", interval_minutes: "", subject_en: "Hi", subject_fr: "Salut" });
+  const withFr = (id, defaultLanguage) => {
+    const f = settings(id, defaultLanguage);
+    f.append("languages", "fr");
+    return f;
+  };
+
+  test("a builder tab opened before the default language changed can't save over the design", async () => {
+    const id = await newCampaign("Stale tab");
+    assert.equal((await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello</p>"), words: { fr: { t1: { text: "<p>Bonjour</p>" } } }, defaultLanguage: "en" }])).ok, true);
+    assert.equal((await call("saveCampaignAction", [withFr(id, "fr")])).ok, true);
+    const before = await row(id);
+    const enBefore = await wordsOf(id, "en");
+    // The old tab still thinks English is the default: it would put English words in the French design.
+    const r = await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello again</p>"), words: { fr: {} }, defaultLanguage: "en" }]);
+    assert.equal(r.ok, false);
+    assert.match(r.error, /default language changed/i);
+    assert.equal((await row(id)).document, before.document, "the design is unchanged");
+    assert.equal(await wordsOf(id, "en"), enBefore, "and so are the words");
+    assert.equal((await call("saveCampaignDesignQuery", [{ id, document: design("<p>Bonjour encore</p>"), defaultLanguage: "fr" }])).ok, true, "a tab that knows saves");
+  });
+
+  test("a language left out of a save keeps its words", async () => {
+    const id = await newCampaign("Left out");
+    await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello</p>"), words: { fr: { t1: { text: "<p>Bonjour</p>" } } } }]);
+    assert.equal((await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello there</p>"), words: {} }])).ok, true);
+    assert.match(JSON.parse(await wordsOf(id, "fr")).t1.text, /Bonjour/);
+  });
+
+  test("a new default whose words would make the design too big is refused, and the campaign stays as it was", async () => {
+    const id = await newCampaign("Too big to switch");
+    const texts = Array.from({ length: 15 }, (_, i) => ({ type: "Text", props: { id: `x${i}`, text: `<p>${"a".repeat(100_000)}</p>` } }));
+    await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello</p>", texts) }]);
+    // Each fits, but once French is the design, the English words (1.5 MB) and the French ones (0.9 MB) are too big.
+    const fr = Object.fromEntries(texts.map((b) => [b.props.id, { text: `<p>${"b".repeat(60_000)}</p>` }]));
+    await db.prepare("UPDATE campaign_versions SET words = ? WHERE campaign_id = ? AND language = 'fr'").bind(JSON.stringify(fr), id).run();
+    const r = await call("saveCampaignAction", [withFr(id, "fr")]);
+    assert.equal(r.ok, false);
+    assert.match(r.error, /too long/i, "says why, not that it started");
+    const c = await db.prepare("SELECT default_language, status FROM campaigns WHERE id = ?").bind(id).first();
+    assert.deepEqual({ ...c }, { default_language: "en", status: "draft" });
+  });
+
+  test("a new default whose words can't be read is refused, in the app as in the API", async () => {
+    const id = await newCampaign("Unreadable words");
+    await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello</p>") }]);
+    await db.prepare("UPDATE campaign_versions SET words = '{not json' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    const r = await call("saveCampaignAction", [withFr(id, "fr")]);
+    assert.equal(r.ok, false);
+    assert.match(r.error, /can't be read/i);
+    const c = await db.prepare("SELECT default_language, document FROM campaigns WHERE id = ?").bind(id).first();
+    assert.equal(c.default_language, "en");
+    assert.match(c.document, /Hello/);
+  });
+
+  test("the builder opens even when a saved block or a translation can't be read", async () => {
+    const id = await newCampaign("Broken bits");
+    await call("saveCampaignDesignQuery", [{ id, document: design("<p>Hello</p>") }]);
+    await db.prepare("UPDATE campaign_versions SET words = '{not json' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    await db.prepare("INSERT INTO campaign_blocks (id, name, item, created_at) VALUES ('broken-block', 'Broken', '{nope', 0), ('good-block', 'Good block', ?, 1)").bind(JSON.stringify({ type: "Text", props: { id: "x1", text: "<p>Saved</p>" } })).run();
+    const res = await request(`/campaigns/${id}/design`, { headers: { Cookie: `kb_session=${CAMPAIGNER}` } });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /Good block/);
+    await db.prepare("DELETE FROM campaign_blocks WHERE id IN ('broken-block', 'good-block')").run();
+  });
+});

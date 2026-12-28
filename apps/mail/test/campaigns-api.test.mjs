@@ -271,3 +271,77 @@ describe("images and tests", () => {
     assert.equal((await call("campaigns", "POST", `/api/v1/campaigns/${c.id}/test`, { to: "a@x.test" })).data.error.code, "no_sender");
   });
 });
+
+describe("fixes from review: more of the campaigns API", () => {
+  const twoLanguages = async (name) =>
+    (
+      await call("campaigns", "POST", "/api/v1/campaigns", {
+        name,
+        default_language: "en",
+        languages: [{ language: "en", subject: "Hi" }, { language: "fr", subject: "Salut", words: { t1: { text: "<p>Bonjour</p>" }, b1: { label: "Acheter" } } }],
+        document: design(),
+      })
+    ).data;
+
+  test("a new document with a new default language keeps the old default's words", async () => {
+    const c = await twoLanguages("Both at once");
+    const fr = design();
+    fr.content = fr.content.map((b) => (b.props.id === "t1" ? { ...b, props: { ...b.props, text: "<p>Bonjour à tous</p>" } } : b));
+    const r = await call("campaigns", "PATCH", `/api/v1/campaigns/${c.id}`, { default_language: "fr", document: fr });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.match(r.data.document.content.find((b) => b.props.id === "t1").props.text, /Bonjour à tous/);
+    const en = r.data.languages.find((v) => v.language === "en").words;
+    assert.match(en?.t1?.text ?? "", /Hello/, "English keeps the words the design had");
+  });
+
+  test("a new default whose saved words can't be read is refused", async () => {
+    const c = await twoLanguages("Unreadable");
+    await db.prepare("UPDATE campaign_versions SET words = '{not json' WHERE campaign_id = ? AND language = 'fr'").bind(c.id).run();
+    const r = await call("campaigns", "PATCH", `/api/v1/campaigns/${c.id}`, { default_language: "fr" });
+    assert.equal(r.status, 409);
+    assert.equal(r.data.error.code, "words_invalid");
+    assert.equal((await db.prepare("SELECT default_language FROM campaigns WHERE id = ?").bind(c.id).first()).default_language, "en");
+  });
+
+  describe("a key sends only from the addresses its creator may use", () => {
+    const MEMBER_KEY = `gm_test_memberkey_${"m".repeat(24)}`;
+    const ORPHAN_KEY = `gm_test_orphankey_${"o".repeat(24)}`;
+    before(async () => {
+      const t = Date.now();
+      await db.batch([
+        db.prepare("INSERT INTO users (id, email, name, password_hash, role, can_campaign, created_at) VALUES ('um', 'mel@alpha.test', 'Mel', 'x', 'member', 1, ?)").bind(t),
+        db.prepare("INSERT INTO mailboxes (id, address, display_name, active, created_at) VALUES ('mb-team', 'team@alpha.test', 'Team', 1, ?)").bind(t),
+        db.prepare("INSERT INTO senders (id, email, name, domain, status, for_mailbox, created_at, updated_at) VALUES ('s-team', 'team@alpha.test', 'Team', 'alpha.test', 'verified', 1, ?, ?)").bind(t, t),
+        db.prepare("INSERT INTO api_keys (id, name, prefix, key_hash, scopes, can_campaign, created_by, created_at) VALUES ('memberkey', 'memberkey', 'gm_test', ?, '', 1, 'um', ?)").bind(sha256(MEMBER_KEY), t),
+        db.prepare("INSERT INTO api_keys (id, name, prefix, key_hash, scopes, can_campaign, created_by, created_at) VALUES ('orphankey', 'orphankey', 'gm_test', ?, '', 1, NULL, ?)").bind(sha256(ORPHAN_KEY), t),
+      ]);
+    });
+
+    test("a mailbox's own address is refused for a key whose creator can't open it, or who was removed", async () => {
+      for (const key of [MEMBER_KEY, ORPHAN_KEY]) {
+        const r = await call(key, "POST", "/api/v1/campaigns", { name: "From the team", from: "team@alpha.test" });
+        assert.equal(r.status, 403, JSON.stringify(r.data));
+        assert.equal(r.data.error.code, "sender_not_allowed");
+      }
+      assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE name = 'From the team'").first()).n, 0, "nothing was created");
+      const c = (await call(MEMBER_KEY, "POST", "/api/v1/campaigns", { name: "From news" })).data;
+      const patch = await call(MEMBER_KEY, "PATCH", `/api/v1/campaigns/${c.id}`, { from: "team@alpha.test" });
+      assert.equal(patch.status, 403);
+      assert.equal((await db.prepare("SELECT sender_id FROM campaigns WHERE id = ?").bind(c.id).first()).sender_id, null, "and nothing changed");
+      // A sender that belongs to no mailbox is fine.
+      assert.equal((await call(MEMBER_KEY, "PATCH", `/api/v1/campaigns/${c.id}`, { from: "news@news.alpha.test" })).status, 200);
+    });
+
+    test("once its creator may open the mailbox, the key may use it; a test from a sender they can't use is refused", async () => {
+      // An admin's key sets the team address; the member's key can't send a test from it.
+      const c = (await call("campaigns", "POST", "/api/v1/campaigns", { name: "Team test", from: "team@alpha.test" })).data;
+      assert.ok(c.id, JSON.stringify(c));
+      const test1 = await call(MEMBER_KEY, "POST", `/api/v1/campaigns/${c.id}/test`, { to: "me@example.test" });
+      assert.equal(test1.status, 403);
+      assert.equal(test1.data.error.code, "sender_not_allowed");
+      await db.prepare("INSERT INTO mailbox_members (mailbox_id, user_id) VALUES ('mb-team', 'um')").run();
+      const r = await call(MEMBER_KEY, "POST", "/api/v1/campaigns", { name: "Team now", from: "team@alpha.test" });
+      assert.equal(r.status, 201, JSON.stringify(r.data));
+    });
+  });
+});

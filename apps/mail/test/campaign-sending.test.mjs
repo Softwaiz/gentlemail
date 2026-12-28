@@ -454,6 +454,19 @@ describe("a campaign designed in the builder (PRD 36)", () => {
     assert.deepEqual(await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`), { ok: false, reason: "no_content" });
   });
 
+  test("a translation whose words can't be read stops the campaign: nobody gets it in the default's words", async () => {
+    const id = await designed();
+    await db.prepare("UPDATE campaign_versions SET words = '{not json' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    const r = await runBatch(w.deps, id);
+    assert.equal(r.next, null);
+    assert.equal(w.sent.length, 0);
+    const c = await campaign(id);
+    assert.equal(c.status, "paused");
+    assert.equal(c.stopped_reason, "words_invalid");
+  });
+
   test("a test send shows the design, in the default language", async () => {
     const id = await designed();
     const got = [];
@@ -855,6 +868,18 @@ describe("Liquid in campaigns (PRD 37, phase 2)", () => {
     const r = await call("startCampaignAction", [ok, null]);
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.notEqual((await campaign(ok)).status, "draft");
+  });
+
+  test("a designed campaign whose translation can't be read can't be started", async () => {
+    const id = await liquidDraft("<p>x</p>", { fr: "<p>y</p>" });
+    await db.prepare("UPDATE campaigns SET document = ? WHERE id = ?").bind(JSON.stringify({ root: { props: {} }, content: [{ type: "Text", props: { id: "t", text: "<p>Hi</p>" } }] }), id).run();
+    await db.prepare("UPDATE campaign_versions SET words = '{not json' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    const r = await call("startCampaignAction", [id, null]);
+    assert.equal(r.ok, false);
+    assert.equal((await campaign(id)).status, "draft");
+    await db.prepare("UPDATE campaign_versions SET words = '{}' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    const fixed = await call("startCampaignAction", [id, null]);
+    assert.equal(fixed.ok, true, JSON.stringify(fixed));
   });
 
   // Logic as blocks (PRD 37, amended): the engine sends each person the blocks their branch, their items and their

@@ -201,6 +201,7 @@ export const problemText = (p: SendProblem) =>
     no_reply: t({ id: "campaigns.problem_reply", message: "Choose the mailbox replies go to." }),
     no_subject: t({ id: "campaigns.problem_subject", message: "Give every language version a subject." }),
     no_content: t({ id: "campaigns.problem_content", message: "Write the message of every language version." }),
+    words_invalid: t({ id: "campaigns.problem_words", message: "A translation can't be read. Open the builder in that language and save it again." }),
     template_error: t({ id: "campaigns.problem_template", message: "Fix the mistakes in its design: Liquid left open, an unknown filter, or a condition that isn't finished or is on a field these lists don't have." }),
     no_postal_address: t({ id: "campaigns.problem_address", message: "An admin adds your postal address in Campaigns → Settings → Sending: every campaign shows it." }),
     no_ses: t({ id: "campaigns.problem_ses", message: "An admin connects Amazon SES in Campaigns → Settings: campaigns are sent through it." }),
@@ -237,6 +238,7 @@ export const stoppedText = (reason: string) =>
     no_reply: t({ id: "campaigns.stopped_reply", message: "Its Reply-To mailbox was deleted. Duplicate the campaign to choose another." }),
     no_postal_address: t({ id: "campaigns.stopped_address", message: "The postal address was removed from Campaigns → Settings → Sending. Resume once it's back." }),
     no_content: t({ id: "campaigns.stopped_content", message: "Its default version is missing." }),
+    words_invalid: t({ id: "campaigns.stopped_words", message: "A translation can't be read. Open the builder in that language, save it again, then resume." }),
     no_link_key: t({ id: "campaigns.stopped_link_key", message: "Unsubscribe links can't be signed: the SETTINGS_KEY secret is missing. Resume once it's set." }),
   })[reason] ?? reason;
 

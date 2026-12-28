@@ -161,7 +161,7 @@ From then on the campaign can't be edited. Each email is sent through Amazon SES
 
 Everyone who was on the lists when it started is in line. Someone who unsubscribes, bounces or is put on the do-not-send list before their turn is skipped. Nobody gets the same campaign twice: if sending is interrupted between handing an email to SES and recording it, that person is counted as **Not sure it went** and never sent it again.
 
-**Pause** stops after the batch going out; **Resume** carries on. A scheduled campaign paused before its time goes back to waiting for that time when resumed. If a campaign's next batch is more than 10 minutes late (after an outage, for example), GentleMail starts it again by itself within 5 minutes. **⋮ → Cancel sending…** (confirmed) stops it for good: those still waiting don't get it. A campaign also pauses by itself when it can't go on (SES isn't connected or paused by AWS, the sender is no longer verified, the postal address or the `SETTINGS_KEY` secret is missing), and says why above its progress; **Resume** once it's fixed.
+**Pause** stops after the batch going out; **Resume** carries on. A scheduled campaign paused before its time goes back to waiting for that time when resumed. If a campaign's next batch is more than 10 minutes late (after an outage, for example), GentleMail starts it again by itself within 5 minutes. **⋮ → Cancel sending…** (confirmed) stops it for good: those still waiting don't get it. A campaign also pauses by itself when it can't go on (SES isn't connected or paused by AWS, the sender is no longer verified, the postal address or the `SETTINGS_KEY` secret is missing, a translation of a designed email can't be read), and says why above its progress; **Resume** once it's fixed.
 
 ### Progress
 

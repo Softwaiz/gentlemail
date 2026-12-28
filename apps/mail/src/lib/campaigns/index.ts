@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { fieldsOf, kindOf, usable } from "./conditions";
-import { type Item, parseDocument, withNewIds } from "./document/index.ts";
+import { type Item, parseDocument, parseWords, withNewIds } from "./document/index.ts";
 import { copyDesignImages, copyHeaderImage, deleteCampaignImages, deleteHeaderImage, isUploadedImage } from "./image";
 import { designHasContent } from "./document/content.ts";
 import { readyTemplate } from "./templates";
@@ -228,6 +228,8 @@ export type SendProblem =
   | "no_reply"
   | "no_subject"
   | "no_content"
+  /** A translation's saved words can't be read: it would go out in the default language's words. */
+  | "words_invalid"
   /** A mistake in its Liquid (an if without endif, an unknown filter, a condition on a field nobody has). */
   | "template_error"
   | "no_postal_address"
@@ -269,6 +271,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
   if (!reply) problems.push("no_reply");
   if (!versions.length || versions.some((v) => !v.subject.trim())) problems.push("no_subject");
   if (!versions.length || (c.document ? !designHasContent(c.document) : versions.some((v) => !v.text.trim() && !/<img\b/i.test(v.html)))) problems.push("no_content");
+  if (c.document && versions.some((v) => v.language !== c.default_language && !parseWords(v.words).ok)) problems.push("words_invalid");
   if (campaignProblems(c, versions, fields).length) problems.push("template_error");
   if (!s.postalAddress.trim()) problems.push("no_postal_address");
   const ses = await sesAccount();

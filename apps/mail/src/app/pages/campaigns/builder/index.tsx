@@ -43,12 +43,12 @@ export async function CampaignDesignPage(ri: RequestInfo) {
 
   let document: EmailDocument;
   let words: Record<string, Words> = {};
-  const parsed = c.document ? parseDocument(JSON.parse(c.document)) : null;
+  const parsed = c.document ? parseDocument(c.document) : null;
   if (parsed?.ok) {
     document = parsed.value;
     for (const v of versions) {
       if (v.language === c.default_language || !v.words) continue;
-      const w = parseWords(JSON.parse(v.words));
+      const w = parseWords(v.words);
       if (w.ok) words[v.language] = w.value;
     }
   } else {
@@ -88,8 +88,19 @@ export async function CampaignDesignPage(ri: RequestInfo) {
       preview={main?.preview ?? ""}
       fields={fields}
       email={user.email}
-      savedBlocks={saved.map((b) => ({ id: b.id, name: b.name, item: JSON.parse(b.item) }))}
+      savedBlocks={savedBlocks(saved)}
       testSets={testSets}
     />
   );
+}
+
+/** The saved blocks to offer: one whose JSON doesn't read is left out rather than stopping the page. */
+function savedBlocks(rows: { id: string; name: string; item: string }[]) {
+  return rows.flatMap((b) => {
+    try {
+      return [{ id: b.id, name: b.name, item: JSON.parse(b.item) }];
+    } catch {
+      return [];
+    }
+  });
 }

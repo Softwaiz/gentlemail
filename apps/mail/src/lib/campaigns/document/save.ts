@@ -30,11 +30,6 @@ export async function cleanWords(w: Words): Promise<Words> {
 
 export type DesignSave = { ok: true; document: EmailDocument } | { ok: false; reason: "too_long" | "invalid" | "started"; detail?: string };
 
-/**
- * Saves a draft's design: the document (with the default language's words) and each other language's words. Only the
- * languages the campaign is written in, other than its default, keep words; one it isn't written in is ignored. Refused
- * for one too big, one GentleMail doesn't know (`detail` says where), or a campaign that started meanwhile.
- */
 /** Why a design can't be saved, checked before anything is written: too big, or one GentleMail doesn't know. */
 export function designProblem(document: unknown, words: Record<string, unknown> = {}): Exclude<DesignSave, { ok: true }> | null {
   if (JSON.stringify(document ?? null).length + JSON.stringify(words ?? {}).length > DESIGN_LIMIT) return { ok: false, reason: "too_long" };
@@ -42,6 +37,11 @@ export function designProblem(document: unknown, words: Record<string, unknown> 
   return parsed.ok ? null : { ok: false, reason: "invalid", detail: parsed.error };
 }
 
+/**
+ * Saves a draft's design: the document (with the default language's words) and each other language's words. Only the
+ * languages the campaign is written in, other than its default, keep words; one it isn't written in is ignored, and one
+ * left out keeps the words it has. Refused for one too big, one GentleMail doesn't know (`detail` says where), or a campaign that started meanwhile.
+ */
 export async function saveDraftDesign(c: { id: string; default_language: string }, document: unknown, words: Record<string, unknown> = {}): Promise<DesignSave> {
   if (JSON.stringify(document ?? null).length + JSON.stringify(words ?? {}).length > DESIGN_LIMIT) return { ok: false, reason: "too_long" };
   const parsed = parseDocument(document);
@@ -50,7 +50,9 @@ export async function saveDraftDesign(c: { id: string; default_language: string 
   const languages = (await CampaignQuery.versions(c.id)).map((v) => v.language).filter((l) => l !== c.default_language);
   const kept: Record<string, string> = {};
   for (const language of languages) {
-    const w = parseWords(words?.[language] ?? null);
+    // A language left out keeps the words it has: a caller that didn't know of it can't wipe its translation.
+    if (!words || !Object.hasOwn(words, language)) continue;
+    const w = parseWords(words[language] ?? null);
     kept[language] = JSON.stringify(w.ok ? await cleanWords(w.value) : {});
   }
   if (!(await CampaignMutation.saveDesign(c.id, JSON.stringify(clean), kept))) return { ok: false, reason: "started" };

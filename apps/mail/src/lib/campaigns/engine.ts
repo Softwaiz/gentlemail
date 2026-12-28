@@ -2,7 +2,7 @@ import { type Pace, effectivePace, readPaceSettings } from "./pace.ts";
 import { conditionsOf } from "./conditions.ts";
 import { RECIPIENT_WHERE, recipientsWhere } from "./recipients.ts";
 import { type Footer, type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
-import { type EmailDocument, blocksOf, parseDocument, versionDocument } from "./document/index.ts";
+import { type EmailDocument, blocksOf, parseDocument, parseWords, versionDocument } from "./document/index.ts";
 import { renderDocumentEmail } from "./document/render.ts";
 import { type TestValues, personOf } from "./test-values.ts";
 import { eventIcs } from "./document/event.ts";
@@ -229,7 +229,6 @@ type Claimed = {
   first_name: string;
   last_name: string;
   language: string | null;
-  fields: string;
   list_name: string;
 };
 
@@ -303,6 +302,8 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
   if (!byLanguage.has(c.default_language)) return (await stop(deps, id, "no_content"), result);
   const design = designOf(c);
   if (design === "invalid") return (await stop(deps, id, "no_content"), result);
+  // A translation whose words can't be read would go out in the default's words: stopped until it's saved again.
+  if (design && versions.results.some((v) => v.language !== c.default_language && !parseWords(v.words).ok)) return (await stop(deps, id, "words_invalid"), result);
 
   // Unsubscribe links are signed with SETTINGS_KEY: without it, nothing can go out.
   try {
@@ -335,7 +336,7 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
 
   const { results: people } = await db
     .prepare(
-      `SELECT cs.subscriber_id, cs.list_id, cs.message_id, s.email, s.first_name, s.last_name, s.language, s.fields, COALESCE(l.name, '') AS list_name
+      `SELECT cs.subscriber_id, cs.list_id, cs.message_id, s.email, s.first_name, s.last_name, s.language, COALESCE(l.name, '') AS list_name
        FROM campaign_sends cs JOIN subscribers s ON s.id = cs.subscriber_id LEFT JOIN lists l ON l.id = cs.list_id
        WHERE cs.campaign_id = ? AND cs.status = 'sending' ORDER BY cs.position`,
     )
@@ -367,7 +368,9 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
       const own = !c.track_opens ? "" : design ? OPEN_MARK : await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) });
       if (!events.has(language)) events.set(language, await eventLinks(deps, id, design, language));
       const view = design?.root.props.viewOnline ? await deps.viewUrl({ campaignId: id, subscriberId: p.subscriber_id }) : undefined;
-      mail = mailOf(c, design, v, deps.base, own, { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) }, footer, { view, events: events.get(language) });
+      // Fields are read one person at a time: a batch of people with big Data fields wouldn't fit in a Worker's memory.
+      const fields = await db.prepare("SELECT fields FROM subscribers WHERE id = ?").bind(p.subscriber_id).first<{ fields: string }>();
+      mail = mailOf(c, design, v, deps.base, own, { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(fields?.fields ?? "{}") }, footer, { view, events: events.get(language) });
       if (own === OPEN_MARK) {
         const image = mail.opensWith;
         const url = await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(image ? { image } : {}) });
@@ -541,7 +544,7 @@ export async function webVersion(
        WHERE cs.campaign_id = ? AND cs.subscriber_id = ? AND cs.status IN ('sent', 'unknown')`,
     )
     .bind(id, claim.subscriberId)
-    .first<Claimed & { sent_language: string | null }>();
+    .first<Claimed & { sent_language: string | null; fields: string }>();
   if (!p) return null;
   const language = p.sent_language && byLanguage.has(p.sent_language) ? p.sent_language : versionFor([...byLanguage.keys()], p.language, c.default_language);
   const v = byLanguage.get(language);

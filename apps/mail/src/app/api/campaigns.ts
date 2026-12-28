@@ -7,10 +7,11 @@ import { CampaignQuery } from "@/data/campaigns/query";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
 import { SettingQuery } from "@/data/settings/query";
+import { UserQuery } from "@/data/users/query";
 import { type ApiKeyRow, apiError, apiJson } from "@/lib/apikeys";
 import { sha256 } from "@/lib/auth";
 import { type CampaignRow, type VersionRow, createCampaign, isEditable } from "@/lib/campaigns";
-import { type EmailDocument, type Words, parseDocument, parseWords, withDefault } from "@/lib/campaigns/document";
+import { type EmailDocument, type Words, parseDocument, parseWords, withDefault, wordsOfDocument } from "@/lib/campaigns/document";
 import { designProblem, saveDraftDesign } from "@/lib/campaigns/document/save";
 import { HEADER_IMAGE_LIMIT, deleteCampaignImages, designImageIds, headerImageType, missingImages, storeHeaderImage } from "@/lib/campaigns/image";
 import { readyTemplate } from "@/lib/campaigns/templates";
@@ -124,11 +125,22 @@ type Draft = {
 type Problem = { status: number; code: string; message: string };
 const problem = (code: string, message: string, status = 400): Problem => ({ status, code, message });
 
+const NOT_YOUR_SENDER = "Whoever created this key can't send from this address: it belongs to a mailbox they can't open.";
+
+/**
+ * Who a key acts for when it picks a sender: the person who created it, as they are now. A key whose creator was
+ * removed may only use senders that belong to no mailbox.
+ */
+async function keyPerson(key: ApiKeyRow): Promise<{ id: string; role: string }> {
+  const user = key.created_by ? await UserQuery.get(key.created_by) : null;
+  return user ?? { id: "", role: "member" };
+}
+
 /**
  * What a POST or PATCH body asks for, checked before anything is written. `campaignId`: the campaign whose images the
  * design may use (none for a new one: its images are uploaded once it exists).
  */
-async function readDraft(b: unknown, campaignId: string | null): Promise<{ draft: Draft } | { problem: Problem }> {
+async function readDraft(b: unknown, campaignId: string | null, by: { id: string; role: string }): Promise<{ draft: Draft } | { problem: Problem }> {
   if (!isObject(b)) return { problem: problem("invalid_body", "Send a JSON object.") };
   const draft: Draft = {};
   if (b.name !== undefined) {
@@ -142,6 +154,7 @@ async function readDraft(b: unknown, campaignId: string | null): Promise<{ draft
       const sender = typeof b.from === "string" ? await SenderQuery.byEmail(normalizeEmail(b.from)) : null;
       if (!sender || !(await SenderQuery.isVerified(sender.id)))
         return { problem: problem("invalid_from", '"from" must be the address of a sender verified in Amazon SES (Campaigns → Settings), or null.') };
+      if (!(await SenderQuery.maySendFrom(by, sender.id))) return { problem: problem("sender_not_allowed", NOT_YOUR_SENDER, 403) };
       draft.senderId = sender.id;
     }
   }
@@ -213,7 +226,11 @@ async function applyDraft(c: CampaignRow, d: Draft): Promise<Response | null> {
     for (const v of versions) {
       const w = parseWords(v.words);
       if (w.ok) savedWords[v.language] = w.value;
+      else if (!d.document && v.language === defaultLanguage && defaultLanguage !== c.default_language)
+        return apiError(409, "words_invalid", `The words of "${defaultLanguage}" can't be read: save them again before making it the default.`);
     }
+    // A new document comes in the new default's words; the old default keeps the words of the document saved before.
+    if (d.document && defaultLanguage !== c.default_language && saved?.ok) savedWords[c.default_language] = wordsOfDocument(saved.value);
     const swapped = !d.document && defaultLanguage !== c.default_language ? withDefault(document, savedWords, c.default_language, defaultLanguage) : { document, words: savedWords };
     design = swapped.document;
     // Each language keeps the words it had unless new ones are given.
@@ -286,7 +303,7 @@ export const createCampaignHandler = withCampaignKey(async ({ request }, key) =>
     if (typeof b.template !== "string" || (!readyTemplate(b.template) && !(await CampaignQuery.template(b.template))))
       return apiError(400, "unknown_template", '"template" must be a ready template (newsletter, announcement, invitation, products, programme) or the id of a saved one.');
   }
-  const read = await readDraft(b, null);
+  const read = await readDraft(b, null, await keyPerson(key));
   if ("problem" in read) return apiError(read.problem.status, read.problem.code, read.problem.message);
   const language = read.draft.defaultLanguage ?? (await SettingQuery.campaignSettings()).language;
   const id = await createCampaign({ name: read.draft.name!, userId: key.created_by ?? null, language, template: (b.template as string | null | undefined) ?? null });
@@ -307,11 +324,11 @@ export const campaignApiHandler = withCampaignKey(async ({ params }) => {
   return apiJson(await campaignJson(c));
 });
 
-export const updateCampaignHandler = withCampaignKey(async ({ request, params }) => {
+export const updateCampaignHandler = withCampaignKey(async ({ request, params }, key) => {
   const c = await CampaignQuery.get(params.id);
   if (!c) return notFound();
   if (!isEditable(c.status)) return notDraft();
-  const read = await readDraft(await readJson(request), c.id);
+  const read = await readDraft(await readJson(request), c.id, await keyPerson(key));
   if ("problem" in read) return apiError(read.problem.status, read.problem.code, read.problem.message);
   const failed = await applyDraft(c, read.draft);
   if (failed) return failed;
@@ -321,7 +338,7 @@ export const updateCampaignHandler = withCampaignKey(async ({ request, params })
 /** At most 5 addresses for a test, as in the app. */
 const TEST_MAX = 5;
 
-export const testCampaignHandler = withCampaignKey(async ({ request, params }) => {
+export const testCampaignHandler = withCampaignKey(async ({ request, params }, key) => {
   const c = await CampaignQuery.get(params.id);
   if (!c) return notFound();
   const b = await readJson(request);
@@ -330,6 +347,7 @@ export const testCampaignHandler = withCampaignKey(async ({ request, params }) =
   const to = [...new Set(list.map(normalizeEmail).filter(Boolean))];
   if (!to.length || to.some((a) => !isEmail(a))) return apiError(400, "invalid_to", '"to" must be one or more email addresses.');
   if (to.length > TEST_MAX) return apiError(400, "too_many", `A test goes to ${TEST_MAX} addresses at most.`);
+  if (c.sender_id && !(await SenderQuery.maySendFrom(await keyPerson(key), c.sender_id))) return apiError(403, "sender_not_allowed", NOT_YOUR_SENDER);
   const r = await sendTest(c.id, to);
   if (!r.ok)
     return r.reason === "no_sender"

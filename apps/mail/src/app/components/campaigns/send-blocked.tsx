@@ -27,6 +27,7 @@ const FIELD: Partial<Record<SendProblem, string>> = {
   no_subject: "subject_",
   no_content: "html_",
   template_error: "html_",
+  words_invalid: "html_",
 };
 
 /** Scrolls to a field of the editor and puts the focus on what can be typed in or clicked there. */

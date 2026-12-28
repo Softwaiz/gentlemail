@@ -35,7 +35,7 @@ export type DocumentEmail = {
   assetUrl?: (path: string) => string;
   /** For a campaign that records opens: the person's own address for the first uploaded image, which then counts the open. */
   openImage?: string;
-  /** Otherwise (no uploaded image), an invisible 1×1 image loaded from here. */
+  /** Otherwise (no uploaded image drawn for this person), an invisible 1×1 image loaded from here. */
   pixel?: string;
   /** This person's web version (/v/<token>), shown above the email when the document asks for it. */
   viewUrl?: string;
@@ -64,7 +64,7 @@ export type DocumentEmail = {
 const web = (url: string) => (/^https?:\/\/[^\s"<>]+$/i.test(url.trim()) ? url.trim() : "");
 
 /** `people`: who each block copy is filled for, once Repeats are drawn (resolve). */
-type Ctx = { person: Person; e: DocumentEmail; font: string; text: string; link: string; firstUpload: { used: boolean }; people?: WeakMap<object, Person> };
+type Ctx = { person: Person; e: DocumentEmail; font: string; text: string; link: string; firstUpload: { used: boolean; src?: string }; people?: WeakMap<object, Person> };
 
 /** The context for one block: filled for the person its copy was drawn for (a Repeat's item), else the email's. */
 const forBlock = (b: object, c: Ctx): Ctx => {
@@ -80,6 +80,7 @@ function imageSrc(src: string, c: Ctx, opens = false): string {
   if (UUID.test(src)) {
     if (opens && c.e.openImage && !c.firstUpload.used) {
       c.firstUpload.used = true;
+      c.firstUpload.src = src;
       return web(c.e.openImage);
     }
     return web(c.e.imageUrl(src));
@@ -565,7 +566,8 @@ function hideCss(marks: boolean): string {
 }
 
 /** The whole email for one person, from a campaign's document. Without a footer (a preview of the design alone), none is drawn. */
-export function renderDocumentEmail(e: DocumentEmail, who: Person, footer?: Footer): Rendered {
+/** `opensWith`: the uploaded image that got `openImage`, the first one drawn for this person (none: the pixel, if given). */
+export function renderDocumentEmail(e: DocumentEmail, who: Person, footer?: Footer): Rendered & { opensWith?: string } {
   const person: Person = e.language && !who.language ? { ...who, language: e.language } : who;
   // Mail (and the preview) gets each person's own version: logic resolved, Show if applied. The builder draws it all.
   let people: WeakMap<object, Person> | undefined;
@@ -658,5 +660,5 @@ export function renderDocumentEmail(e: DocumentEmail, who: Person, footer?: Foot
   if (view && view !== "#") text.unshift(`${footer!.viewLabel}: ${view}`);
   if (footer)
     text.push(["--", footer.reason, footer.sender, footer.address.trim(), `${footer.unsubscribeLabel}: ${footer.unsubscribeUrl}`].filter(Boolean).join("\n"));
-  return { subject, html, text: text.join("\n\n") };
+  return { subject, html, text: text.join("\n\n"), ...(c.firstUpload.src ? { opensWith: c.firstUpload.src } : {}) };
 }

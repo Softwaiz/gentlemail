@@ -61,8 +61,6 @@ type Campaign = {
 
 type Version = { language: string; subject: string; preview: string; html: string; text: string; button_label: string; button_url: string; words: string | null };
 
-const UPLOADED = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * A campaign's design, checked: null for one written before the builder, "invalid" for one that can't be sent (a
  * document changed by hand into something the renderer refuses).
@@ -73,8 +71,11 @@ function designOf(c: Pick<Campaign, "document">): EmailDocument | null | "invali
   return parsed.ok ? parsed.value : "invalid";
 }
 
-/** The uploaded image that counts opens in a designed campaign: its first one. */
-const firstUpload = (design: EmailDocument) => blocksOf(design).find((b) => b.type === "Image" && UPLOADED.test(b.props.src))?.props as { src: string } | undefined;
+/**
+ * Where a designed email's open-counting address goes until it's signed: the renderer puts it on the first uploaded
+ * image it draws for this person (or on the pixel), and says which image that was, so the address is signed for it.
+ */
+const OPEN_MARK = "https://open.gentlemail.invalid/mark";
 
 /** A designed email's own links: this person's web version, and each Event block's calendar file by block id. */
 type MailLinks = { view?: string; events?: Record<string, string> };
@@ -90,7 +91,7 @@ async function eventLinks(deps: Pick<EngineDeps, "eventUrl">, id: string, design
  * One person's email. A designed campaign goes through the document's renderer, in the version's words; one written
  * before the builder goes out exactly as it always has. `own`: this person's open-counting address, or ''.
  */
-function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: string, own: string, who: Person, footer: Footer, links: MailLinks = {}): Rendered {
+function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: string, own: string, who: Person, footer: Footer, links: MailLinks = {}): Rendered & { opensWith?: string } {
   // Liquid's dates and money, and {{ language }}, follow the version this person gets.
   const person: Person = { ...who, language: v.language };
   if (!design)
@@ -108,7 +109,6 @@ function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: str
       person,
       footer,
     );
-  const upload = firstUpload(design);
   return renderDocumentEmail(
     {
       subject: v.subject,
@@ -119,7 +119,7 @@ function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: str
       language: v.language,
       ...(links.view ? { viewUrl: links.view } : {}),
       eventUrl: (blockId) => links.events?.[blockId] ?? "",
-      ...(own ? (upload ? { openImage: own } : { pixel: own }) : {}),
+      ...(own ? { openImage: own, pixel: own } : {}),
     },
     person,
     footer,
@@ -357,16 +357,22 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
     const language = versionFor(languages, p.language, c.default_language);
     const v = byLanguage.get(language)!;
     let unsubscribeUrl: string;
-    let mail: ReturnType<typeof renderCampaign>;
+    let mail: ReturnType<typeof mailOf>;
     try {
       unsubscribeUrl = await deps.unsubscribeUrl({ subscriberId: p.subscriber_id, listId: p.list_id, campaignId: id });
       const footer = deps.footer(p.language, { listName: p.list_name, senderName: sender.name || sender.email, postalAddress: postal, unsubscribeUrl });
       // Opens recorded: the image (or an invisible one) loads from this person's own address. Otherwise the shared one.
-      const uploaded = design ? firstUpload(design)?.src : c.header_image && !/^https?:\/\//i.test(c.header_image) ? c.header_image : undefined;
-      const own = c.track_opens ? await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) }) : "";
+      // A designed email first marks where it goes, then signs it for the image drawn for this person (below).
+      const uploaded = c.header_image && !/^https?:\/\//i.test(c.header_image) ? c.header_image : undefined;
+      const own = !c.track_opens ? "" : design ? OPEN_MARK : await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) });
       if (!events.has(language)) events.set(language, await eventLinks(deps, id, design, language));
       const view = design?.root.props.viewOnline ? await deps.viewUrl({ campaignId: id, subscriberId: p.subscriber_id }) : undefined;
       mail = mailOf(c, design, v, deps.base, own, { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) }, footer, { view, events: events.get(language) });
+      if (own === OPEN_MARK) {
+        const image = mail.opensWith;
+        const url = await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(image ? { image } : {}) });
+        mail = { ...mail, html: mail.html.split(OPEN_MARK).join(url) };
+      }
     } catch (e) {
       // This person's email couldn't be made; it was never sent. Counted as failed, and the others go on.
       await record(p, "status = 'failed', error = ?, language = ?", `could not build: ${String(e)}`.slice(0, 300), language);

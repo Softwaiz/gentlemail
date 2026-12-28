@@ -894,6 +894,31 @@ describe("Liquid in campaigns (PRD 37, phase 2)", () => {
     for (const m of w.sent) assert.ok(!m.html.includes("data-branch"), "no builder marks in mail");
   });
 
+  test("opens are counted with the first uploaded image drawn for each person, or the pixel when none is", async () => {
+    const A = "a0000000-0000-4000-8000-00000000000a";
+    const B = "b0000000-0000-4000-8000-00000000000b";
+    const pro = { match: "all", rules: [{ field: "plan", op: "is", value: "pro" }] };
+    const branchOnly = [{ type: "If", props: { id: "pro-img", branches: [{ id: "p", when: pro, content: [{ type: "Image", props: { id: "ia", src: A, alt: "A" } }] }] } }];
+    const both = [...branchOnly, { type: "Image", props: { id: "ib", src: B, alt: "B" } }];
+    const run = async (content) => {
+      const id = await designDraft(content);
+      await db.prepare("UPDATE campaigns SET track_opens = 1 WHERE id = ?").bind(id).run();
+      await startCampaign(db, id, { at: T0, now: T0 });
+      const w = world();
+      w.deps.openUrl = async (c) => `${BASE}/o/${c.subscriberId}${c.image ? `.${c.image}` : ""}`;
+      for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+      return (to) => w.sent.find((m) => m.to === to).html;
+    };
+    let html = await run(both);
+    assert.ok(html("pro@example.com").includes(`<img src="${BASE}/o/lq1.${A}"`), "Pro: A, signed for A");
+    assert.ok(html("pro@example.com").includes(`/campaign-image/`) && !html("pro@example.com").includes('width="1" height="1"'));
+    assert.ok(html("free@example.com").includes(`<img src="${BASE}/o/lq2.${B}"`), "not Pro: B, signed for B, not A");
+    assert.ok(!html("free@example.com").includes(A));
+    html = await run(branchOnly);
+    assert.match(html("free@example.com"), new RegExp(`<img src="${BASE}/o/lq2" alt="" width="1" height="1"`), "no image drawn: the pixel");
+    assert.ok(!html("free@example.com").includes(".open.gentlemail.invalid") && !html("free@example.com").includes("gentlemail.invalid"));
+  });
+
   test("logic blocks: an unfinished condition or a field nobody has stops the send", async () => {
     for (const when of [{ match: "all", rules: [{ field: "plan", op: "is", value: "" }] }, { match: "all", rules: [{ field: "shoe", op: "not_empty" }] }]) {
       const id = await designDraft([{ type: "If", props: { id: "i", branches: [{ id: "b", when, content: [para("t", "x")] }] } }]);

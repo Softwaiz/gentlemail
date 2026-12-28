@@ -199,8 +199,11 @@ export const subscribersHandler = withListKey("read", async ({ params, request }
   readSubscribers(auth, params.id, new URL(request.url).searchParams),
 );
 
-/** The most a page of people's fields may hold, Data included, for the Worker to read and answer it. */
-const PAGE_MAX_BYTES = 20_000_000;
+/**
+ * The most a page of people's fields may hold, Data included, for the Worker to read and answer it: read, parsed into
+ * objects and written out again, JSON takes several times its size in memory, and a Worker has 128 MB.
+ */
+const PAGE_MAX_BYTES = 5_000_000;
 
 export async function readSubscribers(auth: ListAuth, listId: string, q: URLSearchParams) {
   const list = await listFor(auth, listId, "read");
@@ -271,18 +274,28 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
   }
 
   // What a person keeps besides the fields given here, plus what's given, must still fit in their row: an answer of
-  // too_large for that person, rather than D1 refusing the whole call.
-  const given = inputs.flatMap((p) => (p.fields && Object.keys(p.fields).length ? [{ email: normalizeEmail(p.email), keys: Object.keys(p.fields) }] : []));
-  const kept = await ListQuery.fieldsKept(given);
+  // too_large for that person, rather than D1 refusing the whole call. Measured for everyone who exists, fields given
+  // or not: the answer reads them back.
+  const kept = await ListQuery.fieldsKept(inputs.map((p) => ({ email: normalizeEmail(p.email), keys: Object.keys(p.fields ?? {}) })));
+  const readsList = canList(auth, list.id, "read");
+  let answer = 0;
   for (const [i, p] of inputs.entries()) {
     const before = kept.get(normalizeEmail(p.email));
-    if (before === undefined || !p.fields) continue;
-    const added = Object.values(p.fields).some((v) => v !== null) ? fieldsBytes(Object.fromEntries(Object.entries(p.fields).filter(([, v]) => v !== null))) : 0;
-    if (before + added > FIELDS_MAX_BYTES) {
+    const values = Object.entries(p.fields ?? {}).filter(([, v]) => v !== null);
+    const added = values.length ? fieldsBytes(Object.fromEntries(values)) : 0;
+    if (before !== undefined && before + added > FIELDS_MAX_BYTES) {
       const big = tooLarge();
       return apiError(413, big.code, (many ? `subscribers[${i}]: ` : "") + big.message);
     }
+    answer += (readsList ? (before ?? 0) : 0) + added;
   }
+  // The answer holds each person as the list has them: too big to read back, nothing is saved.
+  if (answer > PAGE_MAX_BYTES)
+    return apiError(
+      413,
+      "call_too_large",
+      `These people's fields would be over ${PAGE_MAX_BYTES.toLocaleString("en")} bytes together once saved, too many to answer with. Send fewer people per call.`,
+    );
 
   // A name and language are the person's on every list: a key that can't write every list only fills in empty ones.
   const saved = await saveSubscribers(list.id, inputs, "api", false, { keepShared: !canList(auth, "", "write") });
@@ -295,7 +308,6 @@ export async function putSubscribers(auth: ListAuth, listId: string, body: unkno
   // - someone just added, to a key that can't read every list: what this call gave, not the name or language other
   //   lists hold about them;
   // - otherwise, the person as the list has them.
-  const readsList = canList(auth, list.id, "read");
   const seesAll = canList(auth, "", "read");
   const results = saved.map((r, i) => {
     const json = r.id && rows.has(r.id) ? subscriberJson(rows.get(r.id)!, list, keys) : null;

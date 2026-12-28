@@ -100,7 +100,8 @@ A field of type **Data** holds any JSON you keep about someone: their orders, th
 - **Inside an object, `null` is the same as leaving the key out**, at every level and with PUT or PATCH alike: `{"gift": null}` comes back as `{}`. Inside a list, `null` stays.
 - **Up to a database row per person:** the database keeps a person in one row, so all of one person's fields together (what they already have plus what you send) can hold up to 1,900,000 bytes of JSON; past that the call is refused with `413 too_large` and nothing in it is saved. No limit on how many items.
 - **Up to 20,000,000 bytes of JSON per call** that writes people, so the Worker can read it: past that, `413 call_too_large`. With large Data fields, send fewer people per call.
-- **Reading a page of people** answers `413 page_too_large` when their fields together pass 20,000,000 bytes: ask for fewer with a smaller `limit`.
+- **Reading a page of people** answers `413 page_too_large` when their fields together pass 5,000,000 bytes: ask for fewer with a smaller `limit`.
+- **A call that writes people** answers with them as the list has them, so it's refused (`413 call_too_large`, nothing saved) when their fields together would pass 5,000,000 bytes once saved: send fewer people per call.
 - **At most 500 levels deep** of objects and lists, so the database can still read it: deeper is refused with `422 invalid_field`.
 - **A variable is Data on every list or on none:** a person's value is the same on all their lists, so a list can't have `orders` as text while another has it as Data.
 - **Not in webhooks:** `subscriber.*` events leave Data fields out (they can be large). Read them here.

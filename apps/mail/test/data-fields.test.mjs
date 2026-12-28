@@ -335,9 +335,11 @@ describe("fixes from review: reading many people at once", () => {
     const r = await api("all", "GET", "/api/v1/lists/l2/subscribers?limit=100");
     assert.equal(r.status, 413);
     assert.equal(r.data.error.code, "page_too_large");
-    const fewer = await api("all", "GET", "/api/v1/lists/l2/subscribers?limit=5");
+    // At most 5 MB a page: two of them fit, three don't.
+    assert.equal((await api("all", "GET", "/api/v1/lists/l2/subscribers?limit=3")).status, 413);
+    const fewer = await api("all", "GET", "/api/v1/lists/l2/subscribers?limit=2");
     assert.equal(fewer.status, 200);
-    assert.equal(fewer.data.data.length, 5);
+    assert.equal(fewer.data.data.length, 2);
     const big = await put({ subscribers: Array.from({ length: 11 }, (_, i) => ({ email: `call${i}@example.test`, fields: { tickets: near } })) }, "all", "l2");
     assert.equal(big.status, 413);
     assert.equal(big.data.error.code, "call_too_large");
@@ -356,6 +358,19 @@ describe("fixes from review: reading many people at once", () => {
     assert.equal((await put({ subscribers: people })).status, 200);
     assert.equal((await fieldsOf("late@example.test")).company, "Late");
     assert.equal((await fieldsOf("crowd99@example.test")).company, "C99");
+  });
+
+  test("a PUT whose answer would be too big to read back is refused before anything is saved", async () => {
+    // Three people who hold 1.9 MB each already: their answer would be over 5 MB, though the call gives only names.
+    const near = "r".repeat(1_890_000);
+    for (let i = 0; i < 3; i++) assert.equal((await put({ email: `heavy-answer${i}@example.test`, fields: { tickets: near } }, "all", "l2")).status, 201);
+    const r = await put({ subscribers: [0, 1, 2].map((i) => ({ email: `heavy-answer${i}@example.test`, first_name: "Renamed" })) }, "all", "l2");
+    assert.equal(r.status, 413, JSON.stringify(r.data).slice(0, 200));
+    assert.equal(r.data.error.code, "call_too_large");
+    const names = await db.prepare("SELECT first_name FROM subscribers WHERE email LIKE 'heavy-answer%'").all();
+    assert.ok(names.results.every((n) => n.first_name !== "Renamed"), "nobody was renamed");
+    // Two at a time fit.
+    assert.equal((await put({ subscribers: [0, 1].map((i) => ({ email: `heavy-answer${i}@example.test`, first_name: "Renamed" })) }, "all", "l2")).status, 200);
   });
 
   test("a value read only in part is still laid out as JSON", () => {

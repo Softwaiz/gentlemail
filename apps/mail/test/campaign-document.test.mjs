@@ -10,6 +10,7 @@ import { columnWidths, renderDocumentEmail } from "../src/lib/campaigns/document
 import { styleText } from "../src/lib/campaigns/document/text.ts";
 import { eventIcs, eventWhen, zonedToUtc } from "../src/lib/campaigns/document/event.ts";
 import { fromLegacy } from "../src/lib/campaigns/document/legacy.ts";
+import { designHasContent } from "../src/lib/campaigns/document/content.ts";
 import { renderCampaign } from "../src/lib/campaigns/render.ts";
 
 const IMG = "f0000000-0000-4000-8000-000000000001";
@@ -650,5 +651,20 @@ describe("phase 6: before sending", async () => {
     assert.equal(small.clipped, false);
     assert.equal(emailChecks(d, "é".repeat(GMAIL_CLIP / 2 + 1)).clipped, true, "two bytes each");
     assert.equal(emailChecks(d, "e".repeat(GMAIL_CLIP)).clipped, false);
+  });
+});
+
+describe("fixes from review: what counts as content", () => {
+  const has = (content) => designHasContent(JSON.stringify({ root: { props: {} }, content }));
+  test("any block that shows something is content, inside logic too; a divider or a space alone isn't", async () => {
+    assert.equal(has([{ type: "Card", props: { id: "c", heading: "The oak chair" } }]), true);
+    assert.equal(has([{ type: "Event", props: { id: "e", heading: "Open house", start: "2027-01-15T18:00", end: "2027-01-15T20:00", timezone: "Europe/Paris" } }]), true);
+    assert.equal(has([{ type: "Table", props: { id: "t", cells: [["Item", "Price"], ["", ""]] } }]), true);
+    assert.equal(has([{ type: "Quote", props: { id: "q", text: "<p>Lovely</p>" } }]), true);
+    assert.equal(has([{ type: "Code", props: { id: "k", code: "PRO-WINTER" } }]), true);
+    assert.equal(has([{ type: "Menu", props: { id: "m", items: [{ label: "Shop", href: "https://example.com" }] } }]), true);
+    assert.equal(has([{ type: "If", props: { id: "if", branches: [{ id: "b", when: { match: "all", rules: [{ field: "plan", op: "is", value: "pro" }] }, content: [{ type: "Card", props: { id: "c2", heading: "Pro" } }] }] } }]), true);
+    assert.equal(has([{ type: "Divider", props: { id: "d" } }, { type: "Spacer", props: { id: "s" } }]), false);
+    assert.equal(has([{ type: "Table", props: { id: "t2", cells: [["", ""], ["", ""]] } }, { type: "Card", props: { id: "c3" } }]), false);
   });
 });

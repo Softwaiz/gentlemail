@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { fieldsOf, kindOf, usable } from "./conditions";
-import { type Item, blocksOf, parseDocument, withNewIds } from "./document/index.ts";
+import { type Item, parseDocument, withNewIds } from "./document/index.ts";
 import { copyDesignImages, copyHeaderImage, deleteCampaignImages, deleteHeaderImage, isUploadedImage } from "./image";
-import { composerText } from "../compose/html";
+import { designHasContent } from "./document/content.ts";
 import { readyTemplate } from "./templates";
 import { type TemplateProblem, type VersionWords, templateProblems } from "./problems.ts";
 import { sesEvents } from "../senders";
@@ -235,14 +235,7 @@ export type SendProblem =
   /** The bounce reports are gone from SES: nothing is sent without them. */
   | "no_reports";
 
-/** Whether a design says anything: a text with words, an image, or a button with its label and link. */
-export function designHasContent(json: string): boolean {
-  const d = parseDocument(json);
-  if (!d.ok) return false;
-  return blocksOf(d.value).some((b) =>
-    b.type === "Text" ? !!composerText(b.props.text).trim() : b.type === "Image" ? !!b.props.src : b.type === "Button" ? !!(b.props.label.trim() && b.props.href.trim()) : false,
-  );
-}
+export { designHasContent };
 
 /** The mistakes in a campaign's Liquid, in every language, against the fields of its lists. */
 export function campaignProblems(c: Pick<CampaignRow, "document" | "default_language">, versions: VersionWords[], fields: { key: string }[]): TemplateProblem[] {

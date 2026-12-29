@@ -179,9 +179,10 @@ describe("nothing else writes or spreads Data fields", () => {
     assert.doesNotMatch(csv, /orders|A-1042/);
   });
 
-  test("as a campaign variable a list or an object prints nothing (logic comes with Liquid)", () => {
-    const person = { email: "a@x.test", first_name: "Anna", fields: { orders: ORDERS, picks: { a: 1 }, flag: true } };
-    assert.equal(fill("Hi {{first_name}} {{orders}}{{picks | \"none\"}} {{flag}}", person, false), "Hi Anna none true");
+  test("as a campaign variable a list or an object prints nothing; a fallback is only for an empty one, as in Liquid", () => {
+    const person = { email: "a@x.test", first_name: "Anna", fields: { orders: ORDERS, picks: { a: 1 }, none: [], flag: true } };
+    assert.equal(fill("Hi {{first_name}} {{orders}}{{picks | \"none\"}} {{flag}}", person, false), "Hi Anna  true");
+    assert.equal(fill("{{none | \"no picks\"}}", person, false), "no picks");
   });
 
   test("a segment can ask whether there is data; an empty list or object is none", async () => {

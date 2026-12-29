@@ -27,8 +27,6 @@ export type SendDialogProps = {
   email: string;
   /** False while something it needs is missing: the button is off. */
   ready: boolean;
-  /** Opened from the start (stories). */
-  defaultOpen?: boolean;
 };
 
 const fmt = (ms: number) => new Date(ms).toLocaleString(typeof document !== "undefined" && document.documentElement.lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -39,9 +37,9 @@ const localInput = (ms: number) => {
   return d.toISOString().slice(0, 16);
 };
 
-export function SendDialog({ campaignId, recipients, pace, email, ready, defaultOpen }: SendDialogProps) {
+export function SendDialog({ campaignId, recipients, pace, email, ready }: SendDialogProps) {
   const reduce = useReducedMotion();
-  const [open, setOpen] = useState(!!defaultOpen);
+  const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("test");
   const [later, setLater] = useState(false);
   const [when, setWhen] = useState(() => localInput(Date.now() + 3600_000));

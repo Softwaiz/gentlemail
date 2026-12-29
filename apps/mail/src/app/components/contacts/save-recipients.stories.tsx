@@ -30,11 +30,11 @@ export const TwoPeople: Story = {
       await userEvent.click(await body.findByRole("button", { name: "Add 2 people to contacts" }));
     });
     await step("both are ticked", async () => {
-      await expect(await body.findByRole("button", { name: "Add 2 contacts" })).toBeVisible();
+      await waitFor(() => expect(body.getByRole("button", { name: "Add 2 contacts" })).toBeVisible());
     });
     await step("and it stays open once the message is gone", async () => {
       await waitFor(() => expect(body.queryByText("Message sent.")).toBeNull(), { timeout: 3000 });
-      await expect(body.getByRole("button", { name: "Add 2 contacts" })).toBeVisible();
+      await waitFor(() => expect(body.getByRole("button", { name: "Add 2 contacts" })).toBeVisible());
     });
   },
 };

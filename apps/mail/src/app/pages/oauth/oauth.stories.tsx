@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, within, waitFor } from "storybook/test";
 import { AuthorizeView } from "./views";
 
 const meta = {
@@ -15,7 +15,7 @@ type Story = StoryObj<typeof meta>;
 export const ListsOnly: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("All lists")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("All lists")).toBeVisible());
     await expect(canvas.queryByText("All mailboxes")).toBeNull();
     await expect(canvas.getByRole("button", { name: "Allow" })).toBeEnabled();
   },

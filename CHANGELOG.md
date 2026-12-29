@@ -22,9 +22,9 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ### Upgrading
 - Migration `0025_campaign_documents.sql` (where campaigns designed in the coming email builder keep their design, and each language its words). With the Deploy button's setup it's applied on the push; otherwise run `npx wrangler d1 migrations apply DB --remote` after deploying. Nothing changes until then, or after: campaigns are written and sent as before. ([#127](https://github.com/Softwaiz/gentlemail/pull/127))
-- Migration `0026_campaign_templates_blocks.sql` (saved templates keep a design, and the builder's saved blocks). Applied like the one above. ([#129](https://github.com/Softwaiz/gentlemail/pull/129))
-- Migration `0027_api_key_campaigns.sql` (the Campaigns permission of API keys, off for every key). Applied like the one above. ([#129](https://github.com/Softwaiz/gentlemail/pull/129))
-- Migration `0028_campaign_test_sets.sql` (the test value sets kept with campaigns). Applied like the one above. ([#129](https://github.com/Softwaiz/gentlemail/pull/129))
+- Migration `0027_campaign_templates_blocks.sql` (saved templates keep a design, and the builder's saved blocks). Applied like the one above. ([#129](https://github.com/Softwaiz/gentlemail/pull/129))
+- Migration `0028_api_key_campaigns.sql` (the Campaigns permission of API keys, off for every key). Applied like the one above. ([#129](https://github.com/Softwaiz/gentlemail/pull/129))
+- Migration `0029_campaign_test_sets.sql` (the test value sets kept with campaigns). Applied like the one above. ([#129](https://github.com/Softwaiz/gentlemail/pull/129))
 
 ## 0.14.0 (2026-12-23)
 

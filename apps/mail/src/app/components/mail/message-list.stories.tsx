@@ -83,7 +83,7 @@ export const ArchiveTwo: Story = {
     await step("Select two threads", async () => {
       await userEvent.click(canvas.getByLabelText("Select Quarterly numbers"));
       await userEvent.click(canvas.getByLabelText("Select Lunch on Friday?"));
-      await expect(canvas.getByText("2 selected")).toBeVisible();
+      await waitFor(() => expect(canvas.getByText("2 selected")).toBeVisible());
     });
     await step("Archive them", async () => {
       // The toolbar's button comes first; each row also has one, shown on hover.
@@ -122,7 +122,7 @@ export const SelectedOnPhone: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByLabelText("Select Quarterly numbers"));
     await userEvent.click(canvas.getByLabelText("Select Lunch on Friday?"));
-    for (const name of ["Archive", "Spam", "Trash"]) await expect(canvas.getAllByRole("button", { name })[0]).toBeVisible();
+    for (const name of ["Archive", "Spam", "Trash"]) await waitFor(() => expect(canvas.getAllByRole("button", { name })[0]).toBeVisible());
   },
 };
 

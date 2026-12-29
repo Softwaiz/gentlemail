@@ -38,7 +38,7 @@ async function fill(el: HTMLElement, local: string) {
 export const FirstStep: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await fill(canvasElement, "hello");
-    await expect(dialog.getByText("hello@example.com already exists.")).toBeVisible();
+    await waitFor(() => expect(dialog.getByText("hello@example.com already exists.")).toBeVisible());
   },
 };
 /** How it sends: nothing is created until the button here, and Back keeps what was filled in. */
@@ -49,7 +49,7 @@ export const Sending: Story = {
     await userEvent.click(dialog.getByRole("button", { name: "Back" }));
     await expect(dialog.getByPlaceholderText("hello")).toHaveValue("max");
     await userEvent.click(dialog.getByRole("button", { name: "Next" }));
-    await expect(dialog.getByRole("button", { name: "Create mailbox" })).toBeVisible();
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Create mailbox" })).toBeVisible());
   },
 };
 /** SES isn't connected: it says the mail goes out through Cloudflare. */
@@ -57,7 +57,7 @@ export const SendingWithoutSes: Story = {
   args: { connected: false },
   play: async ({ canvasElement }) => {
     const dialog = await fill(canvasElement, "max");
-    await expect(dialog.getByText("This mailbox's mail goes out through Cloudflare")).toBeVisible();
+    await waitFor(() => expect(dialog.getByText("This mailbox's mail goes out through Cloudflare")).toBeVisible());
     await expect(dialog.getByRole("radio", { name: "Cloudflare" })).toBeChecked();
   },
 };

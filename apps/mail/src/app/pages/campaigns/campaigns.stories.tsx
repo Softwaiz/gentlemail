@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import type { CampaignEditorProps } from "@/app/components/campaigns/editor";
 import { type CampaignItem, type CampaignProgressProps, CampaignView, CampaignsView } from "./views";
 
@@ -31,7 +31,7 @@ export const AllCampaigns: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("link", { name: "December newsletter" })).toHaveAttribute("href", "/campaigns/c3");
-    await expect(canvas.getByText("150 / 1,240")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("150 / 1,240")).toBeVisible());
   },
 };
 
@@ -40,11 +40,11 @@ export const NoCampaigns: Story = {
   args: { campaigns: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("No campaigns yet.")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("No campaigns yet.")).toBeVisible());
     await userEvent.click(canvas.getAllByRole("button", { name: /New campaign/ })[0]);
     const dialog = within(document.body).getByRole("dialog");
     await expect(within(dialog).getByRole("radio", { name: /Blank/ })).toBeChecked();
-    await expect(within(dialog).getByRole("radio", { name: /Invitation/ })).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByRole("radio", { name: /Invitation/ })).toBeVisible());
   },
 };
 
@@ -98,10 +98,10 @@ export const Editor: StoryObj<typeof CampaignView> = {
   args: { status: "draft", problems: ["no_reply", "no_postal_address"], editor },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Choose the mailbox replies go to.")).toBeVisible();
-    await expect(canvas.getByText("1,240 people")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Choose the mailbox replies go to.")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("1,240 people")).toBeVisible());
     await userEvent.click(canvas.getByRole("tab", { name: /Français/ }));
-    await expect(canvas.getByDisplayValue("Les nouveautés du mois")).toBeVisible();
+    await waitFor(() => expect(canvas.getByDisplayValue("Les nouveautés du mois")).toBeVisible());
     // Opens are off unless turned on.
     await expect(canvas.getByRole("switch", { name: /Track opens/ })).not.toBeChecked();
     // Written here: the builder is offered.
@@ -139,10 +139,10 @@ export const Segment: StoryObj<typeof CampaignView> = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("312 people")).toBeVisible();
-    await expect(canvas.getByText("of 1,240 on these lists.")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("312 people")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("of 1,240 on these lists.")).toBeVisible());
     await expect(canvas.getAllByTestId("condition")).toHaveLength(2);
-    await expect(canvas.getByDisplayValue("pro, team")).toBeVisible();
+    await waitFor(() => expect(canvas.getByDisplayValue("pro, team")).toBeVisible());
   },
 };
 
@@ -152,7 +152,7 @@ export const SegmentFieldGone: StoryObj<typeof CampaignView> = {
   args: { status: "draft", problems: [], editor: { ...editor, conditions: [{ field: "gender", op: "is", value: "female" }] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("This field isn't on these lists: remove this condition to send.", { exact: false })).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("This field isn't on these lists: remove this condition to send.", { exact: false })).toBeVisible());
   },
 };
 
@@ -167,7 +167,7 @@ export const Ready: StoryObj<typeof CampaignView> = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Ready to send.")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Ready to send.")).toBeVisible());
     await expect(canvas.getAllByRole("button", { name: /Send…/ })[0]).toBeEnabled();
   },
 };
@@ -175,15 +175,19 @@ export const Ready: StoryObj<typeof CampaignView> = {
 /** Send…: a test first, then when, then a last look at who and how fast. Back, Cancel and Next at each step. */
 export const SendSteps: StoryObj<typeof CampaignView> = {
   render: (args) => <CampaignView {...args} />,
-  args: { ...Ready.args, send: { ...Ready.args!.send!, defaultOpen: true } } as StoryObj<typeof CampaignView>["args"],
+  args: Ready.args as StoryObj<typeof CampaignView>["args"],
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await expect(await body.findByDisplayValue("ada@example.com")).toBeVisible();
-    await userEvent.click(body.getByRole("button", { name: "Next" }));
-    await expect(await body.findByRole("radio", { name: "Now" })).toBeChecked();
-    await userEvent.click(body.getByRole("button", { name: "Next" }));
-    await expect(await body.findByRole("button", { name: "Send to 1,240 people" })).toBeVisible();
-    await expect(body.getByText(/50 every 15 minutes/)).toBeVisible();
+    // The page has a Send… for computers and one for phones; the one on screen opens the dialog.
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Send…" }));
+    // Inside the dialog: the editor behind it has a pace hint of its own.
+    const dialog = within(await body.findByRole("dialog", { name: "Send this campaign" }));
+    await waitFor(() => expect(dialog.getByDisplayValue("ada@example.com")).toBeVisible());
+    await userEvent.click(dialog.getByRole("button", { name: "Next" }));
+    await expect(await dialog.findByRole("radio", { name: "Now" })).toBeChecked();
+    await userEvent.click(dialog.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Send to 1,240 people" })).toBeVisible());
+    await waitFor(() => expect(dialog.getByText(/50 every 15 minutes/)).toBeVisible());
   },
 };
 
@@ -219,9 +223,9 @@ export const Sending: StoryObj<typeof CampaignView> = {
   args: { status: "sending", problems: [], editor: started, progress },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("192 of 1,240 sent")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("192 of 1,240 sent")).toBeVisible());
     await expect(canvas.getByRole("link", { name: /Anna Diallo/ })).toHaveAttribute("href", "/mb/mb1/thread/t1?f=inbox");
-    await expect(canvas.getAllByRole("button", { name: /Pause/ })[0]).toBeVisible();
+    await waitFor(() => expect(canvas.getAllByRole("button", { name: /Pause/ })[0]).toBeVisible());
     // Opens weren't recorded: nothing about them.
     await expect(canvas.queryByText("Opened")).toBeNull();
   },
@@ -233,9 +237,9 @@ export const WithOpens: StoryObj<typeof CampaignView> = {
   args: { status: "done", problems: [], editor: { ...started, campaign: { ...started.campaign, trackOpens: true } }, progress: { ...progress, waiting: 0, sent: 1232, opened: 517, nextBatch: null, expectedEnd: null } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Opened")).toBeVisible();
-    await expect(canvas.getByText("42% of sent")).toBeVisible();
-    await expect(canvas.getByText(/Opens are approximate/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Opened")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("42% of sent")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText(/Opens are approximate/)).toBeVisible());
   },
 };
 
@@ -246,7 +250,7 @@ export const Stopped: StoryObj<typeof CampaignView> = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("alert")).toHaveTextContent(/Amazon SES/);
-    await expect(canvas.getAllByRole("button", { name: /Resume/ })[0]).toBeVisible();
+    await waitFor(() => expect(canvas.getAllByRole("button", { name: /Resume/ })[0]).toBeVisible());
   },
 };
 

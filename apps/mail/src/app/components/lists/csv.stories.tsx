@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within, userEvent } from 'storybook/test';
+import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { CsvImportView, csvRetryError, type CsvState } from './csv';
 
 const fields = [{ key: 'company', label: 'Company', type: 'text' as const, position: 0 }];
@@ -23,8 +23,8 @@ type Story = StoryObj<typeof meta>;
 export const Upload: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
-    await expect(page.getByRole('dialog', { name: 'Import CSV' })).toBeVisible();
-    await expect(page.getByText('Choose a CSV file, or drop it here')).toBeVisible();
+    await waitFor(() => expect(page.getByRole('dialog', { name: 'Import CSV' })).toBeVisible());
+    await waitFor(() => expect(page.getByText('Choose a CSV file, or drop it here')).toBeVisible());
     await expect(page.getByRole('listitem', { current: 'step' })).toHaveTextContent('File');
   },
 };
@@ -43,7 +43,7 @@ export const Preview: Story = {
     const page = within(canvasElement.ownerDocument.body);
     const start = page.getByRole('button', { name: 'Import 3 people' });
     await expect(start).toBeDisabled();
-    await expect(page.getByText('cam@example.test')).toBeVisible();
+    await waitFor(() => expect(page.getByText('cam@example.test')).toBeVisible());
     await userEvent.click(page.getByRole('checkbox'));
   },
 };

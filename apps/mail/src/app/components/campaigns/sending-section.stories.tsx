@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import type { SesAccount } from "@/lib/ses";
 import { SendingSection } from "./sending-section";
 
@@ -31,12 +31,12 @@ export const NotConnected: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Connect Amazon SES" }));
     const dialog = within(await page.findByRole("dialog"));
-    await expect(dialog.getByRole("textbox", { name: "Access key ID" })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Check and connect" })).toBeVisible();
+    await waitFor(() => expect(dialog.getByRole("textbox", { name: "Access key ID" })).toBeVisible());
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Check and connect" })).toBeVisible());
     // How to make the keys, with the policy to paste and its Copy button.
-    await expect(dialog.getByRole("heading", { name: "How to create the keys" })).toBeVisible();
+    await waitFor(() => expect(dialog.getByRole("heading", { name: "How to create the keys" })).toBeVisible());
     await expect(dialog.getByTestId("ses-policy")).toHaveTextContent("ses:GetAccount");
-    await expect(dialog.getByRole("button", { name: /Copy/ })).toBeVisible();
+    await waitFor(() => expect(dialog.getByRole("button", { name: /Copy/ })).toBeVisible());
   },
 };
 
@@ -45,7 +45,7 @@ export const NoSettingsKey: Story = {
   args: { canConnect: false },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await expect(c.getByText("A secret is missing")).toBeVisible();
+    await waitFor(() => expect(c.getByText("A secret is missing")).toBeVisible());
     await expect(c.getByRole("button", { name: "Connect Amazon SES" })).toBeDisabled();
   },
 };
@@ -55,9 +55,9 @@ export const Sandbox: Story = {
   args: { account: sandbox },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await expect(c.getByText("In the SES sandbox")).toBeVisible();
+    await waitFor(() => expect(c.getByText("In the SES sandbox")).toBeVisible());
     await expect(c.getByRole("link", { name: /Request production access/ })).toHaveAttribute("target", "_blank");
-    await expect(c.getByText("…7QXA")).toBeVisible();
+    await waitFor(() => expect(c.getByText("…7QXA")).toBeVisible());
     await expect(c.queryByRole("button", { name: "Connect Amazon SES" })).toBeNull();
   },
 };
@@ -67,8 +67,8 @@ export const Production: Story = {
   args: { account: production },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await expect(c.getByText("Production")).toBeVisible();
-    await expect(c.getByText("50,000 a day · 14 a second")).toBeVisible();
+    await waitFor(() => expect(c.getByText("Production")).toBeVisible());
+    await waitFor(() => expect(c.getByText("50,000 a day · 14 a second")).toBeVisible());
     await expect(c.queryByText("In the SES sandbox")).toBeNull();
   },
 };
@@ -77,7 +77,7 @@ export const Production: Story = {
 export const PausedByAws: Story = {
   args: { account: { ...production, sendingEnabled: false } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("AWS paused sending on this account")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText("AWS paused sending on this account")).toBeVisible());
   },
 };
 
@@ -87,6 +87,6 @@ export const Disconnect: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Disconnect" }));
-    await expect(await page.findByText(/Nothing changes at AWS/)).toBeVisible();
+    await waitFor(() => expect(page.getByText(/Nothing changes at AWS/)).toBeVisible());
   },
 };

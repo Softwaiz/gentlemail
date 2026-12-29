@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, within, waitFor } from "storybook/test";
 import { ConnectionCards } from ".";
 
 const connection = { id: "c1", name: "Example assistant", prefix: "oauth", key_hash: "made-up", mailbox_id: null, scopes: "", created_by: "u1", created_at: 1796205600000, last_used_at: 1796292000000, revoked_at: null, user_id: "u1", client_id: "client1", user_email: "operator@example.test" };
@@ -19,10 +19,10 @@ type Story = StoryObj<typeof meta>;
 export const Cards: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Example assistant")).toBeVisible();
-    await expect(canvas.getByText("Second assistant")).toBeVisible();
-    await expect(canvas.getByText("https://mail.example.test/mcp")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: /copy/i })).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Example assistant")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("Second assistant")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("https://mail.example.test/mcp")).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("button", { name: /copy/i })).toBeVisible());
   },
 };
 export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, within, waitFor } from "storybook/test";
 import { ConfirmView, InvalidLinkView, ListNotFoundView, SubscribeView, ThanksView, TooManyView, UnsubscribeView } from "./views";
 
 const languages = [
@@ -23,10 +23,10 @@ type Story = StoryObj<typeof meta>;
 export const Subscribe: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { name: "GentleMail updates" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("heading", { name: "GentleMail updates" })).toBeVisible());
     await expect(canvas.getByRole("textbox", { name: "Email" })).toBeRequired();
     await expect(canvas.getByRole("combobox", { name: "Emails in" })).toHaveTextContent("English");
-    await expect(canvas.getByRole("button", { name: "Subscribe" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Subscribe" })).toBeVisible());
   },
 };
 
@@ -44,7 +44,7 @@ export const WrongEmail: Story = {
 export const OneMoreStep: Story = {
   args: { values: { ...values, email: "anna@example.test" }, verify: true },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/One more step/)).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText(/One more step/)).toBeVisible());
   },
 };
 
@@ -53,7 +53,7 @@ export const Closed: Story = {
   args: { state: "closed" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/isn't accepting subscriptions yet/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/isn't accepting subscriptions yet/)).toBeVisible());
     await expect(canvas.queryByRole("textbox")).toBeNull();
   },
 };
@@ -61,14 +61,14 @@ export const Closed: Story = {
 export const ThanksConfirm: StoryObj<typeof ThanksView> = {
   render: () => <ThanksView list={list} confirm />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole("heading", { name: "Check your inbox" })).toBeVisible());
   },
 };
 
 export const ThanksNoConfirm: StoryObj<typeof ThanksView> = {
   render: () => <ThanksView list={list} confirm={false} />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("heading", { name: "Thank you" })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole("heading", { name: "Thank you" })).toBeVisible());
   },
 };
 
@@ -76,7 +76,7 @@ export const ThanksNoConfirm: StoryObj<typeof ThanksView> = {
 export const ThanksNoConfirmNoEmail: StoryObj<typeof ThanksView> = {
   render: () => <ThanksView list={list} confirm={false} canEmail={false} />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/ask whoever runs the list/)).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText(/ask whoever runs the list/)).toBeVisible());
   },
 };
 
@@ -85,15 +85,15 @@ export const ConfirmAsk: StoryObj<typeof ConfirmView> = {
   render: () => <ConfirmView state="ask" list={list} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { name: "Confirm your subscription" })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Confirm my subscription" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("heading", { name: "Confirm your subscription" })).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Confirm my subscription" })).toBeVisible());
   },
 };
 
 export const Confirmed: StoryObj<typeof ConfirmView> = {
   render: () => <ConfirmView state="confirmed" list={list} />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("heading", { name: "You're subscribed" })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole("heading", { name: "You're subscribed" })).toBeVisible());
   },
 };
 
@@ -124,9 +124,9 @@ export const Unsubscribe: StoryObj<typeof UnsubscribeView> = {
   render: () => <UnsubscribeView {...unsubscribe} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: "Leave GentleMail updates" })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Leave every list from this sender" })).toBeVisible();
-    await expect(canvas.getByText(/GentleMail events/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Leave GentleMail updates" })).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Leave every list from this sender" })).toBeVisible());
+    await waitFor(() => expect(canvas.getByText(/GentleMail events/)).toBeVisible());
   },
 };
 
@@ -142,7 +142,7 @@ export const Left: StoryObj<typeof UnsubscribeView> = {
   render: () => <UnsubscribeView {...unsubscribe} left={{ all: false, names: ["GentleMail updates"] }} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { name: "You've left GentleMail updates" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("heading", { name: "You've left GentleMail updates" })).toBeVisible());
     await expect(canvas.getByRole("link", { name: "Subscribe again" })).toHaveAttribute("href", "/l/l1");
   },
 };
@@ -150,13 +150,13 @@ export const Left: StoryObj<typeof UnsubscribeView> = {
 export const LeftEveryList: StoryObj<typeof UnsubscribeView> = {
   render: () => <UnsubscribeView {...unsubscribe} left={{ all: true, names: ["GentleMail updates", "GentleMail events"] }} />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("heading", { name: "You've left every list from this sender" })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole("heading", { name: "You've left every list from this sender" })).toBeVisible());
   },
 };
 
 export const AlreadyLeft: StoryObj<typeof UnsubscribeView> = {
   render: () => <UnsubscribeView {...unsubscribe} active={false} others={[]} />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("heading", { name: "You're not on GentleMail updates" })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole("heading", { name: "You're not on GentleMail updates" })).toBeVisible());
   },
 };

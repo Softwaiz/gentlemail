@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { AccessSummary } from "./access-summary";
 import { type AccessTargets, EditKeyAccessDialog, NewKeyDialog } from "./key-dialog";
 
@@ -63,8 +63,8 @@ export const Summary: StoryObj<typeof AccessSummary> = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("All lists")).toBeVisible();
-    await expect(canvas.getByText("+1 more")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("All lists")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("+1 more")).toBeVisible());
   },
 };
 

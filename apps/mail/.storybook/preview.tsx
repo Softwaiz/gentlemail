@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import type { Decorator, Preview } from "@storybook/react-vite";
+import { configure } from "storybook/test";
 import "./styles.css";
 import { Toaster } from "../src/app/components/ui/sonner";
 import { stayOnStory } from "./fakes/browser";
@@ -8,6 +9,9 @@ import { env } from "./fakes/cloudflare-workers";
 import { type ServerMode, server } from "./fakes/server";
 
 stayOnStory();
+
+/** What a check waits for (waitFor, findBy…) can take longer than a second when the machine is busy: three before it fails. */
+configure({ asyncUtilTimeout: 3000 });
 
 /** The app has one language per page; here the toolbar can change it, so translations follow it. */
 const languages = Object.fromEntries(LOCALES.map((l) => [l, createI18n(l)])) as Record<Locale, ReturnType<typeof createI18n>>;

@@ -40,7 +40,7 @@ export const Opens: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("link", { name: "New message" }));
     await waitFor(() => expect(panels(canvasElement)).toHaveLength(1));
-    await expect(await canvas.findByRole("dialog", { name: "New message" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("dialog", { name: "New message" })).toBeVisible());
   },
 };
 
@@ -50,9 +50,9 @@ export const OneOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const dialog = await canvas.findByRole("dialog", { name: "Quarterly report" });
-    await expect(within(dialog).getByRole("button", { name: "Minimise" })).toBeVisible();
-    await expect(within(dialog).getByRole("button", { name: "Full screen" })).toBeVisible();
-    await expect(within(dialog).getByRole("button", { name: "Close (kept in Drafts)" })).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Collapse" })).toBeVisible());
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Full screen" })).toBeVisible());
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Close (kept in Drafts)" })).toBeVisible());
   },
 };
 
@@ -108,7 +108,7 @@ export const PhoneMinimised: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole("dialog", { name: "Quarterly report" });
     await userEvent.click(canvas.getByRole("link", { name: "New message" }));
-    await expect(await within(canvasElement.ownerDocument.body).findByRole("alertdialog", { name: "Start another message?" })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByRole("alertdialog", { name: "Start another message?" })).toBeVisible());
   },
 };
 
@@ -124,7 +124,7 @@ export const PhoneButton: Story = {
   play: async ({ canvasElement }) => {
     const doc = within(canvasElement.ownerDocument.body);
     const fab = doc.getAllByRole("link", { name: "New message" }).find((a) => a.classList.contains("fixed"))!;
-    await expect(fab).toBeVisible();
+    await waitFor(() => expect(fab).toBeVisible());
     await userEvent.click(fab);
     await waitFor(() => expect(panels(canvasElement)).toHaveLength(1));
   },

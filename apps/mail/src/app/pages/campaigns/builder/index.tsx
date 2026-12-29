@@ -1,5 +1,4 @@
 import type { RequestInfo } from "rwsdk/worker";
-import { BuilderPreview } from "@/app/components/campaigns/builder/demo";
 import { CampaignBuilder } from "@/app/components/campaigns/builder/campaign";
 import { missing } from "@/app/pages/errors";
 import { isEditable } from "@/lib/campaigns";
@@ -9,7 +8,6 @@ import { cleanComposerHtml } from "@/lib/compose/html";
 import { campaignFooter } from "@/lib/campaigns/footer";
 import type { Footer, Person } from "@/lib/campaigns/render";
 import { parseFields } from "@/lib/lists";
-import { t } from "@lingui/core/macro";
 import { CampaignQuery } from "@/data/campaigns/query";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
@@ -17,14 +15,6 @@ import { SettingQuery } from "@/data/settings/query";
 
 /** How much of the sample people's fields the builder page carries, all of them together. */
 const SAMPLE_FIELDS_BYTES = 2_000_000;
-
-/**
- * The email builder's interface on a made-up newsletter (PRD 36, phase 2a), to try it before it's wired to campaigns.
- * Reads nothing and writes nothing; behind the Campaigns right like the rest of campaigns.
- */
-export function BuilderPreviewPage() {
-  return <BuilderPreview name={t({ id: "builder.sample_name", message: "December newsletter" })} back="/campaigns" />;
-}
 
 /**
  * A draft's design in the builder (PRD 36, phase 2b), behind the Campaigns right (the route checks). A campaign written

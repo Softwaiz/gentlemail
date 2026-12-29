@@ -38,7 +38,7 @@ import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, s
 import { purgeOldRequests } from "@/lib/lists/pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
-import { BuilderPreviewPage, CampaignDesignPage } from "@/app/pages/campaigns/builder";
+import { CampaignDesignPage } from "@/app/pages/campaigns/builder";
 import { sesHookHandler } from "@/app/ses-hook";
 import { eventFileHandler, webVersionHandler } from "@/app/pages/campaign-links";
 import { attachmentHandler, bodyHandler, campaignImageHandler, openHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
@@ -220,7 +220,6 @@ const app = defineApp([
     // Campaigns: the same people as lists.
     route("/campaigns", [requireCampaigns, CampaignsPage]),
     // The email builder's interface on a made-up newsletter, until it is wired to campaigns (PRD 36, phase 2a).
-    route("/campaigns/builder-preview", [requireCampaigns, BuilderPreviewPage]),
     route("/campaigns/:id/design", [requireCampaigns, requireRecord(CampaignQuery.exists, "campaign"), CampaignDesignPage]),
     route("/campaigns/:id", [requireCampaigns, requireRecord(CampaignQuery.exists, "campaign"), CampaignPage]),
 

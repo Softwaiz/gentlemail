@@ -288,7 +288,7 @@ msgstr "{0} deleted."
 #. placeholder {0}: pace.batchSize
 #. placeholder {1}: pace.intervalMinutes
 #. placeholder {2}: fmt(startAt)
-#: src/app/components/campaigns/send-dialog.tsx:150
+#: src/app/components/campaigns/send-dialog.tsx:148
 msgid "campaigns.confirm_pace"
 msgstr "{0} every {1} minutes, from {2}."
 
@@ -603,12 +603,12 @@ msgstr "{people, plural, one {# person} other {# people}}"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/editor.tsx:481
-#: src/app/components/campaigns/send-dialog.tsx:60
+#: src/app/components/campaigns/send-dialog.tsx:58
 msgid "campaigns.recipients"
 msgstr "{recipients, plural, one {# person} other {# people}}"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:181
+#: src/app/components/campaigns/send-dialog.tsx:179
 msgid "campaigns.send_to"
 msgstr "{recipients, plural, one {Send to # person} other {Send to # people}}"
 
@@ -1631,7 +1631,7 @@ msgid "route.why_keys"
 msgstr "AWS refused the saved keys"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:163
+#: src/app/components/campaigns/send-dialog.tsx:161
 #: src/app/components/mailboxes/new.tsx:156
 msgid "campaigns.back"
 msgstr "Back"
@@ -1996,7 +1996,7 @@ msgstr "Can't scan it? Choose “Enter a setup key” in the app and type:"
 #: src/app/components/campaigns/builder/panels.tsx:189
 #: src/app/components/campaigns/builder/test-values.tsx:180
 #: src/app/components/campaigns/menu.tsx:125
-#: src/app/components/campaigns/send-dialog.tsx:169
+#: src/app/components/campaigns/send-dialog.tsx:167
 #: src/app/components/compose/dock.tsx:203
 #: src/app/components/compose/form.tsx:630
 #: src/app/components/contacts/book.tsx:456
@@ -2877,11 +2877,6 @@ msgstr "Date"
 #. js-lingui-explicit-id
 #: src/app/pages/campaigns/views.tsx:99
 msgid "campaigns.name_placeholder"
-msgstr "December newsletter"
-
-#. js-lingui-explicit-id
-#: src/app/pages/campaigns/builder/index.tsx:26
-msgid "builder.sample_name"
 msgstr "December newsletter"
 
 #. js-lingui-explicit-id
@@ -4912,7 +4907,7 @@ msgid "updates.later"
 msgstr "Later"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:132
+#: src/app/components/campaigns/send-dialog.tsx:130
 msgid "campaigns.send_later"
 msgstr "Later, on"
 
@@ -5777,7 +5772,7 @@ msgid "campaigns.template_newsletter"
 msgstr "Newsletter issue"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:173
+#: src/app/components/campaigns/send-dialog.tsx:171
 #: src/app/components/mailboxes/new.tsx:161
 msgid "campaigns.next"
 msgstr "Next"
@@ -6326,7 +6321,7 @@ msgid "notify.mode"
 msgstr "Notify me about"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:128
+#: src/app/components/campaigns/send-dialog.tsx:126
 msgid "campaigns.send_now"
 msgstr "Now"
 
@@ -6458,7 +6453,7 @@ msgid "admin.require_on"
 msgstr "On: people without it must set it up before they can open their mail."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:153
+#: src/app/components/campaigns/send-dialog.tsx:151
 msgid "campaigns.confirm_locked"
 msgstr "Once it starts, it can't be changed: pause or cancel it instead."
 
@@ -7887,7 +7882,7 @@ msgid "mfa.scan"
 msgstr "Scan this QR code with your authenticator app"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:180
+#: src/app/components/campaigns/send-dialog.tsx:178
 msgid "campaigns.schedule"
 msgstr "Schedule"
 
@@ -8053,7 +8048,7 @@ msgid "composer.send"
 msgstr "Send"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:54
+#: src/app/components/campaigns/send-dialog.tsx:52
 msgid "campaigns.step_confirm"
 msgstr "Send"
 
@@ -8086,7 +8081,7 @@ msgstr "Send a test as {0}"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/campaign.tsx:149
-#: src/app/components/campaigns/send-dialog.tsx:112
+#: src/app/components/campaigns/send-dialog.tsx:110
 msgid "campaigns.test_to"
 msgstr "Send a test to"
 
@@ -8096,7 +8091,7 @@ msgid "developers.send_email"
 msgstr "Send an email"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:110
+#: src/app/components/campaigns/send-dialog.tsx:108
 msgid "campaigns.test_hint"
 msgstr "Send it to yourself or a few people first, to see it as subscribers will. Optional."
 
@@ -8107,7 +8102,7 @@ msgstr "Send its first email"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/campaign.tsx:160
-#: src/app/components/campaigns/send-dialog.tsx:116
+#: src/app/components/campaigns/send-dialog.tsx:114
 msgid "campaigns.test_send"
 msgstr "Send test"
 
@@ -8117,7 +8112,7 @@ msgid "developers.send_test_event"
 msgstr "Send test event"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:77
+#: src/app/components/campaigns/send-dialog.tsx:75
 msgid "campaigns.send_title"
 msgstr "Send this campaign"
 
@@ -8129,7 +8124,7 @@ msgstr "Send to {0} again?"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/send-blocked.tsx:59
-#: src/app/components/campaigns/send-dialog.tsx:72
+#: src/app/components/campaigns/send-dialog.tsx:70
 msgid "campaigns.send_button"
 msgstr "Send…"
 
@@ -8815,7 +8810,7 @@ msgid "dock.replace_title"
 msgstr "Start another message?"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:141
+#: src/app/components/campaigns/send-dialog.tsx:139
 msgid "campaigns.send_at"
 msgstr "Start date and time"
 
@@ -8871,7 +8866,7 @@ msgid "ses.status"
 msgstr "Status"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:80
+#: src/app/components/campaigns/send-dialog.tsx:78
 #: src/app/components/mailboxes/new.tsx:100
 msgid "campaigns.steps"
 msgstr "Steps"
@@ -9040,7 +9035,7 @@ msgid "campaigns.template_name"
 msgstr "Template name"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:52
+#: src/app/components/campaigns/send-dialog.tsx:50
 msgid "campaigns.step_test"
 msgstr "Test"
 
@@ -9394,7 +9389,7 @@ msgstr "The last ones around {0}."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: fmt(end)
-#: src/app/components/campaigns/send-dialog.tsx:152
+#: src/app/components/campaigns/send-dialog.tsx:150
 msgid "campaigns.confirm_end"
 msgstr "The last ones around {0}."
 
@@ -10170,7 +10165,7 @@ msgid "list.to"
 msgstr "To {0}"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:78
+#: src/app/components/campaigns/send-dialog.tsx:76
 msgid "campaigns.send_hint"
 msgstr "To {people}, a few at a time."
 
@@ -10505,7 +10500,7 @@ msgstr "Up to 25 MB in total"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/campaign.tsx:149
-#: src/app/components/campaigns/send-dialog.tsx:112
+#: src/app/components/campaigns/send-dialog.tsx:110
 msgid "campaigns.test_to_hint"
 msgstr "Up to 5 addresses, separated by commas."
 
@@ -10884,8 +10879,8 @@ msgid "do_not_send.when"
 msgstr "When"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/send-dialog.tsx:53
-#: src/app/components/campaigns/send-dialog.tsx:125
+#: src/app/components/campaigns/send-dialog.tsx:51
+#: src/app/components/campaigns/send-dialog.tsx:123
 msgid "campaigns.step_when"
 msgstr "When"
 
@@ -10996,8 +10991,8 @@ msgstr "Words in"
 #: src/app/components/action-form.tsx:300
 #: src/app/components/campaigns/builder/campaign.tsx:157
 #: src/app/components/campaigns/menu.tsx:135
-#: src/app/components/campaigns/send-dialog.tsx:116
-#: src/app/components/campaigns/send-dialog.tsx:178
+#: src/app/components/campaigns/send-dialog.tsx:114
+#: src/app/components/campaigns/send-dialog.tsx:176
 #: src/app/components/mailboxes/new.tsx:163
 msgid "common.working"
 msgstr "Working…"

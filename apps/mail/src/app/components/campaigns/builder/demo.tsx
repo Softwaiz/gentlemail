@@ -15,7 +15,7 @@ const SAMPLE_FIELDS = [
 let counter = 0;
 
 /**
- * The builder on the made-up newsletter, for stories and `/campaigns/builder-preview`: saving is pretended, and an
+ * The builder on the made-up newsletter, for stories: saving is pretended, and an
  * image picked stays in this tab (read as a data: address, which the app's content policy shows).
  */
 export function BuilderPreview({

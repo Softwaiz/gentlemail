@@ -4,6 +4,8 @@ import { requestInfo, serverAction } from "rwsdk/worker";
 import { type ActionResult, campaignsOnly, fail, ok } from "@/app/actions/guards";
 import { cancelSending, pauseSending, resumeSending, sendTest, startSending } from "@/lib/campaigns/sender";
 import { senderNotYours } from "@/app/actions/campaign-sending-errors";
+import { valuesError } from "@/app/actions/test-values-errors";
+import { type TestValues, checkValues } from "@/lib/campaigns/test-values";
 import { sendProblems } from "@/lib/campaigns";
 import { CampaignQuery } from "@/data/campaigns/query";
 import { SenderQuery } from "@/data/senders/query";
@@ -25,14 +27,25 @@ const TEST_MAX = 5;
 
 export const testSendAction = serverAction([
   campaignsOnly,
-  async (id: string, addresses: string): Promise<ActionResult> => {
+  /** `test`: send it with one of the campaign's test value sets, or with values being typed (PRD 37), checked here again. */
+  async (id: string, addresses: string, test?: { set?: string; values?: unknown }): Promise<ActionResult> => {
     const c = await CampaignQuery.get(id);
     if (!c) return gone();
+    let values: TestValues | undefined;
+    if (test?.set) {
+      const set = await CampaignQuery.testSet(id, String(test.set));
+      if (!set) return fail(t({ id: "builder.test_values.set_gone", message: "This set no longer exists." }));
+      values = set.values;
+    } else if (test?.values !== undefined) {
+      const checked = checkValues(test.values);
+      if (!checked.ok) return fail(valuesError(checked.error));
+      values = checked.values;
+    }
     if (c.sender_id && !(await SenderQuery.maySendFrom(requestInfo.ctx.user!, c.sender_id))) return fail(senderNotYours());
     const to = [...new Set(String(addresses ?? "").split(/[\s,;]+/).map(normalizeEmail).filter(Boolean))];
     if (!to.length || to.some((a) => !isEmail(a))) return fail(t({ id: "campaigns.test_invalid", message: "Enter one or more valid email addresses." }));
     if (to.length > TEST_MAX) return fail(t({ id: "campaigns.test_too_many", message: `A test goes to ${TEST_MAX} addresses at most.` }));
-    const r = await sendTest(id, to);
+    const r = await sendTest(id, to, values);
     if (!r.ok)
       return fail(
         r.reason === "no_sender"

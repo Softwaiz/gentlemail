@@ -7,6 +7,7 @@ import { SendDialog, type SendDialogProps } from "@/app/components/campaigns/sen
 import { BottomBar, tableCard } from "@/app/components/bottom-bar";
 import { CampaignEditor, type CampaignEditorProps, EDITOR_FORM } from "@/app/components/campaigns/editor";
 import { CampaignMenu } from "@/app/components/campaigns/menu";
+import { TemplateDelete } from "@/app/components/campaigns/template-delete";
 import { EmptyState, NoCampaignArt } from "@/app/components/empty-state";
 import { Pager } from "@/app/components/pager";
 import { Field } from "@/app/components/section";
@@ -36,7 +37,8 @@ export type CampaignItem = {
 };
 
 /** A template to start from: GentleMail's own, then the ones people saved. */
-export type TemplateOption = { id: string; name: string; description: string };
+/** `saved`: one someone saved (it can be deleted), not GentleMail's own. */
+export type TemplateOption = { id: string; name: string; description: string; saved?: boolean };
 
 const num = (n: number) => n.toLocaleString(dateLocale());
 
@@ -105,10 +107,13 @@ function NewCampaignDialog({ templates, big }: { templates: TemplateOption[]; bi
               className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm transition-colors hover:bg-accent/40 has-[:checked]:border-foreground/40 has-[:checked]:bg-accent/50"
             >
               <input type="radio" name="template" value={tpl.id} defaultChecked={i === 0} className="mt-1 accent-[var(--color-foreground)]" />
-              <span className="grid gap-0.5">
+              <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="font-medium">{tpl.name}</span>
                 <span className="text-xs text-muted-foreground">{tpl.description}</span>
               </span>
+              {"saved" in tpl && tpl.saved && (
+                <TemplateDelete id={tpl.id} name={tpl.name} />
+              )}
             </label>
           ))}
         </div>
@@ -196,6 +201,8 @@ export const problemText = (p: SendProblem) =>
     no_reply: t({ id: "campaigns.problem_reply", message: "Choose the mailbox replies go to." }),
     no_subject: t({ id: "campaigns.problem_subject", message: "Give every language version a subject." }),
     no_content: t({ id: "campaigns.problem_content", message: "Write the message of every language version." }),
+    words_invalid: t({ id: "campaigns.problem_words", message: "A translation can't be read. Open the builder in that language and save it again." }),
+    template_error: t({ id: "campaigns.problem_template", message: "Fix the mistakes in its design: Liquid left open, an unknown filter, or a condition that isn't finished or is on a field these lists don't have." }),
     no_postal_address: t({ id: "campaigns.problem_address", message: "An admin adds your postal address in Campaigns → Settings → Sending: every campaign shows it." }),
     no_ses: t({ id: "campaigns.problem_ses", message: "An admin connects Amazon SES in Campaigns → Settings: campaigns are sent through it." }),
     no_reports: t({ id: "campaigns.problem_reports", message: "Bounce reports are missing in Amazon SES: an admin sets them up again in Campaigns → Settings." }),
@@ -231,6 +238,7 @@ export const stoppedText = (reason: string) =>
     no_reply: t({ id: "campaigns.stopped_reply", message: "Its Reply-To mailbox was deleted. Duplicate the campaign to choose another." }),
     no_postal_address: t({ id: "campaigns.stopped_address", message: "The postal address was removed from Campaigns → Settings → Sending. Resume once it's back." }),
     no_content: t({ id: "campaigns.stopped_content", message: "Its default version is missing." }),
+    words_invalid: t({ id: "campaigns.stopped_words", message: "A translation can't be read. Open the builder in that language, save it again, then resume." }),
     no_link_key: t({ id: "campaigns.stopped_link_key", message: "Unsubscribe links can't be signed: the SETTINGS_KEY secret is missing. Resume once it's set." }),
   })[reason] ?? reason;
 

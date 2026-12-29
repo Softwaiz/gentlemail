@@ -11,7 +11,7 @@
  * No Worker imports: it takes the database, so the tests run it directly.
  */
 
-export type FieldType = "text" | "number" | "date";
+export type FieldType = "text" | "number" | "date" | "data";
 export type Field = { key: string; label: string; type: FieldType };
 
 /** The two things to match that aren't fields: they can't clash with a field, whose key is a variable name. */
@@ -31,6 +31,8 @@ export const OPERATORS: Record<Kind, Operator[]> = {
   text: ["is", "is_not", "one_of", "contains", "empty", "not_empty"],
   number: ["is", "more", "less", "empty", "not_empty"],
   date: ["before", "after", "empty", "not_empty"],
+  // Any JSON (PRD 37): only whether there is some. Comparing inside it is what campaign logic is for.
+  data: ["empty", "not_empty"],
   language: ["is", "is_not"],
   // Text too, without "empty": everyone on a list has an address.
   email: ["is", "is_not", "one_of", "contains", "ends_with", "not_ends_with"],
@@ -121,7 +123,10 @@ export function conditionsWhere(conditions: Condition[], fields: Field[]): { sql
       continue;
     }
     // The field's value as text (NULL when it has none), and as compared.
-    const raw = "NULLIF(trim(CAST(json_extract(s.fields, ?) AS TEXT)), '')";
+    // An empty list or object is no data either.
+    const raw = kind === "data"
+      ? "NULLIF(NULLIF(NULLIF(trim(CAST(json_extract(s.fields, ?) AS TEXT)), ''), '[]'), '{}')"
+      : "NULLIF(trim(CAST(json_extract(s.fields, ?) AS TEXT)), '')";
     binds.push(path(c.field));
     switch (c.op) {
       case "empty":

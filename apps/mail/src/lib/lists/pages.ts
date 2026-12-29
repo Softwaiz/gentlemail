@@ -1,11 +1,12 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { msg } from "@lingui/core/macro";
 import { DoNotSendQuery } from "@/data/do-not-send/query";
+import { ListMutation } from "@/data/lists/mutation";
 import { ListQuery } from "@/data/lists/query";
 import { SenderQuery } from "@/data/senders/query";
 import { type Locale, createI18n, isLocale } from "../i18n";
 import { confirmUrl } from "./links";
-import { type ListRow, type MemberStatus, cleanName, emitMemberEvents, erasedHash, normalizeEmail, unsubscribe } from ".";
+import { type ListRow, type MemberStatus, cleanName, emitMemberEvents, erasedHash, normalizeEmail } from ".";
 import { hit } from "../rate-limit";
 import { type Send, sendWithSes } from "../send";
 import { sesEvents } from "../senders";
@@ -121,30 +122,16 @@ export async function subscribeFromPage(list: ListRow, input: PageInput, opts: {
     language: isLocale(input.language) ? input.language : null,
   };
   const hash = await erasedHash(email);
-  const [existing, erased] = await Promise.all([
-    env.DB.prepare("SELECT s.id, s.language, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email = ?")
-      .bind(list.id, email)
-      .first<{ id: string; language: string | null; status: MemberStatus | null }>(),
-    env.DB.prepare("SELECT 1 FROM erased_subscribers WHERE email_hash = ?").bind(hash).first(),
-  ]);
+  const [existing, erased] = await Promise.all([ListQuery.person(list.id, email), ListQuery.erased([hash]).then((found) => found.size > 0)]);
   if (existing?.status === "subscribed") return "done";
 
   const t = now();
   // Straight in: a list without confirmation, someone new to it (or only waiting, added by an import or the API)
   // who never left it nor asked to be erased.
   if (!list.confirm && (!existing?.status || existing.status === "pending") && !erased) {
-    const id = await ensureSubscriber(email, details, t);
+    const id = await ListMutation.ensureSubscriber(email, details, t);
     // Details only fill what's empty: a stranger typing an address mustn't rewrite what's known about its owner.
-    await env.DB.batch([
-      env.DB.prepare(
-        `UPDATE subscribers SET first_name = CASE WHEN first_name = '' THEN ? ELSE first_name END,
-           last_name = CASE WHEN last_name = '' THEN ? ELSE last_name END, language = COALESCE(language, ?), updated_at = ? WHERE id = ?`,
-      ).bind(details.first_name, details.last_name, details.language, t, id),
-      env.DB.prepare(
-        `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES (?, ?, 'subscribed', 'page', ?, ?, ?)
-         ON CONFLICT (list_id, subscriber_id) DO UPDATE SET status = 'subscribed', joined_at = excluded.joined_at, updated_at = excluded.updated_at WHERE list_members.status = 'pending'`,
-      ).bind(list.id, id, t, t, t),
-    ]);
+    await ListMutation.joinFromPage(list.id, id, details, t);
     waitUntil(emitMemberEvents("subscriber.subscribed", list.id, [id]).catch((e) => console.error("list webhook failed", e)));
     return "done";
   }
@@ -153,8 +140,7 @@ export async function subscribeFromPage(list: ListRow, input: PageInput, opts: {
   if (problem) return "done";
   if (!(await hit(`confirm:${list.id}:${hash}`, ADDRESS_LIMIT, DAY))) return "done";
   // The request keeps its id (a link sent earlier keeps working); it's saved only once the email has gone out.
-  const earlier = await env.DB.prepare("SELECT id FROM subscribe_requests WHERE list_id = ? AND email = ?").bind(list.id, email).first<{ id: string }>();
-  const requestId = earlier?.id ?? newId();
+  const requestId = (await ListQuery.requestId(list.id, email)) ?? newId();
   const locale: Locale = details.language ?? (isLocale(existing?.language) ? existing.language : "en");
   const sender = (await senderOf(list))!;
   const mail = confirmationMail(locale, { list: list.name, url: await confirmUrl(opts.base, { subscriberId: requestId, listId: list.id }) });
@@ -163,25 +149,8 @@ export async function subscribeFromPage(list: ListRow, input: PageInput, opts: {
     console.error("confirmation email not sent", result.kind, result.message);
     return "done";
   }
-  await env.DB.prepare(
-    `INSERT INTO subscribe_requests (id, list_id, email, first_name, last_name, language, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (list_id, email) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, language = excluded.language,
-       created_at = excluded.created_at, confirmed_at = NULL`,
-  )
-    .bind(requestId, list.id, email, details.first_name, details.last_name, details.language, t)
-    .run();
+  await ListMutation.saveRequest(requestId, list.id, email, details, t);
   return "done";
-}
-
-/** The subscriber with this address, created if there's none (two at once land on one row). */
-async function ensureSubscriber(email: string, d: { first_name: string; last_name: string; language: string | null }, t: number) {
-  const row = await env.DB.prepare(
-    `INSERT INTO subscribers (id, email, first_name, last_name, language, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (email) DO UPDATE SET updated_at = updated_at RETURNING id`,
-  )
-    .bind(newId(), email, d.first_name, d.last_name, d.language, t, t)
-    .first<{ id: string }>();
-  return row!.id;
 }
 
 const hashed = async (s: string) => {
@@ -195,47 +164,27 @@ const hashed = async (s: string) => {
 export type ConfirmState = "ask" | "confirmed" | "already" | "expired";
 export type ConfirmOutcome = { state: ConfirmState; list: { id: string; name: string }; language: string | null };
 
-type Request = { id: string; email: string; first_name: string; last_name: string; language: string | null; created_at: number; confirmed_at: number | null };
-
 /**
  * The confirmation link (already checked: requestId and listId come from it). Opened, it only says what pressing
  * Confirm would do; with `confirm` (the button's POST), it subscribes them. A request older than a week, withdrawn
  * (they left or were erased since), or for an address that bounced or is on the do-not-send list has expired.
  */
 export async function confirmSubscription(requestId: string, listId: string, confirm: boolean): Promise<ConfirmOutcome | null> {
-  const [list, request] = await Promise.all([
-    ListQuery.get(listId),
-    env.DB.prepare("SELECT id, email, first_name, last_name, language, created_at, confirmed_at FROM subscribe_requests WHERE id = ? AND list_id = ?")
-      .bind(requestId, listId)
-      .first<Request>(),
-  ]);
+  const [list, request] = await Promise.all([ListQuery.get(listId), ListQuery.request(requestId, listId)]);
   if (!list) return null;
   const about = (state: ConfirmState) => ({ state, list: { id: list.id, name: list.name }, language: request?.language ?? null });
   if (!request || request.created_at < now() - CONFIRM_TTL) return about("expired");
   if (request.confirmed_at) return about("already");
   // What happened to the address since the email: on the do-not-send list, or bounced on this list.
-  const member = await env.DB.prepare("SELECT s.id, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email = ?")
-    .bind(listId, request.email)
-    .first<{ id: string; status: MemberStatus | null }>();
+  const member = await ListQuery.person(listId, request.email);
   if ((await DoNotSendQuery.among([request.email])).size || member?.status === "bounced") return about("expired");
   if (member?.status === "subscribed") return about("already");
   if (!confirm) return about("ask");
 
   const t = now();
-  const id = await ensureSubscriber(request.email, request, t);
-  await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE subscribers SET first_name = CASE WHEN ? != '' THEN ? ELSE first_name END, last_name = CASE WHEN ? != '' THEN ? ELSE last_name END,
-         language = COALESCE(?, language), updated_at = ? WHERE id = ?`,
-    ).bind(request.first_name, request.first_name, request.last_name, request.last_name, request.language, t, id),
-    env.DB.prepare(
-      `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES (?, ?, 'subscribed', 'page', ?, ?, ?)
-       ON CONFLICT (list_id, subscriber_id) DO UPDATE SET status = 'subscribed', joined_at = excluded.joined_at, left_at = NULL, left_via = NULL, updated_at = excluded.updated_at`,
-    ).bind(listId, id, t, t, t),
-    // They proved the address is theirs and asked to come back: an erasure they asked for before no longer holds.
-    env.DB.prepare("DELETE FROM erased_subscribers WHERE email_hash = ?").bind(await erasedHash(request.email)),
-    env.DB.prepare("UPDATE subscribe_requests SET confirmed_at = ? WHERE id = ?").bind(t, request.id),
-  ]);
+  const id = await ListMutation.ensureSubscriber(request.email, request, t);
+  // They proved the address is theirs and asked to come back: an erasure they asked for before no longer holds.
+  await ListMutation.confirm(listId, id, request, await erasedHash(request.email), t);
   waitUntil(emitMemberEvents("subscriber.subscribed", listId, [id]).catch((e) => console.error("list webhook failed", e)));
   return about("confirmed");
 }
@@ -254,25 +203,10 @@ export type LeavePage = {
 
 /** What the unsubscribe page shows for this person and list, or null if either is gone. */
 export async function leavePage(subscriberId: string, listId: string): Promise<LeavePage | null> {
-  const row = await env.DB.prepare(
-    `SELECT s.email, s.language, lm.status, l.name, l.sender_id FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id JOIN lists l ON l.id = lm.list_id
-     WHERE lm.list_id = ? AND lm.subscriber_id = ?`,
-  )
-    .bind(listId, subscriberId)
-    .first<{ email: string; language: string | null; status: MemberStatus; name: string; sender_id: string | null }>();
+  const row = await ListQuery.leaving(listId, subscriberId);
   if (!row) return null;
-  const others = row.sender_id ? await sameSenderLists(subscriberId, row.sender_id, listId) : [];
+  const others = row.sender_id ? await ListQuery.sameSender(subscriberId, row.sender_id, listId) : [];
   return { list: { id: listId, name: row.name }, email: row.email, language: row.language, status: row.status, others };
-}
-
-async function sameSenderLists(subscriberId: string, senderId: string, except: string) {
-  const { results } = await env.DB.prepare(
-    `SELECT l.id, l.name FROM list_members lm JOIN lists l ON l.id = lm.list_id
-     WHERE lm.subscriber_id = ? AND l.sender_id = ? AND l.id != ? AND lm.status IN ('pending', 'subscribed') ORDER BY l.name COLLATE NOCASE`,
-  )
-    .bind(subscriberId, senderId, except)
-    .all<{ id: string; name: string }>();
-  return results;
 }
 
 /**
@@ -283,18 +217,15 @@ export async function leave(subscriberId: string, listId: string, scope: "list" 
   const list = await ListQuery.get(listId);
   if (!list) return [];
   const ids = [listId];
-  if (scope === "sender" && list.sender_id) ids.push(...(await sameSenderLists(subscriberId, list.sender_id, listId)).map((l) => l.id));
+  if (scope === "sender" && list.sender_id) ids.push(...(await ListQuery.sameSender(subscriberId, list.sender_id, listId)).map((l) => l.id));
   const left: string[] = [];
-  for (const id of ids) if (await unsubscribe(id, subscriberId, via)) left.push(id);
+  for (const id of ids) if (await ListMutation.unsubscribe(id, subscriberId, via)) left.push(id);
   for (const id of left) waitUntil(emitMemberEvents("subscriber.unsubscribed", id, [subscriberId]).catch((e) => console.error("list webhook failed", e)));
   return left;
 }
 
 /** The language their emails come in, chosen on the unsubscribe page. */
-export const setLanguage = (subscriberId: string, language: string | null) =>
-  env.DB.prepare("UPDATE subscribers SET language = ?, updated_at = ? WHERE id = ?")
-    .bind(isLocale(language) ? language : null, now(), subscriberId)
-    .run();
+export const setLanguage = (subscriberId: string, language: string | null) => ListMutation.setLanguage(subscriberId, isLocale(language) ? language : null);
 
 /** Confirmation requests nobody clicked within the week. Hourly, from the cron. */
-export const purgeOldRequests = () => env.DB.prepare("DELETE FROM subscribe_requests WHERE created_at < ?").bind(now() - CONFIRM_TTL).run();
+export const purgeOldRequests = () => ListMutation.purgeRequests(now() - CONFIRM_TTL);

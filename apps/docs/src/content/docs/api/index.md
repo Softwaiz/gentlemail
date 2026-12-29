@@ -25,6 +25,9 @@ Programs send and read mail through the HTTP API, on the same mailboxes people u
 | `GET /lists/:id/subscribers[/:subscriber]` | Lists: Read | [Who is on a list](/docs/api/lists/#read), or one person by id or email. |
 | `PUT /lists/:id/subscribers` | Lists: Write | [Add or update people](/docs/api/lists/), one or up to 100. |
 | `PATCH`, `DELETE /lists/:id/subscribers/:subscriber` | Lists: Write | Change someone's details, or unsubscribe them. |
+| `GET /campaigns`, `GET /campaigns/:id` | Campaigns | [Campaigns](/docs/api/campaigns/), and one with its versions and design. |
+| `POST /campaigns`, `PATCH /campaigns/:id` | Campaigns | Make or change a draft, designed with the builder's blocks. |
+| `POST /campaigns/images`, `POST /campaigns/:id/test` | Campaigns | Upload an image for a design; send a test. |
 
 Inside the app, **Admin → Quick reference** has examples with your instance's address filled in.
 

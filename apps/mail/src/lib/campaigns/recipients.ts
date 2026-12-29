@@ -34,14 +34,14 @@ export async function countRecipients(db: D1Database, listIds: string[], conditi
   return row?.n ?? 0;
 }
 
-/** A few of them, to preview the campaign as one of them. */
+/** A few of them, to preview the campaign as one of them: who they are, without their fields (Data ones can be big). */
 export async function someRecipients(db: D1Database, listIds: string[], limit = 20, conditions: Condition[] = []) {
   if (!listIds.length) return [];
   const where = await recipientsWhere(db, listIds, conditions);
   const { results } = await db
-    .prepare(`SELECT s.id, s.email, s.first_name, s.last_name, s.language, s.fields FROM subscribers s WHERE ${where.sql} ORDER BY s.email LIMIT ?`)
+    .prepare(`SELECT s.id, s.email, s.first_name, s.last_name, s.language FROM subscribers s WHERE ${where.sql} ORDER BY s.email LIMIT ?`)
     .bind(...where.binds, limit)
-    .all<{ id: string; email: string; first_name: string; last_name: string; language: string | null; fields: string }>();
+    .all<{ id: string; email: string; first_name: string; last_name: string; language: string | null }>();
   return results;
 }
 

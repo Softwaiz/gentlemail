@@ -333,9 +333,10 @@ export const createKeyAction = serverAction([
     const name = text(form, "name").slice(0, 80);
     if (!name) return fail(t({ id: "admin.give_key_name_such", message: "Give the key a name, such as the program that uses it." }));
     const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
-    if (!grants.length && !listGrants.length) return fail(t({ id: "admin.tick_read_organize_send", message: "Tick at least one box, on a mailbox or on a list." }));
+    const campaigns = form.get("campaigns") === "on";
+    if (!grants.length && !listGrants.length && !campaigns) return fail(t({ id: "admin.tick_one_box", message: "Tick at least one box: on a mailbox, on a list, or Campaigns." }));
     // The key goes back in the action result only, never into a URL or the page.
-    const key = await ApiKeyMutation.add({ name, grants, listGrants, userId: me().id });
+    const key = await ApiKeyMutation.add({ name, grants, listGrants, campaigns, userId: me().id });
     return ok(t({ id: "admin.key_created", message: "Key created." }), { data: { name, key } });
   },
 ]);
@@ -346,9 +347,10 @@ export const updateKeyAccessAction = serverAction([
   async (id: string, form: FormData): Promise<ActionResult> => {
     if (!(await ApiKeyQuery.isActive(id))) return fail(t({ id: "admin.key_no_longer_exists", message: "This key no longer exists or was revoked." }));
     const [grants, listGrants] = await Promise.all([grantsFromForm(form), listGrantsFromForm(form)]);
-    if (!grants.length && !listGrants.length)
-      return fail(t({ id: "admin.tick_read_organize_send_2", message: "Tick at least one box, on a mailbox or on a list, or revoke the key instead." }));
-    await ApiKeyMutation.setGrants(id, grants, listGrants);
+    const campaigns = form.get("campaigns") === "on";
+    if (!grants.length && !listGrants.length && !campaigns)
+      return fail(t({ id: "admin.tick_one_box_or_revoke", message: "Tick at least one box (on a mailbox, on a list, or Campaigns), or revoke the key instead." }));
+    await ApiKeyMutation.setGrants(id, grants, listGrants, campaigns);
     return ok(t({ id: "admin.key_access_updated_applies", message: "Key access updated. It applies from the next request." }));
   },
 ]);

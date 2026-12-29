@@ -9,6 +9,7 @@ import {
   subscriberHandler,
   subscribersHandler,
 } from "@/app/api/lists";
+import { campaignApiHandler, campaignImageUploadHandler, campaignsHandler, createCampaignHandler, testCampaignHandler, updateCampaignHandler } from "@/app/api/campaigns";
 import { purgeDeletedDrafts, purgeOrphanDraftFiles } from "@/lib/drafts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { layout, render, route } from "rwsdk/router";
@@ -37,7 +38,9 @@ import { ConfirmPage, SubscribePage, confirmPost, ThanksPage, UnsubscribePage, s
 import { purgeOldRequests } from "@/lib/lists/pages";
 import { purgeRateCounts } from "@/lib/rate-limit";
 import { CampaignPage, CampaignsPage } from "@/app/pages/campaigns";
+import { CampaignDesignPage } from "@/app/pages/campaigns/builder";
 import { sesHookHandler } from "@/app/ses-hook";
+import { eventFileHandler, webVersionHandler } from "@/app/pages/campaign-links";
 import { attachmentHandler, bodyHandler, campaignImageHandler, openHandler, rawHandler, signatureLogoHandler } from "@/app/pages/files";
 import { FolderPage, MailLayout } from "@/app/pages/mailbox/layout";
 import { ThreadPage } from "@/app/pages/mailbox";
@@ -105,6 +108,8 @@ const app = defineApp([
   // Public images in campaign emails: answered before anyone is looked up, so they never read or set a cookie.
   route("/campaign-image/:campaignId/:fileId", { get: campaignImageHandler, head: campaignImageHandler }),
   route("/o/:token", { get: openHandler, head: openHandler }),
+  route("/v/:token", { get: webVersionHandler }),
+  route("/e/:token", { get: eventFileHandler }),
   checkOrigin,
   async ({ ctx, request, response }) => {
     ctx.user = await getUserFromRequest(request);
@@ -137,6 +142,10 @@ const app = defineApp([
   route("/api/v1/attachments/:id", { get: attachmentApiHandler }),
   route("/api/v1/contacts", { get: contactsHandler, post: createContactHandler }),
   route("/api/v1/contacts/:id", { get: contactHandler, patch: updateContactHandler, delete: deleteContactHandler }),
+  route("/api/v1/campaigns", { get: campaignsHandler, post: createCampaignHandler }),
+  route("/api/v1/campaigns/images", { post: campaignImageUploadHandler }),
+  route("/api/v1/campaigns/:id", { get: campaignApiHandler, patch: updateCampaignHandler }),
+  route("/api/v1/campaigns/:id/test", { post: testCampaignHandler }),
   route("/api/v1/lists", { get: listsHandler }),
   route("/api/v1/lists/:id", { get: listApiHandler }),
   route("/api/v1/lists/:id/subscribers", { get: subscribersHandler, put: putSubscribersHandler }),
@@ -210,6 +219,8 @@ const app = defineApp([
     route("/campaigns/settings/do-not-send", [requireAdmin, (ri) => CampaignSettingsPage(ri, "do-not-send")]),
     // Campaigns: the same people as lists.
     route("/campaigns", [requireCampaigns, CampaignsPage]),
+    // The email builder's interface on a made-up newsletter, until it is wired to campaigns (PRD 36, phase 2a).
+    route("/campaigns/:id/design", [requireCampaigns, requireRecord(CampaignQuery.exists, "campaign"), CampaignDesignPage]),
     route("/campaigns/:id", [requireCampaigns, requireRecord(CampaignQuery.exists, "campaign"), CampaignPage]),
 
     route("/mb/:mailboxId/compose", [requireUser, requireMailbox, ComposePage]),

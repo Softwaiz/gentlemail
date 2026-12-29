@@ -12,7 +12,11 @@ const INLINE = new Set(["strong", "em", "u", "s", "sub", "sup", "code", "a"]);
 const BLOCKS = new Set(["p", "ul", "ol", "li", "blockquote", "h1", "h2", "h3"]);
 const KEPT = new Set([...INLINE, ...BLOCKS, "br"]);
 
-export type TextStyle = { color: string; link: string; font: string };
+/** `headingSize`: for a text that is one heading alone (the builder's Heading), the size it was given. */
+export type TextStyle = { color: string; link: string; font: string; headingSize?: number };
+
+/** A text that is one heading and nothing else: the builder's Heading block. A heading followed by more is a text. */
+export const onlyHeading = (html: string) => /^\s*<h([1-3])[^>]*>(?:(?!<\/?(?:h[1-3]|p|ul|ol|li|blockquote)\b)[\s\S])*<\/h\1>\s*$/.test(html);
 
 function styleOf(tag: string, s: TextStyle): string {
   switch (tag) {
@@ -77,9 +81,22 @@ export function styleText(html: string, s: TextStyle): string {
       attrs += t.name === "ol" ? ` start="${t.attrs.start}"` : ` value="${t.attrs.value}"`;
     // A nested list's item, which the editor shows without a marker.
     const extra = t.name === "li" && /list-style:\s*none/.test(t.attrs.style ?? "") ? ";list-style:none" : "";
-    const style = styleOf(t.name, s) + extra;
+    let style = styleOf(t.name, s) + extra;
+    if (s.headingSize && /^h[1-3]$/.test(t.name)) style = style.replace(/font-size:\d+px/, `font-size:${s.headingSize}px`);
     open.push(t.name);
     return `<${t.name}${attrs}${style ? ` style="${style}"` : ""}>`;
   });
   return out + open.reverse().map((n) => `</${n}>`).join("");
+}
+
+/**
+ * The same looks as a style sheet under `scope`, for the builder's canvas while a text is typed into: the words keep
+ * the look they'll have in the email. Never in mail that goes out (mail apps drop style sheets).
+ */
+export function textCss(scope: string, s: TextStyle): string {
+  return [...BLOCKS, ...INLINE]
+    .map((tag) => [tag, styleOf(tag, s)] as const)
+    .filter(([, style]) => style)
+    .map(([tag, style]) => `${scope} ${tag}{${style}}`)
+    .join("\n");
 }

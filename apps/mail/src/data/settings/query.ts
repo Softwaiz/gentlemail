@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { type PaceSettings, readPaceSettings } from "@/lib/campaigns/pace";
 import { type Locale, isLocale } from "@/lib/i18n";
+import { DEFAULT_STYLE, type DocumentStyle, parseDocument } from "@/lib/campaigns/document";
 
 /*
  * The settings table: how this GentleMail is set up (two-step for everyone, campaign defaults), and the state some
@@ -16,6 +17,8 @@ export const MFA_REQUIRED_SQL = "EXISTS (SELECT 1 FROM settings WHERE key = 'req
 export const CAMPAIGN_POSTAL = "campaign_postal_address";
 export const CAMPAIGN_PACE = "campaign_pace";
 export const CAMPAIGN_LANGUAGE = "campaign_language";
+/** The look of the last design saved (PRD 36, "brand"): the whole email's colours, font and width, offered to the next. */
+export const CAMPAIGN_BRAND = "campaign_brand";
 
 export type CampaignSettings = { postalAddress: string; pace: PaceSettings; language: Locale };
 
@@ -35,6 +38,20 @@ export class SettingQuery {
   }
 
   /** Whether an admin requires two-step verification from everyone. */
+  /** The brand a new design starts with: the last one saved, or GentleMail's plain look. */
+  static async campaignBrand(): Promise<DocumentStyle> {
+    const raw = await SettingQuery.get(CAMPAIGN_BRAND);
+    if (!raw) return { ...DEFAULT_STYLE };
+    let props: unknown = null;
+    try {
+      props = JSON.parse(raw);
+    } catch {
+      return { ...DEFAULT_STYLE };
+    }
+    const r = parseDocument({ root: { props }, content: [] });
+    return r.ok ? r.value.root.props : { ...DEFAULT_STYLE };
+  }
+
   static async isMfaRequired(): Promise<boolean> {
     return !!(await env.DB.prepare(`SELECT ${MFA_REQUIRED_SQL} AS required`).first<{ required: number }>())?.required;
   }

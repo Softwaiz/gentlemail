@@ -34,9 +34,10 @@ function migrationStatements(app) {
  * Starts the Worker with the migrations and `seed` (SQL statements, one per line ending in ";") applied.
  * `app` is the built apps/mail folder to run (this one by default), `bindings` adds to its settings,
  * `outbound(request)` answers what it fetches from the internet, and `serviceBindings` adds fakes the Worker
- * calls by binding (TEST_SEND: the fake Send for confirmation emails).
+ * calls by binding (TEST_SEND: the fake Send for confirmation emails). `served`: a local port; the built pages' scripts
+ * and styles are served too, and the Worker listens on 127.0.0.1 at that port, for a real browser to open.
  */
-export async function startWorker(seed, { app = APP, bindings = {}, outbound, serviceBindings } = {}) {
+export async function startWorker(seed, { app = APP, bindings = {}, outbound, serviceBindings, served } = {}) {
   const config = JSON.parse(readFileSync(join(app, "dist/worker/wrangler.json"), "utf8"));
   const mf = new Miniflare({
     scriptPath: join(app, "dist/worker", config.main),
@@ -49,6 +50,7 @@ export async function startWorker(seed, { app = APP, bindings = {}, outbound, se
     r2Buckets: { MAIL_BUCKET: "test" },
     ...(outbound && { outboundService: outbound }),
     ...(serviceBindings && { serviceBindings }),
+    ...(served && { assets: { directory: join(app, "dist/client"), binding: config.assets?.binding ?? "ASSETS", routerConfig: { has_user_worker: true } }, host: "127.0.0.1", port: served }),
     // Lets tests deliver mail to the Worker's email handler (POST /cdn-cgi/local/email).
     unsafeTriggerHandlers: true,
     email: { send_email: [{ name: "EMAIL" }] },

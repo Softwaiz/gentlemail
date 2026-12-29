@@ -44,7 +44,7 @@ curl -X PUT https://mail.example.com/api/v1/lists/LIST_ID/subscribers \
 | `email` | Required. Compared without regard to case. |
 | `first_name`, `last_name` | Text, or `null` to clear. |
 | `language` | `en`, `fr`, or `null`. Decides which version of a campaign they get. |
-| `fields` | The list's own fields, by their variable name (`company` for `{{company}}`). A value is a string, a number or `null`. Numbers (`12`, `3.5`) and dates (`YYYY-MM-DD`, a day that exists) are checked; an empty string or `null` removes a value. A field the list doesn't have is refused: add it on the list's page first. |
+| `fields` | The list's own fields, by their variable name (`company` for `{{company}}`). A value is a string, a number or `null`. Numbers (`12`, `3.5`) and dates (`YYYY-MM-DD`, a day that exists) are checked; an empty string or `null` removes a value. A field the list doesn't have is refused: add it on the list's page first. A [Data field](#data-fields) takes any JSON. |
 
 Anything left out is kept as it is. A call that adds someone says they agreed to receive the list (for example by ticking a box in your sign-up): they're subscribed at once, with no confirmation email.
 
@@ -78,6 +78,34 @@ The answer says what happened in `result`, with the subscriber:
 ```
 
 Someone who asked to be [erased](/docs/guides/lists/#erasing) gets `409 erased`, and nothing is saved.
+
+### Data fields
+
+A field of type **Data** holds any JSON you keep about someone: their orders, the products picked for them, their bookings. It's for the logic in campaign emails: [conditions, loops](/docs/guides/campaigns/#conditions-loops-and-filters-liquid) and [logic blocks](/docs/guides/campaigns/#logic-blocks-if-switch-repeat-and-show-if). Data fields are written only here, through the API (and the [SDK](/docs/sdk/)): the app shows them read-only on the person, and CSV imports and exports leave them out.
+
+```json
+{
+  "email": "ana@example.com",
+  "fields": {
+    "orders": [
+      { "id": "A-1042", "date": "2026-12-01", "total": 42.5, "items": ["Beeswax candle", "Card"] }
+    ],
+    "vip": true
+  }
+}
+```
+
+- **Any JSON:** an object, a list, text, a number, `true` or `false`. It comes back as it was sent.
+- **Replaced whole:** a new value replaces the one before; it's never merged into it. To add an order, send all of them. `null` removes the value.
+- **Inside an object, `null` is the same as leaving the key out**, at every level and with PUT or PATCH alike: `{"gift": null}` comes back as `{}`. Inside a list, `null` stays.
+- **Up to a database row per person:** the database keeps a person in one row, so all of one person's fields together (what they already have plus what you send) can hold up to 1,900,000 bytes of JSON; past that the call is refused with `413 too_large` and nothing in it is saved. No limit on how many items.
+- **Up to 20,000,000 bytes of JSON per call** that writes people, so the Worker can read it: past that, `413 call_too_large`. With large Data fields, send fewer people per call.
+- **Reading a page of people** answers `413 page_too_large` when their fields together pass 5,000,000 bytes: ask for fewer with a smaller `limit`.
+- **A call that writes people** answers with them as the list has them, so it's refused (`413 call_too_large`, nothing saved) when their fields together would pass 5,000,000 bytes once saved: send fewer people per call.
+- **At most 500 levels deep** of objects and lists, so the database can still read it: deeper is refused with `422 invalid_field`.
+- **A variable is Data on every list or on none:** a person's value is the same on all their lists, so a list can't have `orders` as text while another has it as Data.
+- **Not in webhooks:** `subscriber.*` events leave Data fields out (they can be large). Read them here.
+- **As a variable in a campaign,** `{{orders}}` prints nothing: lists and objects are for campaign logic.
 
 ### Up to 100 at once
 

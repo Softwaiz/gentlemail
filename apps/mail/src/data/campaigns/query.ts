@@ -5,7 +5,17 @@ import { paceOf } from "@/lib/campaigns/engine";
 import { campaignImageOf, openedCount } from "@/lib/campaigns/opens";
 import type { Pace } from "@/lib/campaigns/pace";
 import { countRecipients, someRecipients } from "@/lib/campaigns/recipients";
+import { type TestSet, type TestValues, checkValues } from "@/lib/campaigns/test-values";
 import { exists, rows } from "../rows";
+
+const readValues = (data: string): TestValues => {
+  try {
+    const c = checkValues(JSON.parse(data));
+    return c.ok ? c.values : {};
+  } catch {
+    return {};
+  }
+};
 
 /*
  * Campaigns: what's written, who they reach and how far they got. Writes are in mutation.ts. Sending them is one piece
@@ -20,7 +30,9 @@ const PAGE_SIZE = 25;
 
 export type CampaignListItem = CampaignRow & { subject: string; lists: string; sent: number; total: number };
 /** What a campaign can start from. */
-export type CampaignTemplate = { subject: string; preview: string; html: string; text: string; button_label: string; button_url: string; header_image: string };
+export type CampaignTemplate = { subject: string; preview: string; html: string; text: string; button_label: string; button_url: string; header_image: string; document?: string | null };
+/** A row or block saved to drop into any campaign (PRD 36): `item` is its JSON. */
+export type SavedBlock = { id: string; name: string; item: string };
 export type CampaignReply = {
   id: string;
   mailbox_id: string;
@@ -128,6 +140,29 @@ export class CampaignQuery {
 
   static async template(id: string): Promise<CampaignTemplate | null> {
     return env.DB.prepare("SELECT * FROM campaign_templates WHERE id = ?").bind(id).first<CampaignTemplate>();
+  }
+
+  /** The rows and blocks people saved, newest first. */
+  static async blocks(): Promise<SavedBlock[]> {
+    return rows(env.DB.prepare("SELECT id, name, item FROM campaign_blocks ORDER BY created_at DESC, id LIMIT 200"));
+  }
+
+  static async block(id: string): Promise<SavedBlock | null> {
+    return env.DB.prepare("SELECT id, name, item FROM campaign_blocks WHERE id = ?").bind(id).first<SavedBlock>();
+  }
+
+  /** A campaign's test value sets (PRD 37), oldest first; a set whose data can't be read comes with none. */
+  static async testSets(campaignId: string): Promise<TestSet[]> {
+    const list = await rows<{ id: string; name: string; data: string }>(
+      env.DB.prepare("SELECT id, name, data FROM campaign_test_sets WHERE campaign_id = ? ORDER BY created_at, id LIMIT 50").bind(campaignId),
+    );
+    return list.map((r) => ({ id: r.id, name: r.name, values: readValues(r.data) }));
+  }
+
+  /** One of a campaign's sets, null if it has none by that id. */
+  static async testSet(campaignId: string, id: string): Promise<TestSet | null> {
+    const r = await env.DB.prepare("SELECT id, name, data FROM campaign_test_sets WHERE campaign_id = ? AND id = ?").bind(campaignId, id).first<{ id: string; name: string; data: string }>();
+    return r ? { id: r.id, name: r.name, values: readValues(r.data) } : null;
   }
 
   /** How fast it goes: its own pace within the admins' limits, or theirs. */

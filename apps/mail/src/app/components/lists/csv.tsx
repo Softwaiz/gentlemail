@@ -259,9 +259,11 @@ export function CsvImport({ listId, fields, trigger, open: openProp, onOpenChang
   const open = openProp ?? openState;
   const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   const [state, setState] = useState<CsvState>(initial);
-  const [availableFields, setAvailableFields] = useState(fields);
+  // Data fields (PRD 37) are written through the API only: no column goes into one.
+  const importable = (all: ListField[]) => all.filter((f) => f.type !== 'data');
+  const [availableFields, setAvailableFields] = useState(() => importable(fields));
   // A field added on the page after it loaded can be mapped too.
-  useEffect(() => setAvailableFields(fields), [fields]);
+  useEffect(() => setAvailableFields(importable(fields)), [fields]);
   const [delimiter, setDelimiter] = useState<',' | ';'>(',');
   const [pending, start] = useTransition();
   const text = useRef('');

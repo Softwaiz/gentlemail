@@ -220,8 +220,12 @@ To stop needing this, move to a clone: follow [Deploy](#1-deploy) with your own 
 - [English and French](https://gentlemail.dev/docs/guides/languages/), each person their own; light and dark
 
 **Lists and campaigns** (sent through [your Amazon SES account](https://gentlemail.dev/docs/guides/sending/))
-- [Lists](https://gentlemail.dev/docs/guides/lists/) with fields of their own, CSV import and export, and [public pages](https://gentlemail.dev/docs/guides/subscribe-pages/) to subscribe, confirm and unsubscribe
+- [Lists](https://gentlemail.dev/docs/guides/lists/) with fields of their own (text, number, date, and [Data](https://gentlemail.dev/docs/api/lists/#data-fields): any JSON, set through the API), CSV import and export, and [public pages](https://gentlemail.dev/docs/guides/subscribe-pages/) to subscribe, confirm and unsubscribe
 - [Campaigns](https://gentlemail.dev/docs/guides/campaigns/) with templates, variables, segments, language versions and optional open tracking, sent a few at a time; replies come back to a mailbox
+- An [email builder](https://gentlemail.dev/docs/guides/campaigns/#designing-with-blocks) for campaigns: columns, text, images, buttons, cards, videos, tables, events with Add to calendar, social links and more, dragged into place in the email as it will be sent, saved as you go; blocks and whole campaigns saved for reuse, ready templates in your brand; an optional View in browser link; themes that change the whole look in one click
+- Conditions, loops and filters in campaigns ([Liquid](https://gentlemail.dev/docs/guides/campaigns/#conditions-loops-and-filters-liquid)): what each person reads changes with their details, mistakes shown before sending
+- Logic blocks in the builder ([If, Switch, Repeat and Show if](https://gentlemail.dev/docs/guides/campaigns/#logic-blocks-if-switch-repeat-and-show-if)): branches of blocks for different people, a block per item of their list, conditions built without code, and the email seen as each person gets it, or with [test values](https://gentlemail.dev/docs/guides/campaigns/#test-values) typed by hand and kept as named sets
+- A [campaigns API](https://gentlemail.dev/docs/api/campaigns/): draft campaigns, their design, images and tests, with keys that hold the Campaigns permission
 - A do-not-send list, filled by bounces and complaints
 
 **Admin**
@@ -277,6 +281,7 @@ Session cookies are `HttpOnly` and `SameSite=Lax`, and attachments of risky type
 | Inbound mail | [Email Routing](https://developers.cloudflare.com/email-routing/) → Worker, parsed with [`postal-mime`](https://github.com/postalsys/postal-mime) | |
 | Outbound mail | [Email Service](https://developers.cloudflare.com/email-service/) `send_email` binding | No API key. |
 | UI | Tailwind CSS 4, [shadcn/ui](https://ui.shadcn.com) components on Radix, `lucide-react` icons, `sonner` toasts | |
+| Campaign Liquid | [`liquidjs`](https://liquidjs.com), its browser build everywhere | `src/lib/campaigns/liquid.ts` keeps it to email's tags and filters, escapes by where a value goes, and reads empty as false. |
 | Auth | Own code: PBKDF2 password hashes, sessions in D1, `HttpOnly` cookie | No external identity provider. |
 | Language / tooling | TypeScript, Wrangler 4, npm or pnpm | |
 

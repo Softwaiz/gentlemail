@@ -51,7 +51,7 @@ export const NoCampaigns: Story = {
 export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };
 
 const editor: CampaignEditorProps = {
-  campaign: { id: "c3", name: "December newsletter", senderId: "s1", replyMailboxId: null, defaultLanguage: "en", headerImage: "", headerImageSrc: "", trackOpens: false, batchSize: null, intervalMinutes: null },
+  campaign: { id: "c3", name: "December newsletter", senderId: "s1", replyMailboxId: null, defaultLanguage: "en", headerImage: "", headerImageSrc: "", trackOpens: false, batchSize: null, intervalMinutes: null, designed: false },
   versions: [
     { language: "en", subject: "What's new this month", preview: "Three things we think you'll like.", html: '<p>Hi {{first_name | "there"}},</p><p>Here\'s what happened this month.</p>', buttonLabel: "Read more", buttonUrl: "https://example.com/blog" },
     { language: "fr", subject: "Les nouveautés du mois", preview: "", html: '<p>Bonjour {{first_name | "à vous"}},</p>', buttonLabel: "", buttonUrl: "" },
@@ -104,6 +104,20 @@ export const Editor: StoryObj<typeof CampaignView> = {
     await waitFor(() => expect(canvas.getByDisplayValue("Les nouveautés du mois")).toBeVisible());
     // Opens are off unless turned on.
     await expect(canvas.getByRole("switch", { name: /Track opens/ })).not.toBeChecked();
+    // Written here: the builder is offered.
+    await expect(canvas.getAllByRole("link", { name: "Open the builder" })[0]).toBeVisible();
+  },
+};
+
+/** Designed in the builder: the message, header image and button give way to the design, edited there. */
+export const Designed: StoryObj<typeof CampaignView> = {
+  render: (args) => <CampaignView {...args} />,
+  args: { status: "draft", problems: [], editor: { ...editor, campaign: { ...editor.campaign, designed: true } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText("Designed in the builder")[0]).toBeVisible();
+    await expect(canvas.getAllByRole("link", { name: "Edit the design" })[0]).toHaveAttribute("href", "/campaigns/c3/design");
+    await expect(canvas.queryByRole("textbox", { name: /Button link/ })).toBeNull();
   },
 };
 

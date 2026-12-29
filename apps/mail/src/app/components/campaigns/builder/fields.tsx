@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Align, Layout } from "@/lib/campaigns/document";
 import { cn } from "@/lib/utils";
 import { t } from "@lingui/core/macro";
+import { type Hsv, full, hexOk, toHex, toHsv, typedColour } from "./colour";
 import { type Shape, layoutSplit, readyLayout } from "./model";
 
 /*
@@ -219,28 +220,6 @@ export function AroundField({ above, below, onChange }: { above: number; below: 
 
 /* ---------- Colour ---------- */
 
-type Hsv = { h: number; s: number; v: number };
-const hexOk = (v: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim());
-const full = (hex: string) => (hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex).toLowerCase();
-
-function toHsv(hex: string): Hsv {
-  const h6 = full(hex);
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h6.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const d = max - Math.min(r, g, b);
-  let h = 0;
-  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
-}
-
-function toHex({ h, s, v }: Hsv): string {
-  const f = (n: number) => {
-    const k = (n + h / 60) % 6;
-    return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255);
-  };
-  return `#${[f(5), f(3), f(1)].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
-}
-
 /** Follows a pointer over an element, as 0 to 1 across and down, from press to release. */
 function useDrag(onMove: (x: number, y: number) => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -264,11 +243,34 @@ const PRESETS = ["#000000", "#222222", "#555555", "#999999", "#e5e5e5", "#ffffff
 function ColourPicker({ value, onChange, swatches, allowNone }: { value: string; onChange: (v: string) => void; swatches: string[]; allowNone?: boolean }) {
   const [hsv, setHsv] = useState<Hsv>(() => toHsv(hexOk(value) ? value : "#000000"));
   const [code, setCode] = useState(value);
+  // The colour the code field last sent: when it comes back as `value`, what's being typed stays as typed.
+  const sent = useRef<string | null>(null);
   // From outside (a swatch, undo), the picker follows; while dragging, its own HSV stays (grey keeps its hue).
   useEffect(() => {
-    setCode(value);
+    if (value !== sent.current) setCode(value);
+    sent.current = null;
     if (hexOk(value) && toHex(hsv) !== full(value)) setHsv(toHsv(value));
   }, [value]);
+  /** The code typed so far: applied only once it's a whole code, then written out when the field is left. */
+  const typeCode = (typed: string, done: boolean) => {
+    const c = typedColour(typed, done);
+    if (c && c !== full(value || "#0000")) {
+      sent.current = done ? null : c;
+      onChange(c);
+    }
+    if (done) setCode(c ?? value);
+  };
+  // Closing the picker (a click outside, Escape) can take the field away before it's left: a short code still counts.
+  const last = useRef({ code, value, onChange });
+  last.current = { code, value, onChange };
+  useEffect(
+    () => () => {
+      const { code, value, onChange } = last.current;
+      const c = typedColour(code, true);
+      if (c && c !== full(value || "#0000")) onChange(c);
+    },
+    [],
+  );
   const set = (next: Hsv) => {
     setHsv(next);
     onChange(toHex(next));
@@ -331,9 +333,10 @@ function ColourPicker({ value, onChange, swatches, allowNone }: { value: string;
         value={code}
         onChange={(e) => {
           setCode(e.target.value);
-          const v = e.target.value.trim().startsWith("#") ? e.target.value.trim() : `#${e.target.value.trim()}`;
-          if (hexOk(v)) onChange(full(v));
+          typeCode(e.target.value, false);
         }}
+        onBlur={(e) => typeCode(e.target.value, true)}
+        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), typeCode(e.currentTarget.value, true))}
         aria-label={t({ id: "builder.colour_code", message: "Colour code" })}
         spellCheck={false}
         className="h-9 font-mono text-xs uppercase"

@@ -133,6 +133,10 @@ await mail.subscribers.update(LIST_ID, user.email, { last_name: "Diallo" });
 await mail.subscribers.unsubscribe(LIST_ID, user.email);
 ```
 
+A [Data field](/docs/api/lists/#data-fields) takes any JSON in `fields` (an object, a list, text, a number, `true` or `false`) and is replaced whole; the types say so as `FieldValue`.
+
+<p class="since">Since 0.3.0</p>
+
 `subscribers.get(listId, idOrEmail)` reads one person, and `subscribers.list(listId, { status, q, page, limit })` a page of them. `lists.list()` and `lists.get(id)` read lists, their counts and fields. Adding someone who asked to be erased throws a `GentleMailError` with code `erased`. See [Lists and subscribers](/docs/api/lists/) for every field and answer.
 
 `verifyWebhook()` also types the `subscriber.subscribed` and `subscriber.unsubscribed` events, whose `data` is a `Subscriber`.

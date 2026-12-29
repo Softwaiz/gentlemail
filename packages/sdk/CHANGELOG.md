@@ -7,6 +7,7 @@ The SDK's own versions, released independently of the GentleMail app. Released w
 ### Added
 - Contacts, with a key that has the Contacts permissions (GentleMail 0.14.0 and later): `contacts.list()` (search, or find the one with an address), `contacts.get()`, `contacts.create()`, `contacts.update()` and `contacts.delete()`, with their types. `Permission` includes `"contacts_read"` and `"contacts_write"`.
 - Campaigns, with a key that has the Campaigns permission (GentleMail 0.15.0 and later): `campaigns.list()`, `campaigns.get()`, `campaigns.create()`, `campaigns.update()` (drafts only), `campaigns.test()` and `campaigns.uploadImage()`, with their types (`Campaign`, `CampaignDocument`, `CampaignBlock`, `CampaignWords`…). Designs use the email builder's blocks.
+- Data fields (GentleMail 0.15.0 and later): a list field's `type` can be `"data"`, and `fields` takes and returns any JSON for it, typed as `FieldValue`. ([#128](https://github.com/Softwaiz/gentlemail/pull/128))
 
 ## 0.2.1 (2026-12-07)
 

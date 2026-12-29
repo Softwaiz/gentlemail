@@ -115,7 +115,7 @@ msgstr "{0, plural, one {# brouillon, visible par vous seul} other {# brouillons
 
 #. js-lingui-explicit-id
 #. placeholder {0}: l.counts.unsubscribed
-#: src/app/pages/lists/views.tsx:255
+#: src/app/pages/lists/views.tsx:260
 msgid "lists.count_unsubscribed"
 msgstr "{0, plural, one {# parti} other {# partis}}"
 
@@ -158,7 +158,7 @@ msgstr "{0, plural, one {# suggestion} other {# suggestions}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: l.counts.pending
-#: src/app/pages/lists/views.tsx:251
+#: src/app/pages/lists/views.tsx:256
 msgid "lists.count_pending"
 msgstr "{0, plural, one {# en attente} other {# en attente}}"
 
@@ -206,7 +206,7 @@ msgstr "{0, plural, one {Brouillon supprimé} other {# brouillons supprimés}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: l.counts.subscribed
-#: src/app/pages/lists/views.tsx:249
+#: src/app/pages/lists/views.tsx:254
 msgid "lists.subscribed_lower"
 msgstr "{0, plural, one {abonné} other {abonnés}}"
 
@@ -218,13 +218,13 @@ msgstr "{0, plural, one {Test envoyé à # adresse.} other {Test envoyé à # ad
 
 #. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/actions/campaigns.ts:308
+#: src/app/actions/campaigns.ts:312
 msgid "campaigns.copy_name"
 msgstr "{0} (copie)"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: chosenSender.email
-#: src/app/pages/campaigns/index.tsx:145
+#: src/app/pages/campaigns/index.tsx:147
 msgid "campaigns.sender_not_verified"
 msgstr "{0} (non vérifié)"
 
@@ -273,13 +273,13 @@ msgstr "{0} supprimée."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/actions/campaigns.ts:322
+#: src/app/actions/campaigns.ts:326
 msgid "campaigns.deleted"
 msgstr "{0} supprimée."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/actions/lists.ts:110
+#: src/app/actions/lists.ts:112
 msgid "lists.deleted"
 msgstr "{0} supprimée."
 
@@ -293,7 +293,7 @@ msgstr "{0} toutes les {1} minutes, à partir du {2}."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: c.name
-#: src/app/pages/campaigns/index.tsx:111
+#: src/app/pages/campaigns/index.tsx:113
 msgid "first.campaign_hint"
 msgstr "{0} est un brouillon : rien ne part tant que vous ne l’envoyez pas."
 
@@ -312,7 +312,7 @@ msgstr "{0} n'est plus dans vos contacts."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/lists/views.tsx:526
+#: src/app/pages/lists/views.tsx:546
 msgid "first.list_hint"
 msgstr "{0} est prête. Voici le chemin jusqu’à votre première campagne."
 
@@ -442,7 +442,7 @@ msgid "admin.made_hint"
 msgstr "{address} reçoit le courrier et envoie par {route}."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:730
+#: src/app/pages/lists/views.tsx:750
 msgid "lists.delete_confirm_body"
 msgstr "{all, plural, one {# personne y est inscrite. C'est définitif.} other {# personnes y sont inscrites. C'est définitif.}}"
 
@@ -494,7 +494,12 @@ msgid "list_page.leave_body"
 msgstr "L'adresse {email} ne recevra plus {0}. Aucun e-mail n'est envoyé pour confirmer."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:127
+#: src/app/components/lists/data-value.tsx:18
+msgid "lists.size_kb"
+msgstr "{kb} Ko"
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:129
 msgid "lists.field_reserved"
 msgstr "{key} est déjà une variable de chaque abonné. Choisissez un autre nom."
 
@@ -504,7 +509,7 @@ msgid "mailbox.empty"
 msgstr "Aucune conversation dans « {label} »."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:64
+#: src/app/actions/lists.ts:66
 msgid "lists.field_invalid"
 msgstr "{label} n'est pas valide : un nombre, ou une date comme 2026-12-31."
 
@@ -530,6 +535,11 @@ msgid "ses.mailbox_sends"
 msgstr "{mailboxSends, plural, one {# message envoyé par les boîtes ce mois-ci} other {# messages envoyés par les boîtes ce mois-ci}}"
 
 #. js-lingui-explicit-id
+#: src/app/components/lists/data-value.tsx:15
+msgid "lists.size_mb"
+msgstr "{mb} Mo"
+
+#. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/email.tsx:99
 msgid "builder.check_alt"
 msgstr "{missing, plural, one {# image n’a pas de texte alternatif : les personnes qui ne la voient pas, et les boîtes qui masquent les images, n’ont rien. Ajoutez-le.} other {# images n’ont pas de texte alternatif : les personnes qui ne les voient pas, et les boîtes qui masquent les images, n’ont rien. Ajoutez-le.}}"
@@ -540,12 +550,12 @@ msgid "route.fallback_title"
 msgstr "{n, plural, one {# message est parti par Cloudflare au lieu d'Amazon SES} other {# messages sont partis par Cloudflare au lieu d'Amazon SES}}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:86
+#: src/app/pages/lists/views.tsx:91
 msgid "lists.count_people"
 msgstr "{n, plural, one {# personne} other {# personnes}}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:87
+#: src/app/pages/lists/views.tsx:92
 msgid "lists.count_subscribed"
 msgstr "{n, plural, one {# abonné} other {# abonnés}}"
 
@@ -653,7 +663,7 @@ msgid "keys.list_perms_help"
 msgstr "<0>Lire</0> : voir les listes et leurs abonnés. <1>Écrire</1> : ajouter, modifier et désabonner des personnes, par exemple depuis l'inscription à votre produit."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:585
+#: src/app/components/campaigns/builder/settings/blocks.tsx:597
 msgid "builder.event_place_placeholder"
 msgstr "12 rue des Copeaux, Lyon"
 
@@ -734,7 +744,7 @@ msgid "builder.new_card_heading"
 msgstr "Un produit"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:318
+#: src/app/pages/lists/views.tsx:323
 msgid "lists.subscribe_page_hint"
 msgstr "Une page publique où l'on s'abonne soi-même, protégée contre les robots. Partagez son lien, ou collez le formulaire sur votre site."
 
@@ -878,7 +888,7 @@ msgid "common.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:505
+#: src/app/pages/lists/views.tsx:525
 msgid "lists.add"
 msgstr "Ajouter"
 
@@ -945,9 +955,9 @@ msgid "admin.add_domain_2"
 msgstr "Ajouter le domaine"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:429
-#: src/app/pages/lists/views.tsx:432
-#: src/app/pages/lists/views.tsx:434
+#: src/app/pages/lists/views.tsx:449
+#: src/app/pages/lists/views.tsx:452
+#: src/app/pages/lists/views.tsx:454
 msgid "lists.add_field"
 msgstr "Ajouter un champ"
 
@@ -1003,8 +1013,8 @@ msgid "composer.add_signature"
 msgstr "Ajouter la signature"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:502
-#: src/app/pages/lists/views.tsx:545
+#: src/app/pages/lists/views.tsx:522
+#: src/app/pages/lists/views.tsx:565
 msgid "lists.add_subscriber"
 msgstr "Ajouter un abonné"
 
@@ -1020,7 +1030,7 @@ msgid "builder.link_add"
 msgstr "Ajouter le lien"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:529
+#: src/app/pages/lists/views.tsx:549
 msgid "first.step_people"
 msgstr "Ajouter les personnes qui ont accepté de la recevoir"
 
@@ -1047,7 +1057,7 @@ msgid "builder.new_event_button"
 msgstr "Ajouter à l’agenda"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:587
+#: src/app/components/campaigns/builder/settings/blocks.tsx:599
 msgid "builder.event_button_placeholder"
 msgstr "Ajouter à l’agenda"
 
@@ -1072,12 +1082,12 @@ msgid "developers.add_webhook"
 msgstr "Ajouter le webhook"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:532
+#: src/app/pages/lists/views.tsx:552
 msgid "first.add_people"
 msgstr "Ajouter votre premier abonné"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:626
+#: src/app/pages/lists/views.tsx:646
 msgid "lists.added"
 msgstr "Ajouté"
 
@@ -1093,7 +1103,7 @@ msgid "signature.hint"
 msgstr "Ajoutée sous les nouveaux messages, les réponses et les transferts, logo compris. Vous pouvez la retirer de chaque message."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:69
+#: src/app/pages/lists/views.tsx:73
 msgid "lists.source_manual"
 msgstr "Ajouté à la main"
 
@@ -1284,7 +1294,7 @@ msgid "composer.already_added"
 msgstr "Déjà dans ce message."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:165
+#: src/app/actions/lists.ts:174
 msgid "lists.already_there"
 msgstr "Déjà sur la liste. Ses informations ont été mises à jour."
 
@@ -1297,7 +1307,7 @@ msgstr "Aussi : {0}."
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:169
 #: src/app/components/campaigns/builder/settings/blocks.tsx:365
-#: src/app/components/campaigns/builder/settings/blocks.tsx:492
+#: src/app/components/campaigns/builder/settings/blocks.tsx:504
 msgid "builder.alt"
 msgstr "Texte alternatif"
 
@@ -1329,7 +1339,7 @@ msgid "campaigns.test_failed"
 msgstr "Amazon SES ne l'a pas envoyé : {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:307
+#: src/app/pages/lists/views.tsx:312
 msgid "lists.problem_ses_paused"
 msgstr "Amazon SES a suspendu l'envoi pour ce compte. Voir Campagnes → Réglages."
 
@@ -1369,7 +1379,7 @@ msgid "ses.not_connected"
 msgstr "Amazon SES n'est pas connecté."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:306
+#: src/app/pages/lists/views.tsx:311
 msgid "lists.problem_ses"
 msgstr "Amazon SES n'est pas connecté. Un administrateur le connecte dans Campagnes → Réglages."
 
@@ -1449,7 +1459,7 @@ msgid "campaigns.template_invitation_hint"
 msgstr "Un événement : quoi, quand, où, et un bouton pour dire oui."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:269
+#: src/app/actions/campaigns.ts:273
 msgid "builder.image_size"
 msgstr "Une image fait 2 Mo au plus."
 
@@ -1489,7 +1499,17 @@ msgid "contacts.import_other"
 msgstr "Un autre fichier"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:186
+#: src/app/actions/lists.ts:138
+msgid "lists.field_kind_plain"
+msgstr "Une autre liste a {key} comme champ Données. Le {key} d’une personne est le même sur toutes les listes : choisissez une autre variable."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:137
+msgid "lists.field_kind_data"
+msgstr "Une autre liste a {key} comme champ qui n’est pas Données. Le {key} d’une personne est le même sur toutes les listes : choisissez une autre variable."
+
+#. js-lingui-explicit-id
+#: src/app/actions/lists.ts:195
 msgid "lists.email_taken"
 msgstr "Un autre abonné a déjà cette adresse."
 
@@ -1504,7 +1524,7 @@ msgid "admin.contacts_everyone_hint"
 msgstr "Toute personne qui a un compte sur ce GentleMail."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:67
+#: src/app/pages/lists/views.tsx:71
 msgid "lists.source_api"
 msgstr "API"
 
@@ -1547,7 +1567,7 @@ msgid "nomailbox.body"
 msgstr "Demandez à un administrateur de vous donner accès à une boîte mail, puis reconnectez-vous."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:182
+#: src/app/pages/lists/views.tsx:187
 msgid "lists.confirm_label"
 msgstr "Demander aux personnes qui s'abonnent sur la page de confirmer par e-mail"
 
@@ -1652,9 +1672,9 @@ msgstr "Retour à votre courrier"
 #: src/app/components/campaigns/builder/settings/blocks.tsx:163
 #: src/app/components/campaigns/builder/settings/blocks.tsx:205
 #: src/app/components/campaigns/builder/settings/blocks.tsx:288
-#: src/app/components/campaigns/builder/settings/blocks.tsx:501
-#: src/app/components/campaigns/builder/settings/blocks.tsx:566
-#: src/app/components/campaigns/builder/settings/blocks.tsx:609
+#: src/app/components/campaigns/builder/settings/blocks.tsx:513
+#: src/app/components/campaigns/builder/settings/blocks.tsx:578
+#: src/app/components/campaigns/builder/settings/blocks.tsx:621
 msgid "builder.background"
 msgstr "Fond"
 
@@ -1664,7 +1684,7 @@ msgid "builder.background_image"
 msgstr "Image de fond"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:526
+#: src/app/components/campaigns/builder/settings/blocks.tsx:538
 msgid "builder.accent"
 msgstr "Barre"
 
@@ -1715,7 +1735,7 @@ msgid "builder.hide_note"
 msgstr "Au mieux : certaines applis Gmail affichent toutes les rangées."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:469
+#: src/app/components/campaigns/builder/settings/blocks.tsx:481
 msgid "builder.separator"
 msgstr "Entre les liens"
 
@@ -1751,14 +1771,14 @@ msgid "editor.bold"
 msgstr "Gras"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:478
+#: src/app/components/campaigns/builder/settings/blocks.tsx:490
 #: src/app/components/campaigns/builder/text-menu.tsx:68
 msgid "builder.bold"
 msgstr "Gras"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:205
-#: src/app/components/campaigns/builder/settings/blocks.tsx:567
+#: src/app/components/campaigns/builder/settings/blocks.tsx:579
 msgid "builder.border_colour"
 msgstr "Bordure"
 
@@ -1788,7 +1808,7 @@ msgid "campaigns.problem_reports"
 msgstr "Les rapports de rebonds manquent dans Amazon SES : un admin les configure à nouveau dans Campagnes → Réglages."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:308
+#: src/app/pages/lists/views.tsx:313
 msgid "lists.problem_reports"
 msgstr "Les rapports de rebonds manquent dans Amazon SES. Un administrateur les configure à nouveau dans Campagnes → Réglages."
 
@@ -1798,7 +1818,7 @@ msgid "route.no_events"
 msgstr "Les rapports de rebond ne sont pas configurés : {problem}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:61
+#: src/app/pages/lists/views.tsx:65
 msgid "lists.status_bounced"
 msgstr "Rejeté"
 
@@ -1845,14 +1865,14 @@ msgid "builder.block.button"
 msgstr "Bouton"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:497
-#: src/app/components/campaigns/builder/settings/blocks.tsx:587
+#: src/app/components/campaigns/builder/settings/blocks.tsx:509
+#: src/app/components/campaigns/builder/settings/blocks.tsx:599
 msgid "builder.button_label"
 msgstr "Bouton"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:503
-#: src/app/components/campaigns/builder/settings/blocks.tsx:610
+#: src/app/components/campaigns/builder/settings/blocks.tsx:515
+#: src/app/components/campaigns/builder/settings/blocks.tsx:622
 msgid "builder.button_background"
 msgstr "Bouton"
 
@@ -1863,13 +1883,13 @@ msgid "campaigns.button_url"
 msgstr "Lien du bouton"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:504
-#: src/app/components/campaigns/builder/settings/blocks.tsx:611
+#: src/app/components/campaigns/builder/settings/blocks.tsx:516
+#: src/app/components/campaigns/builder/settings/blocks.tsx:623
 msgid "builder.button_text"
 msgstr "Texte du bouton"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:529
+#: src/app/pages/lists/views.tsx:549
 msgid "first.step_people_hint"
 msgstr "À la main, depuis un fichier CSV ou avec la page d’inscription de la liste."
 
@@ -1904,7 +1924,7 @@ msgid "campaign_settings.title"
 msgstr "Réglages des campagnes"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:518
+#: src/app/actions/campaigns.ts:522
 msgid "campaign_settings.saved"
 msgstr "Réglages des campagnes enregistrés."
 
@@ -1955,7 +1975,7 @@ msgid "ses.description"
 msgstr "Les campagnes et les e-mails de confirmation partent par votre compte Amazon SES, jamais par Cloudflare. C'est aussi le cas du courrier des boîtes réglées sur SES, dans Admin → Boîtes mail."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:383
+#: src/app/pages/lists/views.tsx:388
 msgid "lists.language_hint"
 msgstr "Les campagnes écrites dans cette langue leur arrivent dans celle-ci ; sinon, ils reçoivent la version par défaut."
 
@@ -2008,7 +2028,7 @@ msgid "campaigns.cancel_menu"
 msgstr "Annuler l'envoi…"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:319
+#: src/app/actions/campaigns.ts:323
 msgid "campaigns.delete_sending"
 msgstr "Annulez la campagne avant de la supprimer."
 
@@ -2161,7 +2181,7 @@ msgid "mfa.checking"
 msgstr "Vérification…"
 
 #. js-lingui-explicit-id
-#: src/app/components/lists/csv.tsx:319
+#: src/app/components/lists/csv.tsx:321
 msgid "csv.file_limit"
 msgstr "Choisissez un fichier CSV de 5 Mio maximum."
 
@@ -2201,7 +2221,7 @@ msgid "campaigns.choose_sender"
 msgstr "Choisir un expéditeur"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:96
+#: src/app/actions/lists.ts:98
 msgid "lists.sender_unverified"
 msgstr "Choisissez un expéditeur vérifié."
 
@@ -2212,7 +2232,7 @@ msgstr "Choisir une image"
 
 #. js-lingui-explicit-id
 #: src/app/actions/campaigns.ts:183
-#: src/app/actions/campaigns.ts:268
+#: src/app/actions/campaigns.ts:272
 msgid "campaigns.image_none"
 msgstr "Choisissez d'abord une image."
 
@@ -2238,8 +2258,8 @@ msgid "route.pick"
 msgstr "Choisissez Cloudflare ou Amazon SES."
 
 #. js-lingui-explicit-id
-#: src/app/actions/list-csv.ts:19
-#: src/app/actions/list-csv.ts:29
+#: src/app/actions/list-csv.ts:20
+#: src/app/actions/list-csv.ts:30
 msgid "csv.invalid_mapping"
 msgstr "Choisissez chaque colonne une seule fois, dont une colonne e-mail, puis relancez l'aperçu."
 
@@ -2259,7 +2279,7 @@ msgid "ses.bad_region"
 msgstr "Choisissez la région de votre compte SES."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:115
+#: src/app/pages/campaigns/index.tsx:117
 msgid "first.step_send"
 msgstr "Choisir les destinataires, puis envoyer"
 
@@ -2300,12 +2320,12 @@ msgid "contacts.clear"
 msgstr "Effacer la recherche"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:543
+#: src/app/components/campaigns/builder/settings/blocks.tsx:555
 msgid "builder.table_hint"
 msgstr "Cliquez sur une cellule dans l’e-mail pour y écrire. Sa barre ajoute, supprime et déplace les lignes et les colonnes."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:542
+#: src/app/components/campaigns/builder/settings/blocks.tsx:554
 msgid "builder.table_hint_local"
 msgstr "Cliquez sur une cellule dans l’e-mail pour écrire ses mots dans cette langue. Les lignes et les colonnes se changent dans la langue principale."
 
@@ -2357,7 +2377,7 @@ msgid "builder.block.code"
 msgstr "Code"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:561
+#: src/app/components/campaigns/builder/settings/blocks.tsx:573
 msgid "builder.code"
 msgstr "Code"
 
@@ -2379,7 +2399,7 @@ msgstr "Replier"
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:90
 #: src/app/components/campaigns/builder/settings/blocks.tsx:249
-#: src/app/components/campaigns/builder/settings/blocks.tsx:467
+#: src/app/components/campaigns/builder/settings/blocks.tsx:479
 msgid "builder.colour"
 msgstr "Couleur"
 
@@ -2457,7 +2477,7 @@ msgid "csv.comma"
 msgstr "Virgule (,)"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:438
+#: src/app/pages/lists/views.tsx:458
 msgid "lists.field_name_example"
 msgstr "Entreprise"
 
@@ -2516,7 +2536,7 @@ msgid "builder.logic.same_everywhere"
 msgstr "Les conditions sont les mêmes dans toutes les langues : changez-les dans la langue principale."
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:78
+#: src/lib/lists/pages.ts:79
 msgid "list_mail.button"
 msgstr "Confirmer mon abonnement"
 
@@ -2526,7 +2546,7 @@ msgid "list_page.confirm_button"
 msgstr "Confirmer mon abonnement"
 
 #. js-lingui-explicit-id
-#: src/app/actions/list-csv.ts:63
+#: src/app/actions/list-csv.ts:64
 msgid "csv.consent_needed"
 msgstr "Confirmez que ces personnes ont accepté de recevoir cette liste avant de les importer."
 
@@ -2536,12 +2556,12 @@ msgid "list_page.confirm_ask"
 msgstr "Confirmez votre abonnement"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:74
+#: src/lib/lists/pages.ts:75
 msgid "list_mail.confirm_subject"
 msgstr "Confirmez votre abonnement à {list}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:135
+#: src/app/pages/lists/views.tsx:140
 msgid "lists.sender_hint"
 msgstr "Les e-mails de confirmation partent de cette adresse, via Amazon SES. Les campagnes l'utilisent par défaut."
 
@@ -2713,8 +2733,8 @@ msgstr "Copiez votre clé"
 #: src/app/components/campaigns/builder/settings/blocks.tsx:210
 #: src/app/components/campaigns/builder/settings/blocks.tsx:300
 #: src/app/components/campaigns/builder/settings/blocks.tsx:351
-#: src/app/components/campaigns/builder/settings/blocks.tsx:506
-#: src/app/components/campaigns/builder/settings/blocks.tsx:612
+#: src/app/components/campaigns/builder/settings/blocks.tsx:518
+#: src/app/components/campaigns/builder/settings/blocks.tsx:624
 msgid "builder.corners"
 msgstr "Coins"
 
@@ -2749,17 +2769,17 @@ msgid "admin.made_step"
 msgstr "Créer {address}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:113
+#: src/app/pages/campaigns/index.tsx:115
 msgid "first.step_create"
 msgstr "Créer une campagne"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:528
+#: src/app/pages/lists/views.tsx:548
 msgid "first.step_list"
 msgstr "Créer une liste"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:232
+#: src/app/pages/lists/views.tsx:237
 msgid "lists.empty_hint"
 msgstr "Créez une liste, puis ajoutez les personnes qui ont accepté de la recevoir, à la main ou depuis votre produit via l'API."
 
@@ -2779,7 +2799,7 @@ msgid "keys.create"
 msgstr "Créer la clé"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:208
+#: src/app/pages/lists/views.tsx:213
 msgid "lists.create"
 msgstr "Créer la liste"
 
@@ -2839,7 +2859,12 @@ msgid "builder.icons_dark"
 msgstr "Sombre"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:76
+#: src/app/pages/lists/views.tsx:81
+msgid "lists.type_data"
+msgstr "Données"
+
+#. js-lingui-explicit-id
+#: src/app/pages/lists/views.tsx:80
 msgid "lists.type_date"
 msgstr "Date"
 
@@ -2854,7 +2879,7 @@ msgid "campaigns.name_placeholder"
 msgstr "Newsletter de décembre"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/builder/index.tsx:22
+#: src/app/pages/campaigns/builder/index.tsx:26
 msgid "builder.sample_name"
 msgstr "Newsletter de décembre"
 
@@ -2914,7 +2939,7 @@ msgstr "Supprimer"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: list.name
-#: src/app/pages/lists/views.tsx:729
+#: src/app/pages/lists/views.tsx:749
 msgid "lists.delete_confirm_title"
 msgstr "Supprimer {0} ?"
 
@@ -2973,8 +2998,8 @@ msgid "action.delete_forever"
 msgstr "Supprimer définitivement"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:726
-#: src/app/pages/lists/views.tsx:731
+#: src/app/pages/lists/views.tsx:746
+#: src/app/pages/lists/views.tsx:751
 msgid "lists.delete"
 msgstr "Supprimer la liste"
 
@@ -3004,7 +3029,7 @@ msgid "campaigns.template_delete_title"
 msgstr "Supprimer le modèle {name} ?"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:717
+#: src/app/pages/lists/views.tsx:737
 msgid "lists.delete_title"
 msgstr "Supprimer cette liste"
 
@@ -3061,7 +3086,7 @@ msgid "builder.alt_empty"
 msgstr "Décrivez-la pour les personnes qui ne voient pas les images, et pour les boîtes qui les masquent."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:178
+#: src/app/pages/lists/views.tsx:183
 msgid "lists.description"
 msgstr "Description"
 
@@ -3087,7 +3112,7 @@ msgid "admin.details"
 msgstr "Informations"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:586
+#: src/app/components/campaigns/builder/settings/blocks.tsx:598
 msgid "builder.event_details"
 msgstr "Détails"
 
@@ -3324,7 +3349,7 @@ msgid "builder.duplicate"
 msgstr "Dupliquer"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:310
+#: src/app/actions/campaigns.ts:314
 msgid "campaigns.duplicated"
 msgstr "Dupliquée : voici le nouveau brouillon."
 
@@ -3351,7 +3376,7 @@ msgid "builder.edge"
 msgstr "Bord entre les colonnes {0} et {1}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:651
+#: src/app/pages/lists/views.tsx:671
 msgid "lists.edit"
 msgstr "Modifier"
 
@@ -3362,7 +3387,7 @@ msgstr "Modifier"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: name || m.email
-#: src/app/pages/lists/views.tsx:654
+#: src/app/pages/lists/views.tsx:674
 msgid "lists.edit_subscriber"
 msgstr "Modifier {0}"
 
@@ -3442,7 +3467,7 @@ msgstr "E-mail"
 #. js-lingui-explicit-id
 #: src/app/components/lists/csv.tsx:69
 #: src/app/components/lists/csv.tsx:168
-#: src/app/pages/lists/views.tsx:370
+#: src/app/pages/lists/views.tsx:375
 msgid "lists.email"
 msgstr "E-mail"
 
@@ -3539,7 +3564,7 @@ msgid "campaigns.pace_hint"
 msgstr "Vide : la valeur par défaut, {0} toutes les {1} minutes. Au plus {2} par envoi et au moins {3} minutes d'écart, comme fixé par les admins."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:598
+#: src/app/components/campaigns/builder/settings/blocks.tsx:610
 msgid "builder.event_end"
 msgstr "Fin"
 
@@ -3565,8 +3590,8 @@ msgid "list_page.invalid_email"
 msgstr "Saisissez une adresse e-mail valide."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:159
-#: src/app/actions/lists.ts:184
+#: src/app/actions/lists.ts:168
+#: src/app/actions/lists.ts:193
 msgid "lists.enter_email"
 msgstr "Saisissez une adresse e-mail valide."
 
@@ -3602,19 +3627,19 @@ msgid "senders.bad_email"
 msgstr "Saisissez l'adresse d'expédition, par exemple news@news.example.com."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:681
-#: src/app/pages/lists/views.tsx:689
+#: src/app/pages/lists/views.tsx:701
+#: src/app/pages/lists/views.tsx:709
 msgid "lists.erase"
 msgstr "Effacer"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: m.email
-#: src/app/pages/lists/views.tsx:684
+#: src/app/pages/lists/views.tsx:704
 msgid "lists.erase_title"
 msgstr "Effacer {0} ?"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:213
+#: src/app/actions/lists.ts:222
 msgid "lists.subscriber_erased"
 msgstr "Effacé de toutes les listes. Seule une empreinte de l'adresse est gardée, pour qu'on ne l'ajoute pas de nouveau."
 
@@ -3670,7 +3695,7 @@ msgid "ses.help_docs"
 msgstr "Toutes les étapes, dans la documentation"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:608
+#: src/app/pages/lists/views.tsx:628
 msgid "lists.filter_all"
 msgstr "Tout le monde"
 
@@ -3775,17 +3800,17 @@ msgid "builder.logic.switch_field"
 msgstr "Champ"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:131
+#: src/app/actions/lists.ts:140
 msgid "lists.field_added"
 msgstr "Champ ajouté."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:140
+#: src/app/actions/lists.ts:149
 msgid "lists.field_removed"
 msgstr "Champ retiré."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:420
+#: src/app/pages/lists/views.tsx:440
 msgid "lists.fields"
 msgstr "Champs"
 
@@ -3800,7 +3825,7 @@ msgid "builder.style_filled"
 msgstr "Plein"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:596
+#: src/app/pages/lists/views.tsx:616
 msgid "lists.filter"
 msgstr "Filtrer par statut"
 
@@ -3834,13 +3859,13 @@ msgstr "Chercher une variable"
 
 #. js-lingui-explicit-id
 #: src/app/pages/list-pages/views.tsx:146
-#: src/app/pages/lists/views.tsx:292
+#: src/app/pages/lists/views.tsx:297
 msgid "list_page.first_name"
 msgstr "Prénom"
 
 #. js-lingui-explicit-id
 #: src/app/components/lists/csv.tsx:70
-#: src/app/pages/lists/views.tsx:374
+#: src/app/pages/lists/views.tsx:379
 msgid "lists.first_name"
 msgstr "Prénom"
 
@@ -3860,7 +3885,7 @@ msgid "csv.example"
 msgstr "Première ligne"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:546
+#: src/app/components/campaigns/builder/settings/blocks.tsx:558
 msgid "builder.table_header"
 msgstr "La première ligne est un en-tête"
 
@@ -3905,7 +3930,7 @@ msgid "builder.font"
 msgstr "Police"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:656
+#: src/app/components/campaigns/builder/settings/blocks.tsx:668
 msgid "builder.save_block_name"
 msgstr "Bandeau de pied, signature…"
 
@@ -3925,7 +3950,7 @@ msgid "route.description"
 msgstr "Pour tout ce qui part de cette boîte : le webmail, l'API et les assistants. Le courrier arrive toujours par Cloudflare."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:513
+#: src/app/pages/lists/views.tsx:533
 msgid "lists.consent_hint"
 msgstr "Par exemple en s'inscrivant dans votre produit. Écrire à des gens qui n'ont jamais accepté fait classer votre domaine comme spam."
 
@@ -3940,7 +3965,7 @@ msgid "campaigns.var_default"
 msgstr "Pour ceux qui ne l’ont pas"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:685
+#: src/app/pages/lists/views.tsx:705
 msgid "lists.erase_body"
 msgstr "Pour une personne qui vous a demandé de supprimer ses données. Elle est retirée de toutes les listes avec toutes ses informations. Seule une empreinte de l'adresse est gardée, pour qu'un import ou l'API ne puisse pas l'ajouter de nouveau."
 
@@ -3961,7 +3986,7 @@ msgid "builder.test_values.form"
 msgstr "Formulaire"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:347
+#: src/app/pages/lists/views.tsx:352
 msgid "lists.embed"
 msgstr "Formulaire pour votre site"
 
@@ -4132,7 +4157,7 @@ msgid "campaigns.problem_subject"
 msgstr "Donnez un objet à chaque version."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:359
+#: src/app/actions/campaigns.ts:363
 msgid "builder.block_name_empty"
 msgstr "Donnez-lui un nom."
 
@@ -4153,8 +4178,8 @@ msgid "admin.give_key_name_such"
 msgstr "Donnez un nom à la clé, par exemple celui du programme qui l'utilise."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:72
-#: src/app/actions/lists.ts:88
+#: src/app/actions/lists.ts:74
+#: src/app/actions/lists.ts:90
 msgid "lists.enter_name"
 msgstr "Donnez un nom à la liste, comme Nouveautés du produit."
 
@@ -4164,7 +4189,7 @@ msgid "builder.test_values.name_missing"
 msgstr "Donnez un nom au jeu."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:335
+#: src/app/actions/campaigns.ts:339
 msgid "campaigns.template_name_empty"
 msgstr "Donnez un nom au modèle."
 
@@ -4217,7 +4242,7 @@ msgid "builder.level_2"
 msgstr "Titre"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:495
+#: src/app/components/campaigns/builder/settings/blocks.tsx:507
 msgid "builder.card_heading"
 msgstr "Titre"
 
@@ -4247,7 +4272,7 @@ msgid "admin.hello"
 msgstr "bonjour"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:76
+#: src/lib/lists/pages.ts:77
 msgid "list_mail.hello"
 msgstr "Bonjour,"
 
@@ -4358,7 +4383,7 @@ msgid "oauth.given_to"
 msgstr "Si vous l'autorisez, l'accès est donné à"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:79
+#: src/lib/lists/pages.ts:80
 msgid "list_mail.ignore"
 msgstr "Si vous n'avez rien demandé, ignorez cet e-mail : vous ne serez pas ajouté."
 
@@ -4379,12 +4404,12 @@ msgstr "Image"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:142
-#: src/app/components/campaigns/builder/settings/blocks.tsx:490
+#: src/app/components/campaigns/builder/settings/blocks.tsx:502
 msgid "builder.image"
 msgstr "Image"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:68
+#: src/app/pages/lists/views.tsx:72
 msgid "lists.source_import"
 msgstr "Import"
 
@@ -4439,7 +4464,7 @@ msgid "csv.running"
 msgstr "Import en cours…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:530
+#: src/app/pages/lists/views.tsx:550
 msgid "first.step_campaign_hint"
 msgstr "Dans Campagnes, à partir d’une page vide ou d’un modèle prêt à l’emploi."
 
@@ -4628,7 +4653,7 @@ msgid "builder.new_quote"
 msgstr "Ça a changé notre façon de travailler."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:601
+#: src/app/components/campaigns/builder/settings/blocks.tsx:613
 msgid "builder.event_end_before"
 msgstr "Il finit avant de commencer : les agendas le feront durer une heure."
 
@@ -4643,7 +4668,7 @@ msgid "connections.disconnect_body"
 msgstr "Il est refusé dès sa prochaine requête. Pour l'utiliser de nouveau, connectez-le à nouveau et connectez-vous."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:655
+#: src/app/components/campaigns/builder/settings/blocks.tsx:667
 msgid "builder.save_block_hint"
 msgstr "Il rejoint Enregistrés parmi les blocs, pour le déposer dans n'importe quelle campagne, avec ses images."
 
@@ -4785,15 +4810,15 @@ msgstr "L"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:192
-#: src/app/components/campaigns/builder/settings/blocks.tsx:460
+#: src/app/components/campaigns/builder/settings/blocks.tsx:472
 msgid "builder.label"
 msgstr "Libellé"
 
 #. js-lingui-explicit-id
 #: src/app/components/lists/csv.tsx:71
-#: src/app/pages/lists/views.tsx:382
 #: src/app/pages/lists/views.tsx:387
-#: src/app/pages/lists/views.tsx:625
+#: src/app/pages/lists/views.tsx:392
+#: src/app/pages/lists/views.tsx:645
 msgid "lists.language"
 msgstr "Langue"
 
@@ -4839,7 +4864,7 @@ msgstr "Dernière colonne en premier"
 
 #. js-lingui-explicit-id
 #: src/app/components/lists/csv.tsx:70
-#: src/app/pages/lists/views.tsx:377
+#: src/app/pages/lists/views.tsx:382
 msgid "lists.last_name"
 msgstr "Nom"
 
@@ -4929,7 +4954,7 @@ msgid "admin.password_keep"
 msgstr "Laissez vide pour garder le mot de passe actuel."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:442
+#: src/app/pages/lists/views.tsx:462
 msgid "lists.field_variable_hint"
 msgstr "Laissez vide pour la tirer du nom (Taille entreprise → taille_entreprise)."
 
@@ -4974,7 +4999,7 @@ msgid "ses.quota"
 msgstr "Limites"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:562
+#: src/app/components/campaigns/builder/settings/blocks.tsx:574
 msgid "builder.caption"
 msgstr "Ligne au-dessus"
 
@@ -4984,27 +5009,27 @@ msgid "signature.line"
 msgstr "Ligne au-dessus de la signature"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:548
+#: src/app/components/campaigns/builder/settings/blocks.tsx:560
 msgid "builder.lines"
 msgstr "Traits"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:334
-#: src/app/pages/lists/views.tsx:336
+#: src/app/pages/lists/views.tsx:339
+#: src/app/pages/lists/views.tsx:341
 msgid "lists.page_link"
 msgstr "Lien"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:193
 #: src/app/components/campaigns/builder/settings/blocks.tsx:421
-#: src/app/components/campaigns/builder/settings/blocks.tsx:461
+#: src/app/components/campaigns/builder/settings/blocks.tsx:473
 #: src/app/components/campaigns/builder/text-menu.tsx:157
 #: src/app/components/campaigns/builder/text-menu.tsx:162
 msgid "builder.link"
 msgstr "Lien"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:456
+#: src/app/components/campaigns/builder/settings/blocks.tsx:468
 msgid "builder.add_link"
 msgstr "Lien"
 
@@ -5020,13 +5045,13 @@ msgstr "Lien vers la vidéo"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:175
-#: src/app/components/campaigns/builder/settings/blocks.tsx:498
+#: src/app/components/campaigns/builder/settings/blocks.tsx:510
 msgid "builder.link_on_click"
 msgstr "Lien au clic (facultatif)"
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:397
-#: src/app/components/campaigns/builder/settings/blocks.tsx:450
+#: src/app/components/campaigns/builder/settings/blocks.tsx:462
 msgid "builder.links"
 msgstr "Liens"
 
@@ -5036,7 +5061,7 @@ msgid "builder.link_colour"
 msgstr "Liens"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:452
+#: src/app/components/campaigns/builder/settings/blocks.tsx:464
 msgid "builder.menu_links"
 msgstr "Liens, dans l'ordre"
 
@@ -5046,7 +5071,7 @@ msgid "builder.logic.repeat_list"
 msgstr "Liste"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:77
+#: src/app/actions/lists.ts:79
 msgid "lists.created"
 msgstr "Liste créée."
 
@@ -5056,13 +5081,13 @@ msgid "errors.list_title"
 msgstr "Liste introuvable"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:99
+#: src/app/actions/lists.ts:101
 msgid "lists.saved"
 msgstr "Liste enregistrée."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:221
-#: src/app/pages/lists/views.tsx:539
+#: src/app/pages/lists/views.tsx:226
+#: src/app/pages/lists/views.tsx:559
 msgid "lists.title"
 msgstr "Listes"
 
@@ -5151,12 +5176,12 @@ msgstr "Lien du logo (facultatif)"
 #: src/app/components/campaigns/builder/settings/blocks.tsx:248
 #: src/app/components/campaigns/builder/settings/blocks.tsx:287
 #: src/app/components/campaigns/builder/settings/blocks.tsx:427
-#: src/app/components/campaigns/builder/settings/blocks.tsx:466
-#: src/app/components/campaigns/builder/settings/blocks.tsx:500
-#: src/app/components/campaigns/builder/settings/blocks.tsx:523
-#: src/app/components/campaigns/builder/settings/blocks.tsx:545
-#: src/app/components/campaigns/builder/settings/blocks.tsx:564
-#: src/app/components/campaigns/builder/settings/blocks.tsx:607
+#: src/app/components/campaigns/builder/settings/blocks.tsx:478
+#: src/app/components/campaigns/builder/settings/blocks.tsx:512
+#: src/app/components/campaigns/builder/settings/blocks.tsx:535
+#: src/app/components/campaigns/builder/settings/blocks.tsx:557
+#: src/app/components/campaigns/builder/settings/blocks.tsx:576
+#: src/app/components/campaigns/builder/settings/blocks.tsx:619
 msgid "builder.look"
 msgstr "Apparence"
 
@@ -5459,7 +5484,7 @@ msgid "builder.move_column"
 msgstr "Déplacer la colonne"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/fields.tsx:705
+#: src/app/components/campaigns/builder/fields.tsx:708
 #: src/app/components/campaigns/builder/logic.tsx:327
 #: src/app/components/campaigns/builder/settings/blocks.tsx:68
 msgid "builder.move_down"
@@ -5478,7 +5503,7 @@ msgid "action.to_inbox"
 msgstr "Déplacer vers la boîte de réception"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/fields.tsx:702
+#: src/app/components/campaigns/builder/fields.tsx:705
 #: src/app/components/campaigns/builder/logic.tsx:322
 #: src/app/components/campaigns/builder/settings/blocks.tsx:65
 msgid "builder.move_up"
@@ -5522,12 +5547,12 @@ msgid "developers.name"
 msgstr "Nom"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:175
+#: src/app/pages/lists/views.tsx:180
 msgid "lists.name"
 msgstr "Nom"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:437
+#: src/app/pages/lists/views.tsx:457
 msgid "lists.field_name"
 msgstr "Nom"
 
@@ -5561,12 +5586,12 @@ msgid "keys.name"
 msgstr "Nom"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:519
+#: src/app/components/campaigns/builder/settings/blocks.tsx:531
 msgid "builder.quote_name"
 msgstr "Nom"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:656
+#: src/app/components/campaigns/builder/settings/blocks.tsx:668
 msgid "builder.block_name"
 msgstr "Nom"
 
@@ -5592,7 +5617,7 @@ msgid "builder.test_values.name"
 msgstr "Nom du jeu"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:122
+#: src/app/actions/lists.ts:124
 msgid "lists.field_label"
 msgstr "Nommez le champ, par exemple Entreprise."
 
@@ -5653,8 +5678,8 @@ msgid "keys.new_key"
 msgstr "Nouvelle clé"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:202
-#: src/app/pages/lists/views.tsx:205
+#: src/app/pages/lists/views.tsx:207
+#: src/app/pages/lists/views.tsx:210
 msgid "lists.new"
 msgstr "Nouvelle liste"
 
@@ -5864,7 +5889,7 @@ msgstr "Aucun brouillon"
 #. placeholder {0}: variable("email")
 #. placeholder {1}: variable("first_name")
 #. placeholder {2}: variable("last_name")
-#: src/app/pages/lists/views.tsx:459
+#: src/app/pages/lists/views.tsx:479
 msgid "lists.no_fields"
 msgstr "Aucun champ en plus. Chaque abonné a {0}, {1} et {2}."
 
@@ -5889,7 +5914,7 @@ msgid "builder.empty_image"
 msgstr "Pas encore d'image"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:230
+#: src/app/pages/lists/views.tsx:235
 msgid "lists.empty"
 msgstr "Aucune liste pour l'instant"
 
@@ -5979,7 +6004,7 @@ msgid "campaigns.no_senders"
 msgstr "Pas encore d'expéditeur vérifié : un admin en ajoute un dans Campagnes → Réglages."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:153
+#: src/app/pages/lists/views.tsx:158
 msgid "lists.no_senders"
 msgstr "Aucun expéditeur vérifié pour l'instant. Ajoutez-en un dans Campagnes → Réglages, puis choisissez-le ici."
 
@@ -6010,7 +6035,7 @@ msgid "campaigns.problem_match"
 msgstr "Personne ne correspond à ces conditions."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:617
+#: src/app/pages/lists/views.tsx:637
 msgid "lists.no_match"
 msgstr "Personne ne correspond."
 
@@ -6031,7 +6056,7 @@ msgid "settings.trusted_none"
 msgstr "Personne n'est encore approuvé."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:578
+#: src/app/pages/lists/views.tsx:598
 msgid "lists.no_subscribers_hint"
 msgstr "Personne pour l'instant. Ajoutez les personnes qui ont accepté de recevoir cette liste, ou envoyez-les depuis votre produit via l'API."
 
@@ -6041,13 +6066,13 @@ msgid "developers.none"
 msgstr "Aucun"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:141
-#: src/app/pages/lists/views.tsx:166
+#: src/app/pages/lists/views.tsx:146
+#: src/app/pages/lists/views.tsx:171
 msgid "lists.sender_none"
 msgstr "Aucun"
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:104
+#: src/app/pages/campaigns/index.tsx:106
 msgid "campaigns.none"
 msgstr "Aucun"
 
@@ -6070,7 +6095,7 @@ msgid "oauth.dest_app"
 msgstr "Pas un site web : une application installée sur cet appareil, qui ouvre les liens commençant par {0}"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:328
+#: src/app/pages/lists/views.tsx:333
 msgid "lists.page_closed"
 msgstr "N'accepte pas encore d'abonnements : les e-mails de confirmation ne peuvent pas être envoyés."
 
@@ -6130,7 +6155,7 @@ msgid "errors.recipient_blocked"
 msgstr "Non envoyé : le courrier vers {blocked} a déjà été rejeté, ou cette personne n'en veut pas. Un administrateur peut retirer une adresse de la liste à ne pas contacter."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:389
+#: src/app/pages/lists/views.tsx:394
 msgid "lists.language_none"
 msgstr "Non définie"
 
@@ -6225,6 +6250,11 @@ msgid "drafts.nothing_written"
 msgstr "Rien d'écrit pour l'instant."
 
 #. js-lingui-explicit-id
+#: src/app/components/lists/data-value.tsx:42
+msgid "lists.data_none"
+msgstr "Rien pour l’instant. Se remplit par l’API."
+
+#. js-lingui-explicit-id
 #: src/app/pages/contacts/views.tsx:100
 msgid "contacts.no_emails"
 msgstr "Rien pour l'instant. Ce que vous lui envoyez ou recevez apparaîtra ici."
@@ -6300,7 +6330,7 @@ msgid "campaigns.send_now"
 msgstr "Maintenant"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:75
+#: src/app/pages/lists/views.tsx:79
 msgid "lists.type_number"
 msgstr "Nombre"
 
@@ -6351,7 +6381,7 @@ msgid "notify.preview_hint"
 msgstr "Désactivé : les notifications indiquent seulement quelle boîte a reçu un mail, rien ne s'affiche sur un écran verrouillé."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:184
+#: src/app/pages/lists/views.tsx:189
 msgid "lists.confirm_hint"
 msgstr "La personne est abonnée une fois le lien cliqué, ce qui écarte les fautes de frappe et les robots. Désactivez-le pour une liste que votre produit remplit, dont les personnes ont déjà accepté. Les personnes que vous ajoutez vous-même ou via l'API n'ont jamais à confirmer."
 
@@ -6467,7 +6497,7 @@ msgid "campaigns.template_announcement_hint"
 msgstr "Une nouvelle, et où la voir."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:152
+#: src/app/actions/lists.ts:161
 msgid "lists.consent_needed"
 msgstr "N'ajoutez que des personnes qui ont accepté de recevoir cette liste. Cochez la case pour confirmer qu'elles l'ont fait."
 
@@ -6477,12 +6507,12 @@ msgid "errors.admin_restricted_body"
 msgstr "Seuls les administrateurs peuvent ouvrir cette page."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:92
+#: src/app/actions/lists.ts:94
 msgid "lists.sender_admins"
 msgstr "Seuls les administrateurs choisissent l'expéditeur d'une liste."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:142
+#: src/app/pages/lists/views.tsx:147
 msgid "lists.sender_admins_choose"
 msgstr "Seuls les administrateurs le choisissent."
 
@@ -6507,7 +6537,7 @@ msgid "segments.title"
 msgstr "Seulement les personnes dont…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:340
+#: src/app/pages/lists/views.tsx:345
 msgid "lists.page_open"
 msgstr "Ouvrir"
 
@@ -6529,7 +6559,7 @@ msgid "contacts.empty_hint"
 msgstr "Ouvrez un e-mail et choisissez Ajouter un contact, ou créez-en un ici. Toutes les personnes qui ont accès à cette boîte les voient."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:155
+#: src/app/pages/lists/views.tsx:160
 msgid "lists.open_campaign_settings"
 msgstr "Ouvrir Campagnes → Réglages"
 
@@ -6672,7 +6702,7 @@ msgstr "Rythme"
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:164
 #: src/app/components/campaigns/builder/settings/blocks.tsx:299
-#: src/app/components/campaigns/builder/settings/blocks.tsx:505
+#: src/app/components/campaigns/builder/settings/blocks.tsx:517
 msgid "builder.padding"
 msgstr "Marge intérieure"
 
@@ -6782,7 +6812,7 @@ msgid "campaign_settings.batch_size_hint"
 msgstr "Personnes par envoi, sauf si une campagne en demande moins."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:175
+#: src/app/pages/lists/views.tsx:180
 msgid "lists.name_hint"
 msgstr "Visible sur la page d'abonnement et dans le pied de chaque campagne."
 
@@ -6812,7 +6842,7 @@ msgid "admin.permanently_deletes_mailbox_all"
 msgstr "Supprime définitivement la boîte mail avec tous ses messages et pièces jointes. C'est irréversible."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:623
+#: src/app/pages/lists/views.tsx:643
 msgid "lists.person"
 msgstr "Personne"
 
@@ -6835,7 +6865,7 @@ msgid "builder.show_phone"
 msgstr "Téléphones"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:522
+#: src/app/components/campaigns/builder/settings/blocks.tsx:534
 msgid "builder.photo"
 msgstr "Photo"
 
@@ -6861,7 +6891,7 @@ msgid "admin.pick_least_one_event"
 msgstr "Choisissez au moins un événement."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:115
+#: src/app/pages/campaigns/index.tsx:117
 msgid "first.step_send_hint"
 msgstr "Choisissez une ou plusieurs listes. Vous pouvez d’abord vous envoyer un test."
 
@@ -6876,7 +6906,7 @@ msgid "builder.group.media"
 msgstr "Éléments"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:585
+#: src/app/components/campaigns/builder/settings/blocks.tsx:597
 msgid "builder.event_place"
 msgstr "Lieu"
 
@@ -7183,13 +7213,13 @@ msgid "campaigns.image_remove"
 msgstr "Retirer"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/fields.tsx:711
+#: src/app/components/campaigns/builder/fields.tsx:714
 msgid "builder.remove"
 msgstr "Retirer"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: f.label
-#: src/app/pages/lists/views.tsx:474
+#: src/app/pages/lists/views.tsx:494
 msgid "lists.remove_field"
 msgstr "Retirer {0}"
 
@@ -7347,7 +7377,7 @@ msgid "domains.remove_body"
 msgstr "Retire {d} de cette application. Les réglages Cloudflare restent tels quels : désactivez aussi le catch-all si le courrier ne doit plus arriver ici."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:718
+#: src/app/pages/lists/views.tsx:738
 msgid "lists.delete_hint"
 msgstr "Supprime la liste et ses inscrits. Les personnes qui ne sont sur aucune autre liste sont supprimées aussi. Les campagnes déjà envoyées gardent leurs chiffres."
 
@@ -7548,7 +7578,7 @@ msgid "admin.role"
 msgstr "Rôle"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:520
+#: src/app/components/campaigns/builder/settings/blocks.tsx:532
 msgid "builder.quote_role"
 msgstr "Rôle ou entreprise"
 
@@ -7656,7 +7686,7 @@ msgstr "Enregistrer"
 
 #. js-lingui-explicit-id
 #: src/app/components/lists/menu.tsx:79
-#: src/app/pages/lists/views.tsx:656
+#: src/app/pages/lists/views.tsx:676
 msgid "lists.save"
 msgstr "Enregistrer"
 
@@ -7687,7 +7717,7 @@ msgid "campaign_settings.save"
 msgstr "Enregistrer"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:658
+#: src/app/components/campaigns/builder/settings/blocks.tsx:670
 msgid "builder.save_block_button"
 msgstr "Enregistrer"
 
@@ -7743,14 +7773,14 @@ msgid "campaigns.save_template"
 msgstr "Enregistrer le modèle"
 
 #. js-lingui-explicit-id
-#: src/app/components/lists/csv.tsx:320
+#: src/app/components/lists/csv.tsx:322
 msgid "csv.encoding"
 msgstr "Enregistrez le CSV en UTF-8, puis importez-le à nouveau."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:640
-#: src/app/components/campaigns/builder/settings/blocks.tsx:642
+#: src/app/components/campaigns/builder/settings/blocks.tsx:652
 #: src/app/components/campaigns/builder/settings/blocks.tsx:654
+#: src/app/components/campaigns/builder/settings/blocks.tsx:666
 msgid "builder.save_block"
 msgstr "Enregistrer ce bloc"
 
@@ -7790,7 +7820,7 @@ msgid "csv.saved_as"
 msgstr "Enregistrée comme"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:337
+#: src/app/actions/campaigns.ts:341
 msgid "campaigns.template_saved"
 msgstr "Enregistré comme modèle {clean} : il est proposé pour chaque nouvelle campagne."
 
@@ -7812,7 +7842,7 @@ msgid "notify.rule_saved"
 msgstr "Enregistré pour {address}."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:34
+#: src/app/pages/campaigns/index.tsx:35
 msgid "campaigns.template_saved_hint"
 msgstr "Enregistré depuis une campagne."
 
@@ -7891,7 +7921,7 @@ msgid "do_not_send.search_placeholder"
 msgstr "Rechercher par adresse"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:593
+#: src/app/pages/lists/views.tsx:613
 msgid "lists.search_placeholder"
 msgstr "Chercher par e-mail ou nom"
 
@@ -7907,7 +7937,7 @@ msgid "mailbox.search_label"
 msgstr "Rechercher dans le courrier"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:592
+#: src/app/pages/lists/views.tsx:612
 msgid "lists.search"
 msgstr "Chercher des abonnés"
 
@@ -8037,7 +8067,7 @@ msgid "notify.send_test"
 msgstr "Envoyer un test"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/campaign.tsx:140
+#: src/app/components/campaigns/builder/campaign.tsx:142
 msgid "builder.test_title"
 msgstr "Envoyer un test"
 
@@ -8049,12 +8079,12 @@ msgstr "Envoyer un test"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: test.name
-#: src/app/components/campaigns/builder/campaign.tsx:157
+#: src/app/components/campaigns/builder/campaign.tsx:159
 msgid "builder.test_send_as"
 msgstr "Envoyer un test en tant que {0}"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/campaign.tsx:147
+#: src/app/components/campaigns/builder/campaign.tsx:149
 #: src/app/components/campaigns/send-dialog.tsx:112
 msgid "campaigns.test_to"
 msgstr "Envoyer un test à"
@@ -8075,7 +8105,7 @@ msgid "admin.made_write_step"
 msgstr "Envoyer son premier e-mail"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/campaign.tsx:158
+#: src/app/components/campaigns/builder/campaign.tsx:160
 #: src/app/components/campaigns/send-dialog.tsx:116
 msgid "campaigns.test_send"
 msgstr "Envoyer le test"
@@ -8103,7 +8133,7 @@ msgid "campaigns.send_button"
 msgstr "Envoyer…"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:134
+#: src/app/pages/lists/views.tsx:139
 msgid "lists.sender"
 msgstr "Expéditeur"
 
@@ -8441,7 +8471,7 @@ msgid "builder.new_card_button"
 msgstr "Acheter"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:497
+#: src/app/components/campaigns/builder/settings/blocks.tsx:509
 msgid "builder.card_button_placeholder"
 msgstr "Acheter"
 
@@ -8454,6 +8484,11 @@ msgstr "Attente la plus courte"
 #: src/app/components/campaigns/builder/shell.tsx:49
 msgid "builder.left_show"
 msgstr "Afficher"
+
+#. js-lingui-explicit-id
+#: src/app/components/lists/data-value.tsx:61
+msgid "lists.data_all"
+msgstr "Tout afficher ({lines} lignes)"
 
 #. js-lingui-explicit-id
 #: src/app/components/code-samples.tsx:89
@@ -8469,6 +8504,11 @@ msgstr "Afficher si"
 #: src/app/components/campaigns/builder/logic.tsx:456
 msgid "builder.show_if_remove"
 msgstr "Le montrer à tout le monde"
+
+#. js-lingui-explicit-id
+#: src/app/components/lists/data-value.tsx:61
+msgid "lists.data_less"
+msgstr "Afficher moins"
 
 #. js-lingui-explicit-id
 #: src/app/components/contacts/book.tsx:145
@@ -8690,7 +8730,7 @@ msgid "do_not_send.email_placeholder"
 msgstr "someone@example.com"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:206
+#: src/app/pages/lists/views.tsx:211
 msgid "lists.new_hint"
 msgstr "Quelque chose à quoi on s'abonne, comme Nouveautés du produit ou une newsletter mensuelle."
 
@@ -8708,7 +8748,7 @@ msgid "builder.block.spacer"
 msgstr "Espace"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:475
+#: src/app/components/campaigns/builder/settings/blocks.tsx:487
 msgid "builder.separator_none"
 msgstr "Espace"
 
@@ -8789,12 +8829,12 @@ msgid "builder.link_invalid"
 msgstr "Commencez par https:// ou mailto:, ou utilisez une variable."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:117
+#: src/app/pages/campaigns/index.tsx:119
 msgid "first.write"
 msgstr "Commencer à écrire"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:592
+#: src/app/components/campaigns/builder/settings/blocks.tsx:604
 msgid "builder.event_start"
 msgstr "Début"
 
@@ -8805,7 +8845,7 @@ msgid "campaigns.starts_at"
 msgstr "Démarre le {0}."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:624
+#: src/app/pages/lists/views.tsx:644
 msgid "lists.status"
 msgstr "Statut"
 
@@ -8866,7 +8906,7 @@ msgid "editor.strikethrough"
 msgstr "Barré"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:547
+#: src/app/components/campaigns/builder/settings/blocks.tsx:559
 msgid "builder.table_stripes"
 msgstr "Lignes alternées"
 
@@ -8876,7 +8916,7 @@ msgid "builder.button_style"
 msgstr "Style"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:354
+#: src/app/pages/lists/views.tsx:359
 msgid "lists.embed_hint"
 msgstr "Mettez-le en forme comme vous voulez. Après l'abonnement, une page de remerciement s'affiche ici. last_name et language (en, fr) sont acceptés aussi ; sans language, celle du navigateur est utilisée."
 
@@ -8898,7 +8938,7 @@ msgstr "Objet"
 
 #. js-lingui-explicit-id
 #: src/app/pages/list-pages/views.tsx:158
-#: src/app/pages/lists/views.tsx:293
+#: src/app/pages/lists/views.tsx:298
 msgid "list_page.subscribe"
 msgstr "S'abonner"
 
@@ -8909,17 +8949,17 @@ msgid "list_page.subscribe_again"
 msgstr "Se réabonner"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:66
+#: src/app/pages/lists/views.tsx:70
 msgid "lists.source_page"
 msgstr "Page d'abonnement"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:317
+#: src/app/pages/lists/views.tsx:322
 msgid "lists.subscribe_page"
 msgstr "Page d'abonnement"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:58
+#: src/app/pages/lists/views.tsx:62
 msgid "lists.status_subscribed"
 msgstr "Abonné"
 
@@ -8929,17 +8969,17 @@ msgid "campaigns.recipients_hint"
 msgstr "abonnées, chacune comptée une fois, sans les adresses en échec ou sur la liste de non-envoi."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:167
+#: src/app/actions/lists.ts:176
 msgid "lists.subscriber_added"
 msgstr "Abonné ajouté."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:190
+#: src/app/actions/lists.ts:199
 msgid "lists.subscriber_saved"
 msgstr "Abonné enregistré."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:575
+#: src/app/pages/lists/views.tsx:595
 msgid "lists.subscribers"
 msgstr "Abonnés"
 
@@ -8989,7 +9029,7 @@ msgid "builder.focus_note"
 msgstr "Touchez ou faites glisser l'image pour choisir ce qui reste dans le recadrage."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:345
+#: src/app/actions/campaigns.ts:349
 msgid "campaigns.template_deleted"
 msgstr "Modèle supprimé. Les campagnes créées à partir de lui gardent leur contenu."
 
@@ -9044,7 +9084,7 @@ msgid "builder.test_values.json"
 msgstr "Valeurs de test en JSON"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:74
+#: src/app/pages/lists/views.tsx:78
 msgid "lists.type_text"
 msgstr "Texte"
 
@@ -9060,15 +9100,15 @@ msgid "builder.text_colour"
 msgstr "Texte"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:496
+#: src/app/components/campaigns/builder/settings/blocks.tsx:508
 msgid "builder.card_text"
 msgstr "Texte"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:479
-#: src/app/components/campaigns/builder/settings/blocks.tsx:528
-#: src/app/components/campaigns/builder/settings/blocks.tsx:549
-#: src/app/components/campaigns/builder/settings/blocks.tsx:568
+#: src/app/components/campaigns/builder/settings/blocks.tsx:491
+#: src/app/components/campaigns/builder/settings/blocks.tsx:540
+#: src/app/components/campaigns/builder/settings/blocks.tsx:561
+#: src/app/components/campaigns/builder/settings/blocks.tsx:580
 msgid "builder.font_size"
 msgstr "Taille du texte"
 
@@ -9172,6 +9212,12 @@ msgid "builder.bleed_note"
 msgstr "Le fond s'étend sur toute la fenêtre ; le contenu reste centré."
 
 #. js-lingui-explicit-id
+#. placeholder {0}: size(preview.bytes)
+#: src/app/components/lists/data-value.tsx:66
+msgid "lists.data_cut"
+msgstr "Le début de {0} de données. L’API les donne en entier."
+
+#. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/logic.tsx:427
 msgid "builder.logic.repeat_hint"
 msgstr "Les blocs de « Pour chaque » sont dessinés une fois par élément. Dans leurs textes, écrivez {example} pour les détails de l’élément ; l’e-mail montre le premier."
@@ -9197,7 +9243,7 @@ msgid "errors.send_uncertain"
 msgstr "La connexion à Amazon SES a été coupée : ce message est peut-être parti. Vérifiez auprès d'un destinataire avant de le renvoyer."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:507
+#: src/app/actions/campaigns.ts:511
 msgid "campaign_settings.batch_invalid"
 msgstr "L'envoi par défaut ne peut pas dépasser l'envoi le plus grand."
 
@@ -9207,12 +9253,12 @@ msgid "campaigns.default_missing"
 msgstr "La langue par défaut a besoin de sa propre version."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:508
+#: src/app/actions/campaigns.ts:512
 msgid "campaign_settings.interval_invalid"
 msgstr "L'attente par défaut ne peut pas être plus courte que l'attente la plus courte."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/campaign.tsx:117
+#: src/app/components/campaigns/builder/campaign.tsx:119
 msgid "builder.test_not_saved"
 msgstr "La composition n'a pas pu être enregistrée, donc aucun test n'est parti. Réessayez dans un instant."
 
@@ -9274,12 +9320,12 @@ msgstr "L'e-mail"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: test.name
-#: src/app/components/campaigns/builder/campaign.tsx:143
+#: src/app/components/campaigns/builder/campaign.tsx:145
 msgid "builder.test_hint_values"
 msgstr "L’e-mail tel qu’il est maintenant, fait avec les valeurs de test {0}, pour le voir dans une vraie boîte de réception avant que quiconque le reçoive."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/campaign.tsx:144
+#: src/app/components/campaigns/builder/campaign.tsx:146
 msgid "builder.test_hint"
 msgstr "L'e-mail tel qu'il est maintenant, pour le voir dans une vraie boîte de réception avant tout le monde."
 
@@ -9325,7 +9371,7 @@ msgid "campaign_settings.language_hint"
 msgstr "La langue dans laquelle une nouvelle campagne est d'abord rédigée."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:505
+#: src/app/actions/campaigns.ts:509
 msgid "campaign_settings.max_batch_invalid"
 msgstr "L'envoi le plus grand compte entre 1 et 100 personnes."
 
@@ -9352,17 +9398,17 @@ msgid "campaigns.confirm_end"
 msgstr "Les derniers vers le {0}."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:467
+#: src/app/components/campaigns/builder/settings/blocks.tsx:479
 msgid "builder.colour_links"
 msgstr "Celle des liens"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:304
+#: src/app/pages/lists/views.tsx:309
 msgid "lists.problem_no_sender"
 msgstr "La liste n'a pas d'expéditeur. Un administrateur en choisit un dans les réglages de la liste."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:305
+#: src/app/pages/lists/views.tsx:310
 msgid "lists.problem_unverified"
 msgstr "L'expéditeur de la liste n'est pas encore vérifié. Vérifiez ses enregistrements dans Campagnes → Réglages."
 
@@ -9438,7 +9484,7 @@ msgid "admin.password_needs_least_10"
 msgstr "Le mot de passe doit faire au moins 10 caractères."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:294
+#: src/app/actions/campaigns.ts:298
 msgid "builder.video_link_unknown"
 msgstr "L'image vient toute seule pour les liens YouTube et Vimeo. Pour un autre site, importez-en une."
 
@@ -9478,7 +9524,7 @@ msgid "route.why_quota"
 msgstr "le quota quotidien de SES est épuisé"
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:506
+#: src/app/actions/campaigns.ts:510
 msgid "campaign_settings.min_interval_invalid"
 msgstr "L'attente la plus courte entre deux envois est d'au moins 1 minute."
 
@@ -9488,7 +9534,7 @@ msgid "details.dkim_fail"
 msgstr "La signature ne correspond pas : le message a été modifié, ou ne vient pas de cet expéditeur."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:114
+#: src/app/pages/campaigns/index.tsx:116
 msgid "first.step_write_hint"
 msgstr "L’objet, le message et un bouton si vous en voulez un."
 
@@ -9498,7 +9544,7 @@ msgid "admin.url_must_start_https"
 msgstr "L'URL doit commencer par https://."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:128
+#: src/app/actions/lists.ts:130
 msgid "lists.field_key_format"
 msgstr "Le nom de variable utilise des minuscules, des chiffres et _, et commence par une lettre."
 
@@ -9597,12 +9643,12 @@ msgid "admin.they_sign_email_password"
 msgstr "La personne se connecte avec cet e-mail et ce mot de passe."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:669
+#: src/app/pages/lists/views.tsx:689
 msgid "lists.unsubscribe_body"
 msgstr "Cette personne ne reçoit plus les campagnes de cette liste. Vous ne pourrez pas la réabonner : elle seule le peut, depuis la page d'abonnement."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:503
+#: src/app/pages/lists/views.tsx:523
 msgid "lists.add_subscriber_hint"
 msgstr "Abonné tout de suite, sans e-mail de confirmation."
 
@@ -9660,18 +9706,18 @@ msgstr "Cette campagne n'existe pas. Elle a peut-être été supprimée, ou le l
 
 #. js-lingui-explicit-id
 #: src/app/actions/campaigns.ts:35
-#: src/app/actions/campaigns.ts:222
-#: src/app/actions/campaigns.ts:237
-#: src/app/actions/campaigns.ts:266
-#: src/app/actions/campaigns.ts:287
-#: src/app/actions/campaigns.ts:382
+#: src/app/actions/campaigns.ts:224
+#: src/app/actions/campaigns.ts:241
+#: src/app/actions/campaigns.ts:270
+#: src/app/actions/campaigns.ts:291
+#: src/app/actions/campaigns.ts:386
 msgid "campaigns.started"
 msgstr "Cette campagne a commencé : elle ne peut plus être modifiée. Dupliquez-la pour en écrire une nouvelle."
 
 #. js-lingui-explicit-id
 #: src/app/actions/campaigns.ts:75
 #: src/app/actions/campaigns.ts:219
-#: src/app/actions/campaigns.ts:360
+#: src/app/actions/campaigns.ts:364
 msgid "campaigns.too_long"
 msgstr "Cette campagne est trop longue. Raccourcissez-la."
 
@@ -9684,16 +9730,16 @@ msgstr "Cette campagne n'est pas prête à partir : voyez ce qui manque au-dessu
 #: src/app/actions/campaign-sending.ts:22
 #: src/app/actions/campaign-test-sets.ts:26
 #: src/app/actions/campaigns.ts:34
-#: src/app/actions/campaigns.ts:236
-#: src/app/actions/campaigns.ts:265
-#: src/app/actions/campaigns.ts:286
-#: src/app/actions/campaigns.ts:357
-#: src/app/actions/campaigns.ts:381
+#: src/app/actions/campaigns.ts:240
+#: src/app/actions/campaigns.ts:269
+#: src/app/actions/campaigns.ts:290
+#: src/app/actions/campaigns.ts:361
+#: src/app/actions/campaigns.ts:385
 msgid "campaigns.gone"
 msgstr "Cette campagne n'existe plus."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:240
+#: src/app/actions/campaigns.ts:227
 msgid "builder.default_changed"
 msgstr "La langue par défaut de cette campagne a changé dans un autre onglet. Rechargez la page pour continuer."
 
@@ -9744,7 +9790,7 @@ msgstr "Cet envoi n'existe plus."
 
 #. js-lingui-explicit-id
 #: src/app/actions/campaigns.ts:221
-#: src/app/actions/campaigns.ts:362
+#: src/app/actions/campaigns.ts:366
 msgid "builder.design_invalid"
 msgstr "Ce design ne peut pas être enregistré. Rechargez la page et réessayez."
 
@@ -9872,7 +9918,7 @@ msgid "list_page.expired"
 msgstr "Ce lien a expiré"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:130
+#: src/app/actions/lists.ts:133
 msgid "lists.field_exists"
 msgstr "Cette liste a déjà un champ nommé {key}."
 
@@ -9898,7 +9944,7 @@ msgid "lists.list_gone"
 msgstr "Cette liste n'existe plus."
 
 #. js-lingui-explicit-id
-#: src/app/actions/list-csv.ts:22
+#: src/app/actions/list-csv.ts:23
 msgid "csv.fields_changed"
 msgstr "Les champs de cette liste ont changé. Vérifiez les colonnes et relancez l'aperçu. Les lots terminés restent enregistrés."
 
@@ -9959,29 +10005,29 @@ msgid "drafts.keep_mine"
 msgstr "Celle-ci"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:511
+#: src/app/pages/lists/views.tsx:531
 msgid "lists.consent"
 msgstr "Cette personne a accepté de recevoir cette liste"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:161
-#: src/app/actions/lists.ts:188
+#: src/app/actions/lists.ts:170
+#: src/app/actions/lists.ts:197
 msgid "lists.erased"
 msgstr "Cette personne a demandé à être effacée. Elle ne peut revenir qu'en s'abonnant de nouveau elle-même."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:182
-#: src/app/actions/lists.ts:210
+#: src/app/actions/lists.ts:191
+#: src/app/actions/lists.ts:219
 msgid "lists.subscriber_gone"
 msgstr "Cette personne n'est plus sur la liste."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:199
+#: src/app/actions/lists.ts:208
 msgid "lists.not_subscribed"
 msgstr "Cette personne n'est pas abonnée à cette liste."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:163
+#: src/app/actions/lists.ts:172
 msgid "lists.left_kept"
 msgstr "Cette personne s'est désabonnée de cette liste, elle n'y revient donc pas. Ses informations ont été mises à jour."
 
@@ -9991,7 +10037,7 @@ msgid "builder.video_picture_failed"
 msgstr "Cette image n'a pas pu être utilisée. Essayez-en une autre."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:384
+#: src/app/actions/campaigns.ts:388
 msgid "builder.block_gone"
 msgstr "Ce bloc enregistré n'existe plus."
 
@@ -10025,7 +10071,7 @@ msgid "errors.signature_long"
 msgstr "Cette signature est trop longue."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:344
+#: src/app/actions/campaigns.ts:348
 msgid "campaigns.template_gone"
 msgstr "Ce modèle n'existe plus."
 
@@ -10040,7 +10086,7 @@ msgid "errors.user_gone"
 msgstr "Cet utilisateur n'existe plus."
 
 #. js-lingui-explicit-id
-#: src/app/actions/campaigns.ts:295
+#: src/app/actions/campaigns.ts:299
 msgid "builder.video_no_picture"
 msgstr "L'image de cette vidéo n'a pas pu être récupérée. Vérifiez le lien, ou importez une image."
 
@@ -10075,7 +10121,7 @@ msgid "flash.nothing_ticked"
 msgstr "Cochez au moins une permission, ou choisissez Annuler."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:603
+#: src/app/components/campaigns/builder/settings/blocks.tsx:615
 msgid "builder.event_zone"
 msgstr "Fuseau horaire"
 
@@ -10090,7 +10136,7 @@ msgid "builder.level_1"
 msgstr "Grand titre"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:584
+#: src/app/components/campaigns/builder/settings/blocks.tsx:596
 msgid "builder.event_title"
 msgstr "Titre"
 
@@ -10286,8 +10332,8 @@ msgid "mfa.reset_done"
 msgstr "Validation en deux étapes réinitialisée pour {0}. La personne se connecte avec son mot de passe et la configure à nouveau ; ses assistants sont déconnectés et ses appareils ne reçoivent plus de notifications."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:446
-#: src/app/pages/lists/views.tsx:449
+#: src/app/pages/lists/views.tsx:466
+#: src/app/pages/lists/views.tsx:469
 msgid "lists.field_type"
 msgstr "Type"
 
@@ -10309,7 +10355,7 @@ msgid "common.type_to_confirm"
 msgstr "Saisissez {confirmText} pour confirmer"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:125
+#: src/app/actions/lists.ts:127
 msgid "lists.field_key_needed"
 msgstr "Saisissez une variable pour ce champ, par exemple company : son nom n'a pas de lettres utilisables dans une variable."
 
@@ -10340,12 +10386,12 @@ msgid "admin.type_exact_address_confirm"
 msgstr "Saisissez l'adresse exacte pour confirmer."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:108
+#: src/app/actions/lists.ts:110
 msgid "lists.type_name"
 msgstr "Saisissez le nom de la liste pour la supprimer."
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:211
+#: src/app/actions/lists.ts:220
 msgid "lists.type_email"
 msgstr "Saisissez son adresse pour l'effacer."
 
@@ -10415,14 +10461,14 @@ msgid "campaign_mail.unsubscribe"
 msgstr "Se désabonner"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:665
-#: src/app/pages/lists/views.tsx:673
+#: src/app/pages/lists/views.tsx:685
+#: src/app/pages/lists/views.tsx:693
 msgid "lists.unsubscribe"
 msgstr "Désabonner"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: m.email
-#: src/app/pages/lists/views.tsx:668
+#: src/app/pages/lists/views.tsx:688
 msgid "lists.unsubscribe_title"
 msgstr "Désabonner {0} ?"
 
@@ -10432,7 +10478,7 @@ msgid "campaigns.stopped_link_key"
 msgstr "Les liens de désinscription ne peuvent pas être signés : le secret SETTINGS_KEY manque. Reprenez une fois qu'il est défini."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:60
+#: src/app/pages/lists/views.tsx:64
 msgid "lists.status_unsubscribed"
 msgstr "Désabonné"
 
@@ -10447,7 +10493,7 @@ msgid "campaigns.stat_unsubscribed"
 msgstr "Désinscrits depuis"
 
 #. js-lingui-explicit-id
-#: src/app/actions/lists.ts:201
+#: src/app/actions/lists.ts:210
 msgid "lists.unsubscribed"
 msgstr "Désabonné. Cette personne ne recevra plus les campagnes de cette liste."
 
@@ -10457,7 +10503,7 @@ msgid "composer.files_limit"
 msgstr "Jusqu'à 25 Mo au total"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/campaign.tsx:147
+#: src/app/components/campaigns/builder/campaign.tsx:149
 #: src/app/components/campaigns/send-dialog.tsx:112
 msgid "campaigns.test_to_hint"
 msgstr "Jusqu'à 5 adresses, séparées par des virgules."
@@ -10516,7 +10562,7 @@ msgstr "Utilisez une image PNG, JPEG ou GIF pour le logo."
 
 #. js-lingui-explicit-id
 #: src/app/actions/campaigns.ts:187
-#: src/app/actions/campaigns.ts:272
+#: src/app/actions/campaigns.ts:276
 #: src/app/components/campaigns/header-image.tsx:69
 msgid "campaigns.image_type"
 msgstr "Utilisez une image PNG, JPEG, GIF ou WebP."
@@ -10595,7 +10641,7 @@ msgid "builder.case.values"
 msgstr "Valeurs, séparées par des virgules"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:441
+#: src/app/pages/lists/views.tsx:461
 msgid "lists.field_variable"
 msgstr "Variable"
 
@@ -10667,7 +10713,7 @@ msgid "ses_reports.waiting"
 msgstr "En attente d'Amazon SNS"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:59
+#: src/app/pages/lists/views.tsx:63
 msgid "lists.status_pending"
 msgstr "En attente de confirmation"
 
@@ -10733,7 +10779,7 @@ msgid "list_page.confirmed_body"
 msgstr "Bienvenue dans {0}. Vous pouvez partir à tout moment, avec le lien en bas de chaque e-mail."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:561
+#: src/app/components/campaigns/builder/settings/blocks.tsx:573
 msgid "builder.code_placeholder"
 msgstr "BIENVENUE10"
 
@@ -10750,7 +10796,7 @@ msgid "builder.logic.gets"
 msgstr "Ce que reçoit {0}"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:583
+#: src/app/components/campaigns/builder/settings/blocks.tsx:595
 msgid "builder.event_what"
 msgstr "Quoi et où"
 
@@ -10761,7 +10807,7 @@ msgstr "Ce qui change"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: variable("company")
-#: src/app/pages/lists/views.tsx:421
+#: src/app/pages/lists/views.tsx:441
 msgid "lists.fields_hint"
 msgstr "Ce que vous gardez en plus sur les abonnés, au-delà de leur e-mail, nom et langue. Chaque champ est une variable dans les campagnes, comme {0}."
 
@@ -10781,18 +10827,18 @@ msgid "notify.prefs_body"
 msgstr "Ce que montrent les notifications, et quand elles restent silencieuses."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:222
+#: src/app/pages/lists/views.tsx:227
 msgid "lists.sub"
 msgstr "Ce à quoi les gens s'abonnent. Les campagnes sont envoyées à une ou plusieurs listes."
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:178
+#: src/app/pages/lists/views.tsx:183
 msgid "lists.description_hint"
 msgstr "Ce que reçoivent les abonnés, et à quelle fréquence. Affichée sur la page d'abonnement."
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:172
-#: src/app/components/campaigns/builder/settings/blocks.tsx:492
+#: src/app/components/campaigns/builder/settings/blocks.tsx:504
 msgid "builder.alt_placeholder"
 msgstr "Ce que montre l'image"
 
@@ -10807,7 +10853,7 @@ msgid "builder.video_alt_placeholder"
 msgstr "Le sujet de la vidéo"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:518
+#: src/app/components/campaigns/builder/settings/blocks.tsx:530
 msgid "builder.quote_text"
 msgstr "Ce qu'ils ont dit"
 
@@ -10843,7 +10889,7 @@ msgid "campaigns.step_when"
 msgstr "Quand"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:590
+#: src/app/components/campaigns/builder/settings/blocks.tsx:602
 msgid "builder.event_when"
 msgstr "Quand"
 
@@ -10912,7 +10958,7 @@ msgid "builder.widths"
 msgstr "Largeurs : faites glisser un bord"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:584
+#: src/app/components/campaigns/builder/settings/blocks.tsx:596
 msgid "builder.event_title_placeholder"
 msgstr "Portes ouvertes d’hiver"
 
@@ -10927,16 +10973,16 @@ msgid "builder.link_empty"
 msgstr "Sans lien, le bouton n'est pas envoyé."
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:595
+#: src/app/components/campaigns/builder/settings/blocks.tsx:607
 msgid "builder.event_no_start"
 msgstr "Sans début, l’événement et son bouton ne sont pas envoyés."
 
 #. js-lingui-explicit-id
 #: src/app/components/campaigns/builder/settings/blocks.tsx:167
 #: src/app/components/campaigns/builder/settings/blocks.tsx:191
-#: src/app/components/campaigns/builder/settings/blocks.tsx:494
-#: src/app/components/campaigns/builder/settings/blocks.tsx:517
-#: src/app/components/campaigns/builder/settings/blocks.tsx:560
+#: src/app/components/campaigns/builder/settings/blocks.tsx:506
+#: src/app/components/campaigns/builder/settings/blocks.tsx:529
+#: src/app/components/campaigns/builder/settings/blocks.tsx:572
 msgid "builder.words"
 msgstr "Texte et lien"
 
@@ -10947,7 +10993,7 @@ msgstr "Textes en"
 
 #. js-lingui-explicit-id
 #: src/app/components/action-form.tsx:300
-#: src/app/components/campaigns/builder/campaign.tsx:155
+#: src/app/components/campaigns/builder/campaign.tsx:157
 #: src/app/components/campaigns/menu.tsx:135
 #: src/app/components/campaigns/send-dialog.tsx:116
 #: src/app/components/campaigns/send-dialog.tsx:178
@@ -10971,7 +11017,7 @@ msgid "keys.write"
 msgstr "Écrire"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:530
+#: src/app/pages/lists/views.tsx:550
 msgid "first.step_campaign"
 msgstr "Écrire une campagne et la leur envoyer"
 
@@ -10986,7 +11032,7 @@ msgid "keys.campaigns_hint"
 msgstr "Écrire des brouillons de campagne, envoyer leurs images et des tests. L'envoi aux listes reste dans l'application."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:114
+#: src/app/pages/campaigns/index.tsx:116
 msgid "first.step_write"
 msgstr "L’écrire"
 
@@ -11043,7 +11089,7 @@ msgid "contacts.same_name"
 msgstr "Vous avez déjà un contact nommé {0}. Y ajouter cette adresse ?"
 
 #. js-lingui-explicit-id
-#: src/lib/lists/pages.ts:77
+#: src/lib/lists/pages.ts:78
 msgid "list_mail.asked"
 msgstr "Vous avez demandé à recevoir {list}. Confirmez que c'est bien vous avec ce lien :"
 
@@ -11073,12 +11119,12 @@ msgid "admin.contacts_people_hint"
 msgstr "Vous choisissez qui."
 
 #. js-lingui-explicit-id
-#: src/app/pages/campaigns/index.tsx:110
+#: src/app/pages/campaigns/index.tsx:112
 msgid "first.campaign_title"
 msgstr "Vous avez créé votre première campagne !"
 
 #. js-lingui-explicit-id
-#: src/app/pages/lists/views.tsx:525
+#: src/app/pages/lists/views.tsx:545
 msgid "first.list_title"
 msgstr "Vous avez créé votre première liste !"
 
@@ -11191,7 +11237,7 @@ msgstr "Vous avez quitté toutes les listes de cet expéditeur"
 
 #. js-lingui-explicit-id
 #: src/app/pages/list-pages/views.tsx:141
-#: src/app/pages/lists/views.tsx:291
+#: src/app/pages/lists/views.tsx:296
 msgid "list_page.email_placeholder"
 msgstr "vous@exemple.com"
 
@@ -11211,7 +11257,7 @@ msgid "builder.new_code_caption"
 msgstr "Votre code"
 
 #. js-lingui-explicit-id
-#: src/app/components/campaigns/builder/settings/blocks.tsx:562
+#: src/app/components/campaigns/builder/settings/blocks.tsx:574
 msgid "builder.caption_placeholder"
 msgstr "Votre code pour 10 % de réduction"
 

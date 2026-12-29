@@ -434,7 +434,7 @@ const TOOLS: Tool[] = [
         first_name: { type: "string" },
         last_name: { type: "string" },
         language: { type: "string", enum: ["en", "fr"], description: "Which version of campaigns they get." },
-        fields: { type: "object", description: 'The list\'s own fields by variable name, e.g. {"company": "Acme"}.' },
+        fields: { type: "object", description: 'The list\'s own fields by variable name, e.g. {"company": "Acme"}. A Data field takes any JSON and replaces the value before.' },
       },
       required: ["list_id", "email"],
       additionalProperties: false,

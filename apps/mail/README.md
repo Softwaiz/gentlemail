@@ -220,7 +220,7 @@ To stop needing this, move to a clone: follow [Deploy](#1-deploy) with your own 
 - [English and French](https://gentlemail.dev/docs/guides/languages/), each person their own; light and dark
 
 **Lists and campaigns** (sent through [your Amazon SES account](https://gentlemail.dev/docs/guides/sending/))
-- [Lists](https://gentlemail.dev/docs/guides/lists/) with fields of their own, CSV import and export, and [public pages](https://gentlemail.dev/docs/guides/subscribe-pages/) to subscribe, confirm and unsubscribe
+- [Lists](https://gentlemail.dev/docs/guides/lists/) with fields of their own (text, number, date, and [Data](https://gentlemail.dev/docs/api/lists/#data-fields): any JSON, set through the API), CSV import and export, and [public pages](https://gentlemail.dev/docs/guides/subscribe-pages/) to subscribe, confirm and unsubscribe
 - [Campaigns](https://gentlemail.dev/docs/guides/campaigns/) with templates, variables, segments, language versions and optional open tracking, sent a few at a time; replies come back to a mailbox
 - An [email builder](https://gentlemail.dev/docs/guides/campaigns/#designing-with-blocks) for campaigns: columns, text, images, buttons, cards, videos, tables, events with Add to calendar, social links and more, dragged into place in the email as it will be sent, saved as you go; blocks and whole campaigns saved for reuse, ready templates in your brand; an optional View in browser link; themes that change the whole look in one click
 - Conditions, loops and filters in campaigns ([Liquid](https://gentlemail.dev/docs/guides/campaigns/#conditions-loops-and-filters-liquid)): what each person reads changes with their details, mistakes shown before sending

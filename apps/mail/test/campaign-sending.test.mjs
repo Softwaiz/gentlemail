@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend, webVersion } from "../src/lib/campaigns/engine.ts";
+import { FIELDS_GROUP_BYTES, cancelCampaign, fieldsReader, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend, webVersion } from "../src/lib/campaigns/engine.ts";
 import { campaignTag, isAutoReply, matchReply, recordReply } from "../src/lib/campaigns/replies.ts";
 
 let mf, db, request;
@@ -982,5 +982,55 @@ describe("fixes from review: a test send in another language", () => {
     assert.match((await webVersion(viewDeps, { campaignId: id, subscriberId: "test" })).subject, /^Hello/);
     assert.equal(await webVersion(viewDeps, { campaignId: id, subscriberId: "test:de" }), null, "a version it doesn't have");
     assert.equal(await webVersion(viewDeps, { campaignId: id, subscriberId: "test:<x>" }), null);
+  });
+});
+
+describe("fixes from review: each person's fields", () => {
+  /** The database, counting the queries made through it. */
+  const counted = () => {
+    const c = { n: 0 };
+    c.db = new Proxy(db, { get: (t, k) => (k === "prepare" ? (sql) => (c.n++, t.prepare(sql)) : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
+    return c;
+  };
+
+  test("fields are read in a few queries, not one per person: their sizes, then groups that fit in memory", async () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `p${String(i + 1).padStart(4, "0")}`);
+    const small = counted();
+    const read = await fieldsReader(small.db, ids);
+    for (const id of ids) assert.equal(await read(id), "{}");
+    assert.equal(small.n, 2, "50 small people: their sizes, then one group");
+
+    const heavy = ids.slice(0, 10);
+    const value = "h".repeat(1_900_000);
+    for (const id of heavy) await db.prepare("UPDATE subscribers SET fields = ? WHERE id = ?").bind(JSON.stringify({ orders: value }), id).run();
+    try {
+      const big = counted();
+      const readBig = await fieldsReader(big.db, heavy);
+      for (const id of heavy) assert.equal(JSON.parse(await readBig(id)).orders.length, 1_900_000);
+      const perGroup = Math.floor(FIELDS_GROUP_BYTES / 1_900_000);
+      assert.equal(big.n, 1 + Math.ceil(10 / perGroup), `10 people of 1.9 MB: groups of ${perGroup}`);
+      assert.equal(await readBig("nobody"), "{}");
+    } finally {
+      for (const id of heavy) await db.prepare("UPDATE subscribers SET fields = '{}' WHERE id = ?").bind(id).run();
+    }
+  });
+
+  test("the engine fills each person's own fields, read one person at a time", async () => {
+    await setPace('{"pace":{"batchSize":50,"intervalMinutes":15},"limits":{"maxBatch":100,"minInterval":1}}');
+    await db.prepare("UPDATE subscribers SET fields = ? WHERE id = 'sa'").bind(JSON.stringify({ company: "Acme", orders: "o".repeat(500_000) })).run();
+    await db.prepare("UPDATE subscribers SET fields = ? WHERE id = 'sb'").bind(JSON.stringify({ company: "Bolt" })).run();
+    try {
+      const id = await draft({ lists: ["small"], fr: false });
+      await db.prepare("UPDATE campaign_versions SET html = '<p>At {{company}}</p>', text = 'At {{company}}' WHERE campaign_id = ?").bind(id).run();
+      assert.equal((await startCampaign(db, id, { at: T0, now: T0 })).ok, true);
+      const w = world();
+      await runBatch(w.deps, id);
+      const to = Object.fromEntries(w.sent.map((m) => [m.to, m.text]));
+      assert.match(to["anna@example.com"], /At Acme/);
+      assert.match(to["bob@example.com"], /At Bolt/);
+      assert.doesNotMatch(to["person0001@example.com"], /Acme|Bolt/);
+    } finally {
+      await db.prepare("UPDATE subscribers SET fields = '{}' WHERE id IN ('sa', 'sb')").run();
+    }
   });
 });

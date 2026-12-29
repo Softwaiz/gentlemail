@@ -15,6 +15,7 @@ export type Person = {
   first_name?: string | null;
   last_name?: string | null;
   language?: string | null;
+  /** A Data field's value (PRD 37) can be any JSON: as a variable, a list or an object prints nothing. */
   fields?: Record<string, unknown>;
 };
 

@@ -10,6 +10,8 @@ Everything that changed in GentleMail, newest first. This file is the record of 
 
 ## Unreleased
 
+## 0.15.0 (2026-12-29)
+
 ### Added
 - **The email builder**: a campaign can be designed with blocks (columns, headings, text, images, buttons, dividers and space), dragged into place in the email as people will get it, with text typed in the email itself, images uploaded and cropped, undo and redo, and a computer and phone view. It saves as you go; **Preview** and **Send a test** are in it. A campaign written before opens there as its message, header image and button. Every language shares the layout and has its own words. See [Designing with blocks](https://gentlemail.dev/docs/guides/campaigns/#designing-with-blocks). ([#129](https://github.com/Softwaiz/gentlemail/pull/129))
 - **More blocks in the builder**: cards, videos (their picture is fetched from YouTube or Vimeo, with a play mark), quotes, tables (typed in the email itself, their rows and columns added, removed and dragged from the cell you're on), discount codes, a logo, a menu and social links (with the networks' own logos); a row can have a background picture. Blocks and rows can be saved under a name and dropped into any campaign, and a campaign can be saved as a template from its ⋮ menu. The ready templates are now designs in your brand (the colours and font of the last design saved), with two new ones: **Product grid** and **Event programme**. See [Designing with blocks](https://gentlemail.dev/docs/guides/campaigns/#designing-with-blocks). ([#129](https://github.com/Softwaiz/gentlemail/pull/129))

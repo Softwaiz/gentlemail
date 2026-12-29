@@ -1,7 +1,9 @@
 import { type Pace, effectivePace, readPaceSettings } from "./pace.ts";
 import { conditionsOf } from "./conditions.ts";
 import { RECIPIENT_WHERE, recipientsWhere } from "./recipients.ts";
-import { type Footer, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
+import { type Footer, type Person, type Rendered, headerImageUrl, renderCampaign, versionFor } from "./render.ts";
+import { type EmailDocument, blocksOf, inLanguage, parseDocument, parseWords } from "./document/index.ts";
+import { renderDocumentEmail } from "./document/render.ts";
 import type { OutgoingMail, Send, SendResult } from "../send";
 
 /*
@@ -43,13 +45,65 @@ type Campaign = {
   reply_mailbox_id: string | null;
   default_language: string;
   header_image: string;
+  /** The builder's design (PRD 36), or NULL for a campaign written before it. */
+  document: string | null;
   track_opens: number;
   batch_size: number | null;
   interval_minutes: number | null;
   scheduled_at: number | null;
 };
 
-type Version = { language: string; subject: string; preview: string; html: string; text: string; button_label: string; button_url: string };
+type Version = { language: string; subject: string; preview: string; html: string; text: string; button_label: string; button_url: string; words: string | null };
+
+const UPLOADED = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A campaign's design, checked: null for one written before the builder, "invalid" for one that can't be sent (a
+ * document changed by hand into something the renderer refuses).
+ */
+function designOf(c: Pick<Campaign, "document">): EmailDocument | null | "invalid" {
+  if (c.document === null || c.document === undefined) return null;
+  const parsed = parseDocument(c.document);
+  return parsed.ok ? parsed.value : "invalid";
+}
+
+/** The uploaded image that counts opens in a designed campaign: its first one. */
+const firstUpload = (design: EmailDocument) => blocksOf(design).find((b) => b.type === "Image" && UPLOADED.test(b.props.src))?.props as { src: string } | undefined;
+
+/**
+ * One person's email. A designed campaign goes through the document's renderer, in the version's words; one written
+ * before the builder goes out exactly as it always has. `own`: this person's open-counting address, or ''.
+ */
+function mailOf(c: Campaign, design: EmailDocument | null, v: Version, base: string, own: string, person: Person, footer: Footer): Rendered {
+  if (!design)
+    return renderCampaign(
+      {
+        subject: v.subject,
+        preview: v.preview,
+        html: v.html,
+        text: v.text,
+        buttonLabel: v.button_label,
+        buttonUrl: v.button_url,
+        headerImage: c.header_image && own ? own : headerImageUrl(base, c.id, c.header_image),
+        pixel: own,
+      },
+      person,
+      footer,
+    );
+  const words = v.language === c.default_language ? null : parseWords(v.words);
+  const upload = firstUpload(design);
+  return renderDocumentEmail(
+    {
+      subject: v.subject,
+      preview: v.preview,
+      document: words?.ok ? inLanguage(design, words.value) : design,
+      imageUrl: (image) => headerImageUrl(base, c.id, image),
+      ...(own ? (upload ? { openImage: own } : { pixel: own }) : {}),
+    },
+    person,
+    footer,
+  );
+}
 
 const MINUTE = 60_000;
 /** After SES said "slow down", or nothing could be sent for its quota. */
@@ -226,6 +280,8 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
   if (!postal?.trim()) return (await stop(deps, id, "no_postal_address"), result);
   const byLanguage = new Map(versions.results.map((v) => [v.language, v]));
   if (!byLanguage.has(c.default_language)) return (await stop(deps, id, "no_content"), result);
+  const design = designOf(c);
+  if (design === "invalid") return (await stop(deps, id, "no_content"), result);
 
   // Unsubscribe links are signed with SETTINGS_KEY: without it, nothing can go out.
   try {
@@ -284,22 +340,9 @@ export async function runBatch(deps: EngineDeps, id: string): Promise<BatchResul
       unsubscribeUrl = await deps.unsubscribeUrl({ subscriberId: p.subscriber_id, listId: p.list_id, campaignId: id });
       const footer = deps.footer(p.language, { listName: p.list_name, senderName: sender.name || sender.email, postalAddress: postal, unsubscribeUrl });
       // Opens recorded: the image (or an invisible one) loads from this person's own address. Otherwise the shared one.
-      const uploaded = c.header_image && !/^https?:\/\//i.test(c.header_image) ? c.header_image : undefined;
+      const uploaded = design ? firstUpload(design)?.src : c.header_image && !/^https?:\/\//i.test(c.header_image) ? c.header_image : undefined;
       const own = c.track_opens ? await deps.openUrl({ campaignId: id, subscriberId: p.subscriber_id, ...(uploaded ? { image: uploaded } : {}) }) : "";
-      mail = renderCampaign(
-        {
-          subject: v.subject,
-          preview: v.preview,
-          html: v.html,
-          text: v.text,
-          buttonLabel: v.button_label,
-          buttonUrl: v.button_url,
-          headerImage: c.header_image && own ? own : headerImageUrl(deps.base, c.id, c.header_image),
-          pixel: own,
-        },
-        { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) },
-        footer,
-      );
+      mail = mailOf(c, design, v, deps.base, own, { email: p.email, first_name: p.first_name, last_name: p.last_name, fields: parseFields(p.fields) }, footer);
     } catch (e) {
       // This person's email couldn't be made; it was never sent. Counted as failed, and the others go on.
       await record(p, "status = 'failed', error = ?, language = ?", `could not build: ${String(e)}`.slice(0, 300), language);
@@ -390,15 +433,13 @@ export async function testSend(deps: Pick<EngineDeps, "db" | "send" | "footer" |
   ]);
   if (!sender) return { ok: false as const, reason: "no_sender" as const };
   if (!v) return { ok: false as const, reason: "no_content" as const };
+  const design = designOf(c);
+  if (design === "invalid") return { ok: false as const, reason: "no_content" as const };
   const results: SendResult[] = [];
   for (const address of to) {
     try {
     const footer = deps.footer(c.default_language, { listName: list?.name ?? "", senderName: sender.name || sender.email, postalAddress: postal ?? "", unsubscribeUrl });
-    const mail = renderCampaign(
-      { subject: v.subject, preview: v.preview, html: v.html, text: v.text, buttonLabel: v.button_label, buttonUrl: v.button_url, headerImage: headerImageUrl(deps.base, c.id, c.header_image) },
-      { email: address },
-      footer,
-    );
+    const mail = mailOf(c, design, v, deps.base, "", { email: address }, footer);
     results.push(
       await deps.send({
         from: { address: sender.email, ...(sender.name ? { name: sender.name } : {}) },

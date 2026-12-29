@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { AccessSummary } from "./access-summary";
 import { type AccessTargets, EditKeyAccessDialog, NewKeyDialog } from "./key-dialog";
 
@@ -63,8 +63,8 @@ export const Summary: StoryObj<typeof AccessSummary> = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("All lists")).toBeVisible();
-    await expect(canvas.getByText("+1 more")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("All lists")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("+1 more")).toBeVisible());
   },
 };
 
@@ -79,5 +79,17 @@ export const NewKeyOnSmallPhone: Story = {
     await expect(create.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
     content.scrollTop = content.scrollHeight;
     await expect(create.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  },
+};
+
+/** A key that writes draft campaigns: Campaigns is ticked, apart from the mailboxes and lists. */
+export const EditCampaignsKey: StoryObj<typeof EditKeyAccessDialog> = {
+  render: (args) => <EditKeyAccessDialog {...args} />,
+  args: { keyId: "k2", name: "Newsletter writer", targets, initial: {}, lists, listInitial: {}, campaignsInitial: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Edit access" }));
+    await expect(await page.findByRole("checkbox", { name: /Campaigns/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "All lists: Write" })).not.toBeChecked();
   },
 };

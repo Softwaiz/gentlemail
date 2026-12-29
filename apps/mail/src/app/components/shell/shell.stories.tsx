@@ -63,7 +63,7 @@ export const DraftsSelected: Story = {
   play: async ({ canvasElement }) => {
     const link = within(canvasElement).getByRole("link", { name: /Drafts/ });
     await expect(link).toHaveAttribute("aria-current", "page");
-    await expect(within(link).getByLabelText("2 drafts")).toBeVisible();
+    await waitFor(() => expect(within(link).getByLabelText("2 drafts")).toBeVisible());
   },
 };
 export const SettingsSelected: Story = { args: { folder: "settings" } };
@@ -124,8 +124,10 @@ export const WithError: Story = { args: { flash: { err: "That mailbox is turned 
 export const SwitcherOpen: Story = {
   globals: { language: "en", viewport: { value: "desktop" } }, // the check reads the English labels; on a phone the switcher is in the menu
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByLabelText("Switch mailbox"));
-    await expect(await screen.findByText("old-support")).toBeInTheDocument();
+    // By its role: the phone bar has a switcher too, hidden on a computer.
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Switch mailbox" }));
+    // A mailbox that was turned off is still listed, and says so.
+    await waitFor(() => expect(screen.getByText("old-support@acme.test, turned off")).toBeVisible());
   },
 };
 

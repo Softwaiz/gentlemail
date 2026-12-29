@@ -1,4 +1,8 @@
 import type {
+  Campaign,
+  CampaignImage,
+  CampaignInput,
+  CampaignPage,
   Contact,
   ContactInput,
   ContactPage,
@@ -203,6 +207,37 @@ export class GentleMail {
     unsubscribe: (listId: string, idOrEmail: string): Promise<Subscriber> => this.#json("DELETE", subscriberPath(listId, idOrEmail)),
   };
 
+  /** Campaigns, with a key that has the Campaigns permission (GentleMail 0.15.0 and later). Only drafts change; sending to the lists is done in GentleMail. */
+  readonly campaigns = {
+    /** A page of campaigns (25), the latest changed first. */
+    list: (options: { page?: number } = {}): Promise<CampaignPage> => this.#json("GET", `/campaigns${options.page != null ? `?page=${options.page}` : ""}`),
+
+    /** One campaign, with its versions and its design. */
+    get: (id: string): Promise<Campaign> => this.#json("GET", campaignPath(id)),
+
+    /**
+     * Makes a draft: `name`, and optionally a `template` (newsletter, announcement, invitation, products, programme, or
+     * a saved template's id) and the rest. Throws with the reason (`invalid_document`, `unknown_list`…) and makes nothing.
+     */
+    create: (campaign: CampaignInput & { name: string; template?: string }): Promise<Campaign> => this.#json("POST", "/campaigns", campaign),
+
+    /** Changes a draft: only what's given. Throws `not_draft` (409) once it started. */
+    update: (id: string, changes: CampaignInput): Promise<Campaign> => this.#json("PATCH", campaignPath(id), changes),
+
+    /** Sends it to up to 5 addresses, its subject starting [Test]. */
+    test: (id: string, to: string | string[]): Promise<{ sent: string[] }> => this.#json("POST", `${campaignPath(id)}/test`, { to }),
+
+    /** Uploads an image for a draft's design (PNG, JPEG, GIF or WebP, up to 2 MB). */
+    uploadImage: async (campaignId: string, image: Blob | ArrayBuffer | Uint8Array, filename = "image"): Promise<CampaignImage> => {
+      const form = new FormData();
+      form.append("campaign", campaignId);
+      form.append("image", image instanceof Blob ? image : new Blob([image as BlobPart]), filename);
+      const res = await this.#fetch(`${this.#base}/campaigns/images`, { method: "POST", headers: { Authorization: `Bearer ${this.#key}`, Accept: "application/json" }, body: form });
+      if (!res.ok) throw await errorFrom(res);
+      return (await res.json()) as CampaignImage;
+    },
+  };
+
   #request(method: string, path: string, body?: unknown): Promise<Response> {
     return this.#fetch(this.#base + path, {
       method,
@@ -222,6 +257,7 @@ export class GentleMail {
   }
 }
 
+const campaignPath = (id: string) => `/campaigns/${encodeURIComponent(id)}`;
 const contactPath = (id: string) => `/contacts/${encodeURIComponent(id)}`;
 const subscribersPath = (listId: string) => `/lists/${encodeURIComponent(listId)}/subscribers`;
 const subscriberPath = (listId: string, idOrEmail: string) => `${subscribersPath(listId)}/${encodeURIComponent(idOrEmail)}`;

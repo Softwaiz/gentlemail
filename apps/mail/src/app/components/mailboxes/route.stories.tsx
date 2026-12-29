@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, within, waitFor } from "storybook/test";
 import type { MailboxSending } from "@/lib/route";
 import type { DnsRecord } from "@/lib/senders";
 import { MailboxRouteSection } from "./route";
@@ -35,8 +35,8 @@ export const WaitingForDns: Story = {
   args: { sending: { ...ready, send_via: "ses", status: "pending" } },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await expect(c.getByText("k3x7._domainkey.example.com")).toBeVisible();
-    await expect(c.getByRole("button", { name: "Check again" })).toBeVisible();
+    await waitFor(() => expect(c.getByText("k3x7._domainkey.example.com")).toBeVisible());
+    await waitFor(() => expect(c.getByRole("button", { name: "Check again" })).toBeVisible());
   },
 };
 /** What's missing, with the way to it. */
@@ -59,6 +59,6 @@ export const FellBack: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("15 messages went out through Cloudflare instead of Amazon SES")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText("15 messages went out through Cloudflare instead of Amazon SES")).toBeVisible());
   },
 };

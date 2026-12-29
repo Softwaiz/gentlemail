@@ -21,9 +21,10 @@ Docs: [gentlemail.dev/docs/sdk](https://gentlemail.dev/docs/sdk/) · API: [gentl
 | Read, file and answer incoming mail | `mail.messages.*`, `mail.attachments.download()` | **Read**, **Organize**, **Send** |
 | Find and save the people a mailbox writes to | `mail.contacts.*` | the **contacts** permissions, GentleMail 0.14.0+ |
 | Keep a newsletter list in step with your product | `mail.lists.*`, `mail.subscribers.*` | the **Lists** permission, GentleMail 0.11.0+ |
+| Write draft campaigns, their images and tests | `mail.campaigns.*` | the **Campaigns** permission, GentleMail 0.15.0+ |
 | React to mail, signups and campaign replies | `verifyWebhook()` | a webhook's secret |
 
-**Campaigns** (newsletters, announcements) are written and sent in GentleMail, through your own Amazon SES. The SDK's part is the audience: it adds the people who sign up in your product to the lists campaigns go to, and tells you when someone replies to one. There is no API to create or send a campaign yet.
+**Campaigns** (newsletters, announcements) are sent from GentleMail, through your own Amazon SES. The SDK keeps their audience up to date (it adds the people who sign up in your product to the lists campaigns go to), tells you when someone replies to one, and from GentleMail 0.15.0 writes draft campaigns with the email builder's blocks, uploads their images and sends tests (`campaigns`). Sending to the lists stays a decision taken in GentleMail.
 
 ## Send email from Cloudflare Workers or Node
 

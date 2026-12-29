@@ -295,8 +295,8 @@ describe("who may write campaigns", () => {
     assert.equal(await count("SELECT COUNT(*) AS n FROM campaigns"), before);
     assert.equal(await name(), "Guarded");
     assert.equal(await count("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'campaign_%'"), 0);
-    // There is no campaign API: a key gets nothing there either.
-    assert.equal((await request("/api/v1/campaigns", { headers: { Authorization: `Bearer ${API_KEY}` } })).status, 404);
+    // A key without the Campaigns permission gets nothing from the campaign API either.
+    assert.equal((await request("/api/v1/campaigns", { headers: { Authorization: `Bearer ${API_KEY}` } })).status, 403);
     assert.equal((await call("previewCampaignQuery", [previewInput(id, { subscriberId: "p1", html: "{{email}}" })], MEMBER)).status, 403);
   });
 

@@ -176,7 +176,10 @@ export type List = {
   created_at: string;
 };
 
-export type ListField = { key: string; label: string; type: "text" | "number" | "date" };
+/** "data": any JSON (GentleMail 0.15.0 and later), written only through the API, replaced whole. */
+export type ListField = { key: string; label: string; type: "text" | "number" | "date" | "data" };
+/** A field's value: text, a number, a YYYY-MM-DD date, or for a Data field any JSON. */
+export type FieldValue = string | number | boolean | null | FieldValue[] | { [key: string]: FieldValue };
 export type ListWithFields = List & { fields: ListField[] };
 
 export type Subscriber = {
@@ -186,8 +189,8 @@ export type Subscriber = {
   last_name: string | null;
   /** "en", "fr" or null: which version of a campaign they get. */
   language: string | null;
-  /** The list's own fields, by variable name: numbers as numbers, dates as YYYY-MM-DD. */
-  fields: Record<string, string | number>;
+  /** The list's own fields, by variable name: numbers as numbers, dates as YYYY-MM-DD, Data fields as their JSON. */
+  fields: Record<string, FieldValue>;
   list: { id: string; name: string };
   status: SubscriberStatus;
   source: "page" | "api" | "import" | "manual";
@@ -205,8 +208,8 @@ export type SubscriberInput = {
   first_name?: string | null;
   last_name?: string | null;
   language?: string | null;
-  /** The list's fields by variable name. An empty string removes a value. */
-  fields?: Record<string, string | number | null>;
+  /** The list's fields by variable name. An empty string or null removes a value; a Data field takes any JSON. */
+  fields?: Record<string, FieldValue>;
 };
 
 /**
@@ -257,3 +260,77 @@ export type CampaignRepliedEvent = EventBase<"campaign.replied", CampaignReply>;
 export type PingEvent = EventBase<"ping", { webhook: string }>;
 
 export type WebhookEvent = MessageReceivedEvent | MessageSentEvent | SubscriberSubscribedEvent | SubscriberUnsubscribedEvent | CampaignRepliedEvent | PingEvent;
+
+/* ---------- Campaigns (GentleMail 0.15.0 and later, a key with the Campaigns permission) ---------- */
+
+export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "done" | "cancelled";
+
+/**
+ * A block of a campaign's design, as the email builder saves it: its `type` (Text, Image, Button, Divider, Spacer,
+ * Card, Video, Quote, Table, Code, Event, Menu, Social, Row with its columns in `one` to `four`, or If, Switch and
+ * Repeat with their blocks in `branches`) and its settings. See https://gentlemail.dev/docs/api/campaigns/#the-document
+ * for each one.
+ */
+export type CampaignBlock = { type: string; props: { id: string; [setting: string]: unknown } };
+
+/** A campaign's design: the whole email's look, then its rows and blocks, top to bottom. */
+export type CampaignDocument = {
+  root?: { props?: { background?: string; content?: string; text?: string; link?: string; font?: "sans" | "serif"; width?: number } };
+  content: CampaignBlock[];
+};
+
+/** One language's own words, by block id, in place of the default language's. */
+export type CampaignWords = Record<
+  string,
+  {
+    text?: string;
+    label?: string;
+    href?: string;
+    alt?: string;
+    heading?: string;
+    name?: string;
+    role?: string;
+    caption?: string;
+    code?: string;
+    location?: string;
+    details?: string;
+    items?: { label?: string; href?: string }[];
+    cells?: string[][];
+  }
+>;
+
+export type CampaignLanguage = { language: string; subject: string; preview: string; words?: CampaignWords };
+
+export type Campaign = {
+  id: string;
+  number: number;
+  name: string;
+  status: CampaignStatus;
+  /** The sender's address, or null until one is chosen. */
+  from: string | null;
+  list_ids: string[];
+  default_language: string;
+  languages: CampaignLanguage[];
+  /** Null for a campaign written in the editor without the builder. */
+  document: CampaignDocument | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CampaignSummary = Pick<Campaign, "id" | "number" | "name" | "status" | "created_at" | "updated_at"> & { subject: string; designed: boolean };
+export type CampaignPage = { data: CampaignSummary[]; total: number; page: number; has_more: boolean };
+
+/** What a draft is made or changed with. Anything left out stays as it is. */
+export type CampaignInput = {
+  name?: string;
+  /** A verified sender's address, or null. */
+  from?: string | null;
+  list_ids?: string[];
+  default_language?: string;
+  /** Every version it has: one left out is removed. A version keeps what it isn't given (its words included). */
+  languages?: { language: string; subject?: string; preview?: string; words?: CampaignWords }[];
+  document?: CampaignDocument;
+};
+
+/** An uploaded image: put `image` in a block's `src`. */
+export type CampaignImage = { image: string; url: string };

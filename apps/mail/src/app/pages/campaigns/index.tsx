@@ -14,6 +14,7 @@ import { t } from "@lingui/core/macro";
 import { CampaignView, CampaignsView } from "./views";
 import { CampaignQuery } from "@/data/campaigns/query";
 import { ListQuery } from "@/data/lists/query";
+import type { FieldType } from "@/lib/lists";
 import { SenderQuery } from "@/data/senders/query";
 import { SettingQuery } from "@/data/settings/query";
 import { MailboxQuery } from "@/data/mailboxes/query";
@@ -31,7 +32,7 @@ export async function CampaignsPage({ ctx, request }: RequestInfo) {
         campaigns={rows.map((c) => ({ id: c.id, name: c.name, subject: c.subject, status: c.status, lists: c.lists, sent: c.sent, total: c.total, date: formatDate(c.updated_at) }))}
         templates={[
           ...READY_TEMPLATES.map((tpl) => ({ id: tpl.id, name: i18n._(tpl.name), description: i18n._(tpl.description) })),
-          ...saved.map((s) => ({ id: s.id, name: s.name, description: "" })),
+          ...saved.map((s) => ({ id: s.id, name: s.name, description: t({ id: "campaigns.template_saved_hint", message: "Saved from a campaign." }), saved: true })),
         ]}
         page={page}
         pages={pages}
@@ -67,9 +68,10 @@ export async function CampaignPage(ri: RequestInfo) {
     ListQuery.allFields(),
     conditions.length ? CampaignQuery.countRecipients(chosen) : null,
   ]);
-  const listFields: Record<string, { key: string; label: string; type: "text" | "number" | "date" }[]> = {};
+  const listFields: Record<string, { key: string; label: string; type: FieldType }[]> = {};
   for (const f of fieldRows) (listFields[f.list_id] ??= []).push({ key: f.key, label: f.label, type: f.type });
-  const fields = [...new Map(fieldRows.map((f) => [f.key, f])).values()];
+  // A Data field (PRD 37) is no variable to greet someone with: it's for campaign logic.
+  const fields = [...new Map(fieldRows.filter((f) => f.type !== "data").map((f) => [f.key, f])).values()];
   const pace = await CampaignQuery.pace(c);
   let progress: CampaignProgressProps | undefined;
   if (c.status !== "draft") {
@@ -133,6 +135,7 @@ export async function CampaignPage(ri: RequestInfo) {
             trackOpens: !!c.track_opens,
             batchSize: c.batch_size,
             intervalMinutes: c.interval_minutes,
+            designed: !!c.document,
           },
           versions: versions.map((v) => ({ language: v.language, subject: v.subject, preview: v.preview, html: v.html, buttonLabel: v.button_label, buttonUrl: v.button_url })),
           lists: lists.map((l) => ({ id: l.id, name: l.name, subscribed: l.counts.subscribed })),

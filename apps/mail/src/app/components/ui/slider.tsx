@@ -24,6 +24,8 @@ function Slider({
     [value, defaultValue, min, max]
   )
 
+  // As tall as its thumb (which Radix places on top of the track): a group that hides what spills out, as the builder's
+  // settings do while they open and close, would otherwise cut the thumb in half.
   return (
     <SliderPrimitive.Root
       data-slot="slider"
@@ -32,7 +34,7 @@ function Slider({
       min={min}
       max={max}
       className={cn(
-        "relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col",
+        "relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=horizontal]:h-4 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col",
         className
       )}
       {...props}

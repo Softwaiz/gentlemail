@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { ComposeForm, type DraftPlace, SaveStatus } from "./form";
 import { RichEditor } from "../editor";
 
@@ -52,7 +52,7 @@ export const SavesAsYouWrite: Story = {
       await userEvent.type(canvas.getByLabelText("Subject"), "Lunch");
     });
     await step("it's saved", async () => {
-      await expect(await canvas.findByText("Saved", {}, { timeout: 5000 })).toBeVisible();
+      await waitFor(() => expect(canvas.getByText("Saved")).toBeVisible(), { timeout: 5000 });
     });
   },
 };
@@ -72,8 +72,8 @@ export const WithFiles: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/report\.pdf/)).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Remove photo.jpg" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/report\.pdf/)).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Remove photo.jpg" })).toBeVisible());
   },
 };
 
@@ -84,7 +84,7 @@ export const DiscardAsks: Story = {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByLabelText("Subject"), "Something");
     await userEvent.click(canvas.getByRole("button", { name: "Discard" }));
-    await expect(await within(document.body).findByText("Discard this message?")).toBeVisible();
+    await waitFor(() => expect(within(document.body).getByText("Discard this message?")).toBeVisible());
   },
 };
 
@@ -95,11 +95,11 @@ export const DeletedFromList: Story = {
     const canvas = within(canvasElement);
     await step("typing finds it deleted", async () => {
       await userEvent.type(canvas.getByLabelText("Subject"), "Still here");
-      await expect(await canvas.findByText(/deleted from Drafts/, {}, { timeout: 5000 })).toBeVisible();
+      await waitFor(() => expect(canvas.getByText(/deleted from Drafts/)).toBeVisible(), { timeout: 5000 });
     });
     await step("Keep it saves it again", async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Keep it" }));
-      await expect(await canvas.findByText("Saved", {}, { timeout: 5000 })).toBeVisible();
+      await waitFor(() => expect(canvas.getByText("Saved")).toBeVisible(), { timeout: 5000 });
       await expect(canvas.queryByText(/deleted from Drafts/)).toBeNull();
     });
   },

@@ -61,14 +61,27 @@ export function StatusBadge({
   return badge;
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    // content-start: beside a taller field (one with a hint), the label stays right above its input instead of the
-    // two spreading apart to fill the row.
-    <label className="grid content-start gap-1.5 text-sm font-medium">
-      {label}
+/**
+ * A label over what it names. `group`: what's inside isn't one input (a read-only value with its own buttons), so
+ * it's a named group rather than a <label>, which would pass its clicks on to the first button. `wide`: across both
+ * columns of a two-column form.
+ */
+export function Field({ label, hint, children, group, wide }: { label: string; hint?: React.ReactNode; children: React.ReactNode; group?: boolean; wide?: boolean }) {
+  // content-start: beside a taller field (one with a hint), the label stays right above its input instead of the
+  // two spreading apart to fill the row.
+  const className = cn("grid content-start gap-1.5 text-sm font-medium", wide && "sm:col-span-2");
+  const body = (
+    <>
+      {group ? <span aria-hidden>{label}</span> : label}
       {children}
       {hint && <span className="text-xs font-normal text-muted-foreground">{hint}</span>}
-    </label>
+    </>
+  );
+  return group ? (
+    <div role="group" aria-label={label} className={className}>
+      {body}
+    </div>
+  ) : (
+    <label className={className}>{body}</label>
   );
 }

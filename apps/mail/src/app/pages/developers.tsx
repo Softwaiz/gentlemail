@@ -307,7 +307,7 @@ export async function DevelopersPage(ri: RequestInfo) {
                         <div className="font-mono text-xs text-muted-foreground">{k.prefix}…</div>
                       </TableCell>
                       <TableCell className="min-w-56 whitespace-normal">
-                        {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} listGrants={listGrantsOf(k.id)} lists={listNames} />}
+                        {k.revoked_at ? <span className="text-muted-foreground">{t({ id: "developers.none", message: "None" })}</span> : <AccessSummary grants={grantsOf(k.id)} names={names} listGrants={listGrantsOf(k.id)} lists={listNames} campaigns={!!k.can_campaign} />}
                       </TableCell>
                       <TableCell className="min-w-28 whitespace-normal text-muted-foreground">
                         {k.last_used_at ? formatDate(k.last_used_at, true) : t({ id: "connections.never", message: "Never" })}
@@ -324,6 +324,7 @@ export async function DevelopersPage(ri: RequestInfo) {
                               initial={grantValue(grantsOf(k.id))}
                               lists={lists}
                               listInitial={listGrantValue(listGrantsOf(k.id))}
+                              campaignsInitial={!!k.can_campaign}
                             />
                             <ConfirmAction
                               trigger={

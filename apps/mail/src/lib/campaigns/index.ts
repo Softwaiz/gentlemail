@@ -1,7 +1,10 @@
 import { env } from "cloudflare:workers";
 import { fieldsOf, kindOf, usable } from "./conditions";
-import { copyHeaderImage, deleteHeaderImage, isUploadedImage } from "./image";
+import { type Item, parseDocument, parseWords, withNewIds } from "./document/index.ts";
+import { copyDesignImages, copyHeaderImage, deleteCampaignImages, deleteHeaderImage, isUploadedImage } from "./image";
+import { designHasContent } from "./document/content.ts";
 import { readyTemplate } from "./templates";
+import { type TemplateProblem, type VersionWords, templateProblems } from "./problems.ts";
 import { sesEvents } from "../senders";
 import { sesAccount } from "../ses";
 import { newId } from "../util";
@@ -41,6 +44,8 @@ export type CampaignRow = {
   created_by: string | null;
   created_at: number;
   updated_at: number;
+  /** The builder's design (PRD 36) as JSON, with the default language's words; null for one written in the editor. */
+  document: string | null;
 };
 
 export type VersionRow = {
@@ -53,6 +58,8 @@ export type VersionRow = {
   button_label: string;
   button_url: string;
   updated_at: number;
+  /** For a designed campaign, this language's own words by block (JSON); null for the default language. */
+  words: string | null;
 };
 
 /** A campaign can be changed only before it starts. */
@@ -60,10 +67,28 @@ export const isEditable = (s: CampaignStatus) => s === "draft";
 
 /* ---------- Writing ---------- */
 
-/** A new draft, from nothing or from a ready template. Returns its id. */
-export async function createCampaign(input: { name: string; userId: string; language: string; template?: string | null }): Promise<string> {
+/**
+ * A new draft, from nothing or from a template (GentleMail's or one saved). A template's design comes with its own copy
+ * of the template's images; a ready design starts in the brand (the last design's look). Returns its id.
+ */
+export async function createCampaign(input: { name: string; userId: string | null; language: string; template?: string | null }): Promise<string> {
   const tpl = input.template ? readyTemplate(input.template) : null;
   const saved = input.template && !tpl ? await CampaignQuery.template(input.template) : null;
+  const id = await addCampaign(input, tpl, saved);
+  let design: string | null = null;
+  if (tpl?.document) {
+    const brand = await SettingQuery.campaignBrand();
+    design = JSON.stringify({ ...tpl.document, root: { props: { ...brand, ...tpl.look } } });
+  } else if (saved?.document && input.template) design = await copyDesignImages(input.template, id, saved.document);
+  if (design) await CampaignMutation.saveDesign(id, { document: design, words: {} }, input.language);
+  return id;
+}
+
+async function addCampaign(
+  input: { name: string; userId: string | null; language: string },
+  tpl: ReturnType<typeof readyTemplate>,
+  saved: Awaited<ReturnType<typeof CampaignQuery.template>>,
+): Promise<string> {
   const v = tpl
     ? { subject: tpl.subject, preview: tpl.preview, html: tpl.html, text: "", button_label: tpl.buttonLabel, button_url: tpl.buttonUrl, header_image: "" }
     : saved ?? { subject: "", preview: "", html: "", text: "", button_label: "", button_url: "", header_image: "" };
@@ -78,6 +103,81 @@ export async function createCampaign(input: { name: string; userId: string; lang
       header_image: isUploadedImage(v.header_image) ? "" : v.header_image,
     },
   });
+}
+
+/**
+ * Keeps a campaign as a template to start others from: its default language's subject, preview, message and button,
+ * and its design with copies of its images (a template keeps them under its own id, as a campaign does). Null if the
+ * campaign is gone.
+ */
+export async function saveAsTemplate(campaignId: string, name: string, userId: string): Promise<string | null> {
+  const c = await CampaignQuery.get(campaignId);
+  if (!c) return null;
+  const v = (await CampaignQuery.versions(campaignId)).find((x) => x.language === c.default_language);
+  const id = newId();
+  const document = c.document ? await copyDesignImages(campaignId, id, c.document) : null;
+  try {
+    await CampaignMutation.addTemplate({
+      id,
+      name,
+      userId,
+      content: {
+        subject: v?.subject ?? "",
+        preview: v?.preview ?? "",
+        html: v?.html ?? "",
+        text: v?.text ?? "",
+        button_label: v?.button_label ?? "",
+        button_url: v?.button_url ?? "",
+        // An uploaded header image belongs to its campaign; an address written before uploads stays.
+        header_image: isUploadedImage(c.header_image) ? "" : c.header_image,
+        document,
+      },
+    });
+  } catch (e) {
+    await deleteCampaignImages(id);
+    throw e;
+  }
+  return id;
+}
+
+/** Deletes a saved template and its images. Campaigns started from it keep their own copies. */
+export async function deleteTemplate(id: string): Promise<boolean> {
+  const gone = await CampaignMutation.deleteTemplate(id);
+  if (gone) await deleteCampaignImages(id);
+  return gone;
+}
+
+/** Keeps a row or block of a campaign's design to drop into any campaign, with copies of its images. Returns its id. */
+export async function saveBlock(campaignId: string, item: Item, name: string, userId: string): Promise<string> {
+  const id = newId();
+  const json = await copyDesignImages(campaignId, id, JSON.stringify(item));
+  try {
+    await CampaignMutation.addBlock({ id, name, item: json, userId });
+  } catch (e) {
+    await deleteCampaignImages(id);
+    throw e;
+  }
+  return id;
+}
+
+/**
+ * A saved block, ready to drop into a campaign: its images copied into the campaign, and new ids for it and what it
+ * holds, so it can go in twice. Null if it was deleted or no longer reads as a block.
+ */
+export async function placeBlock(blockId: string, campaignId: string): Promise<Item | null> {
+  const saved = await CampaignQuery.block(blockId);
+  if (!saved) return null;
+  const json = await copyDesignImages(blockId, campaignId, saved.item);
+  const parsed = parseDocument({ content: [JSON.parse(json)] });
+  if (!parsed.ok) return null;
+  return withNewIds(parsed.value.content[0], () => crypto.randomUUID());
+}
+
+/** Deletes a saved block and its images. Campaigns it was dropped into keep their own copies. */
+export async function deleteBlock(id: string): Promise<boolean> {
+  const gone = await CampaignMutation.deleteBlock(id);
+  if (gone) await deleteCampaignImages(id);
+  return gone;
 }
 
 /** The plain text of a template's HTML before the composer has written it (paragraphs to lines, tags off). */
@@ -101,12 +201,14 @@ export async function duplicateCampaign(id: string, userId: string, name: string
   // Its image is copied first, so the new draft points at its own copy from the start.
   const copy = newId();
   const image = await copyHeaderImage(id, copy, original.header_image);
+  // A design's images too (PRD 36, answer 18): the copy points at its own, so deleting either never breaks the other.
+  const document = original.document ? await copyDesignImages(id, copy, original.document) : null;
   let made = false;
   try {
-    made = await CampaignMutation.duplicate(id, copy, { userId, name, headerImage: image });
+    made = await CampaignMutation.duplicate(id, copy, { userId, name, headerImage: image, document });
   } finally {
-    // Not added (the original was deleted meanwhile, or the database failed): no draft holds the copy.
-    if (!made) await deleteHeaderImage(copy, image);
+    // Not added (the original was deleted meanwhile, or the database failed): no draft holds the copies.
+    if (!made) await deleteCampaignImages(copy);
   }
   return made ? copy : null;
 }
@@ -126,10 +228,22 @@ export type SendProblem =
   | "no_reply"
   | "no_subject"
   | "no_content"
+  /** A translation's saved words can't be read: it would go out in the default language's words. */
+  | "words_invalid"
+  /** A mistake in its Liquid (an if without endif, an unknown filter, a condition on a field nobody has). */
+  | "template_error"
   | "no_postal_address"
   | "no_ses"
   /** The bounce reports are gone from SES: nothing is sent without them. */
   | "no_reports";
+
+export { designHasContent };
+
+/** The mistakes in a campaign's Liquid, in every language, against the fields of its lists. */
+export function campaignProblems(c: Pick<CampaignRow, "document" | "default_language">, versions: VersionWords[], fields: { key: string }[]): TemplateProblem[] {
+  const d = c.document ? parseDocument(c.document) : null;
+  return templateProblems({ document: d?.ok ? d.value : null, versions, defaultLanguage: c.default_language, fields: fields.map((f) => f.key) });
+}
 
 /** What stops this campaign from being sent, in the order to fix it. Empty when it's ready. */
 export async function sendProblems(c: CampaignRow, settings?: CampaignSettings): Promise<{ problems: SendProblem[]; recipients: number }> {
@@ -142,7 +256,7 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
     c.reply_mailbox_id ? MailboxQuery.exists(c.reply_mailbox_id) : null,
   ]);
   const recipients = await CampaignQuery.countRecipients(listIds, conditions);
-  const fields = conditions.length ? await fieldsOf(env.DB, listIds) : [];
+  const fields = await fieldsOf(env.DB, listIds);
   const problems: SendProblem[] = [];
   if (!listIds.length) problems.push("no_lists");
   else if (!recipients) {
@@ -156,7 +270,9 @@ export async function sendProblems(c: CampaignRow, settings?: CampaignSettings):
   if (!sender) problems.push("no_sender");
   if (!reply) problems.push("no_reply");
   if (!versions.length || versions.some((v) => !v.subject.trim())) problems.push("no_subject");
-  if (!versions.length || versions.some((v) => !v.text.trim() && !/<img\b/i.test(v.html))) problems.push("no_content");
+  if (!versions.length || (c.document ? !designHasContent(c.document) : versions.some((v) => !v.text.trim() && !/<img\b/i.test(v.html)))) problems.push("no_content");
+  if (c.document && versions.some((v) => v.language !== c.default_language && !parseWords(v.words).ok)) problems.push("words_invalid");
+  if (campaignProblems(c, versions, fields).length) problems.push("template_error");
   if (!s.postalAddress.trim()) problems.push("no_postal_address");
   const ses = await sesAccount();
   if (!ses || !ses.sendingEnabled) problems.push("no_ses");

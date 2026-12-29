@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { ThreadReply } from "./thread-reply";
 
 /* The end of a conversation: Reply, Reply all and Forward open the composer right there. */
@@ -21,8 +21,8 @@ export const ReplyInline: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("link", { name: "Reply" }));
-    await expect(await canvas.findByDisplayValue("Anna <anna@example.test>")).toBeVisible();
-    await expect(canvas.getByText("Lunch on Friday? 12:30 at the usual place.")).toBeVisible();
+    await waitFor(() => expect(canvas.getByDisplayValue("Anna <anna@example.test>")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("Lunch on Friday? 12:30 at the usual place.")).toBeVisible());
     await expect(canvas.queryByRole("link", { name: "Reply all" })).toBeNull();
   },
 };
@@ -31,6 +31,6 @@ export const ReplyInline: Story = {
 export const OpensItsDraft: Story = {
   args: { draftId: "d1" },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByDisplayValue("Quarterly report")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByDisplayValue("Quarterly report")).toBeVisible());
   },
 };

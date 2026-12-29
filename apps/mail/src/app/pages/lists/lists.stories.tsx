@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { type ListViewProps, type MemberItem, ListView, ListsView } from "./views";
 
 const languages = [
@@ -7,11 +7,25 @@ const languages = [
   { value: "fr", label: "Français" },
 ];
 
+/** Anna's orders, as a shop sent them through the API (a Data field, PRD 37). */
+const ORDERS = {
+  json: JSON.stringify(
+    [
+      { id: "A-1042", date: "2026-12-01", total: 42.5, items: ["Beeswax candle", "Card"] },
+      { id: "A-0987", date: "2026-11-12", total: 18, items: ["Wool scarf"] },
+    ],
+    null,
+    2,
+  ),
+  bytes: 160,
+  cut: false,
+};
+
 const members: MemberItem[] = [
-  { id: "s1", email: "anna@example.test", firstName: "Anna", lastName: "Diallo", language: "fr", fields: { company: "Acme", seats: 12 }, status: "subscribed", source: "api", date: "Dec 2" },
-  { id: "s2", email: "bob@example.test", firstName: "", lastName: "", language: null, fields: {}, status: "pending", source: "page", date: "Dec 1" },
-  { id: "s3", email: "carol@example.test", firstName: "Carol", lastName: "", language: "en", fields: {}, status: "unsubscribed", source: "manual", date: "Nov 28" },
-  { id: "s4", email: "dan@bounce.test", firstName: "Dan", lastName: "Okafor", language: null, fields: {}, status: "bounced", source: "import", date: "Nov 20" },
+  { id: "s1", email: "anna@example.test", firstName: "Anna", lastName: "Diallo", language: "fr", fields: { company: "Acme", seats: 12 }, data: { orders: ORDERS }, status: "subscribed", source: "api", date: "Dec 2" },
+  { id: "s2", email: "bob@example.test", firstName: "", lastName: "", language: null, fields: {}, data: {}, status: "pending", source: "page", date: "Dec 1" },
+  { id: "s3", email: "carol@example.test", firstName: "Carol", lastName: "", language: "en", fields: {}, data: {}, status: "unsubscribed", source: "manual", date: "Nov 28" },
+  { id: "s4", email: "dan@bounce.test", firstName: "Dan", lastName: "Okafor", language: null, fields: {}, data: {}, status: "bounced", source: "import", date: "Nov 20" },
 ];
 
 const list: ListViewProps = {
@@ -20,6 +34,7 @@ const list: ListViewProps = {
   fields: [
     { key: "company", label: "Company", type: "text", position: 0 },
     { key: "seats", label: "Seats", type: "number", position: 1 },
+    { key: "orders", label: "Orders", type: "data", position: 2 },
   ],
   members,
   total: 4,
@@ -58,8 +73,8 @@ export const AllLists: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("link", { name: /Product updates/ })).toHaveAttribute("href", "/lists/l1");
-    await expect(canvas.getByText("1,240")).toBeVisible();
-    await expect(canvas.getByText("18 waiting")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("1,240")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("18 waiting")).toBeVisible());
     await expect(canvas.queryByText("0 waiting")).toBeNull();
   },
 };
@@ -70,7 +85,7 @@ export const NoLists: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
-    await expect(canvas.getByText("No lists yet")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("No lists yet")).toBeVisible());
     await userEvent.click(canvas.getByRole("button", { name: "New list" }));
     await expect(await page.findByRole("checkbox", { name: /confirm by email/ })).not.toBeChecked();
   },
@@ -82,9 +97,9 @@ export const OneList: StoryObj<typeof ListView> = {
   args: list,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Anna Diallo")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Anna Diallo")).toBeVisible());
     await expect(canvas.getAllByText("Waiting for confirmation").length).toBeGreaterThan(0);
-    await expect(canvas.getByText("{{company}}")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("{{company}}")).toBeVisible());
     // Unsubscribe only for people still on it: two of the four.
     await expect(canvas.getAllByRole("button", { name: "Unsubscribe" })).toHaveLength(2);
     await expect(canvas.getAllByRole("button", { name: "Erase" })).toHaveLength(4);
@@ -100,6 +115,52 @@ export const AddSubscriber: StoryObj<typeof ListView> = {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Add subscriber" }));
     await expect(await page.findByRole("checkbox", { name: /agreed to receive this list/ })).not.toBeChecked();
     await expect(page.getByLabelText("Seats")).toHaveAttribute("type", "number");
+    await expect(page.queryByRole("group", { name: "Orders" })).toBeNull();
+  },
+};
+
+/**
+ * A Data field (PRD 37) in the edit form: read-only JSON, written through the API. Long, it opens with "Show all";
+ * the Add form has no box for it, since there's nothing to show yet.
+ */
+export const DataField: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: list,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(within(canvasElement).getByText("Data")).toBeVisible();
+    await userEvent.click(within(canvasElement).getAllByRole("button", { name: "Edit" })[0]);
+    const orders = await page.findByRole("group", { name: "Orders" });
+    await expect(within(orders).getByText(/A-1042/)).toBeInTheDocument();
+    await expect(page.queryByRole("textbox", { name: "Orders" })).toBeNull();
+    const more = within(orders).getByRole("button", { name: /Show all \d+ lines/ });
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(more);
+    await expect(within(orders).getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+  },
+};
+
+/** A short Data value with a line wider than the box: no "Show all", and the box scrolls sideways to the end of it. */
+export const DataFieldWide: StoryObj<typeof ListView> = {
+  render: (args) => <ListView {...args} />,
+  args: {
+    ...list,
+    members: [
+      {
+        ...members[0],
+        data: { orders: { json: JSON.stringify({ note: `Gift wrap, and a card that says: ${"Merci pour tout, à très bientôt ! ".repeat(12)}END` }, null, 2), bytes: 500, cut: false } },
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(within(canvasElement).getAllByRole("button", { name: "Edit" })[0]);
+    const orders = await page.findByRole("group", { name: "Orders" });
+    await expect(within(orders).queryByRole("button", { name: /Show all/ })).toBeNull();
+    const pre = orders.querySelector("pre")!;
+    await waitFor(() => expect(pre.scrollWidth).toBeGreaterThan(pre.clientWidth));
+    pre.scrollLeft = pre.scrollWidth;
+    await waitFor(() => expect(pre.scrollLeft).toBeGreaterThan(0), { timeout: 1000 });
   },
 };
 
@@ -114,7 +175,7 @@ export const MoreActions: StoryObj<typeof ListView> = {
     await expect((await page.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Import CSV…", "Export CSV", "Settings…"]);
     await expect(page.getByRole("menuitem", { name: "Export CSV" })).toHaveAttribute("download");
     await userEvent.click(page.getByRole("menuitem", { name: "Settings…" }));
-    await expect(await page.findByRole("dialog", { name: /settings/ })).toBeVisible();
+    await waitFor(() => expect(page.getByRole("dialog", { name: /settings/ })).toBeVisible());
   },
 };
 
@@ -143,7 +204,7 @@ export const FilteredAndPaged: StoryObj<typeof ListView> = {
     await expect(canvas.getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3#subscribers");
     await expect(canvas.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
     await expect(canvas.getByRole("link", { name: "Page 3" })).toHaveAttribute("href", "/lists/l1?q=acme&status=subscribed&page=3#subscribers");
-    await expect(canvas.getByText("120 people")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("120 people")).toBeVisible());
   },
 };
 
@@ -166,7 +227,7 @@ export const FirstOfManyPages: StoryObj<typeof ListView> = {
   play: async ({ canvasElement }) => {
     const pager = within(within(canvasElement).getByRole("navigation", { name: "Pages" }));
     await expect(pager.getByRole("button", { name: "Previous page" })).toBeDisabled();
-    await expect(pager.getByRole("link", { name: "Page 5" })).toBeVisible();
+    await waitFor(() => expect(pager.getByRole("link", { name: "Page 5" })).toBeVisible());
     await expect(pager.getByRole("link", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
   },
 };
@@ -177,9 +238,9 @@ export const EmptyList: StoryObj<typeof ListView> = {
   args: { ...list, counts: { subscribed: 0, pending: 0, unsubscribed: 0, bounced: 0 }, members: [], total: 0, fields: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Nobody yet/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/Nobody yet/)).toBeVisible());
     await expect(canvas.queryByRole("search")).toBeNull();
-    await expect(canvas.getByText(/Every subscriber has \{\{email\}\}/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/Every subscriber has \{\{email\}\}/)).toBeVisible());
   },
 };
 
@@ -190,7 +251,7 @@ export const SubscribePage: StoryObj<typeof ListView> = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("textbox", { name: "Link" })).toHaveValue("https://mail.example.com/l/l1");
-    await expect(canvas.getByText(/action="https:\/\/mail.example.com\/l\/l1"/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/action="https:\/\/mail.example.com\/l\/l1"/)).toBeVisible());
     await expect(canvas.queryByText(/Not accepting subscriptions/)).toBeNull();
   },
 };
@@ -201,8 +262,8 @@ export const SubscribePageClosed: StoryObj<typeof ListView> = {
   args: { ...list, sender: { current: null, options: [], canChoose: true }, subscribe: { url: "https://mail.example.com/l/l1", problem: "no_sender" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Not accepting subscriptions yet/)).toBeVisible();
-    await expect(canvas.getByText(/The list has no sender/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/Not accepting subscriptions yet/)).toBeVisible());
+    await waitFor(() => expect(canvas.getByText(/The list has no sender/)).toBeVisible());
   },
 };
 
@@ -239,7 +300,7 @@ export const SenderForMembers: StoryObj<typeof ListView> = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getByRole("button", { name: "More actions" }));
     await userEvent.click(await page.findByRole("menuitem", { name: "Settings…" }));
-    await expect(await page.findByText(/Only admins choose it/)).toBeVisible();
+    await waitFor(() => expect(page.getByText(/Only admins choose it/)).toBeVisible());
     await expect(page.queryByRole("combobox", { name: "Sender" })).toBeNull();
   },
 };

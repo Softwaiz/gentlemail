@@ -15,9 +15,9 @@ import {
   fieldKeyProblem,
   keyFromLabel,
   parseFields,
+  plainValue,
   readFieldValues,
   saveSubscriber,
-  unsubscribe,
   updateSubscriber,
 } from "@/lib/lists";
 import { t } from "@lingui/core/macro";
@@ -39,6 +39,8 @@ async function readSubscriber(listId: string, form: FormData, keepBlank = false,
   for (const f of fields) {
     const v = form.get(`field_${f.key}`);
     if (v === null || (keepBlank && !String(v).trim())) continue;
+    // An object or a list (another list's Data value under this variable) is never written by the form.
+    if (Object.hasOwn(current, f.key) && !plainValue(current[f.key])) continue;
     // Left as it was: not rewritten, so a value of another type (another list's field with the same variable) stays.
     if (Object.hasOwn(current, f.key) && String(current[f.key]) === String(v).trim()) continue;
     input[f.key] = v;
@@ -127,7 +129,14 @@ export const addFieldAction = serverAction([
     if (problem === "reserved") return fail(t({ id: "lists.field_reserved", message: `${key} is already a variable every subscriber has. Choose another name.` }));
     if (problem) return fail(t({ id: "lists.field_key_format", message: "The variable name uses lowercase letters, digits and _, and starts with a letter." }));
     const type = (FIELD_TYPES as string[]).includes(text(form, "type")) ? (text(form, "type") as FieldType) : "text";
-    if (!(await ListMutation.addField(listId, { key, label, type }))) return fail(t({ id: "lists.field_exists", message: `This list already has a field called ${key}.` }));
+    const added = await ListMutation.addField(listId, { key, label, type });
+    if (added === "taken") return fail(t({ id: "lists.field_exists", message: `This list already has a field called ${key}.` }));
+    if (added === "kind")
+      return fail(
+        type === "data"
+          ? t({ id: "lists.field_kind_data", message: `Another list has ${key} as a field that isn't Data. A person's ${key} is the same on every list: choose another variable.` })
+          : t({ id: "lists.field_kind_plain", message: `Another list has ${key} as a Data field. A person's ${key} is the same on every list: choose another variable.` }),
+      );
     return ok(t({ id: "lists.field_added", message: "Field added." }));
   },
 ]);
@@ -196,7 +205,7 @@ export const updateSubscriberAction = serverAction([
 export const unsubscribeAction = serverAction([
   campaignsOnly,
   async (listId: string, subscriberId: string): Promise<ActionResult> => {
-    if (!(await unsubscribe(listId, subscriberId, "manual"))) return fail(t({ id: "lists.not_subscribed", message: "This person isn't subscribed to this list." }));
+    if (!(await ListMutation.unsubscribe(listId, subscriberId, "manual"))) return fail(t({ id: "lists.not_subscribed", message: "This person isn't subscribed to this list." }));
     waitUntil(emitMemberEvents("subscriber.unsubscribed", listId, [subscriberId]).catch((e) => console.error("list webhook failed", e)));
     return ok(t({ id: "lists.unsubscribed", message: "Unsubscribed. They won't get this list's campaigns any more." }));
   },

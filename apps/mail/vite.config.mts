@@ -21,6 +21,9 @@ const unreleased = existsSync(changelog)
 const version = unreleased ? `${release}+dev` : release;
 
 export default defineConfig({
+  // liquidjs's Node build brings a file system nothing here uses (no include or layout in an email): everywhere, the
+  // Worker, its server rendering and the builder, the browser build, which has none.
+  resolve: { alias: [{ find: /^liquidjs$/, replacement: "liquidjs/dist/liquid.browser.mjs" }] },
   define: {
     __WORKER_NAME__: JSON.stringify(workerName),
     __APP_VERSION__: JSON.stringify(version),

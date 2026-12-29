@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { CampaignHeaderImage } from "./header-image";
 
 /* The header image of a campaign in the editor. A made-up image, drawn here (no upload happens in stories). */
@@ -27,9 +27,9 @@ type Story = StoryObj<typeof meta>;
 export const NoImage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: "Choose an image" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Choose an image" })).toBeVisible());
     await expect(canvas.queryByRole("button", { name: "Remove" })).toBeNull();
-    await expect(canvas.getByText(/up to 2 MB/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/up to 2 MB/)).toBeVisible());
   },
 };
 
@@ -38,11 +38,11 @@ export const WithImage: Story = {
   args: { image: "9a7e5c3b-1d2f-4e6a-8b0c-2f4d6e8a0b1c", src: IMAGE },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("img", { name: "The campaign's header image" })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Replace" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("img", { name: "The campaign's header image" })).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Replace" })).toBeVisible());
     await userEvent.click(canvas.getByRole("button", { name: "Remove" }));
     const dialog = within(document.body).getByRole("alertdialog");
-    await expect(within(dialog).getByText("Remove the header image?")).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByText("Remove the header image?")).toBeVisible());
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   },
 };

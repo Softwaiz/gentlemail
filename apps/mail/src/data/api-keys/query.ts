@@ -35,6 +35,11 @@ export class ApiKeyQuery {
     );
   }
 
+  /** The live API key (not an assistant) with this hash. */
+  static async byHash(hash: string): Promise<ApiKeyRow | null> {
+    return env.DB.prepare("SELECT * FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL AND user_id IS NULL").bind(hash).first<ApiKeyRow>();
+  }
+
   /** Whether this is a key (not an assistant) that wasn't revoked. */
   static async isActive(id: string): Promise<boolean> {
     return exists(env.DB.prepare("SELECT 1 FROM api_keys WHERE id = ? AND revoked_at IS NULL AND user_id IS NULL").bind(id));

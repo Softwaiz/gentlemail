@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { MailProvider } from "@/app/components/mail/context";
 import { MessageList } from "@/app/components/mail/message-list";
 import { LoginView, VerifyView } from "./views";
@@ -123,7 +123,7 @@ export const Flow: StoryObj = {
       await expect(canvas.getByLabelText("Email")).toHaveValue("ada@example.com"); // kept
       await userEvent.type(canvas.getByLabelText("Password"), PASSWORD);
       await userEvent.click(canvas.getByRole("button", { name: "Sign in" }));
-      await expect(await canvas.findByText("Two-step verification")).toBeVisible();
+      await waitFor(() => expect(canvas.getByText("Two-step verification")).toBeVisible());
     });
     await step("Type a wrong code", async () => {
       await userEvent.type(canvas.getByLabelText("Code"), "000000");
@@ -133,7 +133,7 @@ export const Flow: StoryObj = {
     await step("Type the right code", async () => {
       await userEvent.type(canvas.getByLabelText("Code"), CODE);
       await userEvent.click(canvas.getByRole("button", { name: "Verify" }));
-      await expect(await canvas.findByText("Welcome back")).toBeVisible();
+      await waitFor(() => expect(canvas.getByText("Welcome back")).toBeVisible());
     });
   },
 };

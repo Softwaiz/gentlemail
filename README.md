@@ -14,7 +14,7 @@ One deployment serves any number of domains, mailboxes and people for the $5/mon
 - **Inbox and outbox**: a real webmail for people (conversations, search, drafts, attachments, signatures, spam folder), on a computer or a phone, in English and French, and a REST API with a [JavaScript SDK](https://gentlemail.dev/docs/sdk/) for code.
 - **Many domains, one deployment**: add domains and mailboxes in Admin, and choose which people can open which mailboxes.
 - **Contacts**: an address book per mailbox, shared by the people who can open it, with suggestions as you type, CSV and vCard import and export.
-- **Lists and campaigns**: subscribe and unsubscribe pages, then newsletters to your lists or a segment of them, with replies back in a mailbox. Sent through your own Amazon SES account.
+- **Lists and campaigns**: subscribe and unsubscribe pages, then newsletters to your lists or a segment of them, designed with blocks in an email builder, with conditions and loops so each person gets their own version, and replies back in a mailbox. Sent through your own Amazon SES account.
 - **Notifications**: new mail on your phone and computer (Web Push, no third-party service), with rules per mailbox, quiet hours and muted conversations.
 - **Webhooks**: signed events with retries when mail arrives or leaves, someone joins or leaves a list, or replies to a campaign.
 - **AI assistants (MCP)**: connect Claude, ChatGPT or Cursor by signing in; they search, read and answer mail in the mailboxes you tick, and ask before sending.

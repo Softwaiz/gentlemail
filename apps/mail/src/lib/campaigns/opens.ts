@@ -40,6 +40,13 @@ export async function listTracksOpens(db: D1Database, listId: string): Promise<b
     .first());
 }
 
-/** The address every email of this campaign would load from without opens: what /o/ answers with. */
+/**
+ * The address every email of this campaign would load from without opens: what /o/ answers with. A designed campaign
+ * (PRD 36) has no header image: an open of one that had no upload is the invisible image, never the image (or the
+ * outside address) kept from before it was designed.
+ */
 export const campaignImageOf = (db: D1Database, campaignId: string) =>
-  db.prepare("SELECT id, header_image FROM campaigns WHERE id = ?").bind(campaignId).first<{ id: string; header_image: string }>();
+  db
+    .prepare("SELECT id, CASE WHEN document IS NULL THEN header_image ELSE '' END AS header_image FROM campaigns WHERE id = ?")
+    .bind(campaignId)
+    .first<{ id: string; header_image: string }>();

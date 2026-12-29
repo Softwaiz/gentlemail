@@ -119,7 +119,7 @@ export const EditorFails: Story = {
       await waitFor(() => expect(canvas.getByRole("textbox", { name: "Message" })).toHaveValue("Hello Anna\nsee you Thursday"));
       await expect(field.tagName).toBe("TEXTAREA");
       await expect(canvas.getByRole("textbox", { name: "Message" })).toHaveFocus();
-      await expect(canvas.getByRole("alert")).toBeVisible();
+      await waitFor(() => expect(canvas.getByRole("alert")).toBeVisible());
     });
     await step("it's posted as plain text", async () => {
       await userEvent.type(canvas.getByRole("textbox", { name: "Message" }), ", Sam", { skipClick: true });

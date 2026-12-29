@@ -42,6 +42,9 @@ export type ApiKeyRow = {
   /** Set for an assistant connected by signing in: it acts for this person. */
   user_id: string | null;
   client_id: string | null;
+  /** 1: the Campaigns permission, drafts through /api/v1/campaigns (API keys only). */
+  can_campaign?: number;
+  created_by?: string | null;
 };
 
 /* ---------- Grants from a form ---------- */

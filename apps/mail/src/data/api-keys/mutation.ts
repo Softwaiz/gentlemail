@@ -26,14 +26,14 @@ const grantStatements = (keyId: string, grants: Grant[], listGrants: ListGrant[]
 
 export class ApiKeyMutation {
   /** Creates a key and returns the plain value. It is shown once and only its hash is stored. */
-  static async add(k: { name: string; grants: Grant[]; listGrants: ListGrant[]; userId: string }): Promise<string> {
+  static async add(k: { name: string; grants: Grant[]; listGrants: ListGrant[]; campaigns: boolean; userId: string }): Promise<string> {
     const key = `gm_${b64url(crypto.getRandomValues(new Uint8Array(32)))}`;
     const id = newId();
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO api_keys (id, name, prefix, key_hash, mailbox_id, scopes, created_by, created_at)
-         VALUES (?, ?, ?, ?, NULL, '', ?, ?)`,
-      ).bind(id, k.name, key.slice(0, 10), await sha256(key), k.userId, now()),
+        `INSERT INTO api_keys (id, name, prefix, key_hash, mailbox_id, scopes, can_campaign, created_by, created_at)
+         VALUES (?, ?, ?, ?, NULL, '', ?, ?, ?)`,
+      ).bind(id, k.name, key.slice(0, 10), await sha256(key), k.campaigns ? 1 : 0, k.userId, now()),
       ...grantStatements(id, k.grants, k.listGrants),
     ]);
     return key;
@@ -44,8 +44,16 @@ export class ApiKeyMutation {
    * api_keys.mailbox_id, whose ON DELETE CASCADE would otherwise delete the key
    * along with that mailbox.
    */
-  static async setGrants(id: string, grants: Grant[], listGrants: ListGrant[]): Promise<void> {
-    await env.DB.batch([env.DB.prepare("UPDATE api_keys SET mailbox_id = NULL WHERE id = ?").bind(id), ...grantStatements(id, grants, listGrants)]);
+  static async setGrants(id: string, grants: Grant[], listGrants: ListGrant[], campaigns: boolean): Promise<void> {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE api_keys SET mailbox_id = NULL, can_campaign = ? WHERE id = ? AND user_id IS NULL").bind(campaigns ? 1 : 0, id),
+      ...grantStatements(id, grants, listGrants),
+    ]);
+  }
+
+  /** When a key was last used: after the answer, never holding it up. */
+  static touch(id: string): Promise<unknown> {
+    return env.DB.prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?").bind(now(), id).run();
   }
 
   /** Only a key: an assistant is disconnected instead. */

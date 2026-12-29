@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import type { DnsRecord, Sender } from "@/lib/senders";
 import type { DoNotSendRow } from "@/data/do-not-send/query";
 import { DoNotSendView, SendersView, SesReports } from "./views";
@@ -39,9 +39,9 @@ type Story = StoryObj<typeof meta>;
 export const Senders: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Waiting for DNS")).toBeVisible();
-    await expect(canvas.getByText("Verified")).toBeVisible();
-    await expect(canvas.getByText("k3x7._domainkey.news.example.com")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Waiting for DNS")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("Verified")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("k3x7._domainkey.news.example.com")).toBeVisible());
     await expect(canvas.getAllByRole("button", { name: "Send a test" })).toHaveLength(1);
   },
 };
@@ -53,8 +53,8 @@ export const NewSender: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getAllByRole("button", { name: "New sender" })[0]);
     const dialog = within(await page.findByRole("dialog"));
-    await expect(dialog.getByRole("textbox", { name: "From address" })).toBeVisible();
-    await expect(dialog.getByText(/news\.example\.com/)).toBeVisible();
+    await waitFor(() => expect(dialog.getByRole("textbox", { name: /^From address/ })).toBeVisible());
+    await waitFor(() => expect(dialog.getByText(/news\.example\.com/)).toBeVisible());
   },
 };
 
@@ -62,7 +62,7 @@ export const NewSender: Story = {
 export const NoSenders: Story = {
   args: { senders: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("No senders yet.")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText("No senders yet.")).toBeVisible());
   },
 };
 
@@ -70,7 +70,7 @@ export const NoSenders: Story = {
 export const NotConnected: Story = {
   args: { senders: [], connected: false },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Amazon SES isn't connected")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText("Amazon SES isn't connected")).toBeVisible());
     for (const b of within(canvasElement).getAllByRole("button", { name: "New sender" })) await expect(b).toBeDisabled();
   },
 };
@@ -79,7 +79,7 @@ export const NotConnected: Story = {
 export const WholeDomain: Story = {
   args: { senders: [{ ...pending, email: "news@example.com", domain: "example.com", records: records("example.com", "pending") }], wholeDomains: ["example.com"] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/This is a whole domain/)).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText(/This is a whole domain/)).toBeVisible());
   },
 };
 
@@ -95,9 +95,9 @@ export const DoNotSend: StoryObj<typeof DoNotSendView> = {
   args: { rows, total: 3, q: "", page: 1, pages: 1 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Bounced")).toBeVisible();
-    await expect(canvas.getByText("Complained")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Remove gone@example.org" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Bounced")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("Complained")).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Remove gone@example.org" })).toBeVisible());
   },
 };
 
@@ -115,7 +115,7 @@ export const DoNotSendEmpty: StoryObj<typeof DoNotSendView> = {
   render: (args) => <DoNotSendView {...args} />,
   args: { rows: [], total: 0, q: "", page: 1, pages: 1 },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Nobody is on the list.")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText("Nobody is on the list.")).toBeVisible());
   },
 };
 
@@ -124,7 +124,7 @@ export const ReportsWaiting: StoryObj<typeof SesReports> = {
   render: (args) => <SesReports {...args} />,
   args: { connected: true, events: { configurationSet: "gentlemail-mail-example-com", topicArn: "arn:aws:sns:eu-west-1:111122223333:gentlemail-mail-example-com", endpoint: "https://mail.example.com/hooks/ses", confirmed: false, setUpAt: at } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Waiting for Amazon SNS")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText("Waiting for Amazon SNS")).toBeVisible());
   },
 };
 
@@ -133,7 +133,7 @@ export const ReportsOn: StoryObj<typeof SesReports> = {
   render: (args) => <SesReports {...args} />,
   args: { ...ReportsWaiting.args, events: { ...ReportsWaiting.args!.events!, confirmed: true } } as React.ComponentProps<typeof SesReports>,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("button", { name: "Set up again" })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole("button", { name: "Set up again" })).toBeVisible());
   },
 };
 
@@ -142,6 +142,6 @@ export const ReportsOff: StoryObj<typeof SesReports> = {
   render: (args) => <SesReports {...args} />,
   args: { connected: true, events: null },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Not set up")).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText("Not set up")).toBeVisible());
   },
 };

@@ -9,7 +9,7 @@ A **campaign** is one email, written once and sent to one or more [lists](/docs/
 
 ## Writing a campaign
 
-**New campaign** asks for a name (for your team only: subscribers never see it) and what to start from: a blank page, or one of the ready templates (**Newsletter issue**, **Announcement**, **Invitation**). The editor opens next. A draft has:
+**New campaign** asks for a name (for your team only: subscribers never see it) and what to start from: a blank page, or one of the ready templates (**Newsletter issue**, **Announcement**, **Invitation**, **Product grid**, **Event programme**), or a template your team saved. The ready templates are designs: they open in the builder in your brand, the colours and font of the last design saved. The editor opens next. A draft has:
 
 - **Subject** and **Preview text** (the line most inboxes show after the subject).
 - **Message**, written in the same editor as mail, plus **Heading 1**, **Heading 2** and **Heading 3** at the start of its toolbar for titles and sections, and an optional **Button** (its text and link) after it. Headings are sent with their sizes written into the email (28, 22 and 18 pixels), so every mail app shows them alike; a heading pasted from elsewhere that's smaller than a heading 3 becomes one. In the plain-text version, each heading is a line of its own.
@@ -23,6 +23,21 @@ A **campaign** is one email, written once and sent to one or more [lists](/docs/
 **Save** keeps the draft. Above the editor, **Before it can be sent** lists what's still missing: lists, a sender, the Reply-To mailbox, a subject and a message in every language, and the postal address (set by an admin). **Send…** says the same while something's missing: click it for the list, each item taking you to its field. It follows what's saved, so after a change, **Save**, then **Send…**.
 
 **⋮ → Duplicate** makes a new draft with the same content, lists and settings, from any campaign, sent or not. **⋮ → Delete** removes a campaign that isn't going out.
+
+### Designing with blocks
+
+**Open the builder**, under a draft's message, opens the email builder: the email in the middle, exactly as people will get it, the blocks on the left and the settings of what's selected on the right. The message, header image and button you wrote come along as blocks, and nothing changes until you change something there.
+
+- **Blocks**: **Columns** (one to four, with their widths, the space between them, a background colour or picture that can run across the whole window, and on a phone the last column first or the row shown on phones or computers only), **Heading**, **Text**, **Image**, **Button**, **Divider** and **Space**. Then the pieces: **Card** (a picture, a heading, a text and a button together), **Video** (a YouTube or Vimeo link: its picture is fetched with a play mark, and opens the video), **Quote** (with who said it and their photo), **Table** (up to 30 rows and 6 columns, typed in the email itself: click a cell of the selected table, Tab to the next one, Tab in the last adds a row; the bar over the cell adds a row above or below or a column before or after, or removes the cell's row or column, and the grips at the start of its row and the top of its column move them by dragging, or with Alt and the arrow keys. In another language, the cells take that language's words and the shape stays the main language's), **Code** (a discount code people can copy), **Event** (what, when in its own time zone, where, and an **Add to calendar** button), and for the top and bottom **Logo**, **Menu** (links in a line) and **Social links** (the networks' own logos, for up to 12 networks, in their colours, dark or light). Under **Logic**: **If**, **Switch** and **Repeat**, which hold other blocks and decide who gets them (see [Logic blocks](#logic-blocks-if-switch-repeat-and-show-if)). Click one to add it at the end, or drag it where it goes, into a column too. Drag a block in the email, or its name tag, to move it. **Layers** lists every row, column and block, to pick one that's hard to reach.
+- **Text** is typed in the email itself: click a text, then type. Its menu has bold, italic, underline, links, lists and variables (or type `{{`).
+- **Images** are uploaded from your computer (PNG, JPEG, GIF or WebP, up to 2 MB) and kept like the header image. **Cropped** cuts one to a shape, around the point you choose; **Whole** shows it uncropped, on a background of your choice. **Alt text** says what it shows, for people who can't see images.
+- **The whole email**: its colours, font and width, when nothing is selected. They're your brand: the ready templates start with the last ones saved. **Themes** at the top dress the whole email in one click (Paper, Journal, Mint, Citrus, Minimal, Night): its colours and font, and the colours of its buttons, cards, events, codes, quotes, lines and coloured rows. Words, links, images and the layout stay as they are, and **Undo** takes it back. Under **Extras**, **View in browser** puts a small link above the email to each person's own copy on the web, for inboxes that show it badly. That copy is theirs alone (with their name where the email has it), in the language they got, and opening it isn't counted as an open.
+- **Event**: its start and end are typed in the event's time zone, and the email says them that way ("Friday, 15 January 2027, 18:00 – 20:00 (CET)"). **Add to calendar** downloads an event file every calendar opens (Google, Apple, Outlook), in the language the person got. Without a start, the event isn't sent; without an end, calendars make it an hour long.
+- **Saved blocks**: **Save this block** (the bookmark in a block's or row's settings) keeps it under a name, with its images. It's listed under **Saved**, at the top of the blocks, for everyone who writes campaigns: click it to drop a copy into any campaign. The ✕ next to it deletes it; campaigns it was dropped into keep their copy.
+- **Undo** and **Redo** go back through every change. **Computer** and **Phone** show the email at each width.
+- The builder **saves as you go**, a moment after each change. The line under the campaign's name says when it's saved, and it tries again on its own if it couldn't. **Preview** shows the email without the builder's outlines, and **Send a test** saves first, then sends it to the addresses you give.
+
+Once a campaign is designed, its editor shows **Designed in the builder** with **Edit the design** in place of the message, header image and button, and its preview shows the design as last saved. Subject, preview text, lists and the rest stay in the editor. Every language has the same layout: in the builder, **Words in** switches to another language to change its texts, buttons and image descriptions only. A language added later starts with the default language's words. **Duplicate** copies the design with its own images. **Save as template…**, in a campaign's ⋮ menu, keeps its design, subject and words (not who it goes to) as a template offered under **New campaign**; the ✕ on a saved template there deletes it, and campaigns started from it keep their content.
 
 ### Languages
 
@@ -42,6 +57,45 @@ The subject, the message and the button can greet each person by name:
 Give a default for people without the value: `{{first_name | "there"}}` writes "there" when someone has no first name. A variable nobody has, or one mistyped, is left out: nobody ever sees `{{…}}` in their email. Values are inserted as text, never as formatting.
 
 Typing `{{` in the subject, the message or the button opens a short list of the variables where you're typing: type to narrow it, pick one, then give what people without it get (or leave it empty). It's written in for you, such as `{{first_name | "there"}}`. **Variable** in the message's toolbar, and the **{ }** button next to the other fields, open the same list. **Preview** shows the campaign as one of the people on the chosen lists (or as someone with no details, to see the defaults), with the version they'd get (its tab opens if it isn't the one you're on) and their footer. Variables work in the button's link too, after the address (`https://example.com/r/{{email}}`), each value encoded so it stays part of the link.
+
+### Conditions, loops and filters (Liquid)
+
+Everywhere words go (the subject, the preview text, texts, headings, button labels, links and image descriptions), a campaign can change what each person reads, with a part of [Liquid](https://shopify.github.io/liquid/), the template language of Shopify, Klaviyo and Customer.io:
+
+```liquid
+{% if plan == "pro" %}Thanks for being Pro, {{ first_name | default: "friend" }}.{% else %}Try Pro for a month.{% endif %}
+{% for order in orders limit: 3 %}{% if forloop.index > 1 %}, {% endif %}{{ order.id }}: {{ order.total | money: "EUR" }}{% else %}No orders yet.{% endfor %}
+```
+
+- **Tags:** `if`, `elsif`, `else`, `for` (with `limit:`, `offset:`, `reversed`, `forloop.index`, `forloop.first`, `forloop.last`, and `else` for an empty list), `break`, `continue`, `assign`, `capture`, `comment`, `raw`. Comparisons: `==`, `!=`, `<`, `>`, `<=`, `>=`, `contains`, `and`, `or`.
+- **Filters:** `default`, `upcase`, `downcase`, `capitalize`, `truncate`, `date` (`"%e %B %Y"`; month and day names in the version's language), `money` (two decimals, or `money: "EUR"` for a currency, written the version's way), `round`, `plus`, `minus`, `size`, `first`, `last`, `join`, `url_encode`.
+- **Missing data is quiet:** an empty value prints nothing (or its `default`), a condition on it is false, a loop over it has nothing. Numbers written as text compare as numbers, dates written `2026-12-01` in order.
+- **A value is never run:** someone whose first name holds `{{` or `<script>` gets it printed as text.
+- **Mistakes show once saved:** in the builder, a count beside **Saved** goes to the first block with one, outlined in red, and its settings say what's wrong (a tag left open, a filter emails don't have, a condition on a field nobody on these lists has). A campaign with a mistake can't be sent until it's fixed. `include`, `render` and other files aren't part of it.
+- **One person's email too big to send** (a long loop over a lot of data) skips that person, with the reason in the campaign's report; the others get theirs.
+
+### Logic blocks: If, Switch, Repeat and Show if
+
+Rather than typing tags, conditions can be built in the builder, around blocks: drag a logic block into the email, then drop blocks into its branches. A branch can hold any block, columns (between rows), and other logic blocks, to say "Pro customers in Paris".
+
+- **If** has an **If** branch with its condition, as many **Else if** as you add (each with its own, in order: drag them with the arrows), and one optional **Else** for everyone else. Each person gets the first branch whose condition holds, else the Else, else nothing.
+- **Switch** looks at one field (such as `plan` or `language`) and has **cases**, each holding one or more values (`pro, team`), and one optional **Default**. Each person gets the case their value is in, else the Default.
+- **Repeat** goes through a list field (a person's orders or favourite products, set through the API as [Data fields](/docs/guides/lists/#fields)): the blocks of its **Each** branch are drawn once per item, at most as many as you choose. Name the item (`order`) and use it in their words: `{{ order.name }}`, `{{ order.total | money: "EUR" }}`, `{{ forloop.index }}`. Its **If the list is empty** branch is for people with none.
+- **Show if**, at the bottom of any block's or row's settings, gives that one block a condition: people it doesn't hold for don't get it. On the canvas it wears a small mark with its condition, and is faded for the person shown when it doesn't hold for them.
+- **A condition** is one or more rules: a field (pick it, or type a deeper one such as `address.city`), a comparison (is, is not, contains, is empty, is not empty, is more than, is less than, is at least, is at most) and a value, joined by **All of these** or **Any of these**. **Write it in Liquid** turns it into what goes after `if`, to write by hand (`plan == "pro" and total > 100`). Rules and Liquid agree: numbers compare as numbers, an empty value is empty, a list contains its items.
+- **On the canvas**, a logic block is a frame with a tab for each branch; click a tab to see and fill that branch (**+ Else if**, **+ Case**, **+ Else** and **+ Default** add one). The tab of the branch the person shown gets wears a dot. **See it as**, in the top bar, shows the email as each of the first people it goes to gets it: their branches open, their items fill the Repeat, and the words switch to their language. **Layers** lists each branch and what it holds.
+- **The logic is the same in every language**; the words inside each branch are each language's own.
+- **Mistakes block the send**, as Liquid's do: a rule left unfinished, a condition on a field nobody on these lists has, a value in two cases, a Repeat without its list. They're counted beside **Saved** and said in the block's settings.
+
+### Test values
+
+To see the email with values nobody on your lists has yet (a plan that doesn't exist, an empty city, five orders, a very long name), type them yourself.
+
+- **Test values**, next to **See it as** in the top bar, opens a form made from what the email uses: each person's own details it reads, the fields in its conditions and words, and a list of items for each Repeat (**+ Item** adds one, with a box for each thing an item has, such as `order.item` and `order.price`). A field the email doesn't use isn't there. The values start from the person picked in **See it as**, so you only change what you want to try.
+- **The email follows as you type**, on the canvas and in **Preview**: the branches open for the values, and a Repeat shows every item (the first one to change, the others faded after it). A campaign in more than one language also gets a choice of the language the values are in.
+- **JSON** shows the same values as a JSON object, for anything the form can't hold (lists inside lists, nested groups). While what you type isn't JSON yet, the email keeps the last values that were.
+- **Keep as a set** keeps them with the campaign under a name ("Pro in Paris", "No orders"). Everyone who can open the campaign sees its sets under **Test values** in **See it as**. Change a set and **Save** it, or **Delete set**. **Reset** goes back to where you started, **Stop** back to the person. A campaign keeps up to 20 sets of up to 64 KB each, copied when the campaign is duplicated. They're never sent to anyone.
+- **Send a test** while test values are on makes the test email with them, in their language's version when the campaign is written in it: the button says **Send a test as** and the set's name.
 
 ## Who gets it
 
@@ -107,7 +161,7 @@ From then on the campaign can't be edited. Each email is sent through Amazon SES
 
 Everyone who was on the lists when it started is in line. Someone who unsubscribes, bounces or is put on the do-not-send list before their turn is skipped. Nobody gets the same campaign twice: if sending is interrupted between handing an email to SES and recording it, that person is counted as **Not sure it went** and never sent it again.
 
-**Pause** stops after the batch going out; **Resume** carries on. A scheduled campaign paused before its time goes back to waiting for that time when resumed. If a campaign's next batch is more than 10 minutes late (after an outage, for example), GentleMail starts it again by itself within 5 minutes. **⋮ → Cancel sending…** (confirmed) stops it for good: those still waiting don't get it. A campaign also pauses by itself when it can't go on (SES isn't connected or paused by AWS, the sender is no longer verified, the postal address or the `SETTINGS_KEY` secret is missing), and says why above its progress; **Resume** once it's fixed.
+**Pause** stops after the batch going out; **Resume** carries on. A scheduled campaign paused before its time goes back to waiting for that time when resumed. If a campaign's next batch is more than 10 minutes late (after an outage, for example), GentleMail starts it again by itself within 5 minutes. **⋮ → Cancel sending…** (confirmed) stops it for good: those still waiting don't get it. A campaign also pauses by itself when it can't go on (SES isn't connected or paused by AWS, the sender is no longer verified, the postal address or the `SETTINGS_KEY` secret is missing, a translation of a designed email can't be read), and says why above its progress; **Resume** once it's fixed.
 
 ### Progress
 

@@ -309,3 +309,22 @@ describe("the Track opens switch", () => {
     assert.equal(await listTracksOpens(db, "news"), true);
   });
 });
+
+describe("fixes from review: opens of a designed campaign", () => {
+  test("an open with no image of its own is the invisible image, never the header image kept from before the design", async () => {
+    // Kept from before it was designed: an uploaded header image, and on another an outside address.
+    const uploaded = await draft({ track: true });
+    const outside = await draft({ track: true, image: false });
+    await db.prepare("UPDATE campaigns SET header_image = 'https://images.example.com/old.png' WHERE id = ?").bind(outside.id).run();
+    for (const { id } of [uploaded, outside]) {
+      await db.prepare(`UPDATE campaigns SET document = '{"root":{"props":{}},"content":[]}' WHERE id = ?`).bind(id).run();
+      const res = await request(`/o/${await openToken({ campaignId: id, subscriberId: "sa" })}`, { redirect: "manual" });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("content-type"), "image/gif");
+    }
+    // Before a design, the same open is the header image, as it always was.
+    const legacy = await draft({ track: true });
+    const res = await request(`/o/${await openToken({ campaignId: legacy.id, subscriberId: "sa" })}`, { redirect: "manual" });
+    assert.equal(res.headers.get("content-type"), "image/png");
+  });
+});

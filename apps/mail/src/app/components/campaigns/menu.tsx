@@ -1,10 +1,12 @@
 "use client";
 
-import { Ban, Copy, EllipsisVertical, Trash2 } from "lucide-react";
+import { Ban, Copy, EllipsisVertical, LayoutTemplate, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { cancelCampaignAction } from "@/app/actions/campaign-sending";
-import { deleteCampaignAction, duplicateCampaignAction } from "@/app/actions/campaigns";
-import { FormError, useServerAction } from "@/app/components/action-form";
+import { deleteCampaignAction, duplicateCampaignAction, saveAsTemplateAction } from "@/app/actions/campaigns";
+import { FormDialog, FormError, useServerAction } from "@/app/components/action-form";
+import { Field } from "@/app/components/section";
+import { Input } from "@/app/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,11 +23,12 @@ import { Hint } from "@/app/components/ui/tooltip";
 import { t } from "@lingui/core/macro";
 
 /**
- * A campaign's other actions, behind ⋮ next to its main button: Duplicate, Cancel sending and Delete (red, confirmed). As in
+ * A campaign's other actions, behind ⋮ next to its main button: Duplicate, Save as template (named in a dialog), Cancel sending and
+ * Delete (red, confirmed). As in
  * ListMenu, the confirmation opens once the menu has closed, and gives focus back to ⋮.
  */
 export function CampaignMenu({ id, name, canDelete, canCancel = false }: { id: string; name: string; canDelete: boolean; canCancel?: boolean }) {
-  type Confirm = "delete" | "cancel";
+  type Confirm = "delete" | "cancel" | "template";
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const chosen = useRef<Confirm | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -33,6 +36,7 @@ export function CampaignMenu({ id, name, canDelete, canCancel = false }: { id: s
   const remove = useServerAction(deleteCampaignAction, { onSuccess: () => setConfirm(null) });
   const cancel = useServerAction(cancelCampaignAction, { onSuccess: () => setConfirm(null) });
   const running = confirm === "cancel" ? cancel : remove;
+  const saveTemplate = (form: FormData) => saveAsTemplateAction(id, String(form.get("name") ?? ""));
   const more = t({ id: "campaigns.more_actions", message: "More actions" });
   return (
     <>
@@ -56,6 +60,10 @@ export function CampaignMenu({ id, name, canDelete, canCancel = false }: { id: s
             <Copy />
             {t({ id: "campaigns.duplicate", message: "Duplicate" })}
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => (chosen.current = "template")}>
+            <LayoutTemplate />
+            {t({ id: "campaigns.save_template_menu", message: "Save as template…" })}
+          </DropdownMenuItem>
           {canCancel && (
             <>
               <DropdownMenuSeparator />
@@ -76,8 +84,26 @@ export function CampaignMenu({ id, name, canDelete, canCancel = false }: { id: s
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      <FormDialog
+        open={confirm === "template"}
+        onOpenChange={(o) => {
+          if (!o) setConfirm(null);
+          if (!o) requestAnimationFrame(() => button.current?.focus());
+        }}
+        title={t({ id: "campaigns.save_template_title", message: "Save as template" })}
+        description={t({
+          id: "campaigns.save_template_hint",
+          message: "Its design, subject and words are offered when anyone starts a new campaign. Who it goes to isn't kept.",
+        })}
+        action={saveTemplate}
+        submitLabel={t({ id: "campaigns.save_template", message: "Save template" })}
+      >
+        <Field label={t({ id: "campaigns.template_name", message: "Template name" })}>
+          <Input name="name" required maxLength={80} defaultValue={name} autoFocus />
+        </Field>
+      </FormDialog>
       <AlertDialog
-        open={confirm !== null}
+        open={confirm === "delete" || confirm === "cancel"}
         onOpenChange={(o) => {
           if (!o) setConfirm(null);
           if (!o) requestAnimationFrame(() => button.current?.focus());

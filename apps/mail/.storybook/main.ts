@@ -3,6 +3,8 @@ import type { StorybookConfig } from "@storybook/react-vite";
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.@(ts|tsx)"],
   addons: ["@storybook/addon-docs"],
+  // The files mail loads from the app (the networks' icons), at the same addresses.
+  staticDirs: [{ from: "../public/email", to: "/email" }],
   framework: {
     name: "@storybook/react-vite",
     // Not the app's vite.config.ts: that one starts the Worker (rwsdk, Cloudflare). Stories run in the browser only.

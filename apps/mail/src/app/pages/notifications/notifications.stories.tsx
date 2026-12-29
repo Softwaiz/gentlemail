@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 const DEFAULT_PREFS = { preview: true, quietStart: null, quietEnd: null, timeZone: null };
 const DEFAULT_RULE = { mode: "all" as const, senders: [], keywords: [], replies: true };
 import { NotificationsView } from "./views";
@@ -33,13 +33,13 @@ type Story = StoryObj<typeof meta>;
 export const Devices: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Chrome · Android")).toBeVisible();
-    await expect(canvas.getByText("The last notification couldn't be delivered.")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Chrome · Android")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("The last notification couldn't be delivered.")).toBeVisible());
     await expect(canvas.getAllByRole("switch", { name: "Notifications on this device" })[1]).toHaveAttribute("aria-checked", "false");
-    await expect(canvas.getByRole("button", { name: "Turn on notifications" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "billing@acme.test" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Turn on notifications" })).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("heading", { name: "billing@acme.test" })).toBeVisible());
     // A browser the server couldn't name is shown with a translated word.
-    await expect(canvas.getByText("Browser")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Browser")).toBeVisible());
   },
 };
 
@@ -48,10 +48,10 @@ export const OnForThisDevice: Story = {
   args: { story: { support: "ok", here: "dev1" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Notifications are on.")).toBeVisible();
-    await expect(canvas.getByText("(this device)")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Send a test" })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Turn off" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Notifications are on.")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("(this device)")).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Send a test" })).toBeVisible());
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Turn off" })).toBeVisible());
     await expect(canvas.queryByRole("button", { name: "Turn on notifications" })).toBeNull();
   },
 };
@@ -61,7 +61,7 @@ export const BlockedForThisSite: Story = {
   args: { story: { support: "ok", denied: true } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Notifications are blocked for this site/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/Notifications are blocked for this site/)).toBeVisible());
     await expect(canvas.queryByRole("button", { name: "Turn on notifications" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Turn off" })).toBeNull();
   },
@@ -71,7 +71,7 @@ export const BlockedForThisSite: Story = {
 export const NoDevice: Story = {
   args: { devices: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/No device yet/)).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText(/No device yet/)).toBeVisible());
   },
 };
 
@@ -80,7 +80,7 @@ export const IphoneInSafari: Story = {
   args: { story: { support: "install-first" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/add this webmail to your Home Screen first/)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(/add this webmail to your Home Screen first/)).toBeVisible());
     await expect(canvas.queryByRole("button", { name: "Turn on notifications" })).toBeNull();
   },
 };
@@ -88,7 +88,7 @@ export const IphoneInSafari: Story = {
 export const Unsupported: Story = {
   args: { story: { support: "unsupported" } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/This browser can't show notifications/)).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText(/This browser can't show notifications/)).toBeVisible());
   },
 };
 
@@ -110,7 +110,7 @@ export const SaveRule: Story = {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getAllByRole("button", { name: "Save" })[1]);
-    await expect(canvas.getAllByRole("button", { name: "Save" })[1]).toBeVisible();
+    await waitFor(() => expect(canvas.getAllByRole("button", { name: "Save" })[1]).toBeVisible());
     await expect(page.queryByRole("alert")).toBeNull();
   },
 };

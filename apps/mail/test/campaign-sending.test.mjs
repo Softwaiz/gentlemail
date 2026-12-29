@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { createFromReadableStream, encodeReply } from "react-server-dom-webpack/client.edge";
 import { BASE, q, sha256, startWorker } from "./harness.mjs";
-import { cancelCampaign, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend } from "../src/lib/campaigns/engine.ts";
+import { FIELDS_GROUP_BYTES, cancelCampaign, fieldsReader, pauseCampaign, resumeCampaign, runBatch, startCampaign, taggedReplyTo, testSend, webVersion } from "../src/lib/campaigns/engine.ts";
 import { campaignTag, isAutoReply, matchReply, recordReply } from "../src/lib/campaigns/replies.ts";
 
 let mf, db, request;
@@ -367,6 +367,117 @@ describe("the engine", () => {
 
 /* ---------- Replies ---------- */
 
+describe("a campaign designed in the builder (PRD 36)", () => {
+  beforeEach(() => setPace('{"pace":{"batchSize":50,"intervalMinutes":15},"limits":{"maxBatch":100,"minInterval":1}}'));
+  const IMG = "f0000000-0000-4000-8000-0000000000aa";
+  const design = {
+    root: { props: { background: "#f4f4f2" } },
+    content: [
+      { type: "Image", props: { id: "hero", src: IMG, alt: "Spring" } },
+      {
+        type: "Row",
+        props: {
+          id: "r",
+          layout: "1-1",
+          one: [{ type: "Text", props: { id: "hello", text: '<p>Hi {{first_name | "there"}}</p>' } }],
+          two: [{ type: "Button", props: { id: "cta", label: "Shop", href: "https://example.com/shop" } }],
+        },
+      },
+    ],
+  };
+  const designed = async (doc = design, words = { hello: { text: "<p>Salut {{first_name}}</p>" }, cta: { label: "Acheter" } }) => {
+    const id = await draft({ lists: ["small"] });
+    await db.batch([
+      db.prepare("UPDATE campaigns SET document = ? WHERE id = ?").bind(typeof doc === "string" ? doc : JSON.stringify(doc), id),
+      db.prepare("UPDATE campaign_versions SET words = ? WHERE campaign_id = ? AND language = 'fr'").bind(JSON.stringify(words), id),
+    ]);
+    return id;
+  };
+
+  test("goes out from its document, in each person's words, with the footer", async () => {
+    const id = await designed();
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+    assert.equal(w.sent.length, 3);
+    const anna = w.sent.find((m) => m.to === "anna@example.com");
+    const bob = w.sent.find((m) => m.to === "bob@example.com");
+    assert.equal(anna.subject, "Bonjour Anna", "the subject is still the version's");
+    assert.match(anna.html, /Salut Anna/);
+    assert.match(anna.html, />Acheter<\/a>/);
+    assert.match(anna.html, /href="https:\/\/example.com\/shop"/, "the link is shared");
+    assert.match(bob.html, /Hi there/);
+    assert.match(bob.html, />Shop<\/a>/);
+    for (const m of [anna, bob]) {
+      assert.ok(!m.html.includes("<p>Salut</p>") && !m.html.includes("Hi Anna</p><p>"), "the old editor's text isn't used");
+      assert.match(m.html, /class="gm-col"/);
+      assert.ok(m.html.includes(`<img src="${BASE}/campaign-image/${id}/${IMG}"`));
+      assert.match(m.html, /1 Main Street<br>75001 Paris/);
+      assert.match(m.html, /Unsubscribe<\/a>/);
+      assert.match(m.text, /Unsubscribe: http:\/\/gentlemail\.test\/u\//);
+      assert.ok(m.headers["List-Unsubscribe"]);
+    }
+    assert.match(bob.text, /^Hi there\n\nShop: https:\/\/example.com\/shop/);
+  });
+
+  test("with opens recorded, the first uploaded image counts them; without one, an invisible image", async () => {
+    const withImage = await designed();
+    const without = await designed({ root: { props: {} }, content: [{ type: "Text", props: { id: "hello", text: "<p>Hi</p>" } }] });
+    for (const id of [withImage, without]) {
+      await db.prepare("UPDATE campaigns SET track_opens = 1 WHERE id = ?").bind(id).run();
+      await startCampaign(db, id, { at: T0, now: T0 });
+    }
+    const asked = [];
+    const w = world();
+    w.deps.openUrl = async (c) => (asked.push(c), `${BASE}/o/${c.subscriberId}${c.image ? `.${c.image}` : ""}`);
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, withImage)).next;
+    const bob = w.sent.find((m) => m.to === "bob@example.com");
+    assert.ok(bob.html.includes(`<img src="${BASE}/o/sb.${IMG}"`), "the person's own address, naming the image");
+    assert.ok(!bob.html.includes('width="1" height="1"'));
+    assert.ok(asked.every((c) => c.image === IMG));
+    w.sent.length = 0;
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, without)).next;
+    assert.match(w.sent.find((m) => m.to === "bob@example.com").html, /<img src="http:\/\/gentlemail\.test\/o\/sb" alt="" width="1" height="1"/);
+  });
+
+  test("a document the renderer refuses stops the campaign before anyone is sent anything", async () => {
+    const id = await designed({ root: { props: {} }, content: [{ type: "Script", props: { id: "x" } }] });
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    const r = await runBatch(w.deps, id);
+    assert.equal(r.next, null);
+    assert.equal(w.sent.length, 0);
+    const c = await campaign(id);
+    assert.equal(c.status, "paused");
+    assert.equal(c.stopped_reason, "no_content");
+    const deps = { db, base: BASE, footer: w.deps.footer, send: async () => assert.fail("nothing is sent") };
+    assert.deepEqual(await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`), { ok: false, reason: "no_content" });
+  });
+
+  test("a translation whose words can't be read stops the campaign: nobody gets it in the default's words", async () => {
+    const id = await designed();
+    await db.prepare("UPDATE campaign_versions SET words = '{not json' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    const r = await runBatch(w.deps, id);
+    assert.equal(r.next, null);
+    assert.equal(w.sent.length, 0);
+    const c = await campaign(id);
+    assert.equal(c.status, "paused");
+    assert.equal(c.stopped_reason, "words_invalid");
+  });
+
+  test("a test send shows the design, in the default language", async () => {
+    const id = await designed();
+    const got = [];
+    const deps = { db, base: BASE, footer: world().deps.footer, send: async (m) => (got.push(m), { ok: true, providerId: "x" }) };
+    assert.equal((await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`)).ok, true);
+    assert.match(got[0].html, /Hi there/);
+    assert.match(got[0].html, /class="gm-col"/);
+    assert.match(got[0].subject, /^\[Test\] Hello there/);
+  });
+});
+
 describe("fixes from review: the engine", () => {
   test("resumed before its scheduled time, a campaign waits for that time again", async () => {
     const id = await draft();
@@ -419,6 +530,23 @@ describe("fixes from review: the engine", () => {
     const broken = await testSend({ ...deps, send: async () => { throw new Error("network down"); } }, id, ["me@example.com"], `${BASE}/campaigns/${id}`);
     assert.equal(broken.ok, true);
     assert.deepEqual(broken.results, [{ ok: false, kind: "unavailable", message: "network down" }]);
+  });
+});
+
+describe("test values in a test send (PRD 37)", () => {
+  test("the email is made with the values given, in their language's version when the campaign has it", async () => {
+    const id = await draft({ lists: ["small"] });
+    const got = [];
+    const deps = { db, base: BASE, footer: world().deps.footer, send: async (m) => (got.push(m), { ok: true, providerId: "x" }) };
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`);
+    assert.equal(got[0].subject, "[Test] Hello there", "without values, nobody's details");
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`, { first_name: "Dana", plan: "team" });
+    assert.equal(got[1].subject, "[Test] Hello Dana");
+    assert.equal(got[1].to, "me@example.com", "it still goes to the address given");
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`, { first_name: "Dana", language: "fr" });
+    assert.equal(got[2].subject, "[Test] Bonjour Dana");
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`, { first_name: "Dana", language: "de" });
+    assert.equal(got[3].subject, "[Test] Hello Dana", "a language it isn't written in: the default's");
   });
 });
 
@@ -663,5 +791,246 @@ describe("sending from the webmail", () => {
     assert.match(r.message, /starts at the time you chose/);
     assert.deepEqual([(await campaign(id)).status, (await campaign(id)).next_batch_at], ["scheduled", at]);
     await call("cancelCampaignAction", [id]);
+  });
+});
+
+describe("Liquid in campaigns (PRD 37, phase 2)", () => {
+  beforeEach(() => setPace('{"pace":{"batchSize":50,"intervalMinutes":15},"limits":{"maxBatch":100,"minInterval":1}}'));
+  const t = Date.UTC(2026, 11, 1);
+  before(async () => {
+    const people = [
+      ["lq1", "pro@example.com", "Ines", "fr", { plan: "pro", city: "Lyon", total: "42.5" }],
+      ["lq2", "free@example.com", "", null, { plan: "free", city: "" }],
+      ["lq3", "huge@example.com", "Hugo", null, { plan: "free", blob: "x".repeat(200_000) }],
+    ];
+    await db.batch([
+      db.prepare("INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES ('liq', 'Liquid', '', 0, ?, ?)").bind(t, t),
+      ...["plan", "city", "total", "blob"].map((k, i) => db.prepare("INSERT INTO list_fields (list_id, key, label, type, position) VALUES ('liq', ?, ?, 'text', ?)").bind(k, k, i)),
+      ...people.flatMap(([id, email, name, language, fields]) => [
+        db.prepare("INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at) VALUES (?, ?, ?, '', ?, ?, ?, ?)").bind(id, email, name, language, JSON.stringify(fields), t, t),
+        db.prepare("INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES ('liq', ?, 'subscribed', 'manual', ?, ?, ?)").bind(id, t, t, t),
+      ]),
+    ]);
+  });
+  const liquidDraft = async (html, { subject = "News", fr = "" } = {}) => {
+    const id = await draft({ lists: ["liq"], fr: !!fr });
+    await db.prepare("UPDATE campaign_versions SET subject = ?, html = ?, text = 'x' WHERE campaign_id = ? AND language = 'en'").bind(subject, html, id).run();
+    if (fr) await db.prepare("UPDATE campaign_versions SET subject = ?, html = ? WHERE campaign_id = ? AND language = 'fr'").bind(subject, fr, id).run();
+    return id;
+  };
+
+  test("each person gets their own version: conditions, filters and the version's language", async () => {
+    const id = await liquidDraft(
+      '<p>{% if plan == "pro" %}Thanks for being Pro, {{ first_name | upcase }}{% else %}Try Pro{% endif %}{% if city %} in {{ city }}{% endif %}.</p>',
+      { subject: '{% if plan == "pro" %}Your Pro news{% else %}News{% endif %}', fr: "<p>{{ total | money: 'EUR' }}</p>" },
+    );
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+    const pro = w.sent.find((m) => m.to === "pro@example.com");
+    const free = w.sent.find((m) => m.to === "free@example.com");
+    assert.equal(pro.subject, "Your Pro news");
+    assert.match(pro.html, /42,50\u00a0€/, "money in the French version's way");
+    assert.equal(free.subject, "News");
+    assert.match(free.html, /Try Pro\.<\/p>/, "an empty city is false: nothing about it");
+    for (const m of w.sent) assert.ok(!/\{[{%]|[%}]\}/.test(m.subject + m.html + m.text), m.to);
+  });
+
+  test("a person whose data would make too big an email is skipped with the reason; the others get theirs", async () => {
+    const id = await liquidDraft("<p>Hi {{ first_name }}{% for i in (1..60) %}{{ blob }}{% endfor %}</p>");
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    let failed = 0;
+    for (let next = T0; next !== null; ) {
+      const r = await runBatch(w.deps, id);
+      failed += r.failed;
+      next = r.next;
+    }
+    assert.equal(failed, 1);
+    assert.deepEqual(w.sent.map((m) => m.to).sort(), ["free@example.com", "pro@example.com"]);
+    const row = await db.prepare("SELECT status, error FROM campaign_sends WHERE campaign_id = ? AND subscriber_id = 'lq3'").bind(id).first();
+    assert.equal(row.status, "failed");
+    assert.match(row.error, /too_big/);
+  });
+
+  test("a mistake in its Liquid stops the send, and nothing changes until it's fixed", async () => {
+    await db
+      .prepare("INSERT INTO settings (key, value) VALUES ('ses_account', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(JSON.stringify({ region: "eu-west-1", keyEnd: "TEST", production: true, sendingEnabled: true, max24h: 50000, maxPerSecond: 14, sent24h: 0, checkedAt: T0 }))
+      .run();
+    for (const html of ["<p>{% if plan %}Pro</p>", "<p>{{ plan | shout }}</p>", "<p>{% if plna == 'pro' %}x{% endif %}</p>"]) {
+      const id = await liquidDraft(html);
+      const r = await call("startCampaignAction", [id, null]);
+      assert.equal(r.ok, false, html);
+      assert.equal((await campaign(id)).status, "draft", html);
+    }
+    const ok = await liquidDraft("<p>{% if plan == 'pro' %}Pro{% endif %}</p>");
+    const r = await call("startCampaignAction", [ok, null]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.notEqual((await campaign(ok)).status, "draft");
+  });
+
+  test("a designed campaign whose translation can't be read can't be started", async () => {
+    const id = await liquidDraft("<p>x</p>", { fr: "<p>y</p>" });
+    await db.prepare("UPDATE campaigns SET document = ? WHERE id = ?").bind(JSON.stringify({ root: { props: {} }, content: [{ type: "Text", props: { id: "t", text: "<p>Hi</p>" } }] }), id).run();
+    await db.prepare("UPDATE campaign_versions SET words = '{not json' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    const r = await call("startCampaignAction", [id, null]);
+    assert.equal(r.ok, false);
+    assert.equal((await campaign(id)).status, "draft");
+    await db.prepare("UPDATE campaign_versions SET words = '{}' WHERE campaign_id = ? AND language = 'fr'").bind(id).run();
+    const fixed = await call("startCampaignAction", [id, null]);
+    assert.equal(fixed.ok, true, JSON.stringify(fixed));
+  });
+
+  // Logic as blocks (PRD 37, amended): the engine sends each person the blocks their branch, their items and their
+  // Show if give them, and an unfinished condition stops the send like a Liquid mistake.
+  const designDraft = async (content) => {
+    const id = await liquidDraft("<p>x</p>");
+    await db.prepare("UPDATE campaigns SET document = ? WHERE id = ?").bind(JSON.stringify({ root: { props: {} }, content }), id).run();
+    return id;
+  };
+  const para = (id, text) => ({ type: "Text", props: { id, text: `<p>${text}</p>` } });
+
+  test("logic blocks: each person gets their branch, their items and the blocks shown to them", async () => {
+    const id = await designDraft([
+      {
+        type: "If",
+        props: {
+          id: "by-plan",
+          branches: [
+            { id: "pro", when: { match: "all", rules: [{ field: "plan", op: "is", value: "pro" }] }, content: [para("pro-t", "PRO BRANCH for {{ first_name }}")] },
+            { id: "rest", else: true, content: [para("rest-t", "FREE BRANCH")] },
+          ],
+        },
+      },
+      { type: "Repeat", props: { id: "rep", list: "tags", as: "tag", branches: [{ id: "each", content: [para("tag-t", "TAG {{ forloop.index }}={{ tag }}")] }, { id: "none", else: true, content: [para("none-t", "NO TAGS")] }] } },
+      { type: "Text", props: { id: "lyon", text: "<p>LYON ONLY</p>", when: { match: "all", rules: [{ field: "city", op: "is", value: "Lyon" }] } } },
+    ]);
+    await db.prepare("UPDATE subscribers SET fields = json_set(fields, '$.tags', json('[\"a\",\"b<\"]')) WHERE id = 'lq1'").run();
+    await startCampaign(db, id, { at: T0, now: T0 });
+    const w = world();
+    for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+    const pro = w.sent.find((m) => m.to === "pro@example.com");
+    const free = w.sent.find((m) => m.to === "free@example.com");
+    assert.ok(pro.html.includes("PRO BRANCH for Ines") && !pro.html.includes("FREE BRANCH"));
+    assert.ok(pro.html.includes("TAG 1=a") && pro.html.includes("TAG 2=b&lt;"), "each item, escaped");
+    assert.ok(pro.html.includes("LYON ONLY") && pro.text.includes("TAG 2=b<"));
+    assert.ok(free.html.includes("FREE BRANCH") && free.html.includes("NO TAGS") && !free.html.includes("LYON ONLY"));
+    for (const m of w.sent) assert.ok(!m.html.includes("data-branch"), "no builder marks in mail");
+  });
+
+  test("opens are counted with the first uploaded image drawn for each person, or the pixel when none is", async () => {
+    const A = "a0000000-0000-4000-8000-00000000000a";
+    const B = "b0000000-0000-4000-8000-00000000000b";
+    const pro = { match: "all", rules: [{ field: "plan", op: "is", value: "pro" }] };
+    const branchOnly = [{ type: "If", props: { id: "pro-img", branches: [{ id: "p", when: pro, content: [{ type: "Image", props: { id: "ia", src: A, alt: "A" } }] }] } }];
+    const both = [...branchOnly, { type: "Image", props: { id: "ib", src: B, alt: "B" } }];
+    const run = async (content) => {
+      const id = await designDraft(content);
+      await db.prepare("UPDATE campaigns SET track_opens = 1 WHERE id = ?").bind(id).run();
+      await startCampaign(db, id, { at: T0, now: T0 });
+      const w = world();
+      w.deps.openUrl = async (c) => `${BASE}/o/${c.subscriberId}${c.image ? `.${c.image}` : ""}`;
+      for (let next = T0; next !== null; ) next = (await runBatch(w.deps, id)).next;
+      return (to) => w.sent.find((m) => m.to === to).html;
+    };
+    let html = await run(both);
+    assert.ok(html("pro@example.com").includes(`<img src="${BASE}/o/lq1.${A}"`), "Pro: A, signed for A");
+    assert.ok(html("pro@example.com").includes(`/campaign-image/`) && !html("pro@example.com").includes('width="1" height="1"'));
+    assert.ok(html("free@example.com").includes(`<img src="${BASE}/o/lq2.${B}"`), "not Pro: B, signed for B, not A");
+    assert.ok(!html("free@example.com").includes(A));
+    html = await run(branchOnly);
+    assert.match(html("free@example.com"), new RegExp(`<img src="${BASE}/o/lq2" alt="" width="1" height="1"`), "no image drawn: the pixel");
+    assert.ok(!html("free@example.com").includes(".open.gentlemail.invalid") && !html("free@example.com").includes("gentlemail.invalid"));
+  });
+
+  test("logic blocks: an unfinished condition or a field nobody has stops the send", async () => {
+    for (const when of [{ match: "all", rules: [{ field: "plan", op: "is", value: "" }] }, { match: "all", rules: [{ field: "shoe", op: "not_empty" }] }]) {
+      const id = await designDraft([{ type: "If", props: { id: "i", branches: [{ id: "b", when, content: [para("t", "x")] }] } }]);
+      const r = await call("startCampaignAction", [id, null]);
+      assert.equal(r.ok, false, JSON.stringify(when));
+      assert.equal((await campaign(id)).status, "draft");
+    }
+  });
+});
+
+describe("fixes from review: a test send in another language", () => {
+  test("its footer and its View in browser link are in the language it was sent in", async () => {
+    const id = await draft({ lists: ["small"] });
+    const doc = { root: { props: { viewOnline: true } }, content: [{ type: "Text", props: { id: "t1", text: "<p>Hi</p>" } }] };
+    await db.prepare("UPDATE campaigns SET document = ? WHERE id = ?").bind(JSON.stringify(doc), id).run();
+    const got = [];
+    const views = [];
+    const deps = {
+      db,
+      base: BASE,
+      footer: world().deps.footer,
+      send: async (m) => (got.push(m), { ok: true, providerId: "x" }),
+      viewUrl: async (c) => (views.push(c.subscriberId), `${BASE}/v/${c.subscriberId}`),
+    };
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`, { first_name: "Dana", language: "fr" });
+    assert.match(got[0].text, /FR: you subscribed/);
+    assert.deepEqual(views, ["test:fr"]);
+    await testSend(deps, id, ["me@example.com"], `${BASE}/campaigns/${id}`);
+    assert.match(got[1].text, /EN: you subscribed/);
+    assert.deepEqual(views, ["test:fr", "test"], "the default's link is as it always was");
+
+    const viewDeps = { db, base: BASE, footer: world().deps.footer, eventUrl: async () => "#", unsubscribeUrl: async () => "#" };
+    const fr = await webVersion(viewDeps, { campaignId: id, subscriberId: "test:fr" });
+    assert.match(fr.subject, /^Bonjour/);
+    assert.match(fr.text, /FR: you subscribed/);
+    assert.match((await webVersion(viewDeps, { campaignId: id, subscriberId: "test" })).subject, /^Hello/);
+    assert.equal(await webVersion(viewDeps, { campaignId: id, subscriberId: "test:de" }), null, "a version it doesn't have");
+    assert.equal(await webVersion(viewDeps, { campaignId: id, subscriberId: "test:<x>" }), null);
+  });
+});
+
+describe("fixes from review: each person's fields", () => {
+  /** The database, counting the queries made through it. */
+  const counted = () => {
+    const c = { n: 0 };
+    c.db = new Proxy(db, { get: (t, k) => (k === "prepare" ? (sql) => (c.n++, t.prepare(sql)) : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
+    return c;
+  };
+
+  test("fields are read in a few queries, not one per person: their sizes, then groups that fit in memory", async () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `p${String(i + 1).padStart(4, "0")}`);
+    const small = counted();
+    const read = await fieldsReader(small.db, ids);
+    for (const id of ids) assert.equal(await read(id), "{}");
+    assert.equal(small.n, 2, "50 small people: their sizes, then one group");
+
+    const heavy = ids.slice(0, 10);
+    const value = "h".repeat(1_900_000);
+    for (const id of heavy) await db.prepare("UPDATE subscribers SET fields = ? WHERE id = ?").bind(JSON.stringify({ orders: value }), id).run();
+    try {
+      const big = counted();
+      const readBig = await fieldsReader(big.db, heavy);
+      for (const id of heavy) assert.equal(JSON.parse(await readBig(id)).orders.length, 1_900_000);
+      const perGroup = Math.floor(FIELDS_GROUP_BYTES / 1_900_000);
+      assert.equal(big.n, 1 + Math.ceil(10 / perGroup), `10 people of 1.9 MB: groups of ${perGroup}`);
+      assert.equal(await readBig("nobody"), "{}");
+    } finally {
+      for (const id of heavy) await db.prepare("UPDATE subscribers SET fields = '{}' WHERE id = ?").bind(id).run();
+    }
+  });
+
+  test("the engine fills each person's own fields, read one person at a time", async () => {
+    await setPace('{"pace":{"batchSize":50,"intervalMinutes":15},"limits":{"maxBatch":100,"minInterval":1}}');
+    await db.prepare("UPDATE subscribers SET fields = ? WHERE id = 'sa'").bind(JSON.stringify({ company: "Acme", orders: "o".repeat(500_000) })).run();
+    await db.prepare("UPDATE subscribers SET fields = ? WHERE id = 'sb'").bind(JSON.stringify({ company: "Bolt" })).run();
+    try {
+      const id = await draft({ lists: ["small"], fr: false });
+      await db.prepare("UPDATE campaign_versions SET html = '<p>At {{company}}</p>', text = 'At {{company}}' WHERE campaign_id = ?").bind(id).run();
+      assert.equal((await startCampaign(db, id, { at: T0, now: T0 })).ok, true);
+      const w = world();
+      await runBatch(w.deps, id);
+      const to = Object.fromEntries(w.sent.map((m) => [m.to, m.text]));
+      assert.match(to["anna@example.com"], /At Acme/);
+      assert.match(to["bob@example.com"], /At Bolt/);
+      assert.doesNotMatch(to["person0001@example.com"], /Acme|Bolt/);
+    } finally {
+      await db.prepare("UPDATE subscribers SET fields = '{}' WHERE id IN ('sa', 'sb')").run();
+    }
   });
 });

@@ -36,7 +36,7 @@ export const messages = sqliteTable(
     spam_reason: text(),
     campaign_id: text(),
     campaign_subscriber_id: text(),
-    sent_via: text(),
+    sent_via: text({ enum: ["cloudflare", "ses"] }), // lib/route.ts
     fallback_reason: text(),
   },
   (t) => [

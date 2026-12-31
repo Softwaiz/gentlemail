@@ -1,5 +1,8 @@
-import { env } from "cloudflare:workers";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 import { type Addr, chunks } from "@/lib/util";
+import { db, statement } from "../db";
+import { messages, sentTo } from "../schema";
 
 /*
  * Changes to messages that people make: marking, moving, deleting. Reads are in query.ts. Storing a message that arrives
@@ -14,50 +17,55 @@ import { type Addr, chunks } from "@/lib/util";
 /** Why a message someone marked as spam is there, as the open email says. */
 const MARKED_SPAM = "You marked it as spam, so this sender is blocked.";
 
+/** Back to where it came from: Sent for what was sent, Inbox for what was received. */
+const backHome = sql`CASE ${messages.direction} WHEN 'out' THEN 'sent' ELSE 'inbox' END`;
+
 /** What a change sets on each message. */
 const CHANGES = {
-  read: { set: "is_read = 1", binds: [] },
-  unread: { set: "is_read = 0", binds: [] },
-  star: { set: "is_starred = 1", binds: [] },
-  unstar: { set: "is_starred = 0", binds: [] },
-  archive: { set: "folder = 'archive'", binds: [] },
-  trash: { set: "folder = 'trash'", binds: [] },
+  read: { is_read: 1 },
+  unread: { is_read: 0 },
+  star: { is_starred: 1 },
+  unstar: { is_starred: 0 },
+  archive: { folder: "archive" },
+  trash: { folder: "trash" },
   // The API's: moved, nothing else.
-  spam: { set: "folder = 'spam'", binds: [] },
-  inbox: { set: "folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END", binds: [] },
+  spam: { folder: "spam" },
+  inbox: { folder: backHome },
   // The webmail's: marked as spam, which also blocks the sender (lib/spam.ts) and says so; and back out of it.
-  markedSpam: { set: "folder = 'spam', is_read = 1, spam_reason = ?", binds: [MARKED_SPAM] },
-  notSpam: { set: "folder = CASE direction WHEN 'out' THEN 'sent' ELSE 'inbox' END, spam_reason = NULL", binds: [] },
-} satisfies Record<string, { set: string; binds: string[] }>;
+  markedSpam: { folder: "spam", is_read: 1, spam_reason: MARKED_SPAM },
+  notSpam: { folder: backHome, spam_reason: null },
+} satisfies Record<string, SQLiteUpdateSetSource<typeof messages>>;
 
 export type MessageChange = keyof typeof CHANGES;
 
 export class MessageMutation {
   /** Applies a change to these messages, any number of them. */
   static async change(ids: string[], change: MessageChange): Promise<void> {
-    const { set, binds } = CHANGES[change];
-    if (!ids.length) return;
-    await env.DB.batch(chunks(ids).map((part) => env.DB.prepare(`UPDATE messages SET ${set} WHERE id IN (${part.map(() => "?").join(",")})`).bind(...binds, ...part)));
+    const [first, ...rest] = chunks(ids).map((part) => db.update(messages).set(CHANGES[change]).where(inArray(messages.id, part)));
+    if (first) await db.batch([first, ...rest]);
   }
 
   /** Marks a conversation of this mailbox read, as its page shows it: what's in Trash only with `withTrash`. */
   static async readThread(mailboxId: string, threadId: string, withTrash: boolean): Promise<void> {
-    await env.DB.prepare(
-      `UPDATE messages SET is_read = 1 WHERE mailbox_id = ? AND thread_id = ? AND is_read = 0
-       ${withTrash ? "" : "AND folder != 'trash'"}`,
-    )
-      .bind(mailboxId, threadId)
-      .run();
+    await db
+      .update(messages)
+      .set({ is_read: 1 })
+      .where(
+        and(eq(messages.mailbox_id, mailboxId), eq(messages.thread_id, threadId), eq(messages.is_read, 0), withTrash ? undefined : ne(messages.folder, "trash")),
+      );
   }
 
   /** Only the row: its files go first (deleteMessageForever in lib/db.ts). */
   static async remove(id: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(id).run();
+    await db.delete(messages).where(eq(messages.id, id));
   }
 
-  /** Keeps who a sent message went to, for their contact's page. A statement: it runs with the one that keeps the sent copy, after it. */
+  /**
+   * Keeps who a sent message went to, for their contact's page. A statement: it runs with the one that keeps the sent
+   * copy, after it. SQL: the addresses go in as one JSON value, however many there are.
+   */
   static sentTo(messageId: string, people: Addr[]): D1PreparedStatement {
     const emails = [...new Set(people.map((p) => p.address.toLowerCase()))];
-    return env.DB.prepare("INSERT INTO sent_to (email, message_id) SELECT value, ? FROM json_each(?)").bind(messageId, JSON.stringify(emails));
+    return statement(sql`INSERT INTO ${sentTo} (email, message_id) SELECT value, ${messageId} FROM json_each(${JSON.stringify(emails)})`);
   }
 }

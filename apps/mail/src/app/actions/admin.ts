@@ -33,6 +33,7 @@ import { t } from "@lingui/core/macro";
 import { MailboxQuery } from "@/data/mailboxes/query";
 import { MailboxMutation } from "@/data/mailboxes/mutation";
 import { ContactMutation } from "@/data/contacts/mutation";
+import { isUniqueViolation } from "@/data/errors";
 
 /*
  * Admin mutations. Each one checks the caller is an admin (adminOnly), then
@@ -125,7 +126,7 @@ export const createMailbox = serverAction([
     } catch (e) {
       await undoSender();
       // The same address created twice at once.
-      if (/UNIQUE/i.test(String(e))) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
+      if (isUniqueViolation(e)) return fail(t({ id: "admin.mailbox_exists", message: `${address} already exists.` }));
       throw e;
     }
     // Its domain was deleted or turned off meanwhile, or the sender it found was being taken away.

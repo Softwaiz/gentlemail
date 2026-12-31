@@ -4,6 +4,7 @@ import { now } from "@/lib/util";
 import type { PushSubscriptionKeys } from "@/lib/webpush";
 import { db } from "../db";
 import { mutedThreads, notificationPrefs, notificationRules, pushSubscriptions } from "../schema";
+import { isMissingTable } from "../errors";
 
 /*
  * Writes to what each person set about their notifications (see query.ts). What a delivery notes on a device is in
@@ -95,7 +96,7 @@ export class NotificationMutation {
     try {
       await db.delete(pushSubscriptions).where(eq(pushSubscriptions.user_id, userId));
     } catch (e) {
-      if (!/no such table/i.test(String(e))) throw e;
+      if (!isMissingTable(e)) throw e;
     }
   }
 }

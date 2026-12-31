@@ -3,6 +3,7 @@ import { type DeviceRow, type NotificationPrefs, type NotificationRule, prefsFro
 import type { PushSubscriptionKeys } from "@/lib/webpush";
 import { db } from "../db";
 import { mutedThreads, notificationPrefs, notificationRules, pushSubscriptions } from "../schema";
+import { isMissingTable } from "../errors";
 
 /*
  * What each person set about their notifications: their devices, what's shown, their rules by mailbox and the
@@ -38,7 +39,7 @@ export class NotificationQuery {
         .get();
       return !!row;
     } catch (e) {
-      if (/no such table/i.test(String(e))) return false;
+      if (isMissingTable(e)) return false;
       throw e;
     }
   }

@@ -4,6 +4,7 @@ import { ContactQuery, type FullContact } from "@/data/contacts/query";
 import { type ApiAuth, type Scope, apiError, apiJson, can, mailboxesWith } from "@/lib/apikeys";
 import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE_MAX, CONTACT_PHONE_MAX } from "@/lib/contacts";
 import { isEmail } from "@/lib/util";
+import { isUniqueViolation } from "@/data/errors";
 
 /*
  * Contacts through the public API and MCP (src/app/mcp.ts calls the same functions). Two permissions of their own on each
@@ -32,7 +33,7 @@ const contactJson = (c: FullContact) => ({
 /** An assistant writes for its person, a key in its own name. Both are shown by name on the contact. */
 const authorOf = (auth: ApiAuth): Author => ({ id: auth.key.user_id, name: auth.key.name });
 
-const isTaken = (e: unknown) => /UNIQUE constraint/i.test(String((e as Error)?.message));
+const isTaken = isUniqueViolation;
 const taken = (email: string) => apiError(409, "address_taken", `${email} is already in a contact of this mailbox. Change that one instead.`);
 
 /** A whole number from a query, within bounds; `fallback` when missing or unreadable. */

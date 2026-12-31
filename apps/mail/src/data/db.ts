@@ -1,23 +1,8 @@
 import { env } from "cloudflare:workers";
-import { DrizzleQueryError, SQL } from "drizzle-orm";
+import { SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { SQLiteAsyncDialect, SQLitePreparedQuery } from "drizzle-orm/sqlite-core";
+import { SQLiteAsyncDialect } from "drizzle-orm/sqlite-core";
 import * as schema from "./schema";
-
-/*
- * Drizzle wraps what D1 throws in an error of its own ("Failed query: …", the D1 error as its cause). Callers tell what
- * went wrong from D1's message ("UNIQUE constraint failed", "no such table"), as they did before Drizzle, so the D1
- * error is thrown as it was. Batches aren't wrapped.
- */
-const prepared = SQLitePreparedQuery.prototype as unknown as { queryWithCache: (this: unknown, ...args: unknown[]) => Promise<unknown> };
-const queryWithCache = prepared.queryWithCache;
-prepared.queryWithCache = async function (...args) {
-  try {
-    return await queryWithCache.apply(this, args);
-  } catch (e) {
-    throw e instanceof DrizzleQueryError && e.cause ? e.cause : e;
-  }
-};
 
 /*
  * The database through Drizzle (PRD 41): queries written against schema/, run on the same D1 binding. Only the

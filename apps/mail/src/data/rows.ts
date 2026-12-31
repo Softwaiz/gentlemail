@@ -3,17 +3,6 @@ import { type Column, type SQL, sql } from "drizzle-orm";
 /** Some mailboxes, as the SQL that finds their ids, for `column IN (…)`. */
 export type Mailboxes = { sql: string; binds: string[] };
 
-/** Every row a statement finds (areas not on Drizzle yet). */
-export async function rows<T>(statement: D1PreparedStatement): Promise<T[]> {
-  const { results } = await statement.all<T>();
-  return results;
-}
-
-/** Whether a statement finds anything (areas not on Drizzle yet). */
-export async function exists(statement: D1PreparedStatement): Promise<boolean> {
-  return !!(await statement.first());
-}
-
 /**
  * SQL written as text with `?` for its values (what src/lib/ still hands over: the mailboxes a key may reach, a grant's
  * rule), as a piece of a Drizzle query: each `?` becomes one of `binds`, in order.

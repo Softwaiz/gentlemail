@@ -1,10 +1,9 @@
-import { env } from "cloudflare:workers";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { hashPassword } from "@/lib/auth";
 import { forgetUpdateNews } from "@/lib/updates";
 import { newId, now } from "@/lib/util";
 import { endConnectionQueries } from "../api-keys/mutation";
-import { db, statement } from "../db";
+import { batch, db } from "../db";
 import { mailboxMembers, mailboxes, mfaRecoveryCodes, sessions, users } from "../schema";
 
 /*
@@ -74,7 +73,7 @@ export class UserMutation {
 
   /** With the update notice it closed, a setting kept by lib/updates.ts (a D1 statement, so this batch stays one). */
   static async remove(id: string): Promise<void> {
-    await env.DB.batch([statement(db.delete(users).where(eq(users.id, id))), forgetUpdateNews(id)]);
+    await batch([db.delete(users).where(eq(users.id, id)), forgetUpdateNews(id)]);
   }
 
   /** Null follows the browser's language. */

@@ -1,7 +1,9 @@
-import { env } from "cloudflare:workers";
+import { and, count, eq, getTableColumns, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { type Counts, type ListField, type ListRow, type MemberRow, type MemberStatus, PAGE_SIZE, normalizeEmail } from "@/lib/lists";
 import { chunks } from "@/lib/util";
-import { exists, likeText, rows } from "../rows";
+import { db } from "../db";
+import { likeText } from "../rows";
+import { erasedSubscribers, listFields, listMembers, lists, subscribeRequests, subscribers } from "../schema";
 
 /*
  * Lists, their fields and who is on them. Lists belong to the whole instance. Writes are in mutation.ts. Deciding
@@ -10,11 +12,14 @@ import { exists, likeText, rows } from "../rows";
  *
  * Nothing here checks access: callers do, before calling. So never add "use server" to this file: browsers could then
  * call these directly.
+ *
+ * A person on a list is read as SQL (SUBSCRIBER, and LIGHT with its JSON functions): the same columns of two tables for
+ * every read of them, and their fields measured in SQL so a big one isn't read.
  */
 
 export type ListWithCounts = ListRow & { counts: Counts };
 /** Someone asking, on a list's public page, to be subscribed once they confirm by email. */
-export type SubscribeRequest = { id: string; email: string; first_name: string; last_name: string; language: string | null; created_at: number; confirmed_at: number | null };
+export type SubscribeRequest = Omit<typeof subscribeRequests.$inferSelect, "list_id">;
 /** What the unsubscribe page needs about someone on a list. */
 export type Leaving = { email: string; language: string | null; status: MemberStatus; name: string; sender_id: string | null };
 type Named = { id: string; name: string };
@@ -44,21 +49,23 @@ const LIGHT = SUBSCRIBER.replace(
 );
 
 /** Who a search of a list's people finds: its status and words. */
-function searchWhere(listId: string, opts: Search): { filter: string; binds: (string | number)[] } {
-    const where = ["lm.list_id = ?"];
-    const binds: (string | number)[] = [listId];
-    if (opts.status) {
-      where.push("lm.status = ?");
-      binds.push(opts.status);
-    }
-    const q = opts.q?.trim();
-    if (q) {
-      const like = `%${likeText(q)}%`;
-      where.push("(s.email LIKE ? ESCAPE '\\' OR s.first_name LIKE ? ESCAPE '\\' OR s.last_name LIKE ? ESCAPE '\\' OR (s.first_name || ' ' || s.last_name) LIKE ? ESCAPE '\\')");
-      binds.push(like, like, like, like);
-    }
-  return { filter: where.join(" AND "), binds };
+function searchWhere(listId: string, opts: Search): SQL {
+  const q = opts.q?.trim();
+  const like = `%${likeText(q ?? "")}%`;
+  return sql.join(
+    [
+      sql`lm.list_id = ${listId}`,
+      ...(opts.status ? [sql`lm.status = ${opts.status}`] : []),
+      ...(q
+        ? [sql`(s.email LIKE ${like} ESCAPE '\\' OR s.first_name LIKE ${like} ESCAPE '\\' OR s.last_name LIKE ${like} ESCAPE '\\' OR (s.first_name || ' ' || s.last_name) LIKE ${like} ESCAPE '\\')`]
+        : []),
+    ],
+    sql` AND `,
+  );
 }
+
+/** A person on a list, read whole (SUBSCRIBER) or light (LIGHT). */
+const read = (light = false) => sql.raw(light ? LIGHT : SUBSCRIBER);
 
 const noOne = (): Counts => ({ subscribed: 0, pending: 0, unsubscribed: 0, bounced: 0 });
 
@@ -67,9 +74,9 @@ export class ListQuery {
 
   /** Every list with how many people are in each status, by name. */
   static async list(): Promise<ListWithCounts[]> {
-    const [lists, counts] = await Promise.all([
-      rows<ListRow>(env.DB.prepare("SELECT * FROM lists ORDER BY name COLLATE NOCASE")),
-      rows<StatusCount & { list_id: string }>(env.DB.prepare("SELECT list_id, status, COUNT(*) AS n FROM list_members GROUP BY list_id, status")),
+    const [all, counts] = await Promise.all([
+      db.select().from(lists).orderBy(sql`${lists.name} COLLATE NOCASE`),
+      db.select({ list_id: listMembers.list_id, status: listMembers.status, n: count() }).from(listMembers).groupBy(listMembers.list_id, listMembers.status),
     ]);
     const byList = new Map<string, Counts>();
     for (const c of counts) {
@@ -77,31 +84,31 @@ export class ListQuery {
       k[c.status] = c.n;
       byList.set(c.list_id, k);
     }
-    return lists.map((l) => ({ ...l, counts: byList.get(l.id) ?? noOne() }));
+    return all.map((l) => ({ ...l, counts: byList.get(l.id) ?? noOne() }));
   }
 
   /** Every list's name, in order. */
   static async names(): Promise<Named[]> {
-    return rows<Named>(env.DB.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE"));
+    return db.select({ id: lists.id, name: lists.name }).from(lists).orderBy(sql`${lists.name} COLLATE NOCASE`);
   }
 
   /** Whether there's any list yet. */
   static async any(): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM lists LIMIT 1"));
+    return !!(await db.select({ id: lists.id }).from(lists).limit(1).get());
   }
 
   static async exists(id: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM lists WHERE id = ?").bind(id));
+    return !!(await db.select({ id: lists.id }).from(lists).where(eq(lists.id, id)).get());
   }
 
   static async get(id: string): Promise<ListRow | null> {
-    return env.DB.prepare("SELECT * FROM lists WHERE id = ?").bind(id).first<ListRow>();
+    return (await db.select().from(lists).where(eq(lists.id, id)).get()) ?? null;
   }
 
   /** How many of a list's people are in each status. */
   static async counts(id: string): Promise<Counts> {
     const counts = noOne();
-    for (const r of await rows<StatusCount>(env.DB.prepare("SELECT status, COUNT(*) AS n FROM list_members WHERE list_id = ? GROUP BY status").bind(id)))
+    for (const r of await db.select({ status: listMembers.status, n: count() }).from(listMembers).where(eq(listMembers.list_id, id)).groupBy(listMembers.status))
       counts[r.status] = r.n;
     return counts;
   }
@@ -109,31 +116,34 @@ export class ListQuery {
   /* ---------- Fields ---------- */
 
   static async fields(id: string): Promise<ListField[]> {
-    return rows<ListField>(env.DB.prepare("SELECT key, label, type, position FROM list_fields WHERE list_id = ? ORDER BY position, key").bind(id));
+    return db
+      .select({ key: listFields.key, label: listFields.label, type: listFields.type, position: listFields.position })
+      .from(listFields)
+      .where(eq(listFields.list_id, id))
+      .orderBy(listFields.position, listFields.key);
   }
 
   /** The fields of every list. */
   static async allFields(): Promise<(Omit<ListField, "position"> & { list_id: string })[]> {
-    return rows(env.DB.prepare("SELECT list_id, key, label, type FROM list_fields ORDER BY position, key"));
+    return db
+      .select({ list_id: listFields.list_id, key: listFields.key, label: listFields.label, type: listFields.type })
+      .from(listFields)
+      .orderBy(listFields.position, listFields.key);
   }
 
   /* ---------- Subscribers ---------- */
 
   /** A page of a list's subscribers, newest first, optionally searched (email or name) and filtered by status. */
   static async subscribers(listId: string, opts: Search): Promise<{ rows: MemberRow[]; total: number; page: number }> {
-    const { filter, binds } = searchWhere(listId, opts);
+    const filter = searchWhere(listId, opts);
     const size = Math.min(100, Math.max(1, Math.floor(opts.limit ?? PAGE_SIZE)));
-    const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE ${filter}`)
-      .bind(...binds)
-      .first<{ n: number }>();
-    const total = count?.n ?? 0;
+    const counted = await db.get<{ n: number }>(sql`SELECT COUNT(*) AS n FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id WHERE ${filter}`);
+    const total = counted?.n ?? 0;
     // On screen, a page past the end (the last people on it just left, or an old link) shows the last page. The API
     // (clamp: false) answers an empty page, which is how a client paging through knows it's done.
     const asked = Math.max(1, Math.floor(opts.page ?? 1));
     const page = opts.clamp === false ? asked : Math.min(asked, Math.max(1, Math.ceil(total / size)));
-    const found = await rows<MemberRow>(
-      env.DB.prepare(`${opts.light ? LIGHT : SUBSCRIBER} WHERE ${filter} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?`).bind(...binds, size, (page - 1) * size),
-    );
+    const found = await db.all<MemberRow>(sql`${read(opts.light)} WHERE ${filter} ORDER BY lm.created_at DESC, s.email LIMIT ${size} OFFSET ${(page - 1) * size}`);
     return { rows: found, total, page };
   }
 
@@ -141,37 +151,34 @@ export class ListQuery {
   static async pageBytes(listId: string, opts: Search): Promise<number> {
     const size = Math.min(100, Math.max(1, Math.floor(opts.limit ?? PAGE_SIZE)));
     const page = Math.max(1, Math.floor(opts.page ?? 1));
-    const { filter, binds } = searchWhere(listId, opts);
-    const r = await env.DB.prepare(
-      `SELECT COALESCE(SUM(n), 0) AS n FROM (SELECT length(CAST(s.fields AS BLOB)) AS n FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id
-       WHERE ${filter} ORDER BY lm.created_at DESC, s.email LIMIT ? OFFSET ?)`,
-    )
-      .bind(...binds, size, (page - 1) * size)
-      .first<{ n: number }>();
+    const r = await db.get<{ n: number }>(
+      sql`SELECT COALESCE(SUM(n), 0) AS n FROM (SELECT length(CAST(s.fields AS BLOB)) AS n FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id
+          WHERE ${searchWhere(listId, opts)} ORDER BY lm.created_at DESC, s.email LIMIT ${size} OFFSET ${(page - 1) * size})`,
+    );
     return r?.n ?? 0;
   }
 
   /** One person on a list; null if they aren't on it. */
   static async subscriber(listId: string, id: string): Promise<MemberRow | null> {
-    return env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND s.id = ?`).bind(listId, id).first<MemberRow>();
+    return (await db.get<MemberRow>(sql`${read()} WHERE lm.list_id = ${listId} AND s.id = ${id}`)) ?? null;
   }
 
   /** One person on a list, by their address; null if they aren't on it. */
   static async subscriberByEmail(listId: string, email: string): Promise<MemberRow | null> {
-    return env.DB.prepare(`${SUBSCRIBER} WHERE lm.list_id = ? AND s.email = ?`).bind(listId, normalizeEmail(email)).first<MemberRow>();
+    return (await db.get<MemberRow>(sql`${read()} WHERE lm.list_id = ${listId} AND s.email = ${normalizeEmail(email)}`)) ?? null;
   }
 
   /** Those of these people (any number of ids) who are on a list, in no particular order. */
   static async subscribersById(listId: string, ids: string[], { light = false }: { light?: boolean } = {}): Promise<MemberRow[]> {
     const found: MemberRow[] = [];
     for (const part of chunks([...new Set(ids)]))
-      found.push(...(await rows<MemberRow>(env.DB.prepare(`${light ? LIGHT : SUBSCRIBER} WHERE lm.list_id = ? AND s.id IN (${part.map(() => "?").join(", ")})`).bind(listId, ...part))));
+      found.push(...(await db.all<MemberRow>(sql`${read(light)} WHERE lm.list_id = ${listId} AND s.id IN ${part}`)));
     return found;
   }
 
   /** The next 100 people on a list after this id ("" for the first), by id: to read them all, a part at a time. */
   static async subscribersAfter(listId: string, id: string): Promise<MemberRow[]> {
-    return rows<MemberRow>(env.DB.prepare(`${LIGHT} WHERE lm.list_id = ? AND lm.subscriber_id > ? ORDER BY lm.subscriber_id LIMIT 100`).bind(listId, id));
+    return db.all<MemberRow>(sql`${read(true)} WHERE lm.list_id = ${listId} AND lm.subscriber_id > ${id} ORDER BY lm.subscriber_id LIMIT 100`);
   }
 
   /* ---------- For adding, confirming and leaving (lib/lists/) ---------- */
@@ -180,9 +187,7 @@ export class ListQuery {
   static async erased(hashes: string[]): Promise<Set<string>> {
     const found = new Set<string>();
     for (const part of chunks([...new Set(hashes)]))
-      for (const r of await rows<{ email_hash: string }>(
-        env.DB.prepare(`SELECT email_hash FROM erased_subscribers WHERE email_hash IN (${part.map(() => "?").join(", ")})`).bind(...part),
-      ))
+      for (const r of await db.select({ email_hash: erasedSubscribers.email_hash }).from(erasedSubscribers).where(inArray(erasedSubscribers.email_hash, part)))
         found.add(r.email_hash);
     return found;
   }
@@ -195,12 +200,10 @@ export class ListQuery {
   static async fieldsKept(people: { email: string; keys: string[] }[]): Promise<Map<string, number>> {
     const found = new Map<string, number>();
     if (!people.length) return found;
-    for (const row of await rows<{ email: string; kept: number }>(
-      env.DB.prepare(
-        `SELECT s.email, length(CAST(s.fields AS BLOB)) - COALESCE((SELECT SUM(length(CAST(json_quote(f.value) AS BLOB)) + length(CAST(f.key AS BLOB)) + 4)
-           FROM json_each(s.fields) f WHERE f.key IN (SELECT value FROM json_each(p.value, '$.keys'))), 0) AS kept
-         FROM json_each(?) p JOIN subscribers s ON s.email = json_extract(p.value, '$.email')`,
-      ).bind(JSON.stringify(people)),
+    for (const row of await db.all<{ email: string; kept: number }>(
+      sql`SELECT s.email, length(CAST(s.fields AS BLOB)) - COALESCE((SELECT SUM(length(CAST(json_quote(f.value) AS BLOB)) + length(CAST(f.key AS BLOB)) + 4)
+            FROM json_each(s.fields) f WHERE f.key IN (SELECT value FROM json_each(p.value, '$.keys'))), 0) AS kept
+          FROM json_each(${JSON.stringify(people)}) p JOIN subscribers s ON s.email = json_extract(p.value, '$.email')`,
     ))
       found.set(row.email, row.kept);
     return found;
@@ -210,65 +213,82 @@ export class ListQuery {
   static async statuses(listId: string, emails: string[]): Promise<Map<string, MemberStatus>> {
     const found = new Map<string, MemberStatus>();
     for (const part of chunks([...new Set(emails)]))
-      for (const r of await rows<{ email: string; status: MemberStatus }>(
-        env.DB.prepare(
-          `SELECT s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email IN (${part.map(() => "?").join(", ")})`,
-        ).bind(listId, ...part),
-      ))
+      for (const r of await db
+        .select({ email: subscribers.email, status: listMembers.status })
+        .from(subscribers)
+        .innerJoin(listMembers, and(eq(listMembers.subscriber_id, subscribers.id), eq(listMembers.list_id, listId)))
+        .where(inArray(subscribers.email, part)))
         found.set(r.email, r.status);
     return found;
   }
 
   /** Whoever has this address, on the list or not: `status` is null when they aren't on it. */
   static async person(listId: string, email: string): Promise<{ id: string; language: string | null; status: MemberStatus | null } | null> {
-    return env.DB.prepare("SELECT s.id, s.language, lm.status FROM subscribers s LEFT JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email = ?")
-      .bind(listId, email)
-      .first();
+    const row = await db
+      .select({ id: subscribers.id, language: subscribers.language, status: listMembers.status })
+      .from(subscribers)
+      .leftJoin(listMembers, and(eq(listMembers.subscriber_id, subscribers.id), eq(listMembers.list_id, listId)))
+      .where(eq(subscribers.email, email))
+      .get();
+    return row ?? null;
   }
 
   /** Whether someone other than this subscriber has the address. */
   static async emailTaken(email: string, exceptId: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM subscribers WHERE email = ? AND id != ?").bind(email, exceptId));
+    return !!(await db.select({ id: subscribers.id }).from(subscribers).where(and(eq(subscribers.email, email), ne(subscribers.id, exceptId))).get());
   }
 
   static async subscriberExists(id: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM subscribers WHERE id = ?").bind(id));
+    return !!(await db.select({ id: subscribers.id }).from(subscribers).where(eq(subscribers.id, id)).get());
   }
 
   /** A subscriber's address, whatever lists they're on; null if they're gone. */
   static async subscriberEmail(id: string): Promise<string | null> {
-    return env.DB.prepare("SELECT email FROM subscribers WHERE id = ?").bind(id).first<string>("email");
+    return (await db.select({ email: subscribers.email }).from(subscribers).where(eq(subscribers.id, id)).get())?.email ?? null;
   }
 
   /** The id of a request already made for this address on this list, kept so a link sent earlier keeps working. */
   static async requestId(listId: string, email: string): Promise<string | null> {
-    return env.DB.prepare("SELECT id FROM subscribe_requests WHERE list_id = ? AND email = ?").bind(listId, email).first<string>("id");
+    const row = await db
+      .select({ id: subscribeRequests.id })
+      .from(subscribeRequests)
+      .where(and(eq(subscribeRequests.list_id, listId), eq(subscribeRequests.email, email)))
+      .get();
+    return row?.id ?? null;
   }
 
   static async request(id: string, listId: string): Promise<SubscribeRequest | null> {
-    return env.DB.prepare("SELECT id, email, first_name, last_name, language, created_at, confirmed_at FROM subscribe_requests WHERE id = ? AND list_id = ?")
-      .bind(id, listId)
-      .first<SubscribeRequest>();
+    const { list_id, ...columns } = getTableColumns(subscribeRequests);
+    return (await db.select(columns).from(subscribeRequests).where(and(eq(subscribeRequests.id, id), eq(list_id, listId))).get()) ?? null;
   }
 
   /** Someone on a list, with the list's name and sender, for its unsubscribe page; null if they aren't on it. */
   static async leaving(listId: string, subscriberId: string): Promise<Leaving | null> {
-    return env.DB.prepare(
-      `SELECT s.email, s.language, lm.status, l.name, l.sender_id FROM list_members lm JOIN subscribers s ON s.id = lm.subscriber_id JOIN lists l ON l.id = lm.list_id
-       WHERE lm.list_id = ? AND lm.subscriber_id = ?`,
-    )
-      .bind(listId, subscriberId)
-      .first<Leaving>();
+    const row = await db
+      .select({ email: subscribers.email, language: subscribers.language, status: listMembers.status, name: lists.name, sender_id: lists.sender_id })
+      .from(listMembers)
+      .innerJoin(subscribers, eq(subscribers.id, listMembers.subscriber_id))
+      .innerJoin(lists, eq(lists.id, listMembers.list_id))
+      .where(and(eq(listMembers.list_id, listId), eq(listMembers.subscriber_id, subscriberId)))
+      .get();
+    return row ?? null;
   }
 
   /** The other lists from this sender someone is still on (waiting or subscribed), by name. */
   static async sameSender(subscriberId: string, senderId: string, except: string): Promise<Named[]> {
-    return rows<Named>(
-      env.DB.prepare(
-        `SELECT l.id, l.name FROM list_members lm JOIN lists l ON l.id = lm.list_id
-         WHERE lm.subscriber_id = ? AND l.sender_id = ? AND l.id != ? AND lm.status IN ('pending', 'subscribed') ORDER BY l.name COLLATE NOCASE`,
-      ).bind(subscriberId, senderId, except),
-    );
+    return db
+      .select({ id: lists.id, name: lists.name })
+      .from(listMembers)
+      .innerJoin(lists, eq(lists.id, listMembers.list_id))
+      .where(
+        and(
+          eq(listMembers.subscriber_id, subscriberId),
+          eq(lists.sender_id, senderId),
+          ne(lists.id, except),
+          inArray(listMembers.status, ["pending", "subscribed"]),
+        ),
+      )
+      .orderBy(sql`${lists.name} COLLATE NOCASE`);
   }
 
   /**
@@ -281,9 +301,10 @@ export class ListQuery {
     if (!wanted.length) return found;
     const sizes = new Map(
       (
-        await rows<{ id: string; n: number }>(
-          env.DB.prepare(`SELECT id, length(CAST(fields AS BLOB)) AS n FROM subscribers WHERE id IN (${wanted.map(() => "?").join(", ")})`).bind(...wanted),
-        )
+        await db
+          .select({ id: subscribers.id, n: sql<number>`length(CAST(${subscribers.fields} AS BLOB))` })
+          .from(subscribers)
+          .where(inArray(subscribers.id, wanted))
       ).map((r) => [r.id, r.n]),
     );
     const read: string[] = [];
@@ -296,10 +317,7 @@ export class ListQuery {
       read.push(id);
     }
     if (!read.length) return found;
-    for (const r of await rows<{ id: string; fields: string }>(
-      env.DB.prepare(`SELECT id, fields FROM subscribers WHERE id IN (${read.map(() => "?").join(", ")})`).bind(...read),
-    ))
-      found.set(r.id, r.fields);
+    for (const r of await db.select({ id: subscribers.id, fields: subscribers.fields }).from(subscribers).where(inArray(subscribers.id, read))) found.set(r.id, r.fields);
     return found;
   }
 }

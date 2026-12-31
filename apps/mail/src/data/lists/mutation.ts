@@ -1,7 +1,9 @@
-import { env } from "cloudflare:workers";
+import { and, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import { FIELDS_MAX_BYTES, type ListField, type MemberSource, type MemberStatus, fieldsBytes } from "@/lib/lists";
-import type { SubscribeRequest } from "./query";
 import { chunks, newId, now } from "@/lib/util";
+import { batch, db } from "../db";
+import { apiKeyListGrants, erasedSubscribers, listFields, listMembers, lists, subscribeRequests, subscribers, webhookDeliveries } from "../schema";
+import type { SubscribeRequest } from "./query";
 
 /*
  * Changes to lists, their fields and who is on them. Reads are in query.ts. Whether a change may be made (someone
@@ -10,6 +12,9 @@ import { chunks, newId, now } from "@/lib/util";
  *
  * Nothing here checks access: callers do, before calling. So never add "use server" to this file: browsers could then
  * call these directly.
+ *
+ * The writes that hold those rules (insert only if, upserts that merge JSON, several people in one statement) are SQL
+ * through sql``: the query builder would hide them.
  */
 
 type Settings = { name: string; description: string; confirm: boolean };
@@ -54,25 +59,24 @@ export class ListMutation {
   static async add({ name, description, confirm }: Settings): Promise<string> {
     const id = newId();
     const t = now();
-    await env.DB.prepare("INSERT INTO lists (id, name, description, confirm, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(id, name, description, confirm ? 1 : 0, t, t)
-      .run();
+    await db.insert(lists).values({ id, name, description, confirm: confirm ? 1 : 0, created_at: t, updated_at: t });
     return id;
   }
 
   /** `senderId`: null for no sender; undefined keeps the one it has. */
   static async save(id: string, { name, description, confirm, senderId }: Settings & { senderId?: string | null }): Promise<void> {
-    await env.DB.prepare("UPDATE lists SET name = ?, description = ?, confirm = ?, sender_id = CASE WHEN ? THEN ? ELSE sender_id END, updated_at = ? WHERE id = ?")
-      .bind(name, description, confirm ? 1 : 0, senderId === undefined ? 0 : 1, senderId ?? null, now(), id)
-      .run();
+    await db
+      .update(lists)
+      .set({ name, description, confirm: confirm ? 1 : 0, ...(senderId !== undefined && { sender_id: senderId }), updated_at: now() })
+      .where(eq(lists.id, id));
   }
 
   /** Deletes a list with its members. People left on no list at all are removed too: nothing is kept about them for nothing. */
   static async remove(id: string): Promise<void> {
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM lists WHERE id = ?").bind(id),
-      env.DB.prepare("DELETE FROM api_key_list_grants WHERE list_id = ?").bind(id),
-      env.DB.prepare("DELETE FROM subscribers WHERE NOT EXISTS (SELECT 1 FROM list_members lm WHERE lm.subscriber_id = subscribers.id)"),
+    await db.batch([
+      db.delete(lists).where(eq(lists.id, id)),
+      db.delete(apiKeyListGrants).where(eq(apiKeyListGrants.list_id, id)),
+      db.delete(subscribers).where(sql`NOT EXISTS (SELECT 1 FROM list_members lm WHERE lm.subscriber_id = ${subscribers.id})`),
     ]);
   }
 
@@ -82,22 +86,21 @@ export class ListMutation {
    * Data everywhere or nowhere, so a Data value never shows as text, nor text overwrites it).
    */
   static async addField(listId: string, { key, label, type }: Omit<ListField, "position">): Promise<"added" | "taken" | "kind"> {
+    const otherKind = sql`EXISTS (SELECT 1 FROM list_fields WHERE key = ${key} AND (type = 'data') != (${type} = 'data'))`;
     // After the last one, even when an earlier field was removed (a count could repeat a position still in use).
-    const [r, clash] = await env.DB.batch([
-      env.DB.prepare(
-        `INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position)
-         SELECT ?, ?, ?, ?, next FROM (SELECT COALESCE(MAX(position), -1) + 1 AS next FROM list_fields WHERE list_id = ?)
-         WHERE NOT EXISTS (SELECT 1 FROM list_fields WHERE key = ? AND (type = 'data') != (? = 'data'))`,
-      ).bind(listId, key, label, type, listId, key, type),
-      env.DB.prepare("SELECT 1 FROM list_fields WHERE key = ? AND (type = 'data') != (? = 'data') LIMIT 1").bind(key, type),
+    const [r, clash] = await batch([
+      sql`INSERT OR IGNORE INTO list_fields (list_id, key, label, type, position)
+          SELECT ${listId}, ${key}, ${label}, ${type}, next FROM (SELECT COALESCE(MAX(position), -1) + 1 AS next FROM list_fields WHERE list_id = ${listId})
+          WHERE NOT ${otherKind}`,
+      sql`SELECT ${otherKind} AS clash`,
     ]);
     if (r.meta.changes > 0) return "added";
-    return clash.results.length ? "kind" : "taken";
+    return (clash.results[0] as { clash: number }).clash ? "kind" : "taken";
   }
 
   /** The values people already have stay on them, in case the field comes back. */
   static async removeField(listId: string, key: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM list_fields WHERE list_id = ? AND key = ?").bind(listId, key).run();
+    await db.delete(listFields).where(and(eq(listFields.list_id, listId), eq(listFields.key, key)));
   }
 
   /* ---------- Who is on a list ---------- */
@@ -118,7 +121,7 @@ export class ListMutation {
     keepShared: boolean,
   ): Promise<{ justJoined: Set<string>; after: Map<string, { id: string; email: string; status: MemberStatus }> }> {
     const t = now();
-    const statements: D1PreparedStatement[] = [];
+    const statements: SQL[] = [];
     // Upserts, grouped by which details were given (each group updates only those), 11 people a statement. A row
     // is skipped if the address was erased since the check above.
     const groups = new Map<string, [string, GivenDetails][]>();
@@ -138,59 +141,44 @@ export class ListMutation {
       const clear = objects ? objects.split(",").filter((k) => /^[a-z][a-z0-9_]*$/.test(k)) : [];
       const before = clear.length ? `json_patch(fields, '${JSON.stringify(Object.fromEntries(clear.map((k) => [k, null])))}')` : "fields";
       const set = [...(cols ? cols.split(",") : []).map(shared), `fields = json_patch(${before}, excluded.fields)`, "updated_at = excluded.updated_at"];
-      for (const part of byBytes(people, 11))
-        statements.push(
-          env.DB.prepare(
-            `INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at)
-             SELECT column1, column2, column3, column4, column5, column6, column7, column8
-             FROM (VALUES ${part.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")})
-             WHERE column9 NOT IN (SELECT email_hash FROM erased_subscribers)
-             ON CONFLICT (email) DO UPDATE SET ${set.join(", ")}`,
-          ).bind(
-            ...part.flatMap(([email, g]) => [newId(), email, g.first_name ?? "", g.last_name ?? "", g.language ?? null, JSON.stringify(g.fields), t, t, hashOf.get(email)]),
-          ),
+      for (const part of byBytes(people, 11)) {
+        const rows = part.map(
+          ([email, g]) =>
+            sql`(${newId()}, ${email}, ${g.first_name ?? ""}, ${g.last_name ?? ""}, ${g.language ?? null}, ${JSON.stringify(g.fields)}, ${t}, ${t}, ${hashOf.get(email)})`,
         );
+        statements.push(
+          sql`INSERT INTO subscribers (id, email, first_name, last_name, language, fields, created_at, updated_at)
+              SELECT column1, column2, column3, column4, column5, column6, column7, column8
+              FROM (VALUES ${sql.join(rows, sql`, `)})
+              WHERE column9 NOT IN (SELECT email_hash FROM erased_subscribers)
+              ON CONFLICT (email) DO UPDATE SET ${sql.raw(set.join(", "))}`,
+        );
+      }
     }
     const joined: number[] = []; // statements whose rows are people who just joined
     const finals: number[] = []; // statements reading each person's id and status after the write
     for (const part of chunks([...given.keys()])) {
-      const marks = part.map(() => "?").join(", ");
-      statements.push(
-        // The patch went in as it was given: a new person keeps no "removed" (null) values.
-        env.DB.prepare(`UPDATE subscribers SET fields = json_patch('{}', fields) WHERE email IN (${marks}) AND fields LIKE '%null%'`).bind(...part),
-      );
+      const ids = sql`(SELECT id FROM subscribers WHERE email IN ${part})`;
+      // The patch went in as it was given: a new person keeps no "removed" (null) values.
+      statements.push(sql`UPDATE subscribers SET fields = json_patch('{}', fields) WHERE email IN ${part} AND fields LIKE '%null%'`);
       // Someone already on the list was touched now, whatever their status (it doesn't change).
-      statements.push(
-        env.DB.prepare(`UPDATE list_members SET updated_at = ? WHERE list_id = ? AND subscriber_id IN (SELECT id FROM subscribers WHERE email IN (${marks}))`).bind(
-          t,
-          listId,
-          ...part,
-        ),
-      );
+      statements.push(sql`UPDATE list_members SET updated_at = ${t} WHERE list_id = ${listId} AND subscriber_id IN ${ids}`);
       joined.push(statements.length);
       statements.push(
-        env.DB.prepare(
-          `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at)
-           SELECT ?, id, 'subscribed', ?, ?, ?, ? FROM subscribers WHERE email IN (${marks})
-           ON CONFLICT (list_id, subscriber_id) DO NOTHING RETURNING subscriber_id`,
-        ).bind(listId, source, t, t, t, ...part),
+        sql`INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at)
+            SELECT ${listId}, id, 'subscribed', ${source}, ${t}, ${t}, ${t} FROM subscribers WHERE email IN ${part}
+            ON CONFLICT (list_id, subscriber_id) DO NOTHING RETURNING subscriber_id`,
       );
       // A pending member the operator vouches for is subscribed. Anyone who left stays as they are.
       joined.push(statements.length);
       statements.push(
-        env.DB.prepare(
-          `UPDATE list_members SET status = 'subscribed', joined_at = ?, updated_at = ?
-           WHERE list_id = ? AND status = 'pending' AND subscriber_id IN (SELECT id FROM subscribers WHERE email IN (${marks})) RETURNING subscriber_id`,
-        ).bind(t, t, listId, ...part),
+        sql`UPDATE list_members SET status = 'subscribed', joined_at = ${t}, updated_at = ${t}
+            WHERE list_id = ${listId} AND status = 'pending' AND subscriber_id IN ${ids} RETURNING subscriber_id`,
       );
       finals.push(statements.length);
-      statements.push(
-        env.DB.prepare(
-          `SELECT s.id, s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ? WHERE s.email IN (${marks})`,
-        ).bind(listId, ...part),
-      );
+      statements.push(sql`SELECT s.id, s.email, lm.status FROM subscribers s JOIN list_members lm ON lm.subscriber_id = s.id AND lm.list_id = ${listId} WHERE s.email IN ${part}`);
     }
-    const results = statements.length ? await env.DB.batch<any>(statements) : [];
+    const results = statements.length ? await batch(statements) : [];
     const justJoined = new Set(joined.flatMap((i) => (results[i].results as { subscriber_id: string }[]).map((r) => r.subscriber_id)));
     const after = new Map(finals.flatMap((i) => (results[i].results as { id: string; email: string; status: MemberStatus }[]).map((r) => [r.email, r] as const)));
     return { justJoined, after };
@@ -200,16 +188,11 @@ export class ListMutation {
    * Replaces a subscriber's details, unless the address was erased meanwhile (`erasedHash`: the new address's).
    * False when nothing was written. Throws on a UNIQUE error if someone else was given the address meanwhile.
    */
-  static async updateSubscriber(
-    id: string,
-    d: Details & { email: string; fields: string },
-    erasedHash: string,
-  ): Promise<boolean> {
-    const r = await env.DB.prepare(
-      "UPDATE subscribers SET email = ?, first_name = ?, last_name = ?, language = ?, fields = ?, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM erased_subscribers WHERE email_hash = ?)",
-    )
-      .bind(d.email, d.first_name, d.last_name, d.language, d.fields, now(), id, erasedHash)
-      .run();
+  static async updateSubscriber(id: string, d: Details & { email: string; fields: string }, erasedHash: string): Promise<boolean> {
+    const r = await db
+      .update(subscribers)
+      .set({ email: d.email, first_name: d.first_name, last_name: d.last_name, language: d.language, fields: d.fields, updated_at: now() })
+      .where(and(eq(subscribers.id, id), sql`NOT EXISTS (SELECT 1 FROM erased_subscribers WHERE email_hash = ${erasedHash})`));
     return r.meta.changes > 0;
   }
 
@@ -219,11 +202,14 @@ export class ListMutation {
    */
   static async unsubscribe(listId: string, subscriberId: string, via: "link" | "header" | "api" | "manual"): Promise<boolean> {
     const t = now();
-    const [r] = await env.DB.batch([
-      env.DB.prepare(
-        "UPDATE list_members SET status = 'unsubscribed', left_at = ?, left_via = ?, updated_at = ? WHERE list_id = ? AND subscriber_id = ? AND status IN ('pending', 'subscribed')",
-      ).bind(t, via, t, listId, subscriberId),
-      env.DB.prepare("DELETE FROM subscribe_requests WHERE list_id = ? AND email = (SELECT email FROM subscribers WHERE id = ?)").bind(listId, subscriberId),
+    const [r] = await db.batch([
+      db
+        .update(listMembers)
+        .set({ status: "unsubscribed", left_at: t, left_via: via, updated_at: t })
+        .where(and(eq(listMembers.list_id, listId), eq(listMembers.subscriber_id, subscriberId), inArray(listMembers.status, ["pending", "subscribed"]))),
+      db
+        .delete(subscribeRequests)
+        .where(and(eq(subscribeRequests.list_id, listId), sql`${subscribeRequests.email} = (SELECT email FROM subscribers WHERE id = ${subscriberId})`)),
     ]);
     return r.meta.changes > 0;
   }
@@ -233,30 +219,29 @@ export class ListMutation {
    * sent or not. Only the hash of their address is kept (`erasedHash`), so they're never added back by the operator.
    */
   static async eraseSubscriber(id: string, email: string, erasedHash: string): Promise<void> {
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM webhook_deliveries WHERE event LIKE 'subscriber.%' AND json_extract(payload, '$.data.id') = ?").bind(id),
-      env.DB.prepare("INSERT OR IGNORE INTO erased_subscribers (email_hash, erased_at) VALUES (?, ?)").bind(erasedHash, now()),
+    await db.batch([
+      db.delete(webhookDeliveries).where(sql`${webhookDeliveries.event} LIKE 'subscriber.%' AND json_extract(${webhookDeliveries.payload}, '$.data.id') = ${id}`),
+      db.insert(erasedSubscribers).values({ email_hash: erasedHash, erased_at: now() }).onConflictDoNothing(),
       // A confirmation link waiting for them stops working too.
-      env.DB.prepare("DELETE FROM subscribe_requests WHERE email = ?").bind(email),
-      env.DB.prepare("DELETE FROM subscribers WHERE id = ?").bind(id),
+      db.delete(subscribeRequests).where(eq(subscribeRequests.email, email)),
+      db.delete(subscribers).where(eq(subscribers.id, id)),
     ]);
   }
 
   /** The language their emails come in, chosen on the unsubscribe page. */
   static async setLanguage(subscriberId: string, language: string | null): Promise<void> {
-    await env.DB.prepare("UPDATE subscribers SET language = ?, updated_at = ? WHERE id = ?").bind(language, now(), subscriberId).run();
+    await db.update(subscribers).set({ language, updated_at: now() }).where(eq(subscribers.id, subscriberId));
   }
 
   /* ---------- The public pages ---------- */
 
   /** The subscriber with this address, created with these details if there's none (two at once land on one row). */
   static async ensureSubscriber(email: string, d: Details, t: number): Promise<string> {
-    const row = await env.DB.prepare(
-      `INSERT INTO subscribers (id, email, first_name, last_name, language, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (email) DO UPDATE SET updated_at = updated_at RETURNING id`,
-    )
-      .bind(newId(), email, d.first_name, d.last_name, d.language, t, t)
-      .first<{ id: string }>();
+    const [row] = await db
+      .insert(subscribers)
+      .values({ id: newId(), email, first_name: d.first_name, last_name: d.last_name, language: d.language, created_at: t, updated_at: t })
+      .onConflictDoUpdate({ target: subscribers.email, set: { updated_at: sql`${subscribers.updated_at}` } })
+      .returning({ id: subscribers.id });
     return row!.id;
   }
 
@@ -265,27 +250,42 @@ export class ListMutation {
    * typing an address mustn't rewrite what's known about its owner. Only someone new or waiting becomes subscribed.
    */
   static async joinFromPage(listId: string, subscriberId: string, d: Details, t: number): Promise<void> {
-    await env.DB.batch([
-      env.DB.prepare(
-        `UPDATE subscribers SET first_name = CASE WHEN first_name = '' THEN ? ELSE first_name END,
-           last_name = CASE WHEN last_name = '' THEN ? ELSE last_name END, language = COALESCE(language, ?), updated_at = ? WHERE id = ?`,
-      ).bind(d.first_name, d.last_name, d.language, t, subscriberId),
-      env.DB.prepare(
-        `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES (?, ?, 'subscribed', 'page', ?, ?, ?)
-         ON CONFLICT (list_id, subscriber_id) DO UPDATE SET status = 'subscribed', joined_at = excluded.joined_at, updated_at = excluded.updated_at WHERE list_members.status = 'pending'`,
-      ).bind(listId, subscriberId, t, t, t),
+    await db.batch([
+      db
+        .update(subscribers)
+        .set({
+          first_name: sql`CASE WHEN ${subscribers.first_name} = '' THEN ${d.first_name} ELSE ${subscribers.first_name} END`,
+          last_name: sql`CASE WHEN ${subscribers.last_name} = '' THEN ${d.last_name} ELSE ${subscribers.last_name} END`,
+          language: sql`COALESCE(${subscribers.language}, ${d.language})`,
+          updated_at: t,
+        })
+        .where(eq(subscribers.id, subscriberId)),
+      db
+        .insert(listMembers)
+        .values({ list_id: listId, subscriber_id: subscriberId, status: "subscribed", source: "page", joined_at: t, created_at: t, updated_at: t })
+        .onConflictDoUpdate({
+          target: [listMembers.list_id, listMembers.subscriber_id],
+          set: { status: "subscribed", joined_at: sql`excluded.joined_at`, updated_at: sql`excluded.updated_at` },
+          setWhere: eq(listMembers.status, "pending"),
+        }),
     ]);
   }
 
   /** Saves a request to confirm by email, once the email went out. The same address again renews it, keeping its id. */
   static async saveRequest(id: string, listId: string, email: string, d: Details, t: number): Promise<void> {
-    await env.DB.prepare(
-      `INSERT INTO subscribe_requests (id, list_id, email, first_name, last_name, language, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (list_id, email) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, language = excluded.language,
-         created_at = excluded.created_at, confirmed_at = NULL`,
-    )
-      .bind(id, listId, email, d.first_name, d.last_name, d.language, t)
-      .run();
+    await db
+      .insert(subscribeRequests)
+      .values({ id, list_id: listId, email, first_name: d.first_name, last_name: d.last_name, language: d.language, created_at: t })
+      .onConflictDoUpdate({
+        target: [subscribeRequests.list_id, subscribeRequests.email],
+        set: {
+          first_name: sql`excluded.first_name`,
+          last_name: sql`excluded.last_name`,
+          language: sql`excluded.language`,
+          created_at: sql`excluded.created_at`,
+          confirmed_at: null,
+        },
+      });
   }
 
   /**
@@ -293,22 +293,30 @@ export class ListMutation {
    * proved the address is theirs and asked to come back, so an erasure they asked for before (`erasedHash`) no longer holds.
    */
   static async confirm(listId: string, subscriberId: string, request: SubscribeRequest, erasedHash: string, t: number): Promise<void> {
-    await env.DB.batch([
-      env.DB.prepare(
-        `UPDATE subscribers SET first_name = CASE WHEN ? != '' THEN ? ELSE first_name END, last_name = CASE WHEN ? != '' THEN ? ELSE last_name END,
-           language = COALESCE(?, language), updated_at = ? WHERE id = ?`,
-      ).bind(request.first_name, request.first_name, request.last_name, request.last_name, request.language, t, subscriberId),
-      env.DB.prepare(
-        `INSERT INTO list_members (list_id, subscriber_id, status, source, joined_at, created_at, updated_at) VALUES (?, ?, 'subscribed', 'page', ?, ?, ?)
-         ON CONFLICT (list_id, subscriber_id) DO UPDATE SET status = 'subscribed', joined_at = excluded.joined_at, left_at = NULL, left_via = NULL, updated_at = excluded.updated_at`,
-      ).bind(listId, subscriberId, t, t, t),
-      env.DB.prepare("DELETE FROM erased_subscribers WHERE email_hash = ?").bind(erasedHash),
-      env.DB.prepare("UPDATE subscribe_requests SET confirmed_at = ? WHERE id = ?").bind(t, request.id),
+    await db.batch([
+      db
+        .update(subscribers)
+        .set({
+          first_name: sql`CASE WHEN ${request.first_name} != '' THEN ${request.first_name} ELSE ${subscribers.first_name} END`,
+          last_name: sql`CASE WHEN ${request.last_name} != '' THEN ${request.last_name} ELSE ${subscribers.last_name} END`,
+          language: sql`COALESCE(${request.language}, ${subscribers.language})`,
+          updated_at: t,
+        })
+        .where(eq(subscribers.id, subscriberId)),
+      db
+        .insert(listMembers)
+        .values({ list_id: listId, subscriber_id: subscriberId, status: "subscribed", source: "page", joined_at: t, created_at: t, updated_at: t })
+        .onConflictDoUpdate({
+          target: [listMembers.list_id, listMembers.subscriber_id],
+          set: { status: "subscribed", joined_at: sql`excluded.joined_at`, left_at: null, left_via: null, updated_at: sql`excluded.updated_at` },
+        }),
+      db.delete(erasedSubscribers).where(eq(erasedSubscribers.email_hash, erasedHash)),
+      db.update(subscribeRequests).set({ confirmed_at: t }).where(eq(subscribeRequests.id, request.id)),
     ]);
   }
 
   /** Confirmation requests made before this time (nobody clicked within the week). */
   static async purgeRequests(before: number): Promise<void> {
-    await env.DB.prepare("DELETE FROM subscribe_requests WHERE created_at < ?").bind(before).run();
+    await db.delete(subscribeRequests).where(lt(subscribeRequests.created_at, before));
   }
 }

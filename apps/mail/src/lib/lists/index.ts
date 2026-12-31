@@ -5,6 +5,7 @@ import { sha256 } from "../auth";
 import { isLocale } from "../i18n";
 import { isEmail } from "../util";
 import { emitEvents } from "../webhooks";
+import { isUniqueViolation } from "@/data/errors";
 
 /*
  * Who is on a list: the decisions about adding people, changing them, leaving and erasing. Every read and write is
@@ -326,7 +327,7 @@ export async function updateSubscriber(listId: string, subscriberId: string, inp
     if (!saved) return (await ListQuery.subscriberExists(subscriberId)) ? "erased" : "missing";
   } catch (e) {
     // Someone else was given the address since the check above.
-    if (String(e).includes("UNIQUE")) return "taken";
+    if (isUniqueViolation(e)) return "taken";
     throw e;
   }
   return "saved";

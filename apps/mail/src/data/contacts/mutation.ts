@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import type { FilePerson } from "@/lib/contacts/files";
 import { CONTACT_EMAILS_MAX, type ContactsFor, searchName } from "@/lib/contacts";
 import { type Addr, newId, now } from "@/lib/util";
+import { databaseMessage } from "../errors";
 
 /*
  * Everything written about contacts. Called only from server actions, which check that the person can open the mailbox,
@@ -32,7 +33,7 @@ async function unlessChanged(statements: D1PreparedStatement[]): Promise<void> {
   try {
     await env.DB.batch(statements);
   } catch (e) {
-    throw /NOT NULL constraint failed: contacts\.mailbox_id/i.test(String((e as Error)?.message)) ? new ContactsChanged() : e;
+    throw /NOT NULL constraint failed: contacts\.mailbox_id/i.test(databaseMessage(e)) ? new ContactsChanged() : e;
   }
 }
 

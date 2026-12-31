@@ -9,6 +9,7 @@ import { CONTACT_COMPANY_MAX, CONTACT_EMAILS_MAX, CONTACT_NAME_MAX, CONTACT_NOTE
 import { type Addr, isEmail } from "@/lib/util";
 import { plural, t } from "@lingui/core/macro";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { isUniqueViolation } from "@/data/errors";
 
 /* Contacts. signedIn runs first; each action then checks the person can open the mailbox. SQL is in src/data/contact-*.ts. */
 
@@ -20,7 +21,7 @@ const PEOPLE_MAX = 50;
 const alreadySaved = (who: string) => fail(t({ id: "contacts.already_saved", message: `${who} is already in this mailbox's contacts.` }));
 const badAddress = (a: Pick<Addr, "address">) => fail(t({ id: "errors.bad_address", message: `${a.address} isn't a valid address.` }));
 const gone = () => fail(t({ id: "contacts.gone", message: "This contact no longer exists, or you can't change it." }));
-const isTaken = (e: unknown) => /UNIQUE constraint/i.test(String((e as Error)?.message));
+const isTaken = isUniqueViolation;
 
 /** Saves people from an email as new contacts of its mailbox, each with the name given. */
 export const addContacts = serverAction([

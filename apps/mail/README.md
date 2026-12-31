@@ -301,6 +301,8 @@ Session cookies are `HttpOnly` and `SameSite=Lax`, and attachments of risky type
 | Add a migration (when changing the schema) | `npx wrangler d1 migrations create DB short_description`, then write the SQL in the new file |
 | Run a query against production | `npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) FROM messages"` |
 
+**The tables are also described in TypeScript**, in `src/data/schema/` (for [Drizzle](https://orm.drizzle.team), which the queries are moving to), and `test/schema.test.mjs` fails when the migrations and that description disagree. A migration can be written from it: change the schema, then `npx drizzle-kit generate --name short_description` writes the next numbered file (`migrations/meta/` is drizzle-kit's record of where it starts from; Wrangler ignores it). **Read the SQL it wrote before committing it.** When SQLite can't change a table in place, drizzle-kit rebuilds it: creates a new one, copies the rows, drops the old one and renames the new. If other tables reference that table, rewrite the migration by hand: on D1 `PRAGMA foreign_keys=OFF` has no effect, so dropping the old table deletes the rows of every table that references it with `ON DELETE CASCADE`. drizzle-kit also writes each `UNIQUE` as an index named `<table>_<column>_unique`, where the older migrations put it in the table: a generated `DROP INDEX …_unique` for one of those is a rebuild too.
+
 `DB` is the binding name from `wrangler.jsonc`, so these commands work whatever you named the database. After pulling a new release, deploying it the usual way applies its migrations (see [Updating](#updating)).
 
 ## Layout

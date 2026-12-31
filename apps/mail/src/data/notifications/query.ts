@@ -1,7 +1,8 @@
-import { env } from "cloudflare:workers";
-import { type DeviceRow, type NotificationPrefs, type NotificationRule, type PrefsRow, type RuleRow, prefsFrom, ruleFrom } from "@/lib/notifications";
+import { and, desc, eq } from "drizzle-orm";
+import { type DeviceRow, type NotificationPrefs, type NotificationRule, prefsFrom, ruleFrom } from "@/lib/notifications";
 import type { PushSubscriptionKeys } from "@/lib/webpush";
-import { exists, rows } from "../rows";
+import { db } from "../db";
+import { mutedThreads, notificationPrefs, notificationRules, pushSubscriptions } from "../schema";
 
 /*
  * What each person set about their notifications: their devices, what's shown, their rules by mailbox and the
@@ -14,21 +15,28 @@ import { exists, rows } from "../rows";
 
 export type DeviceState = { status: "ok"; id: string } | { status: "stale"; id: string } | { status: "unknown" };
 
+const theirs = (userId: string) => eq(pushSubscriptions.user_id, userId);
+
 export class NotificationQuery {
   static async prefs(userId: string): Promise<NotificationPrefs> {
-    return prefsFrom(await env.DB.prepare("SELECT * FROM notification_prefs WHERE user_id = ?").bind(userId).first<PrefsRow>());
+    return prefsFrom((await db.select().from(notificationPrefs).where(eq(notificationPrefs.user_id, userId)).get()) ?? null);
   }
 
   /** This person's rules, by mailbox id; mailboxes without a row have the default. */
   static async rules(userId: string): Promise<Map<string, NotificationRule>> {
-    const found = await rows<RuleRow>(env.DB.prepare("SELECT * FROM notification_rules WHERE user_id = ?").bind(userId));
+    const found = await db.select().from(notificationRules).where(eq(notificationRules.user_id, userId));
     return new Map(found.map((r) => [r.mailbox_id, ruleFrom(r)]));
   }
 
   /** Whether one person muted this conversation. False until the notifications migration is applied, so conversations still open. */
   static async isMuted(userId: string, mailboxId: string, threadId: string): Promise<boolean> {
     try {
-      return await exists(env.DB.prepare("SELECT 1 FROM muted_threads WHERE user_id = ? AND mailbox_id = ? AND thread_id = ?").bind(userId, mailboxId, threadId));
+      const row = await db
+        .select({ thread_id: mutedThreads.thread_id })
+        .from(mutedThreads)
+        .where(and(eq(mutedThreads.user_id, userId), eq(mutedThreads.mailbox_id, mailboxId), eq(mutedThreads.thread_id, threadId)))
+        .get();
+      return !!row;
     } catch (e) {
       if (/no such table/i.test(String(e))) return false;
       throw e;
@@ -38,17 +46,17 @@ export class NotificationQuery {
   /* ---------- Devices ---------- */
 
   static async devices(userId: string): Promise<DeviceRow[]> {
-    return rows<DeviceRow>(env.DB.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC").bind(userId));
+    return db.select().from(pushSubscriptions).where(theirs(userId)).orderBy(desc(pushSubscriptions.created_at));
   }
 
   /** Those not paused. */
   static async activeDevices(userId: string): Promise<DeviceRow[]> {
-    return rows<DeviceRow>(env.DB.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? AND active = 1").bind(userId));
+    return db.select().from(pushSubscriptions).where(and(theirs(userId), eq(pushSubscriptions.active, 1)));
   }
 
   /** This person's own device, or null. */
   static async device(userId: string, id: string): Promise<DeviceRow | null> {
-    return env.DB.prepare("SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?").bind(id, userId).first<DeviceRow>();
+    return (await db.select().from(pushSubscriptions).where(and(eq(pushSubscriptions.id, id), theirs(userId))).get()) ?? null;
   }
 
   /**
@@ -56,9 +64,11 @@ export class NotificationQuery {
    * keys. A device is added or updated by turning notifications on, never by a visit.
    */
   static async deviceState(userId: string, sub: PushSubscriptionKeys): Promise<DeviceState> {
-    const row = await env.DB.prepare("SELECT id, p256dh, auth FROM push_subscriptions WHERE endpoint = ? AND user_id = ?")
-      .bind(sub.endpoint, userId)
-      .first<{ id: string; p256dh: string; auth: string }>();
+    const row = await db
+      .select({ id: pushSubscriptions.id, p256dh: pushSubscriptions.p256dh, auth: pushSubscriptions.auth })
+      .from(pushSubscriptions)
+      .where(and(eq(pushSubscriptions.endpoint, sub.endpoint), theirs(userId)))
+      .get();
     if (!row) return { status: "unknown" };
     return row.p256dh === sub.p256dh && row.auth === sub.auth ? { status: "ok", id: row.id } : { status: "stale", id: row.id };
   }

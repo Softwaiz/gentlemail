@@ -1,6 +1,7 @@
-import { env } from "cloudflare:workers";
+import { and, eq, getTableColumns, like, sql } from "drizzle-orm";
 import type { Mailbox } from "@/lib/db";
-import { exists, rows } from "../rows";
+import { db } from "../db";
+import { domains, mailboxes } from "../schema";
 
 /*
  * The domains GentleMail receives and sends mail for. Writes are in mutation.ts. Whether a domain can send through
@@ -10,53 +11,61 @@ import { exists, rows } from "../rows";
  * call these directly.
  */
 
-export type Domain = { id: string; name: string; active: number; created_at: number };
+export type Domain = typeof domains.$inferSelect;
 export type DomainWithCount = Domain & { mailboxes: number };
 type DomainName = Pick<Domain, "id" | "name">;
+
+/** The mailboxes on a domain: their address ends in "@<name>". */
+const onDomain = (name: string) => like(mailboxes.address, `%@${name}`);
 
 export class DomainQuery {
   /** Every domain, with how many mailboxes it has. */
   static async list(): Promise<DomainWithCount[]> {
-    return rows<DomainWithCount>(
-      env.DB.prepare(
-        `SELECT d.*, (SELECT COUNT(*) FROM mailboxes m WHERE m.address LIKE '%@' || d.name) AS mailboxes
-         FROM domains d ORDER BY d.name`,
-      ),
-    );
+    return db
+      .select({
+        ...getTableColumns(domains),
+        // Written out: in a select from one table, Drizzle writes columns without their table, which a subquery would misread.
+        mailboxes: sql<number>`(SELECT COUNT(*) FROM mailboxes m WHERE m.address LIKE '%@' || domains.name)`,
+      })
+      .from(domains)
+      .orderBy(domains.name);
   }
 
   /** Every domain's id and name: what a key or an assistant can be given. */
   static async names(): Promise<DomainName[]> {
-    return rows<DomainName>(env.DB.prepare("SELECT id, name FROM domains ORDER BY name"));
+    return db.select({ id: domains.id, name: domains.name }).from(domains).orderBy(domains.name);
   }
 
-  /** The names of these domains, and of no other. */
+  /** The names of these domains, and of no other. SQL: the ids go in as one JSON value, however many there are. */
   static async namesOf(ids: string[]): Promise<DomainName[]> {
-    return rows<DomainName>(env.DB.prepare("SELECT id, name FROM domains WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)));
+    return db
+      .select({ id: domains.id, name: domains.name })
+      .from(domains)
+      .where(sql`${domains.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`);
   }
 
   static async exists(id: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM domains WHERE id = ?").bind(id));
+    return !!(await db.select({ id: domains.id }).from(domains).where(eq(domains.id, id)).get());
   }
 
   static async get(id: string): Promise<Domain | null> {
-    return env.DB.prepare("SELECT * FROM domains WHERE id = ?").bind(id).first<Domain>();
+    return (await db.select().from(domains).where(eq(domains.id, id)).get()) ?? null;
   }
 
   static async byName(name: string): Promise<Domain | null> {
-    return env.DB.prepare("SELECT * FROM domains WHERE name = ?").bind(name).first<Domain>();
+    return (await db.select().from(domains).where(eq(domains.name, name)).get()) ?? null;
   }
 
   /** Whether this domain is in the app and turned on: mail can be sent from it, and mailboxes made on it. */
   static async isActive(name: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM domains WHERE name = ? AND active = 1").bind(name));
+    return !!(await db.select({ id: domains.id }).from(domains).where(and(eq(domains.name, name), eq(domains.active, 1))).get());
   }
 
   static async mailboxes(name: string): Promise<Mailbox[]> {
-    return rows<Mailbox>(env.DB.prepare("SELECT * FROM mailboxes WHERE address LIKE ? ORDER BY address").bind(`%@${name}`));
+    return db.select().from(mailboxes).where(onDomain(name)).orderBy(mailboxes.address);
   }
 
   static async hasMailboxes(name: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM mailboxes WHERE address LIKE ? LIMIT 1").bind(`%@${name}`));
+    return !!(await db.select({ id: mailboxes.id }).from(mailboxes).where(onDomain(name)).limit(1).get());
   }
 }

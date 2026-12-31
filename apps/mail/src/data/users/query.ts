@@ -1,5 +1,6 @@
-import { env } from "cloudflare:workers";
-import { exists, rows } from "../rows";
+import { and, eq, isNull } from "drizzle-orm";
+import { db } from "../db";
+import { mfaRecoveryCodes, users } from "../schema";
 
 /*
  * Everything read about the people who sign in. Writes are in mutation.ts. Checking a password, a session or a two-step
@@ -9,42 +10,49 @@ import { exists, rows } from "../rows";
  * call these directly.
  */
 
-export type UserRow = { id: string; email: string; name: string; role: string; created_at: number; mfa_enabled_at: number | null; can_campaign: number };
+const listed = {
+  id: users.id,
+  email: users.email,
+  name: users.name,
+  role: users.role,
+  created_at: users.created_at,
+  mfa_enabled_at: users.mfa_enabled_at,
+  can_campaign: users.can_campaign,
+};
+export type UserRow = { [K in keyof typeof listed]: (typeof users.$inferSelect)[K] };
 
 export class UserQuery {
   /** Everyone, the first to join first. */
   static async list(): Promise<UserRow[]> {
-    return rows<UserRow>(env.DB.prepare("SELECT id, email, name, role, created_at, mfa_enabled_at, can_campaign FROM users ORDER BY created_at"));
+    return db.select(listed).from(users).orderBy(users.created_at);
   }
 
   static async get(id: string): Promise<Pick<UserRow, "id" | "name" | "role"> | null> {
-    return env.DB.prepare("SELECT id, name, role FROM users WHERE id = ?").bind(id).first<Pick<UserRow, "id" | "name" | "role">>();
+    return (await db.select({ id: users.id, name: users.name, role: users.role }).from(users).where(eq(users.id, id)).get()) ?? null;
   }
 
   /** How many people there are: none yet means the first admin is still to be made (/setup). */
   static async count(): Promise<number> {
-    return (await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())?.n ?? 0;
+    return db.$count(users);
   }
 
   /** What signing in checks: the password's hash, and whether a second step follows. */
   static async credentials(email: string): Promise<{ id: string; password_hash: string; mfa_enabled_at: number | null } | null> {
-    return env.DB.prepare("SELECT id, password_hash, mfa_enabled_at FROM users WHERE email = ?")
-      .bind(email)
-      .first<{ id: string; password_hash: string; mfa_enabled_at: number | null }>();
+    const row = await db.select({ id: users.id, password_hash: users.password_hash, mfa_enabled_at: users.mfa_enabled_at }).from(users).where(eq(users.email, email)).get();
+    return row ?? null;
   }
 
   static async emailTaken(email: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email));
+    return !!(await db.select({ id: users.id }).from(users).where(eq(users.email, email)).get());
   }
 
   /** When this person turned two-step verification on, or null while it's off. */
   static async mfaEnabledAt(id: string): Promise<number | null> {
-    const row = await env.DB.prepare("SELECT mfa_enabled_at FROM users WHERE id = ?").bind(id).first<{ mfa_enabled_at: number | null }>();
+    const row = await db.select({ mfa_enabled_at: users.mfa_enabled_at }).from(users).where(eq(users.id, id)).get();
     return row?.mfa_enabled_at ?? null;
   }
 
   static async recoveryCodesLeft(id: string): Promise<number> {
-    const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM mfa_recovery_codes WHERE user_id = ? AND used_at IS NULL").bind(id).first<{ n: number }>();
-    return row?.n ?? 0;
+    return db.$count(mfaRecoveryCodes, and(eq(mfaRecoveryCodes.user_id, id), isNull(mfaRecoveryCodes.used_at)));
   }
 }

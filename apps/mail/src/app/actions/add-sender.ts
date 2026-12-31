@@ -8,6 +8,7 @@ import { SesError, sesCredentials } from "@/lib/ses";
 import { publicUrl } from "@/lib/webhooks";
 import { t } from "@lingui/core/macro";
 import { MailboxQuery } from "@/data/mailboxes/query";
+import { isUniqueViolation } from "@/data/errors";
 
 /*
  * Adding a sender to Amazon SES and taking it away, for Campaigns → Settings → Senders and for a mailbox set to send through SES. Not a
@@ -69,7 +70,7 @@ export async function addSender(email: string, name: string, forMailbox = false)
     } catch (e) {
       // The same address added twice at once: the other call saved it. If this one made the identity, that
       // sender is the one to remember it.
-      if (/UNIQUE/i.test(String(e))) {
+      if (isUniqueViolation(e)) {
         if (justCreated) await SenderMutation.setIdentityCreated(domain);
         return exists();
       }

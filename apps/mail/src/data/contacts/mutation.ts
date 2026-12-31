@@ -3,6 +3,7 @@ import type { FilePerson } from "@/lib/contacts/files";
 import { CONTACT_EMAILS_MAX, type ContactsFor, searchName } from "@/lib/contacts";
 import { type Addr, newId, now } from "@/lib/util";
 import { batch, db, statement } from "../db";
+import { databaseMessage } from "../errors";
 import { contactAddresses, contactViewers, contacts, mailboxes, users, writtenTo } from "../schema";
 
 /*
@@ -37,7 +38,7 @@ async function unlessChanged(statements: Parameters<typeof batch>[0]): Promise<v
   try {
     await batch(statements);
   } catch (e) {
-    throw /NOT NULL constraint failed: contacts\.mailbox_id/i.test(String((e as Error)?.message)) ? new ContactsChanged() : e;
+    throw /NOT NULL constraint failed: contacts\.mailbox_id/i.test(databaseMessage(e)) ? new ContactsChanged() : e;
   }
 }
 

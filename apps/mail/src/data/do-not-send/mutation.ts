@@ -1,6 +1,8 @@
-import { env } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
 import { normalizeEmail } from "@/lib/lists";
 import { now } from "@/lib/util";
+import { db } from "../db";
+import { doNotSend } from "../schema";
 import type { DoNotSendReason } from "./query";
 
 /*
@@ -13,12 +15,13 @@ import type { DoNotSendReason } from "./query";
 export class DoNotSendMutation {
   /** Puts an address on the list; a later reason doesn't replace the first one. */
   static async add(email: string, reason: DoNotSendReason, detail = ""): Promise<void> {
-    await env.DB.prepare("INSERT INTO do_not_send (email, reason, detail, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
-      .bind(normalizeEmail(email), reason, detail.slice(0, 500), now())
-      .run();
+    await db
+      .insert(doNotSend)
+      .values({ email: normalizeEmail(email), reason, detail: detail.slice(0, 500), created_at: now() })
+      .onConflictDoNothing({ target: doNotSend.email });
   }
 
   static async remove(email: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM do_not_send WHERE email = ?").bind(normalizeEmail(email)).run();
+    await db.delete(doNotSend).where(eq(doNotSend.email, normalizeEmail(email)));
   }
 }

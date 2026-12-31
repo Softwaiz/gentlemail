@@ -1,7 +1,9 @@
-import { env } from "cloudflare:workers";
+import { desc, inArray, type SQL, sql } from "drizzle-orm";
 import { normalizeEmail } from "@/lib/lists";
 import { chunks } from "@/lib/util";
-import { likeText, rows } from "../rows";
+import { db } from "../db";
+import { likeText } from "../rows";
+import { doNotSend } from "../schema";
 
 /*
  * The do-not-send list (PRD 16, phase 0): addresses nothing is sent to, on any list, by any campaign or confirmation
@@ -12,38 +14,33 @@ import { likeText, rows } from "../rows";
  * call these directly.
  */
 
-export type DoNotSendReason = "bounce" | "complaint" | "manual";
-export type DoNotSendRow = { email: string; reason: DoNotSendReason; detail: string; created_at: number };
+export type DoNotSendRow = typeof doNotSend.$inferSelect;
+export type DoNotSendReason = DoNotSendRow["reason"];
 type Page = { size: number; offset: number };
 
-/** The addresses matching a search: a WHERE and its binds. */
-function matching(q: string): { where: string; binds: string[] } {
-  if (!q) return { where: "", binds: [] };
-  return { where: "WHERE email LIKE ? ESCAPE '\\'", binds: [`%${likeText(q.toLowerCase())}%`] };
+/** The addresses matching a search ("" for all). Drizzle's like() has no ESCAPE, so this one stays SQL. */
+function matching(q: string): SQL | undefined {
+  if (!q) return undefined;
+  return sql`${doNotSend.email} LIKE ${`%${likeText(q.toLowerCase())}%`} ESCAPE '\\'`;
 }
 
 export class DoNotSendQuery {
   /** A page of the addresses that match a search ("" for all), newest first. */
   static async list(q: string, { size, offset }: Page): Promise<DoNotSendRow[]> {
-    const { where, binds } = matching(q);
-    return rows<DoNotSendRow>(
-      env.DB.prepare(`SELECT email, reason, detail, created_at FROM do_not_send ${where} ORDER BY created_at DESC, email LIMIT ? OFFSET ?`).bind(...binds, size, offset),
-    );
+    return db.select().from(doNotSend).where(matching(q)).orderBy(desc(doNotSend.created_at), doNotSend.email).limit(size).offset(offset);
   }
 
   /** How many addresses match a search ("" for all). */
   static async count(q = ""): Promise<number> {
-    const { where, binds } = matching(q);
-    const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM do_not_send ${where}`).bind(...binds).first<{ n: number }>();
-    return row!.n;
+    return db.$count(doNotSend, matching(q));
   }
 
   /** Which of these addresses (any number) are on the list, in lowercase. */
   static async among(emails: string[]): Promise<Set<string>> {
     const found = new Set<string>();
     for (const part of chunks([...new Set(emails.map(normalizeEmail))])) {
-      const statement = env.DB.prepare(`SELECT email FROM do_not_send WHERE email IN (${part.map(() => "?").join(", ")})`).bind(...part);
-      for (const r of await rows<{ email: string }>(statement)) found.add(normalizeEmail(r.email));
+      const rows = await db.select({ email: doNotSend.email }).from(doNotSend).where(inArray(doNotSend.email, part));
+      for (const r of rows) found.add(normalizeEmail(r.email));
     }
     return found;
   }

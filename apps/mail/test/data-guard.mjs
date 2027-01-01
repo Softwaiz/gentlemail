@@ -4,6 +4,9 @@ import { parseSync } from "vite";
 /** Text that is a statement, or a query inside one, in any case. A word joined by a hyphen is a class name (`radix-select-content`), not SQL. */
 const SQL = /(?<![\w-])SELECT(?![\w-])[\s\S]*(?<![\w-])FROM(?![\w-])|\bINSERT( OR \w+)? INTO\b|\bDELETE FROM\b|\bUPDATE \w+ SET\b/i;
 
+/** What reaches the database through Drizzle: drizzle-orm itself, and db.ts or the schema in src/data/, however the path is written. */
+const DATABASE_MODULE = /^drizzle-orm(\/|$)|(^|\/)data\/(db|schema)(\/|\.ts$|$)/;
+
 const isNode = (v) => typeof v?.type === "string";
 const children = (n) => Object.values(n).flat().filter(isNode);
 const isFunction = (n) => /Function/.test(n.type) && !!n.params;
@@ -16,7 +19,8 @@ const isMember = (n, name) => n.type === "MemberExpression" && nameOf(n) === nam
  * - what that SQL is put together from in the same file: variables, what's pushed or assigned to them, and the calls
  *   that give a parameter its value. What a function returns belongs to that function's file;
  * - SQL kept outside a call;
- * - batch(), and any other use of env.DB (given to a function, renamed).
+ * - batch(), and any other use of env.DB (given to a function, renamed);
+ * - an import of Drizzle, db.ts or the schema (a query written with Drizzle has no SQL to see), re-exports and import() included.
  *
  * It reads what the SQL says, not when it runs or with what. Not seen, so a change there needs a test of what it does:
  * - the condition that decides whether a piece is added (`if (unread) where.push(…)`) or a statement runs;
@@ -101,6 +105,8 @@ export function databaseUses(source, file = "file.tsx") {
     if (n.type === "ObjectPattern" && n.properties.some((p) => p.key?.name === "DB")) add(n, text(parent.get(n)));
     const literal = n.type === "TemplateLiteral" || (n.type === "Literal" && typeof n.value === "string");
     if (literal && SQL.test(text(n)) && !covered.some((c) => inside(n, c))) add(n, text(n));
+    const from = ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression"].includes(n.type) ? n.source : null;
+    if (from && typeof from.value === "string" && DATABASE_MODULE.test(from.value)) add(n, text(n));
   }
   return [...uses].sort(([a], [b]) => a.start - b.start).map(([, as]) => as);
 }

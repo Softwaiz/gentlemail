@@ -50,7 +50,7 @@ export async function startWorker(seed, { app = APP, bindings = {}, outbound, se
     r2Buckets: { MAIL_BUCKET: "test" },
     ...(outbound && { outboundService: outbound }),
     ...(serviceBindings && { serviceBindings }),
-    ...(onLog && { handleStructuredLogs: ({ message }) => onLog(message) }),
+    ...(onLog && { handleStructuredLogs: ({ message }) => void onLog(message) }),
     ...(served && { assets: { directory: join(app, "dist/client"), binding: config.assets?.binding ?? "ASSETS", routerConfig: { has_user_worker: true } }, host: "127.0.0.1", port: served }),
     // Lets tests deliver mail to the Worker's email handler (POST /cdn-cgi/local/email).
     unsafeTriggerHandlers: true,

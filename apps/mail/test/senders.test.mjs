@@ -521,17 +521,21 @@ describe("SES events through SNS", () => {
     });
   }
 
-  test("a write that fails logs D1's error, never the values it was given", async () => {
+  test("a write that fails shows D1's error, never the values it was given", async () => {
     await ready();
     await db.prepare("CREATE TRIGGER fail_do_not_send BEFORE INSERT ON do_not_send BEGIN SELECT RAISE(ABORT, 'made to fail'); END").run();
+    let answer;
     try {
-      await post(snsMessage("Notification", { Message: bounce("Permanent", "canary-address@example.org", "smtp; 550 canary-detail") }));
-      await new Promise((r) => setTimeout(r, 200)); // logs arrive after the answer
+      const res = await post(snsMessage("Notification", { Message: bounce("Permanent", "canary-address@example.org", "smtp; 550 canary-detail") }));
+      answer = `${res.status} ${await res.text()}`;
+      for (let i = 0; i < 100 && !logs.some((l) => l.includes("made to fail")); i++) await new Promise((r) => setTimeout(r, 50)); // logs arrive after the answer
     } finally {
       await db.prepare("DROP TRIGGER fail_do_not_send").run();
     }
-    assert.ok(logs.some((l) => l.includes("made to fail")), `D1's error is logged: ${JSON.stringify(logs)}`);
-    assert.ok(!logs.some((l) => /canary/.test(l) || /Failed query|params:/.test(l)), `no bound value is logged: ${JSON.stringify(logs)}`);
+    // The error reaches the answer and the logs: D1's message, not Drizzle's, which lists the values.
+    assert.match(answer, /made to fail/);
+    assert.ok(logs.some((l) => l.includes("made to fail")), "the error is logged");
+    for (const shown of [answer, ...logs]) assert.doesNotMatch(shown, /canary|Failed query|params:/, `a bound value is shown: ${shown.slice(0, 500)}`);
   });
 
   test("a complaint blocks the address and marks it on every list; someone who had left stays unsubscribed", async () => {

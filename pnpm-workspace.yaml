@@ -6,3 +6,8 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
+
+# drizzle-kit loads its config through @esbuild-kit, which asks for esbuild ~0.18 (advisory GHSA-67mh-4wv8-2f99, about
+# esbuild's dev server, which nothing here runs). It only uses esbuild's transform, so it gets the version drizzle-kit uses.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": 0.25.12

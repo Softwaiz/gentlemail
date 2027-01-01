@@ -56,6 +56,7 @@ let asked = []; // requests that left the Worker: { method, url, body }
 let identity; // what GetEmailIdentity answers
 let override = {}; // "METHOD host/path" → answer, for one test
 let snsConfirmed = false; // SNS already has the subscription confirmed
+let logs = []; // what the Worker logged
 
 const json = (body, status = 200, type) => WorkerResponse.json(body, { status, headers: type ? { "x-amzn-errortype": type } : {} });
 const xml = (inner) => new WorkerResponse(`<Response><Result>${inner}</Result></Response>`, { headers: { "content-type": "text/xml" } });
@@ -117,11 +118,12 @@ const people = [
 ];
 
 before(async () => {
-  ({ mf, db, request } = await startWorker(seed(), { bindings: { SETTINGS_KEY, PUBLIC_URL: "https://mail.example.com" }, outbound: aws }));
+  ({ mf, db, request } = await startWorker(seed(), { bindings: { SETTINGS_KEY, PUBLIC_URL: "https://mail.example.com" }, outbound: aws, onLog: (line) => logs.push(line) }));
 });
 after(() => mf?.dispose());
 beforeEach(async () => {
   asked = [];
+  logs = [];
   override = {};
   snsConfirmed = false;
   identity = pendingIdentity();
@@ -518,6 +520,19 @@ describe("SES events through SNS", () => {
       assert.equal((await events()).confirmed, true, "events arriving prove the subscription works");
     });
   }
+
+  test("a write that fails logs D1's error, never the values it was given", async () => {
+    await ready();
+    await db.prepare("CREATE TRIGGER fail_do_not_send BEFORE INSERT ON do_not_send BEGIN SELECT RAISE(ABORT, 'made to fail'); END").run();
+    try {
+      await post(snsMessage("Notification", { Message: bounce("Permanent", "canary-address@example.org", "smtp; 550 canary-detail") }));
+      await new Promise((r) => setTimeout(r, 200)); // logs arrive after the answer
+    } finally {
+      await db.prepare("DROP TRIGGER fail_do_not_send").run();
+    }
+    assert.ok(logs.some((l) => l.includes("made to fail")), `D1's error is logged: ${JSON.stringify(logs)}`);
+    assert.ok(!logs.some((l) => /canary/.test(l) || /Failed query|params:/.test(l)), `no bound value is logged: ${JSON.stringify(logs)}`);
+  });
 
   test("a complaint blocks the address and marks it on every list; someone who had left stays unsubscribed", async () => {
     await ready();

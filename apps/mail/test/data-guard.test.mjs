@@ -92,8 +92,19 @@ describe("the guard sees", () => {
     assert.deepEqual(uses('run("update users set a = 1")'), ['"update users set a = 1"']);
   });
 
+  test("Drizzle, db.ts or the schema imported, since a Drizzle query has no SQL to see", () => {
+    assert.deepEqual(uses('import { db } from "@/data/db"; await db.delete(doNotSend);'), ['import { db } from "@/data/db";']);
+    assert.deepEqual(uses('import { doNotSend } from "../../data/schema";'), ['import { doNotSend } from "../../data/schema";']);
+    assert.deepEqual(uses('import type { Row } from "@/data/schema/messages";'), ['import type { Row } from "@/data/schema/messages";']);
+    assert.deepEqual(uses('import { eq } from "drizzle-orm";'), ['import { eq } from "drizzle-orm";']);
+    assert.deepEqual(uses('import { drizzle } from "drizzle-orm/d1";'), ['import { drizzle } from "drizzle-orm/d1";']);
+    assert.deepEqual(uses('export { db } from "@/data/db";'), ['export { db } from "@/data/db";']);
+    assert.deepEqual(uses('const { db } = await import("@/data/db");'), ['import("@/data/db")']);
+  });
+
   test("nothing where there's no database", () => {
     assert.deepEqual(uses("/^(INPUT|SELECT)$/.exec(tag); // SELECT id FROM users"), []);
     assert.deepEqual(uses('cn("radix-select-content slide-in-from-top-2")'), []);
+    assert.deepEqual(uses('import { MessageQuery } from "@/data/messages/query"; import { Database } from "lucide-react";'), []);
   });
 });

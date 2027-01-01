@@ -144,3 +144,50 @@ describe("the comparison sees", () => {
     assert.notDeepEqual(await variant(columns(), (t) => [...reasons(t), index("by_date").on(t.created_at)]), expected);
   });
 });
+
+/*
+ * drizzle-kit writes the next migration from migrations/meta/: the journal numbers it, the last snapshot is what it diffs
+ * the schema against. A migration added any other way (`wrangler d1 migrations create`) leaves both behind, and the next
+ * `drizzle-kit generate` would write a second file with that number repeating the change, which fails on deploy. So
+ * every migration is added with drizzle-kit (`--custom` for SQL written by hand), and these check it was.
+ */
+const META = join(APP, "migrations/meta");
+const journal = JSON.parse(readFileSync(join(META, "_journal.json"), "utf8"));
+const FIRST_IN_JOURNAL = 29; // the journal starts at the last migration written before drizzle-kit (PRD 41)
+
+/** What drizzle-kit would write for `tables` after `snapshot`. */
+const changes = async (snapshot, tables) => generateSQLiteMigration(snapshot, await generateSQLiteDrizzleJson(tables));
+
+describe("drizzle-kit's record of the migrations", () => {
+  test("lists every migration from the first it knows, in order, each with its snapshot", () => {
+    const files = readdirSync(join(APP, "migrations"))
+      .filter((f) => f.endsWith(".sql") && Number(f.slice(0, 4)) >= FIRST_IN_JOURNAL)
+      .sort()
+      .map((f) => f.replace(/\.sql$/, ""));
+    assert.deepEqual(
+      journal.entries.map((e) => e.tag),
+      files,
+      "A migration isn't in migrations/meta/_journal.json: add migrations with `npx drizzle-kit generate --name …` (`--custom` for SQL written by hand), see README, Database",
+    );
+    for (const e of journal.entries) {
+      assert.equal(e.tag.slice(0, 4), String(e.idx).padStart(4, "0"), `${e.tag}: its number and idx ${e.idx} differ`);
+      assert.ok(readdirSync(META).includes(`${e.tag.slice(0, 4)}_snapshot.json`), `${e.tag} has no snapshot in migrations/meta/`);
+    }
+  });
+
+  test("its last snapshot is the schema: generating now writes nothing", async () => {
+    const last = journal.entries.at(-1).tag.slice(0, 4);
+    const snapshot = JSON.parse(readFileSync(join(META, `${last}_snapshot.json`), "utf8"));
+    assert.deepEqual(
+      await changes(snapshot, schema),
+      [],
+      "src/data/schema/ changed without a migration from drizzle-kit: run `npx drizzle-kit generate --name …`",
+    );
+  });
+
+  test("sees a table the snapshot doesn't have", async () => {
+    const snapshot = JSON.parse(readFileSync(join(META, `${journal.entries.at(-1).tag.slice(0, 4)}_snapshot.json`), "utf8"));
+    const extra = { ...schema, extra: sqliteTable("extra", { id: text().primaryKey() }) };
+    assert.notDeepEqual(await changes(snapshot, extra), []);
+  });
+});

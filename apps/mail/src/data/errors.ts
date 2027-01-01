@@ -1,9 +1,9 @@
 import { DrizzleQueryError } from "drizzle-orm";
 
 /*
- * What went wrong in the database, asked here rather than by matching D1's text elsewhere. Drizzle wraps what D1 throws
- * in an error of its own ("Failed query: …") and keeps D1's error as its cause; batches and env.DB aren't wrapped. These
- * look through the wrapper, so callers get the same answer either way, without anything in Drizzle being changed.
+ * What went wrong in the database, asked here rather than by matching D1's text elsewhere. db.ts throws D1's own error
+ * rather than Drizzle's wrapper ("Failed query: …", with D1's error as its cause); these look through the wrapper anyway,
+ * so callers get the same answer from Drizzle, env.DB or a batch whatever Drizzle does.
  */
 
 /** D1's own message for an error, under Drizzle's wrapper if there is one. */

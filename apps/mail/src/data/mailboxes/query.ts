@@ -17,7 +17,7 @@ import { SenderQuery } from "../senders/query";
  * each sends. Writes are in mutation.ts. Its messages are another area. Receiving and sending mail are pieces of work of
  * their own (lib/inbound.ts, lib/route.ts); deciding what's spam is in lib/spam.ts.
  *
- * Who may open a mailbox is written once, here (canOpen and openableBy, below). The methods that end in For take the
+ * Who may open a mailbox is written once, here (openableBy, and canOpen built from it, below). The methods that end in For take the
  * person and apply it in their SQL, and so do other areas' reads.
  *
  * Nothing else here checks access: callers do, before calling. So never add "use server" to this file: browsers could
@@ -29,18 +29,11 @@ export type MailboxUser = { id: string; name: string; email: string; role: strin
 
 /*
  * Who may open a mailbox: an admin opens every one, anyone else those they're a member of. The only place this rule is
- * written, in two shapes that read only what they need: canOpen for one mailbox (a single membership looked up) and
- * openableBy for lists (the person's memberships). Every read of what one person may open, here and in other areas
- * (contacts), goes through one of them.
+ * written (MEMBERSHIPS, in openableBy); canOpen is the same rule as a condition on one mailbox, built from it. Every read
+ * of what one person may open, here and in other areas (contacts), goes through one of them.
  */
 const opensEvery = (user: Pick<User, "role">) => user.role === "admin";
 const MEMBERSHIPS = "SELECT mailbox_id FROM mailbox_members WHERE user_id = ?";
-
-/** SQL condition: this person can open mailbox `column` (a column, or a value). */
-export function canOpen(user: Pick<User, "id" | "role">, column: SQLWrapper | string): SQL {
-  if (opensEvery(user)) return sql`1 = 1`;
-  return sql`EXISTS (SELECT 1 FROM ${mailboxMembers} WHERE ${mailboxMembers.user_id} = ${user.id} AND ${mailboxMembers.mailbox_id} = ${column})`;
-}
 
 /** The mailboxes a person can open, for `column IN (…)` (as text with its binds: the shape lib/apikeys.ts gives for keys). */
 export function openableBy(user: Pick<User, "id" | "role">): Mailboxes {
@@ -48,8 +41,14 @@ export function openableBy(user: Pick<User, "id" | "role">): Mailboxes {
   return { sql: MEMBERSHIPS, binds: [user.id] };
 }
 
+/** SQL condition: this person can open mailbox `column` (a column, or a value). */
+export function canOpen(user: Pick<User, "id" | "role">, column: SQLWrapper | string): SQL {
+  if (opensEvery(user)) return sql`1 = 1`;
+  return sql`${column} IN (${fragment(openableBy(user))})`;
+}
+
 /** The mailboxes a person can open. */
-const openFor = (user: User) => sql`${mailboxes.id} IN (${fragment(openableBy(user))})`;
+const openFor = (user: User) => canOpen(user, mailboxes.id);
 
 export class MailboxQuery {
   /** The mailboxes a person can open, with how many unread messages each inbox holds. */

@@ -1,7 +1,9 @@
-import { env } from "cloudflare:workers";
+import { eq, inArray, sql } from "drizzle-orm";
 import { type PaceSettings, readPaceSettings } from "@/lib/campaigns/pace";
 import { type Locale, isLocale } from "@/lib/i18n";
 import { DEFAULT_STYLE, type DocumentStyle, parseDocument } from "@/lib/campaigns/document";
+import { db } from "../db";
+import { settings } from "../schema";
 
 /*
  * The settings table: how this GentleMail is set up (two-step for everyone, campaign defaults), and the state some
@@ -11,7 +13,7 @@ import { DEFAULT_STYLE, type DocumentStyle, parseDocument } from "@/lib/campaign
  * Nothing here checks access: callers do, before calling. So never add "use server" to this file.
  */
 
-/** In SQL: an admin requires two-step verification from everyone. The one place this rule is written. */
+/** In SQL: an admin requires two-step verification from everyone. The one place this rule is written (text, for src/lib/'s queries). */
 export const MFA_REQUIRED_SQL = "EXISTS (SELECT 1 FROM settings WHERE key = 'require_mfa' AND value = '1')";
 
 export const CAMPAIGN_POSTAL = "campaign_postal_address";
@@ -25,15 +27,13 @@ export type CampaignSettings = { postalAddress: string; pace: PaceSettings; lang
 export class SettingQuery {
   /** One setting's value, or null when it was never saved. */
   static async get(key: string): Promise<string | null> {
-    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first<{ value: string }>();
+    const row = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).get();
     return row?.value ?? null;
   }
 
   /** Several settings at once (a few keys, not a list that grows): the ones saved, by key. */
   static async getMany(...keys: string[]): Promise<Map<string, string>> {
-    const { results } = await env.DB.prepare(`SELECT key, value FROM settings WHERE key IN (${keys.map(() => "?").join(",")})`)
-      .bind(...keys)
-      .all<{ key: string; value: string }>();
+    const results = await db.select().from(settings).where(inArray(settings.key, keys));
     return new Map(results.map((r) => [r.key, r.value]));
   }
 
@@ -53,7 +53,7 @@ export class SettingQuery {
   }
 
   static async isMfaRequired(): Promise<boolean> {
-    return !!(await env.DB.prepare(`SELECT ${MFA_REQUIRED_SQL} AS required`).first<{ required: number }>())?.required;
+    return !!(await db.get<{ required: number }>(sql`SELECT ${sql.raw(MFA_REQUIRED_SQL)} AS required`))?.required;
   }
 
   /** Campaign defaults (Campaigns → Settings): the postal address in the footer, the pace and the language. */

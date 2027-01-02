@@ -1,7 +1,9 @@
-import { env } from "cloudflare:workers";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { User } from "@/lib/auth";
 import type { DraftFields, DraftFileRow, DraftRow } from "@/lib/drafts";
 import { chunks, newId, now } from "@/lib/util";
+import { db, statement } from "../db";
+import { draftFiles, drafts } from "../schema";
 
 /*
  * Writes to drafts and the list of files on them (see query.ts). The files themselves are in storage: lib/drafts.ts and
@@ -34,12 +36,17 @@ export class DraftMutation {
       updated_at: ts,
       deleted_at: null,
     };
-    await env.DB.prepare(
-      `INSERT INTO drafts (id, mailbox_id, user_id, mode, original_id, thread_id, version, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    )
-      .bind(row.id, mailboxId, user.id, row.mode, row.original_id, row.thread_id, ts, ts)
-      .run();
+    await db.insert(drafts).values({
+      id: row.id,
+      mailbox_id: mailboxId,
+      user_id: user.id,
+      mode: row.mode,
+      original_id: row.original_id,
+      thread_id: row.thread_id,
+      version: 1,
+      created_at: ts,
+      updated_at: ts,
+    });
     return row;
   }
 
@@ -48,14 +55,21 @@ export class DraftMutation {
    * nothing was: the draft is gone, or it isn't at `version` any more (null writes over any version).
    */
   static async save(user: User, id: string, f: DraftFields, version: number | null): Promise<number | null> {
-    const saved = await env.DB.prepare(
-      `UPDATE drafts SET to_text = ?, cc_text = ?, bcc_text = ?, subject = ?, html = ?, body = ?, signature = ?,
-         version = version + 1, updated_at = ?
-       WHERE id = ? AND user_id = ? AND deleted_at IS NULL ${version === null ? "" : "AND version = ?"}
-       RETURNING version`,
-    )
-      .bind(f.to, f.cc, f.bcc, f.subject, f.html, f.body, f.signature ? 1 : 0, now(), id, user.id, ...(version === null ? [] : [version]))
-      .first<{ version: number }>();
+    const [saved] = await db
+      .update(drafts)
+      .set({
+        to_text: f.to,
+        cc_text: f.cc,
+        bcc_text: f.bcc,
+        subject: f.subject,
+        html: f.html,
+        body: f.body,
+        signature: f.signature ? 1 : 0,
+        version: sql`${drafts.version} + 1`,
+        updated_at: now(),
+      })
+      .where(and(eq(drafts.id, id), eq(drafts.user_id, user.id), isNull(drafts.deleted_at), version === null ? undefined : eq(drafts.version, version)))
+      .returning({ version: drafts.version });
     return saved?.version ?? null;
   }
 
@@ -64,12 +78,18 @@ export class DraftMutation {
     const at = deleted ? now() : null;
     const changed: string[] = [];
     for (const part of chunks(ids, 90)) {
-      const { results } = await env.DB.prepare(
-        `UPDATE drafts SET deleted_at = ? WHERE mailbox_id = ? AND user_id = ? AND deleted_at IS ${deleted ? "NULL" : "NOT NULL"}
-           AND id IN (${part.map(() => "?").join(",")}) RETURNING id`,
-      )
-        .bind(at, mailboxId, user.id, ...part)
-        .all<{ id: string }>();
+      const results = await db
+        .update(drafts)
+        .set({ deleted_at: at })
+        .where(
+          and(
+            eq(drafts.mailbox_id, mailboxId),
+            eq(drafts.user_id, user.id),
+            deleted ? isNull(drafts.deleted_at) : isNotNull(drafts.deleted_at),
+            inArray(drafts.id, part),
+          ),
+        )
+        .returning({ id: drafts.id });
       changed.push(...results.map((r) => r.id));
     }
     return changed;
@@ -80,28 +100,20 @@ export class DraftMutation {
    * stay in storage: see deleteDraft in lib/drafts.ts.
    */
   static remove(id: string): D1PreparedStatement {
-    return env.DB.prepare("DELETE FROM drafts WHERE id = ?").bind(id);
+    return statement(db.delete(drafts).where(eq(drafts.id, id)));
   }
 
   /** Files already in storage, all or none. */
   static async addFiles(draftId: string, files: Omit<DraftFileRow, "draft_id" | "created_at">[], at: number): Promise<void> {
-    await env.DB.batch([
+    await db.batch([
+      db.update(drafts).set({ updated_at: at }).where(eq(drafts.id, draftId)),
       ...files.map((f) =>
-        env.DB.prepare("INSERT INTO draft_files (id, draft_id, filename, content_type, size, r2_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(
-          f.id,
-          draftId,
-          f.filename,
-          f.content_type,
-          f.size,
-          f.r2_key,
-          at,
-        ),
+        db.insert(draftFiles).values({ id: f.id, draft_id: draftId, filename: f.filename, content_type: f.content_type, size: f.size, r2_key: f.r2_key, created_at: at }),
       ),
-      env.DB.prepare("UPDATE drafts SET updated_at = ? WHERE id = ?").bind(at, draftId),
     ]);
   }
 
   static async removeFile(id: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM draft_files WHERE id = ?").bind(id).run();
+    await db.delete(draftFiles).where(eq(draftFiles.id, id));
   }
 }

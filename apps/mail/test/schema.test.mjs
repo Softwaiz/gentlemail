@@ -1,6 +1,6 @@
 /*
  * The schema and the migrations agree (PRD 41). Two fresh databases: one built by migrations/, one by the SQL drizzle-kit
- * writes from src/data/schema.ts. Each table the schema describes must come out the same in both: its columns (type,
+ * writes from src/data/schema/index.ts. Each table the schema describes must come out the same in both: its columns (type,
  * NOT NULL, default, primary key, collation), its CHECKs, indexes and foreign keys. A migration that changes a table
  * without the schema, or the reverse, fails here.
  */
@@ -14,7 +14,7 @@ import { sql } from "drizzle-orm";
 import { check, customType, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { APP } from "./harness.mjs";
 
-const schema = await import(join(APP, "src/data/schema.ts"));
+const schema = await import(join(APP, "src/data/schema/index.ts"));
 
 /** A database built by every migration, in order. */
 function fromMigrations() {
@@ -60,6 +60,12 @@ function checks(createSql, table) {
   return found.sort();
 }
 
+/** What a partial index covers: its WHERE, with quoting, the table's name before columns and spacing taken out. */
+function condition(db, index, table) {
+  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").get(index);
+  return sql.replace(/^[\s\S]*?\bWHERE\b/i, "").replace(/[`"]/g, "").replaceAll(`${table}.`, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
 const unquote = (name) => name.replace(/^[`"[]|[`"\]]$/g, "");
 
 /** What a table is, in a form both databases can be compared on. */
@@ -82,10 +88,12 @@ function describeTable(db, table) {
     collate: collations[c.name] ?? "BINARY",
   }));
   const indexes = db.prepare("SELECT name, \"unique\", origin, partial FROM pragma_index_list(?)").all(table).map((i) => ({
-    // An index made by PRIMARY KEY or UNIQUE has a name SQLite picks: only what it covers counts.
-    name: i.origin === "c" ? i.name : `(${i.origin})`,
+    // An index made by PRIMARY KEY or UNIQUE has a name SQLite picks: only what it covers counts. drizzle-kit writes a
+    // UNIQUE as its own index, <table>_<columns>_unique: the same rule, so it counts as the UNIQUE the migrations wrote.
+    name: i.origin === "pk" ? "(pk)" : i.origin === "u" || (i.unique && !i.partial && i.name.endsWith("_unique")) ? "(unique)" : i.name,
     unique: i.unique,
     partial: i.partial,
+    where: i.partial ? condition(db, i.name, table) : null,
     columns: db.prepare("SELECT name, \"desc\", coll FROM pragma_index_xinfo(?) WHERE key = 1 ORDER BY seqno").all(i.name).map((c) => `${c.name} ${c.desc ? "DESC" : "ASC"} ${c.coll}`),
   })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   const foreignKeys = db.prepare('SELECT "table", "from", "to", on_update, on_delete FROM pragma_foreign_key_list(?)').all(table)
@@ -100,11 +108,11 @@ describe("the schema and the migrations", async () => {
   const migrated = fromMigrations();
   const described = await fromSchema(schema);
 
-  test("describe at least one table", () => assert.ok(tableNames(described).length > 0));
+  test("describe every table", () => assert.deepEqual(tableNames(described), tableNames(migrated)));
 
   for (const table of tableNames(described)) {
     test(`agree on ${table}`, () => {
-      assert.deepEqual(describeTable(described, table), describeTable(migrated, table), `src/data/schema.ts and migrations/ disagree on ${table}`);
+      assert.deepEqual(describeTable(described, table), describeTable(migrated, table), `src/data/schema/index.ts and migrations/ disagree on ${table}`);
     });
   }
 });
@@ -134,5 +142,52 @@ describe("the comparison sees", () => {
     assert.notDeepEqual(await variant({ ...columns(), detail: text().notNull().default("x") }), expected);
     assert.notDeepEqual(await variant({ ...columns(), created_at: text().notNull() }), expected);
     assert.notDeepEqual(await variant(columns(), (t) => [...reasons(t), index("by_date").on(t.created_at)]), expected);
+  });
+});
+
+/*
+ * drizzle-kit writes the next migration from migrations/meta/: the journal numbers it, the last snapshot is what it diffs
+ * the schema against. A migration added any other way (`wrangler d1 migrations create`) leaves both behind, and the next
+ * `drizzle-kit generate` would write a second file with that number repeating the change, which fails on deploy. So
+ * every migration is added with drizzle-kit (`--custom` for SQL written by hand), and these check it was.
+ */
+const META = join(APP, "migrations/meta");
+const journal = JSON.parse(readFileSync(join(META, "_journal.json"), "utf8"));
+const FIRST_IN_JOURNAL = 29; // the journal starts at the last migration written before drizzle-kit (PRD 41)
+
+/** What drizzle-kit would write for `tables` after `snapshot`. */
+const changes = async (snapshot, tables) => generateSQLiteMigration(snapshot, await generateSQLiteDrizzleJson(tables));
+
+describe("drizzle-kit's record of the migrations", () => {
+  test("lists every migration from the first it knows, in order, each with its snapshot", () => {
+    const files = readdirSync(join(APP, "migrations"))
+      .filter((f) => f.endsWith(".sql") && Number(f.slice(0, 4)) >= FIRST_IN_JOURNAL)
+      .sort()
+      .map((f) => f.replace(/\.sql$/, ""));
+    assert.deepEqual(
+      journal.entries.map((e) => e.tag),
+      files,
+      "A migration isn't in migrations/meta/_journal.json: add migrations with `npx drizzle-kit generate --name …` (`--custom` for SQL written by hand), see README, Database",
+    );
+    for (const e of journal.entries) {
+      assert.equal(e.tag.slice(0, 4), String(e.idx).padStart(4, "0"), `${e.tag}: its number and idx ${e.idx} differ`);
+      assert.ok(readdirSync(META).includes(`${e.tag.slice(0, 4)}_snapshot.json`), `${e.tag} has no snapshot in migrations/meta/`);
+    }
+  });
+
+  test("its last snapshot is the schema: generating now writes nothing", async () => {
+    const last = journal.entries.at(-1).tag.slice(0, 4);
+    const snapshot = JSON.parse(readFileSync(join(META, `${last}_snapshot.json`), "utf8"));
+    assert.deepEqual(
+      await changes(snapshot, schema),
+      [],
+      "src/data/schema/ changed without a migration from drizzle-kit: run `npx drizzle-kit generate --name …`",
+    );
+  });
+
+  test("sees a table the snapshot doesn't have", async () => {
+    const snapshot = JSON.parse(readFileSync(join(META, `${journal.entries.at(-1).tag.slice(0, 4)}_snapshot.json`), "utf8"));
+    const extra = { ...schema, extra: sqliteTable("extra", { id: text().primaryKey() }) };
+    assert.notDeepEqual(await changes(snapshot, extra), []);
   });
 });

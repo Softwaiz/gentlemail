@@ -1,7 +1,9 @@
-import { env } from "cloudflare:workers";
-import { GRANT_COLUMNS, type Grant, type ListGrant, SCOPES, grantBits } from "@/lib/apikeys";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { type Grant, type ListGrant, SCOPES, grantBits } from "@/lib/apikeys";
 import { type User, sha256 } from "@/lib/auth";
 import { b64url, newId, now } from "@/lib/util";
+import { db, statement } from "../db";
+import { apiKeyGrants, apiKeyListGrants, apiKeys, oauthCodes } from "../schema";
 
 /*
  * Writes to API keys and connected assistants (see query.ts). An assistant's sign-in and its tokens are in lib/oauth.ts.
@@ -10,31 +12,38 @@ import { b64url, newId, now } from "@/lib/util";
  * call these directly.
  */
 
+/** A grant's permissions as columns: can_read, can_send… */
+const grantColumns = (g: Grant) => Object.fromEntries(SCOPES.map((s, i) => [`can_${s}`, grantBits(g)[i]])) as Record<`can_${(typeof SCOPES)[number]}`, number>;
+
 /** Replaces what a key may do, on mailboxes and on lists. */
-const grantStatements = (keyId: string, grants: Grant[], listGrants: ListGrant[]): D1PreparedStatement[] => [
-  env.DB.prepare("DELETE FROM api_key_grants WHERE key_id = ?").bind(keyId),
-  ...grants.map((g) =>
-    env.DB.prepare(
-      `INSERT INTO api_key_grants (key_id, target_type, target_id, ${GRANT_COLUMNS}) VALUES (?, ?, ?, ${SCOPES.map(() => "?").join(", ")})`,
-    ).bind(keyId, g.target_type, g.target_id, ...grantBits(g)),
-  ),
-  env.DB.prepare("DELETE FROM api_key_list_grants WHERE key_id = ?").bind(keyId),
-  ...listGrants.map((g) =>
-    env.DB.prepare("INSERT INTO api_key_list_grants (key_id, list_id, can_read, can_write) VALUES (?, ?, ?, ?)").bind(keyId, g.list_id, g.can_read, g.can_write),
-  ),
+const grantQueries = (keyId: string, grants: Grant[], listGrants: ListGrant[]) => [
+  db.delete(apiKeyGrants).where(eq(apiKeyGrants.key_id, keyId)),
+  ...grants.map((g) => db.insert(apiKeyGrants).values({ key_id: keyId, target_type: g.target_type, target_id: g.target_id, ...grantColumns(g) })),
+  db.delete(apiKeyListGrants).where(eq(apiKeyListGrants.key_id, keyId)),
+  ...listGrants.map((g) => db.insert(apiKeyListGrants).values({ key_id: keyId, list_id: g.list_id, can_read: g.can_read, can_write: g.can_write })),
 ];
+
+/** Ends every assistant connection of this person, and their sign-ins not yet traded for tokens (to batch). */
+export const endConnectionQueries = (userId: string) => [db.delete(apiKeys).where(eq(apiKeys.user_id, userId)), db.delete(oauthCodes).where(eq(oauthCodes.user_id, userId))] as const;
 
 export class ApiKeyMutation {
   /** Creates a key and returns the plain value. It is shown once and only its hash is stored. */
   static async add(k: { name: string; grants: Grant[]; listGrants: ListGrant[]; campaigns: boolean; userId: string }): Promise<string> {
     const key = `gm_${b64url(crypto.getRandomValues(new Uint8Array(32)))}`;
     const id = newId();
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO api_keys (id, name, prefix, key_hash, mailbox_id, scopes, can_campaign, created_by, created_at)
-         VALUES (?, ?, ?, ?, NULL, '', ?, ?, ?)`,
-      ).bind(id, k.name, key.slice(0, 10), await sha256(key), k.campaigns ? 1 : 0, k.userId, now()),
-      ...grantStatements(id, k.grants, k.listGrants),
+    await db.batch([
+      db.insert(apiKeys).values({
+        id,
+        name: k.name,
+        prefix: key.slice(0, 10),
+        key_hash: await sha256(key),
+        mailbox_id: null,
+        scopes: "",
+        can_campaign: k.campaigns ? 1 : 0,
+        created_by: k.userId,
+        created_at: now(),
+      }),
+      ...grantQueries(id, k.grants, k.listGrants),
     ]);
     return key;
   }
@@ -45,32 +54,35 @@ export class ApiKeyMutation {
    * along with that mailbox.
    */
   static async setGrants(id: string, grants: Grant[], listGrants: ListGrant[], campaigns: boolean): Promise<void> {
-    await env.DB.batch([
-      env.DB.prepare("UPDATE api_keys SET mailbox_id = NULL, can_campaign = ? WHERE id = ? AND user_id IS NULL").bind(campaigns ? 1 : 0, id),
-      ...grantStatements(id, grants, listGrants),
+    await db.batch([
+      db.update(apiKeys).set({ mailbox_id: null, can_campaign: campaigns ? 1 : 0 }).where(and(eq(apiKeys.id, id), isNull(apiKeys.user_id))),
+      ...grantQueries(id, grants, listGrants),
     ]);
   }
 
   /** When a key was last used: after the answer, never holding it up. */
   static touch(id: string): Promise<unknown> {
-    return env.DB.prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?").bind(now(), id).run();
+    return db.update(apiKeys).set({ last_used_at: now() }).where(eq(apiKeys.id, id)).run();
   }
 
   /** Only a key: an assistant is disconnected instead. */
   static async revoke(id: string): Promise<void> {
-    await env.DB.prepare("UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND user_id IS NULL").bind(now(), id).run();
+    await db
+      .update(apiKeys)
+      .set({ revoked_at: now() })
+      .where(and(eq(apiKeys.id, id), isNull(apiKeys.revoked_at), isNull(apiKeys.user_id)));
   }
 
   /** Disconnects an assistant: this person's own, or anyone's if they're an admin. False if there's none they may disconnect. */
   static async disconnect(id: string, by: Pick<User, "id" | "role">): Promise<boolean> {
-    const theirs = "id = ?1 AND user_id IS NOT NULL AND (user_id = ?2 OR ?3 = 'admin')";
-    const [, { meta }] = await env.DB.batch([
+    const theirs = sql`${apiKeys.id} = ${id} AND ${apiKeys.user_id} IS NOT NULL AND (${apiKeys.user_id} = ${by.id} OR ${by.role} = 'admin')`;
+    const [, { meta }] = await db.batch([
       // Its sign-ins not yet traded for tokens too, or the app could connect again with one within minutes.
-      env.DB.prepare(
-        `DELETE FROM oauth_codes WHERE EXISTS (SELECT 1 FROM api_keys WHERE ${theirs} AND client_id = oauth_codes.client_id AND user_id = oauth_codes.user_id)`,
-      ).bind(id, by.id, by.role),
+      db.delete(oauthCodes).where(
+        sql`EXISTS (SELECT 1 FROM ${apiKeys} WHERE ${theirs} AND ${apiKeys.client_id} = ${oauthCodes.client_id} AND ${apiKeys.user_id} = ${oauthCodes.user_id})`,
+      ),
       // Its grants and tokens go with it (ON DELETE CASCADE).
-      env.DB.prepare(`DELETE FROM api_keys WHERE ${theirs}`).bind(id, by.id, by.role),
+      db.delete(apiKeys).where(theirs),
     ]);
     return meta.changes > 0;
   }
@@ -80,6 +92,6 @@ export class ApiKeyMutation {
    * for tokens (statements for a batch): their password or two-step was reset.
    */
   static endConnections(userId: string): D1PreparedStatement[] {
-    return [env.DB.prepare("DELETE FROM api_keys WHERE user_id = ?").bind(userId), env.DB.prepare("DELETE FROM oauth_codes WHERE user_id = ?").bind(userId)];
+    return endConnectionQueries(userId).map(statement);
   }
 }

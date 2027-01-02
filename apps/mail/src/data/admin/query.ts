@@ -1,6 +1,8 @@
-import { env } from "cloudflare:workers";
+import { sql } from "drizzle-orm";
 import type { User } from "@/lib/auth";
 import { type UpdateNews, isUpdateCheckOn, updateNews } from "@/lib/updates";
+import { db } from "../db";
+import { apiKeys, domains, mailboxes, users, webhooks } from "../schema";
 
 /*
  * What only admins read from the database and no area owns: how many each Admin tab holds, and update checks. The news
@@ -16,14 +18,14 @@ export type AdminCounts = Record<"domains" | "users" | "mailboxes" | "keys" | "a
 export class AdminQuery {
   /** How many each of Admin's tabs holds. */
   static async counts(): Promise<AdminCounts> {
-    const counts = await env.DB.prepare(
-      `SELECT (SELECT COUNT(*) FROM domains) AS domains,
-              (SELECT COUNT(*) FROM users) AS users,
-              (SELECT COUNT(*) FROM mailboxes) AS mailboxes,
-              (SELECT COUNT(*) FROM api_keys WHERE user_id IS NULL) AS keys,
-              (SELECT COUNT(*) FROM api_keys WHERE user_id IS NOT NULL AND revoked_at IS NULL) AS assistants,
-              (SELECT COUNT(*) FROM webhooks) AS webhooks`,
-    ).first<AdminCounts>();
+    const counts = await db.get<AdminCounts>(
+      sql`SELECT (SELECT COUNT(*) FROM ${domains}) AS domains,
+                 (SELECT COUNT(*) FROM ${users}) AS users,
+                 (SELECT COUNT(*) FROM ${mailboxes}) AS mailboxes,
+                 (SELECT COUNT(*) FROM ${apiKeys} WHERE ${apiKeys.user_id} IS NULL) AS keys,
+                 (SELECT COUNT(*) FROM ${apiKeys} WHERE ${apiKeys.user_id} IS NOT NULL AND ${apiKeys.revoked_at} IS NULL) AS assistants,
+                 (SELECT COUNT(*) FROM ${webhooks}) AS webhooks`,
+    );
     return counts!;
   }
 

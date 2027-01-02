@@ -1,7 +1,10 @@
-import { env } from "cloudflare:workers";
+import { and, eq, sql } from "drizzle-orm";
 import type { NotificationPrefs, NotificationRule } from "@/lib/notifications";
 import { now } from "@/lib/util";
 import type { PushSubscriptionKeys } from "@/lib/webpush";
+import { db } from "../db";
+import { mutedThreads, notificationPrefs, notificationRules, pushSubscriptions } from "../schema";
+import { isMissingTable } from "../errors";
 
 /*
  * Writes to what each person set about their notifications (see query.ts). What a delivery notes on a device is in
@@ -11,37 +14,41 @@ import type { PushSubscriptionKeys } from "@/lib/webpush";
  * call these directly.
  */
 
+/** `SET column = excluded.column` for each of these, in an upsert. */
+const fromExcluded = <K extends string>(...columns: K[]) => Object.fromEntries(columns.map((c) => [c, sql.raw(`excluded.${c}`)])) as Record<K, ReturnType<typeof sql.raw>>;
+
 export class NotificationMutation {
   static async savePrefs(userId: string, p: NotificationPrefs): Promise<void> {
-    await env.DB.prepare(
-      `INSERT INTO notification_prefs (user_id, preview, quiet_start, quiet_end, time_zone, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id) DO UPDATE SET preview = excluded.preview, quiet_start = excluded.quiet_start, quiet_end = excluded.quiet_end,
-         time_zone = excluded.time_zone, updated_at = excluded.updated_at`,
-    )
-      .bind(userId, p.preview ? 1 : 0, p.quietStart, p.quietEnd, p.timeZone, now())
-      .run();
+    await db
+      .insert(notificationPrefs)
+      .values({ user_id: userId, preview: p.preview ? 1 : 0, quiet_start: p.quietStart, quiet_end: p.quietEnd, time_zone: p.timeZone, updated_at: now() })
+      .onConflictDoUpdate({ target: notificationPrefs.user_id, set: fromExcluded("preview", "quiet_start", "quiet_end", "time_zone", "updated_at") });
   }
 
   static async saveRule(userId: string, mailboxId: string, r: NotificationRule): Promise<void> {
-    await env.DB.prepare(
-      `INSERT INTO notification_rules (user_id, mailbox_id, mode, senders, keywords, replies, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, mailbox_id) DO UPDATE SET mode = excluded.mode, senders = excluded.senders, keywords = excluded.keywords,
-         replies = excluded.replies, updated_at = excluded.updated_at`,
-    )
-      .bind(userId, mailboxId, r.mode, r.senders.join("\n"), r.keywords.join("\n"), r.replies ? 1 : 0, now())
-      .run();
+    await db
+      .insert(notificationRules)
+      .values({
+        user_id: userId,
+        mailbox_id: mailboxId,
+        mode: r.mode,
+        senders: r.senders.join("\n"),
+        keywords: r.keywords.join("\n"),
+        replies: r.replies ? 1 : 0,
+        updated_at: now(),
+      })
+      .onConflictDoUpdate({
+        target: [notificationRules.user_id, notificationRules.mailbox_id],
+        set: fromExcluded("mode", "senders", "keywords", "replies", "updated_at"),
+      });
   }
 
   static async setMuted(userId: string, mailboxId: string, threadId: string, muted: boolean): Promise<void> {
-    await (muted
-      ? env.DB.prepare("INSERT INTO muted_threads (user_id, mailbox_id, thread_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(
-          userId,
-          mailboxId,
-          threadId,
-          now(),
-        )
-      : env.DB.prepare("DELETE FROM muted_threads WHERE user_id = ? AND mailbox_id = ? AND thread_id = ?").bind(userId, mailboxId, threadId)
-    ).run();
+    if (muted) await db.insert(mutedThreads).values({ user_id: userId, mailbox_id: mailboxId, thread_id: threadId, created_at: now() }).onConflictDoNothing();
+    else
+      await db
+        .delete(mutedThreads)
+        .where(and(eq(mutedThreads.user_id, userId), eq(mutedThreads.mailbox_id, mailboxId), eq(mutedThreads.thread_id, threadId)));
   }
 
   /* ---------- Devices ---------- */
@@ -51,14 +58,11 @@ export class NotificationMutation {
    * existing one (same endpoint) to this person. The only way a device is added. Returns its id.
    */
   static async addDevice(userId: string, sub: PushSubscriptionKeys, label: string): Promise<string> {
-    await env.DB.prepare(
-      `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, label, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-       ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
-         label = excluded.label, last_error = NULL`,
-    )
-      .bind(crypto.randomUUID(), userId, sub.endpoint, sub.p256dh, sub.auth, label.slice(0, 80), now())
-      .run();
-    return (await env.DB.prepare("SELECT id FROM push_subscriptions WHERE endpoint = ?").bind(sub.endpoint).first<{ id: string }>())!.id;
+    await db
+      .insert(pushSubscriptions)
+      .values({ id: crypto.randomUUID(), user_id: userId, endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, label: label.slice(0, 80), active: 1, created_at: now() })
+      .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { ...fromExcluded("user_id", "p256dh", "auth", "label"), last_error: null } });
+    return (await db.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, sub.endpoint)).get())!.id;
   }
 
   /**
@@ -66,18 +70,21 @@ export class NotificationMutation {
    * browser's subscription moves to whoever turns notifications on there next (addDevice).
    */
   static async setDeviceActive(userId: string, id: string, active: boolean): Promise<boolean> {
-    const { meta } = await env.DB.prepare("UPDATE push_subscriptions SET active = ? WHERE id = ? AND user_id = ?").bind(active ? 1 : 0, id, userId).run();
+    const { meta } = await db
+      .update(pushSubscriptions)
+      .set({ active: active ? 1 : 0 })
+      .where(and(eq(pushSubscriptions.id, id), eq(pushSubscriptions.user_id, userId)));
     return meta.changes > 0;
   }
 
   /** Only this person's own. */
   static async removeDevice(userId: string, id: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?").bind(id, userId).run();
+    await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.id, id), eq(pushSubscriptions.user_id, userId)));
   }
 
   /** Signing out on a device: its subscription for this person is forgotten. */
   static async signOutDevice(userId: string, endpoint: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?").bind(endpoint, userId).run();
+    await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.user_id, userId)));
   }
 
   /**
@@ -87,9 +94,9 @@ export class NotificationMutation {
    */
   static async removeAllDevices(userId: string): Promise<void> {
     try {
-      await env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id = ?").bind(userId).run();
+      await db.delete(pushSubscriptions).where(eq(pushSubscriptions.user_id, userId));
     } catch (e) {
-      if (!/no such table/i.test(String(e))) throw e;
+      if (!isMissingTable(e)) throw e;
     }
   }
 }

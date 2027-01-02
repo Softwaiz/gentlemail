@@ -1,7 +1,10 @@
 import { env } from "cloudflare:workers";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { Mailbox } from "@/lib/db";
 import type { RuleKind } from "@/lib/spam";
 import { newId, now } from "@/lib/util";
+import { batch, db } from "../db";
+import { apiKeyGrants, domains, mailboxMembers, mailboxes, senderRules, senders, users } from "../schema";
 
 /*
  * Changes to mailboxes. Reads are in query.ts. Deleting a domain, or a mailbox's sender in SES, is checked by the action
@@ -12,15 +15,21 @@ import { newId, now } from "@/lib/util";
  */
 
 /** Replaces the member list of a mailbox (admins always have access, so they're skipped). Only of a mailbox that exists. */
-function memberStatements(mailboxId: string, userIds: string[]): D1PreparedStatement[] {
+function memberQueries(mailboxId: string, userIds: string[]) {
   return [
-    env.DB.prepare("DELETE FROM mailbox_members WHERE mailbox_id = ?").bind(mailboxId),
+    db.delete(mailboxMembers).where(eq(mailboxMembers.mailbox_id, mailboxId)),
     ...userIds.map((uid) =>
-      env.DB.prepare(
-        "INSERT OR IGNORE INTO mailbox_members (mailbox_id, user_id) SELECT ?, id FROM users WHERE id = ? AND role != 'admin' AND EXISTS (SELECT 1 FROM mailboxes WHERE id = ?)",
-      ).bind(mailboxId, uid, mailboxId),
+      db
+        .insert(mailboxMembers)
+        .select(
+          db
+            .select({ mailbox_id: sql<string>`${mailboxId}`.as("mailbox_id"), user_id: users.id })
+            .from(users)
+            .where(and(eq(users.id, uid), ne(users.role, "admin"), sql`EXISTS (SELECT 1 FROM ${mailboxes} WHERE ${mailboxes.id} = ${mailboxId})`)),
+        )
+        .onConflictDoNothing(),
     ),
-  ];
+  ] as const;
 }
 
 export class MailboxMutation {
@@ -31,28 +40,28 @@ export class MailboxMutation {
    */
   static async add(m: { address: string; domain: string; name: string; sendVia: Mailbox["send_via"]; memberIds: string[] }): Promise<string | null> {
     const id = newId();
-    const [made] = await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO mailboxes (id, address, display_name, signature, active, created_at, send_via)
-         SELECT ?, ?, ?, '', 1, ?, ? WHERE EXISTS (SELECT 1 FROM domains WHERE name = ? AND active = 1)
-           AND (? != 'ses' OR EXISTS (SELECT 1 FROM senders WHERE email = ?))`,
-      ).bind(id, m.address, m.name, now(), m.sendVia, m.domain, m.sendVia, m.address),
-      ...memberStatements(id, m.memberIds),
+    const [made] = await batch([
+      // SQL: "insert only if", which the query builder can't write without a table to select from.
+      sql`INSERT INTO ${mailboxes} (id, address, display_name, signature, active, created_at, send_via)
+          SELECT ${id}, ${m.address}, ${m.name}, '', 1, ${now()}, ${m.sendVia}
+          WHERE EXISTS (SELECT 1 FROM ${domains} WHERE ${domains.name} = ${m.domain} AND ${domains.active} = 1)
+            AND (${m.sendVia} != 'ses' OR EXISTS (SELECT 1 FROM ${senders} WHERE ${senders.email} = ${m.address}))`,
+      ...memberQueries(id, m.memberIds),
     ]);
     return made.meta.changes ? id : null;
   }
 
   /** `signature`: the statement readSignature (lib/signature.ts) gives, saved together with the rest. */
   static async save(id: string, m: { name: string; active: boolean; signature: D1PreparedStatement }): Promise<void> {
-    await env.DB.batch([m.signature, env.DB.prepare("UPDATE mailboxes SET display_name = ?, active = ? WHERE id = ?").bind(m.name, m.active ? 1 : 0, id)]);
+    await batch([m.signature, db.update(mailboxes).set({ display_name: m.name, active: m.active ? 1 : 0 }).where(eq(mailboxes.id, id))]);
   }
 
   static async setRoute(id: string, sendVia: Mailbox["send_via"]): Promise<void> {
-    await env.DB.prepare("UPDATE mailboxes SET send_via = ? WHERE id = ?").bind(sendVia, id).run();
+    await db.update(mailboxes).set({ send_via: sendVia }).where(eq(mailboxes.id, id));
   }
 
   static async setMembers(id: string, userIds: string[]): Promise<void> {
-    await env.DB.batch(memberStatements(id, userIds));
+    await db.batch(memberQueries(id, userIds));
   }
 
   /** Deletes a mailbox with its mail and files, and `senderId`, its SES sender, if given (released from SES first). */
@@ -66,10 +75,10 @@ export class MailboxMutation {
         cursor = list.truncated ? list.cursor : undefined;
       } while (cursor);
     }
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM mailboxes WHERE id = ?").bind(id),
-      env.DB.prepare("DELETE FROM api_key_grants WHERE target_type = 'mailbox' AND target_id = ?").bind(id),
-      ...(senderId ? [env.DB.prepare("DELETE FROM senders WHERE id = ?").bind(senderId)] : []),
+    await db.batch([
+      db.delete(mailboxes).where(eq(mailboxes.id, id)),
+      db.delete(apiKeyGrants).where(and(eq(apiKeyGrants.target_type, "mailbox"), eq(apiKeyGrants.target_id, id))),
+      ...(senderId ? [db.delete(senders).where(eq(senders.id, senderId))] : []),
     ]);
   }
 
@@ -78,23 +87,21 @@ export class MailboxMutation {
    * statement readSignature (lib/signature) gives, saved together.
    */
   static async saveSettings(id: string, s: { name: string; signature: D1PreparedStatement }): Promise<void> {
-    await env.DB.batch([s.signature, env.DB.prepare("UPDATE mailboxes SET display_name = ? WHERE id = ?").bind(s.name, id)]);
+    await batch([s.signature, db.update(mailboxes).set({ display_name: s.name }).where(eq(mailboxes.id, id))]);
   }
 
   /* ---------- Blocked and trusted senders ---------- */
 
   /** Remembers a sender for a mailbox; a newer choice replaces the older one. */
   static async setSenderRule(mailboxId: string, sender: string, kind: RuleKind): Promise<void> {
-    await env.DB.prepare(
-      `INSERT INTO sender_rules (id, mailbox_id, sender, kind, created_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (mailbox_id, sender) DO UPDATE SET kind = excluded.kind, created_at = excluded.created_at`,
-    )
-      .bind(newId(), mailboxId, sender.toLowerCase(), kind, now())
-      .run();
+    await db
+      .insert(senderRules)
+      .values({ id: newId(), mailbox_id: mailboxId, sender: sender.toLowerCase(), kind, created_at: now() })
+      .onConflictDoUpdate({ target: [senderRules.mailbox_id, senderRules.sender], set: { kind: sql`excluded.kind`, created_at: sql`excluded.created_at` } });
   }
 
   /** Only a rule of this mailbox. */
   static async removeSenderRule(mailboxId: string, ruleId: string): Promise<void> {
-    await env.DB.prepare("DELETE FROM sender_rules WHERE id = ? AND mailbox_id = ?").bind(ruleId, mailboxId).run();
+    await db.delete(senderRules).where(and(eq(senderRules.id, ruleId), eq(senderRules.mailbox_id, mailboxId)));
   }
 }

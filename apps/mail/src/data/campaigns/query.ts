@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { and, count, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import type { CampaignRow, VersionRow } from "@/lib/campaigns";
 import { type Condition, conditionsOf } from "@/lib/campaigns/conditions";
 import { paceOf } from "@/lib/campaigns/engine";
@@ -6,7 +7,8 @@ import { campaignImageOf, openedCount } from "@/lib/campaigns/opens";
 import type { Pace } from "@/lib/campaigns/pace";
 import { countRecipients, someRecipients } from "@/lib/campaigns/recipients";
 import { type TestSet, type TestValues, checkValues } from "@/lib/campaigns/test-values";
-import { exists, rows } from "../rows";
+import { db } from "../db";
+import { campaignBlocks, campaignLists, campaignSends, campaignTemplates, campaignTestSets, campaignVersions, campaigns, listMembers, messages, subscribers } from "../schema";
 
 const readValues = (data: string): TestValues => {
   try {
@@ -24,9 +26,14 @@ const readValues = (data: string): TestValues => {
  *
  * Nothing here checks access: callers do, before calling (campaignsOnly, and which mailboxes a person can open). So
  * never add "use server" to this file: browsers could then call these directly.
+ *
+ * Those lib/campaigns/ functions are given env.DB, as their tests give them a database of their own: they move with
+ * src/lib/ (PRD 41, step 3).
  */
 
 const PAGE_SIZE = 25;
+const blockColumns = { id: campaignBlocks.id, name: campaignBlocks.name, item: campaignBlocks.item };
+const setColumns = { id: campaignTestSets.id, name: campaignTestSets.name, data: campaignTestSets.data };
 
 export type CampaignListItem = CampaignRow & { subject: string; lists: string; sent: number; total: number };
 /** What a campaign can start from. */
@@ -64,42 +71,41 @@ export type Progress = {
 export class CampaignQuery {
   /** A page of campaigns, the latest changed first, with their default subject, list names and how many were sent. */
   static async list(page: number): Promise<{ rows: CampaignListItem[]; total: number; page: number; pages: number }> {
-    const total = (await env.DB.prepare("SELECT COUNT(*) AS n FROM campaigns").first<{ n: number }>())?.n ?? 0;
+    const total = await db.$count(campaigns);
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const at = Math.min(Math.max(1, Math.floor(page) || 1), pages);
-    const { results } = await env.DB.prepare(
-      `SELECT c.*,
-         COALESCE((SELECT v.subject FROM campaign_versions v WHERE v.campaign_id = c.id AND v.language = c.default_language), '') AS subject,
-         COALESCE((SELECT group_concat(l.name, ', ') FROM campaign_lists cl JOIN lists l ON l.id = cl.list_id WHERE cl.campaign_id = c.id), '') AS lists,
-         (SELECT COUNT(*) FROM campaign_sends s WHERE s.campaign_id = c.id AND s.status = 'sent') AS sent,
-         (SELECT COUNT(*) FROM campaign_sends s WHERE s.campaign_id = c.id) AS total
-       FROM campaigns c ORDER BY c.updated_at DESC, c.number DESC LIMIT ? OFFSET ?`,
-    )
-      .bind(PAGE_SIZE, (at - 1) * PAGE_SIZE)
-      .all<CampaignListItem>();
+    // SQL: four subqueries about each campaign read better written out.
+    const results = await db.all<CampaignListItem>(
+      sql`SELECT c.*,
+            COALESCE((SELECT v.subject FROM campaign_versions v WHERE v.campaign_id = c.id AND v.language = c.default_language), '') AS subject,
+            COALESCE((SELECT group_concat(l.name, ', ') FROM campaign_lists cl JOIN lists l ON l.id = cl.list_id WHERE cl.campaign_id = c.id), '') AS lists,
+            (SELECT COUNT(*) FROM campaign_sends s WHERE s.campaign_id = c.id AND s.status = 'sent') AS sent,
+            (SELECT COUNT(*) FROM campaign_sends s WHERE s.campaign_id = c.id) AS total
+          FROM campaigns c ORDER BY c.updated_at DESC, c.number DESC LIMIT ${PAGE_SIZE} OFFSET ${(at - 1) * PAGE_SIZE}`,
+    );
     return { rows: results, total, page: at, pages };
   }
 
   static async any(): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM campaigns LIMIT 1"));
+    return !!(await db.select({ id: campaigns.id }).from(campaigns).limit(1).get());
   }
 
   static async exists(id: string): Promise<boolean> {
-    return exists(env.DB.prepare("SELECT 1 FROM campaigns WHERE id = ?").bind(id));
+    return !!(await db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, id)).get());
   }
 
   static async get(id: string): Promise<CampaignRow | null> {
-    return env.DB.prepare("SELECT * FROM campaigns WHERE id = ?").bind(id).first<CampaignRow>();
+    return (await db.select().from(campaigns).where(eq(campaigns.id, id)).get()) ?? null;
   }
 
   /** What it says, in each language it's written in. */
   static async versions(id: string): Promise<VersionRow[]> {
-    return rows(env.DB.prepare("SELECT * FROM campaign_versions WHERE campaign_id = ? ORDER BY language").bind(id));
+    return db.select().from(campaignVersions).where(eq(campaignVersions.campaign_id, id)).orderBy(campaignVersions.language);
   }
 
   /** The lists it goes to. */
   static async listIds(id: string): Promise<string[]> {
-    const found = await rows<{ list_id: string }>(env.DB.prepare("SELECT list_id FROM campaign_lists WHERE campaign_id = ?").bind(id));
+    const found = await db.select({ list_id: campaignLists.list_id }).from(campaignLists).where(eq(campaignLists.campaign_id, id));
     return found.map((r) => r.list_id);
   }
 
@@ -125,43 +131,46 @@ export class CampaignQuery {
 
   /** Someone to preview a campaign as: only if they're on one of its lists. */
   static async previewPerson(campaignId: string, subscriberId: string): Promise<PreviewSubscriber | null> {
-    return env.DB.prepare(
-      `SELECT s.email, s.first_name, s.last_name, s.language, s.fields FROM subscribers s
-       WHERE s.id = ? AND EXISTS (SELECT 1 FROM list_members lm JOIN campaign_lists cl ON cl.list_id = lm.list_id AND cl.campaign_id = ? WHERE lm.subscriber_id = s.id)`,
-    )
-      .bind(subscriberId, campaignId)
-      .first<PreviewSubscriber>();
+    const row = await db
+      .select({ email: subscribers.email, first_name: subscribers.first_name, last_name: subscribers.last_name, language: subscribers.language, fields: subscribers.fields })
+      .from(subscribers)
+      .where(
+        and(
+          eq(subscribers.id, subscriberId),
+          sql`EXISTS (SELECT 1 FROM list_members lm JOIN campaign_lists cl ON cl.list_id = lm.list_id AND cl.campaign_id = ${campaignId} WHERE lm.subscriber_id = ${subscribers.id})`,
+        ),
+      )
+      .get();
+    return row ?? null;
   }
 
   /** The templates people saved, by name. GentleMail's own are in lib/campaigns/templates.ts. */
   static async templates(): Promise<{ id: string; name: string }[]> {
-    return rows(env.DB.prepare("SELECT id, name FROM campaign_templates ORDER BY name COLLATE NOCASE"));
+    return db.select({ id: campaignTemplates.id, name: campaignTemplates.name }).from(campaignTemplates).orderBy(sql`${campaignTemplates.name} COLLATE NOCASE`);
   }
 
   static async template(id: string): Promise<CampaignTemplate | null> {
-    return env.DB.prepare("SELECT * FROM campaign_templates WHERE id = ?").bind(id).first<CampaignTemplate>();
+    return (await db.select().from(campaignTemplates).where(eq(campaignTemplates.id, id)).get()) ?? null;
   }
 
   /** The rows and blocks people saved, newest first. */
   static async blocks(): Promise<SavedBlock[]> {
-    return rows(env.DB.prepare("SELECT id, name, item FROM campaign_blocks ORDER BY created_at DESC, id LIMIT 200"));
+    return db.select(blockColumns).from(campaignBlocks).orderBy(desc(campaignBlocks.created_at), campaignBlocks.id).limit(200);
   }
 
   static async block(id: string): Promise<SavedBlock | null> {
-    return env.DB.prepare("SELECT id, name, item FROM campaign_blocks WHERE id = ?").bind(id).first<SavedBlock>();
+    return (await db.select(blockColumns).from(campaignBlocks).where(eq(campaignBlocks.id, id)).get()) ?? null;
   }
 
   /** A campaign's test value sets (PRD 37), oldest first; a set whose data can't be read comes with none. */
   static async testSets(campaignId: string): Promise<TestSet[]> {
-    const list = await rows<{ id: string; name: string; data: string }>(
-      env.DB.prepare("SELECT id, name, data FROM campaign_test_sets WHERE campaign_id = ? ORDER BY created_at, id LIMIT 50").bind(campaignId),
-    );
+    const list = await db.select(setColumns).from(campaignTestSets).where(eq(campaignTestSets.campaign_id, campaignId)).orderBy(campaignTestSets.created_at, campaignTestSets.id).limit(50);
     return list.map((r) => ({ id: r.id, name: r.name, values: readValues(r.data) }));
   }
 
   /** One of a campaign's sets, null if it has none by that id. */
   static async testSet(campaignId: string, id: string): Promise<TestSet | null> {
-    const r = await env.DB.prepare("SELECT id, name, data FROM campaign_test_sets WHERE campaign_id = ? AND id = ?").bind(campaignId, id).first<{ id: string; name: string; data: string }>();
+    const r = await db.select(setColumns).from(campaignTestSets).where(and(eq(campaignTestSets.campaign_id, campaignId), eq(campaignTestSets.id, id))).get();
     return r ? { id: r.id, name: r.name, values: readValues(r.data) } : null;
   }
 
@@ -173,21 +182,27 @@ export class CampaignQuery {
   /** Where a campaign stands: who got it, who didn't and why, by language. Three queries, whatever its size. */
   static async progress(c: CampaignRow): Promise<Progress> {
     const versions = JSON.stringify((await CampaignQuery.versions(c.id)).map((v) => v.language));
-    const [byStatus, byLanguage, left] = await env.DB.batch([
-      env.DB.prepare("SELECT status, COUNT(*) AS n FROM campaign_sends WHERE campaign_id = ? GROUP BY status").bind(c.id),
+    const [byStatus, byLanguage, left] = await db.batch([
+      db.select({ status: campaignSends.status, n: count() }).from(campaignSends).where(eq(campaignSends.campaign_id, c.id)).groupBy(campaignSends.status),
       // The version each person gets: theirs if it was written, the default otherwise (or the one they were sent).
-      env.DB.prepare(
-        `SELECT COALESCE(cs.language, CASE WHEN s.language IN (SELECT value FROM json_each(?)) THEN s.language ELSE ? END) AS language,
-           SUM(cs.status = 'sent') AS sent, COUNT(*) AS total
-         FROM campaign_sends cs JOIN subscribers s ON s.id = cs.subscriber_id
-         WHERE cs.campaign_id = ? AND cs.status NOT IN ('skipped', 'cancelled') GROUP BY 1 ORDER BY 1`,
-      ).bind(versions, c.default_language, c.id),
-      env.DB.prepare(
-        `SELECT COUNT(*) AS n FROM campaign_sends cs JOIN list_members lm ON lm.subscriber_id = cs.subscriber_id AND lm.list_id = cs.list_id
-         WHERE cs.campaign_id = ? AND lm.status = 'unsubscribed' AND lm.left_at >= ?`,
-      ).bind(c.id, c.started_at ?? 0),
+      db
+        .select({
+          language: sql<string>`COALESCE(${campaignSends.language}, CASE WHEN ${subscribers.language} IN (SELECT value FROM json_each(${versions})) THEN ${subscribers.language} ELSE ${c.default_language} END)`,
+          sent: sql<number | null>`SUM(${campaignSends.status} = 'sent')`,
+          total: count(),
+        })
+        .from(campaignSends)
+        .innerJoin(subscribers, eq(subscribers.id, campaignSends.subscriber_id))
+        .where(and(eq(campaignSends.campaign_id, c.id), notInArray(campaignSends.status, ["skipped", "cancelled"])))
+        .groupBy(sql`1`)
+        .orderBy(sql`1`),
+      db
+        .select({ n: count() })
+        .from(campaignSends)
+        .innerJoin(listMembers, and(eq(listMembers.subscriber_id, campaignSends.subscriber_id), eq(listMembers.list_id, campaignSends.list_id)))
+        .where(and(eq(campaignSends.campaign_id, c.id), eq(listMembers.status, "unsubscribed"), gte(listMembers.left_at, c.started_at ?? 0))),
     ]);
-    const n = (s: string) => (byStatus.results as { status: string; n: number }[]).find((r) => r.status === s)?.n ?? 0;
+    const n = (s: string) => byStatus.find((r) => r.status === s)?.n ?? 0;
     const statuses = ["waiting", "sending", "sent", "failed", "skipped", "unknown", "cancelled"];
     return {
       total: statuses.reduce((a, s) => a + n(s), 0),
@@ -197,8 +212,8 @@ export class CampaignQuery {
       skipped: n("skipped"),
       unknown: n("unknown"),
       cancelled: n("cancelled"),
-      unsubscribed: (left.results[0] as { n: number } | undefined)?.n ?? 0,
-      languages: (byLanguage.results as { language: string; sent: number; total: number }[]).map((r) => ({ language: r.language, sent: r.sent ?? 0, total: r.total })),
+      unsubscribed: left[0]?.n ?? 0,
+      languages: byLanguage.map((r) => ({ language: r.language, sent: r.sent ?? 0, total: r.total })),
     };
   }
 
@@ -210,14 +225,29 @@ export class CampaignQuery {
   /** The latest replies to a campaign, in the mailboxes this person can open. */
   static async replies(campaignId: string, mailboxIds: string[], limit = 10): Promise<CampaignReply[]> {
     if (!mailboxIds.length) return [];
-    const { results } = await env.DB.prepare(
-      `SELECT m.id, m.mailbox_id, m.thread_id, m.folder, m.subject, m.date, m.from_addr, m.from_name, s.first_name, s.last_name
-       FROM messages m LEFT JOIN subscribers s ON s.id = m.campaign_subscriber_id
-       WHERE m.campaign_id = ? AND m.mailbox_id IN (SELECT value FROM json_each(?)) AND m.folder != 'trash'
-       ORDER BY m.date DESC LIMIT ?`,
-    )
-      .bind(campaignId, JSON.stringify(mailboxIds), limit)
-      .all<CampaignReply>();
-    return results;
+    return db
+      .select({
+        id: messages.id,
+        mailbox_id: messages.mailbox_id,
+        thread_id: messages.thread_id,
+        folder: messages.folder,
+        subject: messages.subject,
+        date: messages.date,
+        from_addr: messages.from_addr,
+        from_name: messages.from_name,
+        first_name: subscribers.first_name,
+        last_name: subscribers.last_name,
+      })
+      .from(messages)
+      .leftJoin(subscribers, eq(subscribers.id, messages.campaign_subscriber_id))
+      .where(
+        and(
+          eq(messages.campaign_id, campaignId),
+          sql`${messages.mailbox_id} IN (SELECT value FROM json_each(${JSON.stringify(mailboxIds)}))`,
+          ne(messages.folder, "trash"),
+        ),
+      )
+      .orderBy(desc(messages.date))
+      .limit(limit);
   }
 }
